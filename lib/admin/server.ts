@@ -29,12 +29,13 @@ export const adminCookieOptions = {
 }
 
 export class AdminApiError extends Error {
-  constructor(
-    message: string,
-    public status = 0,
-    public code = ""
-  ) {
+  status: number
+  code: string
+
+  constructor(message: string, status = 0, code = "") {
     super(message)
+    this.status = status
+    this.code = code
   }
 }
 

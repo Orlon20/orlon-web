@@ -1,6 +1,7 @@
 import { accountMfaStatus } from "@/lib/orlon/account-security"
 import { getSession, type OrlonUser } from "@/lib/orlon/session"
 import { cookies, headers } from "next/headers"
+import { ownerAccountIds } from "./owners"
 import {
   ALL_PERMISSIONS,
   expandPermissions,
@@ -72,17 +73,7 @@ const EMPTY_BASE: GateBase = {
   home: "/admin",
 }
 
-export function ownerAccountIds() {
-  const raw = [process.env.ORLON_ADMIN_OWNER, process.env.ORLON_ADMIN_OWNERS]
-    .filter(Boolean)
-    .join(",")
-  return new Set(
-    raw
-      .split(/[,\s]+/)
-      .map((value) => value.trim())
-      .filter((value) => /^\d{10,16}$/.test(value))
-  )
-}
+export { ownerAccountIds } from "./owners"
 
 function accountOf(user: OrlonUser): AdminAccount | null {
   if (typeof user.created !== "number" || !Number.isFinite(user.created)) {

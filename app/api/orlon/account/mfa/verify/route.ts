@@ -1,3 +1,4 @@
+import { ownerAccountIds } from "@/lib/admin/owners"
 import {
   checkAttempt,
   clearFailures,
@@ -5,6 +6,9 @@ import {
   delay,
   noteFailure,
 } from "@/lib/admin/rate-limit"
+import { adminSessionCookie } from "@/lib/admin/session-cookie"
+import { createAdminSession } from "@/lib/admin/session-store"
+import { getGrant, mfaState } from "@/lib/admin/store"
 import {
   accountMfaStatus,
   clearPendingMfaCookie,
@@ -122,6 +126,29 @@ export async function POST(request: Request) {
     ]
     if (remember && status.enrolledAt) {
       cookies.push(await trustedDeviceCookie(pending.id, status.enrolledAt))
+    }
+    // The account authenticator has just been proved. If this is an
+    // administrator whose console has no separate authenticator, finish the
+    // admin sign-in too. Otherwise the console asks for the same code again,
+    // which is already spent by the account record and looks like a failure.
+    if (!pendingVerification) {
+      try {
+        const admins = ownerAccountIds()
+        const isAdmin =
+          admins.has(pending.id) || Boolean(await getGrant(pending.id))
+        const separateAdminMfa = (await mfaState(pending.id)).enrolled
+        if (isAdmin && !separateAdminMfa) {
+          const { token } = await createAdminSession(
+            pending.id,
+            user.username,
+            request.headers.get("user-agent") || ""
+          )
+          cookies.push(adminSessionCookie(token))
+        }
+      } catch {
+        // Admin access is an enhancement here. A failed admin store must
+        // never prevent the Orlon account from finishing its own sign-in.
+      }
     }
     return json(
       {

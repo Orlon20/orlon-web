@@ -16,7 +16,6 @@ import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { cn } from "@/lib/utils"
 import { KeyRound, Loader2, ShieldCheck } from "lucide-react"
-import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 
 type Pending = { username: string; expiresAt: number }
@@ -28,7 +27,6 @@ type Pending = { username: string; expiresAt: number }
  */
 export function OrlonMfaChallenge() {
   const { verifyMfa } = useOrlonAccount()
-  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const [recovery, setRecovery] = useState(false)
@@ -100,7 +98,9 @@ export function OrlonMfaChallenge() {
       setOpen(false)
       setPending(null)
       toast({ title: "Signed in.", status: "success" })
-      router.refresh()
+      // A full load is what lets a server gate that was rendered before the
+      // challenge (including the admin console) see the new session cookie.
+      window.location.reload()
     } catch (caught) {
       setCode("")
       setError(
