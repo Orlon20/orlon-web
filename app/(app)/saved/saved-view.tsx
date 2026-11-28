@@ -23,11 +23,12 @@ import {
   type Opportunity,
 } from "@/lib/orlon/discover"
 import { cn } from "@/lib/utils"
-import { useQuery } from "@tanstack/react-query"
-import { Bookmark, Clock, Compass } from "lucide-react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Bookmark, Clock, Compass, X } from "lucide-react"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
+import { toast } from "@/components/ui/toast"
 
 type Sort = "recent" | "deadline"
 
@@ -104,6 +105,7 @@ export function SavedView() {
   const [selected, setSelected] = useState<Opportunity | null>(null)
   const [category, setCategory] = useState("all")
   const [sort, setSort] = useState<Sort>("recent")
+  const queryClient = useQueryClient()
 
   const savedQuery = useQuery({
     queryKey: ["discover-saved"],
@@ -131,6 +133,36 @@ export function SavedView() {
 
   const all = useMemo(() => savedQuery.data?.items ?? [], [savedQuery.data])
   const savedIds = useMemo(() => new Set(all.map((o) => o.id)), [all])
+
+  // Removing a card takes it out of the list at once and puts it back if the
+  // server refuses, so the grid never waits on a round trip.
+  const remove = useMutation({
+    mutationFn: (id: string) => discoverApi.unsave(id),
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey: ["discover-saved"] })
+      const previous = queryClient.getQueryData<{ items: Opportunity[] }>([
+        "discover-saved",
+      ])
+      queryClient.setQueryData<{ items: Opportunity[] }>(
+        ["discover-saved"],
+        (current) =>
+          current
+            ? { items: current.items.filter((item) => item.id !== id) }
+            : current
+      )
+      return { previous }
+    },
+    onError: (error, _id, context) => {
+      if (context?.previous)
+        queryClient.setQueryData(["discover-saved"], context.previous)
+      toast({
+        title: error instanceof Error ? error.message : "Couldn't remove that.",
+        status: "error",
+      })
+    },
+    onSettled: () =>
+      void queryClient.invalidateQueries({ queryKey: ["discover-saved"] }),
+  })
   const present = useMemo(() => {
     const counts = new Map<string, number>()
     for (const o of all)
@@ -174,8 +206,10 @@ export function SavedView() {
     />
   )
 
+  // Empty and error states use the list's own container, so the page keeps one
+  // width and one set of margins whatever state it is in.
   const centered = (node: React.ReactNode) => (
-    <div className="flex min-h-full items-center justify-center py-16">
+    <div className="mx-auto flex min-h-full w-full max-w-[1080px] items-center justify-center px-4 py-16 md:px-6">
       {node}
     </div>
   )
@@ -255,32 +289,28 @@ export function SavedView() {
         className="bg-background pointer-events-none sticky top-0 z-30 -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
       />
 
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
-          <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
-            Saved
-          </h1>
-          <p className="text-muted-foreground text-[0.875rem] leading-5">
-            {savedQuery.isSuccess
-              ? all.length === 0
-                ? "Opportunities you've kept from Discover."
-                : `${all.length} ${all.length === 1 ? "opportunity" : "opportunities"} you've kept from Discover.`
-              : "Opportunities you've kept from Discover."}
+      {/* The heading and the count share one baseline, so the eye reads them
+          as a pair instead of two blocks at opposite edges. */}
+      <div className="flex items-baseline justify-between gap-3">
+        <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
+          Saved
+        </h1>
+        {savedQuery.isSuccess && all.length > 0 && (
+          <p className="text-muted-foreground shrink-0 text-[0.8125rem] tabular-nums">
+            {all.length} {all.length === 1 ? "opportunity" : "opportunities"}
           </p>
-        </div>
-        {savedQuery.isSuccess && closingSoon > 0 && (
-          <Link
-            href="/discover"
-            className="border-warning/30 bg-warning/10 text-warning focus-visible:ring-ring inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium outline-none transition-colors hover:bg-warning/15 focus-visible:ring-[3px]"
-          >
-            <Clock className="size-3" strokeWidth={2} />
-            {closingSoon} closing this week
-          </Link>
         )}
       </div>
+      <p className="text-muted-foreground mt-0.5 text-[0.875rem] leading-5">
+        {savedQuery.isSuccess && all.length === 0
+          ? "Nothing kept yet."
+          : "Everything you've kept from Discover, in one place."}
+      </p>
 
       <LayoutGroup>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        {/* One toolbar: categories on the left, how it is ordered and what is
+            closing on the right. Nothing floats off on its own. */}
+        <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
           {present.length > 1 ? (
             <Pills
               id="saved-category"
@@ -297,21 +327,38 @@ export function SavedView() {
               ]}
             />
           ) : (
-            <span />
+            <span className="flex-1" />
           )}
-          <Pills<Sort>
-            id="saved-sort"
-            label="Sort"
-            value={sort}
-            onChange={setSort}
-            options={[
-              { value: "recent", label: "Recent" },
-              { value: "deadline", label: "Deadline" },
-            ]}
-          />
+          <div className="ml-auto flex items-center gap-3">
+            {savedQuery.isSuccess && closingSoon > 0 && (
+              <span className="text-muted-foreground inline-flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap">
+                <Clock className="size-3.5 shrink-0" strokeWidth={1.8} />
+                {closingSoon} closing this week
+              </span>
+            )}
+            <Pills<Sort>
+              id="saved-sort"
+              label="Sort"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: "recent", label: "Recent" },
+                { value: "deadline", label: "Deadline" },
+              ]}
+            />
+          </div>
         </div>
 
-        <div className="mt-5 grid auto-rows-fr gap-2.5 @xl/discover:grid-cols-2 @4xl/discover:grid-cols-3">
+        {/* A single saved item is centred at reading width rather than left
+            behind in the first third of a three-column grid. */}
+        <div
+          className={cn(
+            "mt-3 grid auto-rows-fr gap-2.5",
+            items.length === 1 && !showSkeleton
+              ? "mx-auto w-full max-w-md"
+              : "@xl/discover:grid-cols-2 @4xl/discover:grid-cols-3"
+          )}
+        >
           {showSkeleton ? (
             Array.from({ length: 6 }, (_, i) => <CardSkeleton key={i} />)
           ) : (
@@ -320,7 +367,9 @@ export function SavedView() {
                 <motion.div
                   key={o.id}
                   layout
-                  className="min-w-0"
+                  // `pr-6` on the title keeps its first line clear of the
+                  // remove button that appears over the card's top-right.
+                  className="group/saved relative min-w-0 [&_.line-clamp-2]:pr-6"
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.96 }}
@@ -336,6 +385,16 @@ export function SavedView() {
                     categoryLabel={labels.get(o.category)}
                     onOpen={setSelected}
                   />
+                  {/* A quiet remove: present on hover and on keyboard focus,
+                      always reachable by screen readers. */}
+                  <button
+                    type="button"
+                    onClick={() => remove.mutate(o.id)}
+                    aria-label={`Remove ${o.title} from Saved`}
+                    className="text-muted-icon hover:bg-accent hover:text-foreground focus-visible:ring-ring ease-standard absolute top-2 right-2 grid size-7 place-items-center rounded-full opacity-0 transition-[opacity,background-color,color] duration-(--duration-hover) outline-none group-focus-within/saved:opacity-100 group-hover/saved:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] [@media(hover:none)]:opacity-100"
+                  >
+                    <X className="size-3.5" strokeWidth={2} />
+                  </button>
                 </motion.div>
               ))}
             </AnimatePresence>

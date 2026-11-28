@@ -88,7 +88,7 @@ export function OpportunityCard({
       proximity={50}
       smoothing={0.3}
       grain={0.03}
-      className="group/card hover:bg-accent/60 focus-visible:ring-ring ease-standard flex h-full w-full min-w-0 flex-col gap-2.5 !rounded-xl !p-3.5 text-left !shadow-none transition-[background-color,translate,scale] duration-(--duration-hover) outline-none hover:-translate-y-0.5 focus-visible:ring-[3px] active:translate-y-0 active:scale-[0.99] active:duration-(--duration-press) motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
+      className="group/card hover:bg-accent/50 focus-visible:ring-ring ease-standard flex h-full w-full min-w-0 flex-col gap-2 !rounded-xl !p-3.5 text-left !shadow-none transition-[background-color,translate,scale] duration-(--duration-hover) outline-none hover:-translate-y-0.5 focus-visible:ring-[3px] active:translate-y-0 active:scale-[0.99] active:duration-(--duration-press) motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
     >
       <div className="flex min-w-0 items-start gap-2.5">
         <OrgLogo item={item} />
@@ -127,7 +127,7 @@ export function OpportunityCard({
       )}
 
       {(place || money || when) && (
-        <div className="text-muted-foreground mt-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 pl-[42px] text-[0.8125rem] leading-4 tabular-nums">
+        <div className="text-muted-foreground mt-auto flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 pl-[42px] text-[0.8125rem] leading-4 tabular-nums">
           {place && (
             <span className="flex min-w-0 items-center gap-1">
               <MapPin {...META_ICON} />
