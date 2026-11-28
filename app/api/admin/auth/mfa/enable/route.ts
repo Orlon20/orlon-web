@@ -14,13 +14,12 @@ import {
 } from "@/lib/admin/rate-limit"
 import { sameOrigin } from "@/lib/admin/request"
 import { createAdminSession, readAdminSession } from "@/lib/admin/session-store"
+import { appendAudit } from "@/lib/admin/store"
 import {
-  appendAudit,
-  confirmEnrollmentSecret,
-  finishMfaEnrollment,
-  pendingMfaSecret,
-} from "@/lib/admin/store"
-import { accountMfaStatus } from "@/lib/orlon/account-security"
+  accountMfaStatus,
+  finishAccountMfaEnrollment,
+  pendingAccountMfaSecret,
+} from "@/lib/orlon/account-security"
 import { isSecureRequest } from "@/lib/orlon/session"
 
 export const dynamic = "force-dynamic"
@@ -62,7 +61,7 @@ export async function POST(request: Request) {
     code?: unknown
   } | null
   const code = typeof body?.code === "string" ? body.code.trim() : ""
-  const secret = await pendingMfaSecret(String(gate.user.created))
+  const secret = await pendingAccountMfaSecret(String(gate.user.created))
   if (!secret) {
     return authJson(
       { error: "That setup expired. Start the authenticator setup again." },
@@ -87,14 +86,6 @@ export async function POST(request: Request) {
     )
   }
 
-  const confirmed = await confirmEnrollmentSecret(String(gate.user.created))
-  if (!confirmed) {
-    return authJson(
-      { error: "That setup expired. Start the authenticator setup again." },
-      400
-    )
-  }
-
   try {
     await appendAudit({
       actorId: String(gate.user.created),
@@ -108,7 +99,7 @@ export async function POST(request: Request) {
     )
   }
 
-  const recoveryCodes = await finishMfaEnrollment(
+  const recoveryCodes = await finishAccountMfaEnrollment(
     String(gate.user.created),
     verified.step
   )

@@ -2,8 +2,11 @@ import { authJson, gateFailure } from "@/lib/admin/auth-response"
 import { getAdminGate } from "@/lib/admin/identity"
 import { otpauthUrl } from "@/lib/admin/mfa"
 import { sameOrigin } from "@/lib/admin/request"
-import { appendAudit, createMfaEnrollment } from "@/lib/admin/store"
-import { accountMfaStatus } from "@/lib/orlon/account-security"
+import { appendAudit } from "@/lib/admin/store"
+import {
+  accountMfaStatus,
+  createAccountMfaEnrollment,
+} from "@/lib/orlon/account-security"
 
 export const dynamic = "force-dynamic"
 
@@ -32,7 +35,13 @@ export async function POST(request: Request) {
     )
   }
 
-  const { secret } = await createMfaEnrollment(String(gate.user.created))
+  // Enroll the Orlon account's authenticator, not a second console-only
+  // factor. The account record is what account sign-in and the admin gate
+  // both read, so one authenticator entry works everywhere.
+  const { secret } = await createAccountMfaEnrollment(
+    String(gate.user.created),
+    gate.user.username
+  )
   const uri = otpauthUrl(secret, gate.user.username)
   try {
     await appendAudit({

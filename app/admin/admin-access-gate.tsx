@@ -10,7 +10,6 @@ import { copyText } from "@/lib/clipboard"
 import { csrfToken } from "@/lib/fetch"
 import { cn } from "@/lib/utils"
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
   CircleAlert,
@@ -25,6 +24,7 @@ import {
   TriangleAlert,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { QRCodeSVG } from "qrcode.react"
 import { useEffect, useState } from "react"
 
 export type AdminGateView = {
@@ -56,13 +56,6 @@ function Shell({
 }) {
   return (
     <main className="bg-background text-foreground relative flex min-h-svh w-full flex-col">
-      <a
-        href="https://orlon.org"
-        className="text-muted-foreground hover:text-foreground hover:bg-accent/60 focus-visible:ring-ring absolute top-0 left-0 z-10 inline-flex h-14 items-center gap-1.5 px-4 text-[11px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:px-6"
-      >
-        <ArrowLeft className="size-3.5" strokeWidth={1.8} />
-        Orlon
-      </a>
       <div className="flex w-full flex-1 items-center justify-center px-5 py-16">
         <div
           className={cn(
@@ -575,8 +568,8 @@ function MfaSetup({ username, home }: { username: string; home: string }) {
               Secure your admin account
             </h1>
             <p className="text-muted-foreground mt-1 text-[11px] leading-5">
-              Add @{username} to an authenticator app, then enter the six-digit
-              code. This is required before the console opens.
+              Scan the QR code with an authenticator app, then enter the
+              six-digit code. This is your Orlon account authenticator.
             </p>
           </div>
         </div>
@@ -590,7 +583,20 @@ function MfaSetup({ username, home }: { username: string; home: string }) {
 
         {setup && (
           <>
-            <div className="border-border/50 mt-4 rounded-md border p-3">
+            <div className="mt-4 flex justify-center">
+              <div className="rounded-2xl bg-white p-3 shadow-xs">
+                <QRCodeSVG
+                  value={setup.uri}
+                  size={156}
+                  level="M"
+                  marginSize={2}
+                  bgColor="#ffffff"
+                  fgColor="#111111"
+                  title="Authenticator setup QR code"
+                />
+              </div>
+            </div>
+            <div className="border-border/50 mt-3 rounded-md border p-3">
               <p className="text-muted-foreground text-[10px]">Setup key</p>
               <div className="mt-1 flex items-center gap-2">
                 <code className="min-w-0 flex-1 truncate font-mono text-[10px]">
@@ -622,17 +628,18 @@ function MfaSetup({ username, home }: { username: string; home: string }) {
               <Label htmlFor="mfa-setup-code" className="sr-only">
                 Authenticator code
               </Label>
-              <Input
-                id="mfa-setup-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
+              <OneTimeCode
                 value={code}
-                onChange={(event) =>
-                  setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-                }
-                placeholder="000000"
-                className="h-11 text-center font-mono text-[18px] tracking-[0.35em]"
+                onChange={(next) => {
+                  setCode(next)
+                  if (next) setError(null)
+                }}
+                onComplete={(next) => void enable(undefined, next)}
+                status={error ? "error" : "idle"}
                 disabled={busy}
+                autoFocus
+                ariaLabel="Authenticator code"
+                inputId="mfa-setup-code"
               />
               <p
                 role={error ? "alert" : undefined}

@@ -233,29 +233,6 @@ export type AdminModel = {
   protected?: boolean
 }
 
-export type AdminCodeModel = {
-  id: string
-  name: string
-  usualName?: string
-  provider?: string
-  tier?: string
-  free?: boolean
-  vision?: boolean
-  reasoning?: boolean
-  uncensored?: boolean
-  context?: number
-  eligible: boolean
-  enabled: boolean
-  reason?: string
-}
-
-export type AdminCodeModels = {
-  models: AdminCodeModel[]
-  codeOff: string[]
-  enabled: number
-  total: number
-}
-
 export type AdminNewModel = {
   id: string
   name: string
