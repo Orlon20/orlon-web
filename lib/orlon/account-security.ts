@@ -239,10 +239,13 @@ async function decrypt(value: string) {
   }
 }
 
-const secure = () => (process.env.NODE_ENV === "production" ? "; Secure" : "")
-
-function cookie(name: string, value: string, maxAge: number) {
-  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure()}`
+function cookie(
+  name: string,
+  value: string,
+  maxAge: number,
+  secure = process.env.NODE_ENV === "production"
+) {
+  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`
 }
 
 function readCookie(request: Request, name: string) {
@@ -418,12 +421,13 @@ export type PendingMfaChallenge = {
 
 /** A fresh Orlon session waiting for the authenticator step. */
 export async function pendingMfaCookie(
-  challenge: Omit<PendingMfaChallenge, "exp">
+  challenge: Omit<PendingMfaChallenge, "exp">,
+  secure = process.env.NODE_ENV === "production"
 ) {
   const value = await encrypt(
     JSON.stringify({ ...challenge, exp: Date.now() + PENDING_AGE * 1000 })
   )
-  return cookie(MFA_PENDING_COOKIE, value, PENDING_AGE)
+  return cookie(MFA_PENDING_COOKIE, value, PENDING_AGE, secure)
 }
 
 export async function readPendingMfa(
@@ -451,10 +455,16 @@ export async function readPendingMfa(
   }
 }
 
-export const clearPendingMfaCookie = () => cookie(MFA_PENDING_COOKIE, "", 0)
+export const clearPendingMfaCookie = (
+  secure = process.env.NODE_ENV === "production"
+) => cookie(MFA_PENDING_COOKIE, "", 0, secure)
 
 /** A browser the person chose to remember for 30 days. */
-export async function trustedDeviceCookie(id: string, enrolledAt: number) {
+export async function trustedDeviceCookie(
+  id: string,
+  enrolledAt: number,
+  secure = process.env.NODE_ENV === "production"
+) {
   const payload = {
     v: 1,
     id,
@@ -464,7 +474,8 @@ export async function trustedDeviceCookie(id: string, enrolledAt: number) {
   return cookie(
     MFA_TRUST_COOKIE,
     await encrypt(JSON.stringify(payload)),
-    TRUST_AGE
+    TRUST_AGE,
+    secure
   )
 }
 
@@ -494,4 +505,6 @@ export async function isTrustedDevice(
   }
 }
 
-export const clearTrustedDeviceCookie = () => cookie(MFA_TRUST_COOKIE, "", 0)
+export const clearTrustedDeviceCookie = (
+  secure = process.env.NODE_ENV === "production"
+) => cookie(MFA_TRUST_COOKIE, "", 0, secure)

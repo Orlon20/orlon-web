@@ -11,21 +11,29 @@ export const ADMIN_API_ORIGIN = (
   process.env.ORLON_ADMIN_API_ORIGIN || "https://api.orlon.org"
 ).replace(/\/$/, "")
 
-export const ADMIN_SESSION_COOKIE =
-  process.env.NODE_ENV === "production"
-    ? "__Host-orlon_admin_session"
-    : "orlon_admin_session"
+const SECURE_ADMIN_SESSION_COOKIE = "__Host-orlon_admin_session"
+const INSECURE_ADMIN_SESSION_COOKIE = "orlon_admin_session"
+
+export function adminSessionCookieName(
+  secure = process.env.NODE_ENV === "production"
+) {
+  return secure ? SECURE_ADMIN_SESSION_COOKIE : INSECURE_ADMIN_SESSION_COOKIE
+}
 
 /** The previous console put the key itself in this cookie. Clear it. */
 export const LEGACY_ADMIN_KEY_COOKIE = "orlon_admin_key"
 
-export const adminCookieOptions = {
-  httpOnly: true,
-  sameSite: "strict" as const,
-  secure: process.env.NODE_ENV === "production",
-  path: "/",
-  maxAge: 8 * 60 * 60,
-  priority: "high" as const,
+export function adminCookieOptions(
+  secure = process.env.NODE_ENV === "production"
+) {
+  return {
+    httpOnly: true,
+    sameSite: "strict" as const,
+    secure,
+    path: "/",
+    maxAge: 8 * 60 * 60,
+    priority: "high" as const,
+  }
 }
 
 export class AdminApiError extends Error {
@@ -118,7 +126,7 @@ export async function adminApi<T>(
 
 export function clearLegacyCookies(response: NextResponse) {
   response.cookies.set(LEGACY_ADMIN_KEY_COOKIE, "", {
-    ...adminCookieOptions,
+    ...adminCookieOptions(),
     maxAge: 0,
   })
   return response

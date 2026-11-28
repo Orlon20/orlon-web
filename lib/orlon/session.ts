@@ -116,17 +116,36 @@ export function deviceId(request: Request): { device: string; fresh: boolean } {
 }
 
 const secure = () => process.env.NODE_ENV === "production"
+
+/** Whether this request arrived over HTTPS, including behind a proxy. */
+export function isSecureRequest(request: Request): boolean {
+  const forwarded = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    .trim()
+    .toLowerCase()
+  if (forwarded) return forwarded === "https"
+  try {
+    return new URL(request.url).protocol === "https:"
+  } catch {
+    return false
+  }
+}
 const cookieDomain = () => {
   const value = process.env.ORLON_COOKIE_DOMAIN?.trim()
   return value ? `; Domain=${value}` : ""
 }
 
-export function sessionCookie(token: string, pending = false) {
-  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/${cookieDomain()}; Max-Age=${pending ? PENDING_AGE : MONTH}; HttpOnly; SameSite=Lax${secure() ? "; Secure" : ""}`
+export function sessionCookie(
+  token: string,
+  pending = false,
+  secureCookie = secure()
+) {
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/${cookieDomain()}; Max-Age=${pending ? PENDING_AGE : MONTH}; HttpOnly; SameSite=Lax${secureCookie ? "; Secure" : ""}`
 }
 
-export function clearSessionCookie() {
-  return `${SESSION_COOKIE}=; Path=/${cookieDomain()}; Max-Age=0; HttpOnly; SameSite=Lax${secure() ? "; Secure" : ""}`
+export function clearSessionCookie(secureCookie = secure()) {
+  return `${SESSION_COOKIE}=; Path=/${cookieDomain()}; Max-Age=0; HttpOnly; SameSite=Lax${secureCookie ? "; Secure" : ""}`
 }
 
 export function deviceCookie(device: string) {

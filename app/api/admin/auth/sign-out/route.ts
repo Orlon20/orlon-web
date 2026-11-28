@@ -3,6 +3,7 @@ import { adminSessionToken, getAdminGate } from "@/lib/admin/identity"
 import { sameOrigin } from "@/lib/admin/request"
 import { deleteAdminSession } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
+import { isSecureRequest } from "@/lib/orlon/session"
 
 export const dynamic = "force-dynamic"
 
@@ -20,5 +21,5 @@ export async function POST(request: Request) {
       action: "auth.signout",
     }).catch(() => undefined)
   }
-  return clearAdminSession(authJson({ ok: true }))
+  return clearAdminSession(authJson({ ok: true }), isSecureRequest(request))
 }

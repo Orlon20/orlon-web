@@ -1,5 +1,9 @@
 import { json } from "@/lib/orlon/route-utils"
-import { clearSessionCookie, getSession } from "@/lib/orlon/session"
+import {
+  clearSessionCookie,
+  getSession,
+  isSecureRequest,
+} from "@/lib/orlon/session"
 
 export const dynamic = "force-dynamic"
 
@@ -18,6 +22,8 @@ export async function GET(request: Request) {
   return json(
     { state: session.state },
     200,
-    session.state === "signedOut" && hadCookie ? [clearSessionCookie()] : []
+    session.state === "signedOut" && hadCookie
+      ? [clearSessionCookie(isSecureRequest(request))]
+      : []
   )
 }

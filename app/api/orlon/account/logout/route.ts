@@ -4,6 +4,7 @@ import {
   assertSameOrigin,
   clearSessionCookie,
   forgetSession,
+  isSecureRequest,
   sessionToken,
 } from "@/lib/orlon/session"
 
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
   if (origin) return fail(403, origin)
   forgetSession(sessionToken(request))
   return json({ state: "signedOut" }, 200, [
-    clearSessionCookie(),
-    clearPendingMfaCookie(),
+    clearSessionCookie(isSecureRequest(request)),
+    clearPendingMfaCookie(isSecureRequest(request)),
   ])
 }

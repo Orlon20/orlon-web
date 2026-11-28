@@ -19,6 +19,7 @@ import {
 import { errorText, json, orlonFetch, readBody } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
+  isSecureRequest,
   isValidToken,
   publicUser,
   sessionCookie,
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
         code: "mfa_expired",
       },
       401,
-      [clearPendingMfaCookie()]
+      [clearPendingMfaCookie(isSecureRequest(request))]
     )
   }
 
@@ -93,7 +94,7 @@ export async function POST(request: Request) {
           code: "mfa_expired",
         },
         401,
-        [clearPendingMfaCookie()]
+        [clearPendingMfaCookie(isSecureRequest(request))]
       )
     }
     if (!reply.ok) {
@@ -120,12 +121,22 @@ export async function POST(request: Request) {
     clearFailures(key)
     const status = await accountMfaStatus(pending.id)
     const cookies = [
-      sessionCookie(pending.token, pendingVerification),
+      sessionCookie(
+        pending.token,
+        pendingVerification,
+        isSecureRequest(request)
+      ),
       termsCookie(),
-      clearPendingMfaCookie(),
+      clearPendingMfaCookie(isSecureRequest(request)),
     ]
     if (remember && status.enrolledAt) {
-      cookies.push(await trustedDeviceCookie(pending.id, status.enrolledAt))
+      cookies.push(
+        await trustedDeviceCookie(
+          pending.id,
+          status.enrolledAt,
+          isSecureRequest(request)
+        )
+      )
     }
     // The account authenticator has just been proved. If this is an
     // administrator whose console has no separate authenticator, finish the
@@ -143,7 +154,7 @@ export async function POST(request: Request) {
             user.username,
             request.headers.get("user-agent") || ""
           )
-          cookies.push(adminSessionCookie(token))
+          cookies.push(adminSessionCookie(token, isSecureRequest(request)))
         }
       } catch {
         // Admin access is an enhancement here. A failed admin store must

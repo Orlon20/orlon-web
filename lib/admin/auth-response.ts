@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server"
 import type { AdminGate } from "./identity"
 import {
-  ADMIN_SESSION_COOKIE,
   adminCookieOptions,
+  adminSessionCookieName,
   LEGACY_ADMIN_KEY_COOKIE,
 } from "./server"
 
@@ -17,22 +17,33 @@ export function authJson(body: unknown, status = 200) {
   })
 }
 
-export function setAdminSession(response: NextResponse, token: string) {
-  response.cookies.set(ADMIN_SESSION_COOKIE, token, adminCookieOptions)
+export function setAdminSession(
+  response: NextResponse,
+  token: string,
+  secure = process.env.NODE_ENV === "production"
+) {
+  response.cookies.set(
+    adminSessionCookieName(secure),
+    token,
+    adminCookieOptions(secure)
+  )
   response.cookies.set(LEGACY_ADMIN_KEY_COOKIE, "", {
-    ...adminCookieOptions,
+    ...adminCookieOptions(secure),
     maxAge: 0,
   })
   return response
 }
 
-export function clearAdminSession(response: NextResponse) {
-  response.cookies.set(ADMIN_SESSION_COOKIE, "", {
-    ...adminCookieOptions,
+export function clearAdminSession(
+  response: NextResponse,
+  secure = process.env.NODE_ENV === "production"
+) {
+  response.cookies.set(adminSessionCookieName(secure), "", {
+    ...adminCookieOptions(secure),
     maxAge: 0,
   })
   response.cookies.set(LEGACY_ADMIN_KEY_COOKIE, "", {
-    ...adminCookieOptions,
+    ...adminCookieOptions(secure),
     maxAge: 0,
   })
   return response

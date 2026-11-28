@@ -10,6 +10,7 @@ import {
   isRecentAdminAuth,
 } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
+import { isSecureRequest } from "@/lib/orlon/session"
 
 export const dynamic = "force-dynamic"
 
@@ -38,5 +39,5 @@ export async function POST(request: Request) {
     actorUsername: gate.user.username,
     action: "auth.sessions.revoked",
   }).catch(() => undefined)
-  return clearAdminSession(authJson({ ok: true }))
+  return clearAdminSession(authJson({ ok: true }), isSecureRequest(request))
 }

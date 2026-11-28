@@ -8,6 +8,7 @@ import {
 import {
   assertSameOrigin,
   forgetSession,
+  isSecureRequest,
   isValidToken,
   publicUser,
   sessionCookie,
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
   }
   return json({ state: "signedIn", user: publicUser(user) }, 200, [
     ...cookies,
-    sessionCookie(data.token),
+    sessionCookie(data.token, false, isSecureRequest(request)),
     termsCookie(),
   ])
 }

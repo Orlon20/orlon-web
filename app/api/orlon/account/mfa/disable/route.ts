@@ -12,7 +12,11 @@ import {
   verifyAccountMfaCode,
 } from "@/lib/orlon/account-security"
 import { json, readBody } from "@/lib/orlon/route-utils"
-import { assertSameOrigin, getSession } from "@/lib/orlon/session"
+import {
+  assertSameOrigin,
+  getSession,
+  isSecureRequest,
+} from "@/lib/orlon/session"
 
 export const dynamic = "force-dynamic"
 
@@ -67,8 +71,8 @@ export async function POST(request: Request) {
     await disableAccountMfa(String(created))
     clearFailures(key)
     return json({ ok: true }, 200, [
-      clearPendingMfaCookie(),
-      clearTrustedDeviceCookie(),
+      clearPendingMfaCookie(isSecureRequest(request)),
+      clearTrustedDeviceCookie(isSecureRequest(request)),
     ])
   } catch {
     return json(

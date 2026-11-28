@@ -1,5 +1,9 @@
 import { accountMfaStatus } from "@/lib/orlon/account-security"
-import { getSession, type OrlonUser } from "@/lib/orlon/session"
+import {
+  getSession,
+  isSecureRequest,
+  type OrlonUser,
+} from "@/lib/orlon/session"
 import { cookies, headers } from "next/headers"
 import { ownerAccountIds } from "./owners"
 import {
@@ -9,7 +13,7 @@ import {
   type AdminPermission,
 } from "./permissions"
 import { readCookie } from "./request"
-import { ADMIN_SESSION_COOKIE } from "./server"
+import { adminSessionCookieName } from "./server"
 import { readAdminSession, type StoredAdminSession } from "./session-store"
 import {
   getGrant,
@@ -109,8 +113,16 @@ async function requestFromHeaders() {
 }
 
 async function cookieFrom(request?: Request) {
-  if (request) return readCookie(request, ADMIN_SESSION_COOKIE)
-  return (await cookies()).get(ADMIN_SESSION_COOKIE)?.value
+  const req = request ?? (await requestFromHeaders())
+  const secure = isSecureRequest(req)
+  for (const name of [
+    adminSessionCookieName(secure),
+    adminSessionCookieName(!secure),
+  ]) {
+    const value = readCookie(req, name)
+    if (value) return value
+  }
+  return undefined
 }
 
 function userAgentFrom(request: Request) {
@@ -279,5 +291,13 @@ export function canAdmin(
 }
 
 export function adminSessionToken(request: Request) {
-  return readCookie(request, ADMIN_SESSION_COOKIE) ?? null
+  const secure = isSecureRequest(request)
+  for (const name of [
+    adminSessionCookieName(secure),
+    adminSessionCookieName(!secure),
+  ]) {
+    const value = readCookie(request, name)
+    if (value) return value
+  }
+  return null
 }

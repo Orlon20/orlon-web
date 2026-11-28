@@ -3,6 +3,7 @@ import {
   isTrustedDevice,
   pendingMfaCookie,
 } from "./account-security"
+import { isSecureRequest } from "./session"
 import type { OrlonUser } from "./session"
 
 /**
@@ -21,11 +22,14 @@ export async function accountMfaChallenge(
   const status = await accountMfaStatus(id)
   if (!status.enrolled || !status.enrolledAt) return null
   if (await isTrustedDevice(request, id, status.enrolledAt)) return null
-  return pendingMfaCookie({
-    id,
-    username: user.username,
-    token,
-    user,
-    pending,
-  })
+  return pendingMfaCookie(
+    {
+      id,
+      username: user.username,
+      token,
+      user,
+      pending,
+    },
+    isSecureRequest(request)
+  )
 }

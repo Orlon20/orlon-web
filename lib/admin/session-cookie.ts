@@ -1,7 +1,14 @@
 import { serialize } from "cookie"
-import { ADMIN_SESSION_COOKIE, adminCookieOptions } from "./server"
+import { adminCookieOptions, adminSessionCookieName } from "./server"
 
 /** A serialized admin session cookie for routes that build plain Responses. */
-export function adminSessionCookie(token: string) {
-  return serialize(ADMIN_SESSION_COOKIE, token, adminCookieOptions)
+export function adminSessionCookie(
+  token: string,
+  secure = process.env.NODE_ENV === "production"
+) {
+  return serialize(
+    adminSessionCookieName(secure),
+    token,
+    adminCookieOptions(secure)
+  )
 }

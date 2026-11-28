@@ -9,6 +9,7 @@ import {
 import {
   assertSameOrigin,
   clearSessionCookie,
+  isSecureRequest,
   isValidToken,
   publicUser,
   sessionCookie,
@@ -101,7 +102,7 @@ export async function enter(request: Request, kind: "login" | "signup") {
         return json(
           { state: "mfa_required", username: account.username },
           200,
-          [...cookies, clearSessionCookie(), challenge]
+          [...cookies, clearSessionCookie(isSecureRequest(request)), challenge]
         )
       }
     } catch {
@@ -120,6 +121,10 @@ export async function enter(request: Request, kind: "login" | "signup") {
       ...(pending ? { codeSent: data.codeSent === true } : {}),
     },
     200,
-    [...cookies, sessionCookie(data.token, pending), termsCookie()]
+    [
+      ...cookies,
+      sessionCookie(data.token, pending, isSecureRequest(request)),
+      termsCookie(),
+    ]
   )
 }

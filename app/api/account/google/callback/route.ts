@@ -9,6 +9,7 @@ import {
 import { accountMfaChallenge } from "@/lib/orlon/mfa-login"
 import {
   clearSessionCookie,
+  isSecureRequest,
   publicUser,
   sessionCookie,
 } from "@/lib/orlon/session"
@@ -96,11 +97,17 @@ export async function GET(request: Request) {
             }
           }
           if (challenge) {
-            headers.append("Set-Cookie", clearSessionCookie())
+            headers.append(
+              "Set-Cookie",
+              clearSessionCookie(isSecureRequest(request))
+            )
             headers.append("Set-Cookie", challenge)
             result = "mfa"
           } else if (result !== "error") {
-            headers.append("Set-Cookie", sessionCookie(data.token, pending))
+            headers.append(
+              "Set-Cookie",
+              sessionCookie(data.token, pending, isSecureRequest(request))
+            )
             headers.append("Set-Cookie", termsCookie())
             result = "ok"
           }
