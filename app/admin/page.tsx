@@ -254,6 +254,14 @@ export default function AdminOverviewPage() {
                   +{(data.alerts?.length ?? 0) - 4} more in the owner API
                 </p>
               )}
+              {data.alerts?.some((alert) => /report/i.test(alert.text)) && (
+                <Link
+                  href="/admin/reports"
+                  className="text-foreground text-[10px] font-medium underline underline-offset-4"
+                >
+                  Open reports
+                </Link>
+              )}
             </div>
           </div>
         </div>

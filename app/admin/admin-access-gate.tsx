@@ -495,6 +495,10 @@ function MfaSetup({ username }: { username: string }) {
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
+        if (data?.code === "use_account_mfa") {
+          router.refresh()
+          return
+        }
         setError(
           typeof data?.error === "string"
             ? data.error
