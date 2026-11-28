@@ -99,12 +99,16 @@ export function Conversation({
     last?.role === "assistant" &&
     !String(last.content ?? "").trim()
   const shown = replaceLast ? messages.slice(0, -1) : messages
-  // The reply can start a beat before its first token reaches state. Keep the
-  // placeholder until the assistant message exists, otherwise it disappears
-  // for a frame, the conversation shrinks, and the view bounces up and back.
+  // The reply can reach "ready" a beat before its first message is in state.
+  // Latch the wait from the submit until the assistant arrives, so the
+  // placeholder never disappears for a frame and shrinks the conversation.
+  const shownLast = shown[shown.length - 1]
+  const waitingRef = useRef(false)
+  if (error || shownLast?.role === "assistant") waitingRef.current = false
+  else if (status === "submitted" || status === "streaming")
+    waitingRef.current = true
   const waitingForReply =
-    shown[shown.length - 1]?.role === "user" &&
-    (status === "submitted" || status === "streaming")
+    waitingRef.current && shownLast?.role === "user" && !error
 
   if (!messages || messages.length === 0)
     return <div className="h-full w-full"></div>
