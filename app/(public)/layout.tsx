@@ -4,9 +4,14 @@ import Link from "next/link"
 
 /**
  * The reading shell for pages that are not the app: legal documents and other
- * public text. It carries Orlon's own appearance — the wordmark, the mark and
- * the neutral palette — instead of whatever theme the reader last picked in
- * guest mode, so a shared link always looks like Orlon.
+ * public text. It carries Orlon's mark and wordmark, and the theme and accent
+ * this device chose (applied before the first paint by the root layout).
+ *
+ * Links that leave this group are plain anchors on purpose. The app shell and
+ * this reading shell are different trees under the root layout, so a
+ * client-side transition between them has nothing to reconcile and the router
+ * shows an error page. A normal document load is what makes "Open Orlon" land
+ * on the chat. Terms and Privacy stay `Link`s because they share this shell.
  */
 export default function PublicLayout({
   children,
@@ -24,15 +29,25 @@ export default function PublicLayout({
 
       <header className="border-border/60 bg-background/80 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-40 border-b backdrop-blur print:hidden">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-6 px-5 py-3.5 md:px-8">
-          <Link
+            {/* A plain anchor on purpose: the app shell is a different tree
+                under the root layout, so a client-side transition between them
+                cannot reconcile and the router shows an error page. A full
+                page load is what makes this land on the chat. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a
             href="/"
             aria-label="Orlon home"
-            className="focus-visible:ring-ring group flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+            className="focus-visible:ring-ring flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-offset-4 focus-visible:ring-offset-background"
           >
             <OrlonIcon className="text-foreground h-[18px] w-auto shrink-0" />
             <OrlonWordmark className="text-foreground h-[12px] w-auto shrink-0" />
-          </Link>
-          <Link
+          </a>
+            {/* A plain anchor on purpose: the app shell is a different tree
+                under the root layout, so a client-side transition between them
+                cannot reconcile and the router shows an error page. A full
+                page load is what makes this land on the chat. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a
             href="/"
             className="text-muted-foreground hover:border-border hover:bg-accent/50 hover:text-foreground focus-visible:ring-ring group inline-flex items-center gap-1 rounded-full border border-border/60 px-3 py-1.5 text-[12px] font-medium transition-colors outline-none focus-visible:ring-[3px]"
           >
@@ -42,7 +57,7 @@ export default function PublicLayout({
               className="size-3.5 transition-transform duration-150 group-hover:-translate-y-px group-hover:translate-x-px"
               strokeWidth={1.8}
             />
-          </Link>
+          </a>
         </div>
       </header>
 
@@ -75,12 +90,10 @@ export default function PublicLayout({
             >
               Privacy
             </Link>
-            <Link
-              className="hover:text-foreground transition-colors"
-              href="/"
-            >
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load into the app shell */}
+            <a className="hover:text-foreground transition-colors" href="/">
               Open Orlon
-            </Link>
+            </a>
           </nav>
         </div>
       </footer>

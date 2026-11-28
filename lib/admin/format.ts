@@ -84,6 +84,27 @@ export function isSuspended(user: AdminUser) {
   )
 }
 
+/** How they sign in, in the order the account linked them. */
+export function signInMethods(user: AdminUser): string[] {
+  const raw = user.providers
+  const list = Array.isArray(raw) ? raw : raw ? Object.keys(raw) : []
+  const label: Record<string, string> = {
+    google: "Google",
+    github: "GitHub",
+    microsoft: "Microsoft",
+  }
+  return list
+    .filter((provider) => typeof provider === "string" && provider)
+    .map((provider) => label[provider] ?? provider)
+    .slice(0, 3)
+}
+
+/** The two-letter country Cloudflare reported, shown as a region code. */
+export function countryOf(user: AdminUser) {
+  const code = (user.country || "").toUpperCase()
+  return /^[A-Z]{2}$/.test(code) ? code : null
+}
+
 /** The name a person chose, then their provider name, then their username. */
 export function displayName(user: AdminUser) {
   return (

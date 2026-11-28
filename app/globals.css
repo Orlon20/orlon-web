@@ -30,6 +30,22 @@
       opacity: 1;
     }
   }
+
+  /* The greeting reveal: a word blurs in and rises. Declared here so the
+     server HTML carries it and the words animate on the first frame of a
+     page load, before hydration. */
+  @keyframes greeting-word-in {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+      transform: translate3d(0, 10px, 0);
+    }
+    to {
+      opacity: 1;
+      filter: blur(0);
+      transform: none;
+    }
+  }
 }
 
 @theme inline {
@@ -610,8 +626,25 @@ html[data-accent="rose"] {
   * {
     @apply border-border outline-ring/50;
   }
+  /* The canvas behind the page is painted with the theme colour too. Without
+     this, the browser shows its own white/grey while a navigation or a theme
+     switch is in flight, which reads as a flash of grey around the app. */
+  html {
+    background-color: var(--background);
+  }
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* The greeting's words start hidden and blurred, then settle into place.
+     `both` keeps the first keyframe during each word's stagger delay, so a
+     later word is not shown before its turn. The reduced-motion rule above
+     collapses the duration, which leaves the words simply visible. */
+  @media (prefers-reduced-motion: no-preference) {
+    .greeting-word {
+      animation: greeting-word-in 0.62s var(--ease-standard) both;
+      will-change: transform, filter, opacity;
+    }
   }
 
   /* Thin, rounded, theme-aware scrollbars everywhere. Firefox gets the

@@ -14,7 +14,7 @@ import {
   ScrollButton,
   type ScrollToBottomState,
 } from "@/components/prompt-kit/scroll-button"
-import BlurText from "@/components/ui/blur-text"
+import { GreetingReveal } from "@/components/ui/greeting-reveal"
 import { toNormalizedError } from "@/lib/chat-error"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
@@ -429,17 +429,11 @@ export function Chat({
               initial={false}
               animate={{ opacity: 1 }}
             >
-              <BlurText
+              <GreetingReveal
+                key={greeting}
                 as="h1"
                 text={greeting}
-                trigger="load"
-                effect="blur"
-                animateBy="words"
-                direction="top"
                 delay={32}
-                stepDuration={0.32}
-                blur={8}
-                distance={10}
                 className="max-w-[22rem] justify-center text-center text-[22px] leading-8 font-medium tracking-tight text-balance max-md:transition-opacity max-md:duration-200 max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:text-2xl min-[400px]:leading-9 md:mb-6 md:max-w-none md:text-2xl md:leading-8"
               />
             </motion.div>

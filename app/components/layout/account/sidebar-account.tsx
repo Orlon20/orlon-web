@@ -1,6 +1,5 @@
 "use client"
 
-import { AppInfoTrigger } from "@/app/components/layout/app-info/app-info-trigger"
 import type { SettingsTab } from "@/app/components/layout/settings/settings-content"
 import {
   NAV_ICON,
@@ -348,7 +347,7 @@ export function SidebarAccount({
 
 /**
  * Signed-out footer: one account row (same shape as the signed-in one)
- * whose menu holds Sign in, Settings and About. Settings needs no account.
+ * whose menu holds Sign in, Settings, Terms and Privacy. Settings needs no account.
  */
 function GuestMenu({
   variant,
@@ -429,7 +428,6 @@ function GuestMenu({
           <GearSixIcon className="size-4" />
           <span>Settings</span>
         </DropdownMenuItem>
-        <AppInfoTrigger />
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">

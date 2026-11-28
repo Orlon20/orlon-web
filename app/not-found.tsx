@@ -3,7 +3,7 @@ import { NotFoundView } from "@/app/components/layout/not-found-view"
 import { MessagesProvider } from "@/lib/chat-store/messages/provider"
 import type { Metadata } from "next"
 
-export const metadata: Metadata = { title: "Page not found · Orlon" }
+export const metadata: Metadata = { title: "Page not found" }
 
 export default function NotFound() {
   return (

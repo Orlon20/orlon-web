@@ -73,6 +73,41 @@ export function themeSeedScript(storageKey: string, theme: ThemeId): string {
   )},${JSON.stringify(theme)})}catch(e){}})()`
 }
 
+/**
+ * Reading pages are served from a shared cache, so they cannot be rendered
+ * with one person's appearance. This script runs before the first paint and
+ * applies whatever appearance this device last chose — the guest key, an
+ * older "orlon-theme" key, a signed-in account's per-account key, and the
+ * accent — so a legal page still looks like the rest of Orlon for its reader
+ * without making the HTML personal.
+ */
+export function publicAppearanceScript(): string {
+  return `(function(){try{
+var themes=${JSON.stringify(THEME_IDS.filter((id) => id !== "system"))};
+var accents=${JSON.stringify(ACCENT_IDS)};
+var root=document.documentElement;
+var valid=function(value){return themes.indexOf(value)>=0?value:null};
+var read=function(key){try{return localStorage.getItem(key)}catch(e){return null}};
+var theme=read("theme")||read("orlon-theme");
+if(theme!=="system"&&!valid(theme)){
+  theme=null;
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var key=localStorage.key(i);
+      if(key&&key.indexOf("orlon-theme:")===0){var found=valid(read(key));if(found){theme=found;break}}
+    }
+  }catch(e){}
+}
+if(!theme||theme==="system")theme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+if(valid(theme)){root.classList.remove.apply(root.classList,themes);root.classList.add(theme)}
+var accent=read("orlon-accent");
+if(accents.indexOf(accent)<0){
+  try{accent=JSON.parse(read("user-preferences")||"{}").accent}catch(e){}
+}
+if(accents.indexOf(accent)>=0)root.dataset.accent=accent;
+}catch(e){}})()`
+}
+
 const PORCELAIN: ThemePalette = {
   bg: "#ffffff",
   side: "#f7f7f8",

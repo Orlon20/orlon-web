@@ -28,7 +28,6 @@ import {
 } from "@phosphor-icons/react"
 import { FileText, ShieldCheck } from "lucide-react"
 import { useState } from "react"
-import { AppInfoTrigger } from "./app-info/app-info-trigger"
 import { FeedbackTrigger } from "./feedback/feedback-trigger"
 import { SettingsDialog } from "./settings/settings-trigger"
 
@@ -163,7 +162,6 @@ export function UserMenu({
             <span>Settings</span>
           </DropdownMenuItem>
           <FeedbackTrigger />
-          <AppInfoTrigger />
           <DropdownMenuItem asChild>
             <a
               href={APP_DOMAIN}

@@ -27,6 +27,7 @@ import {
   getThemeStorageKey,
   isAccentId,
   isThemeId,
+  publicAppearanceScript,
   THEME_IDS,
   THEME_STORAGE_KEY,
   themeSeedScript,
@@ -138,16 +139,17 @@ export default async function RootLayout({
         <body
           className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         >
-          {/* Legal pages keep Orlon's own appearance. A guest theme or accent
-              saved in this browser belongs to the app, not to a document
-              someone may open from a link, so it is not applied here. */}
-          <ThemeProvider
-            attribute="class"
-            forcedTheme="light"
-            enableColorScheme={false}
-          >
-            {children}
-          </ThemeProvider>
+          {/* Reading pages come from a shared cache, so their HTML cannot hold
+              one person's appearance. This applies the theme and accent this
+              device chose before the first paint instead, which keeps the
+              document personal without making it uncacheable. There is no
+              theme control on these pages, so nothing else needs to run. */}
+          <Script
+            id="orlon-public-appearance"
+            strategy="beforeInteractive"
+            dangerouslySetInnerHTML={{ __html: publicAppearanceScript() }}
+          />
+          {children}
         </body>
       </html>
     )

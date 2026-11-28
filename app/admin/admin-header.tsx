@@ -3,6 +3,7 @@
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { ArrowUpRight, ChevronRight } from "lucide-react"
 import { usePathname } from "next/navigation"
+import { AdminAppearance } from "./admin-appearance"
 
 const SECTIONS: Array<[string, string]> = [
   ["/admin/analytics", "Analytics"],
@@ -36,6 +37,7 @@ export function AdminHeader() {
         />
         <span className="truncate font-medium">{section}</span>
       </div>
+      <AdminAppearance />
       <a
         href="https://orlon.org"
         target="_blank"

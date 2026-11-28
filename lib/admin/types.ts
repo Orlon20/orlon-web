@@ -145,6 +145,8 @@ export type AdminProfile = {
   color?: string | null
   /** A data URL, kept with the account so every phone shows the same photo. */
   image?: string | null
+  /** In a list, the photo is left out and this says whether one exists. */
+  hasPhoto?: boolean
   at?: number | null
 }
 

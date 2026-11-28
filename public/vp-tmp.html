@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>vp</title>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}
+#wrap{position:absolute;left:0;top:0;transform-origin:0 0}
+iframe{border:0;display:block;background:#fff}</style></head>
+<body><div id="wrap"><iframe id="f"></iframe></div>
+<script>
+const p = new URLSearchParams(location.search)
+const w = +(p.get('w') || 1280), h = +(p.get('h') || 800)
+const f = document.getElementById('f')
+f.width = w; f.height = h; f.src = p.get('src') || '/'
+const s = Math.min(innerWidth / w, innerHeight / h, 1)
+document.getElementById('wrap').style.transform = `scale(${s})`
+</script></body></html>

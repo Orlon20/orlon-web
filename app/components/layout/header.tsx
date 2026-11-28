@@ -1,16 +1,12 @@
 "use client"
 
-import { AppInfoTrigger } from "@/app/components/layout/app-info/app-info-trigger"
 import { ButtonNewChat } from "@/app/components/layout/button-new-chat"
 import { HeaderSidebarTrigger } from "@/app/components/layout/header-sidebar-trigger"
 import { UserMenu } from "@/app/components/layout/user-menu"
 import { ProjectPill } from "@/app/components/projects/project-pill"
-import { Button } from "@/components/ui/button"
 import { useSidebar } from "@/components/ui/sidebar"
-import { APP_NAME } from "@/lib/config"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
-import { Info } from "@phosphor-icons/react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Suspense } from "react"
@@ -43,18 +39,6 @@ export function Header() {
           </Suspense>
           {!isLoggedIn ? (
             <div className="pointer-events-auto flex flex-1 items-center justify-end gap-4">
-              <AppInfoTrigger
-                trigger={
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="bg-background hover:bg-muted text-muted-icon h-8 w-8 rounded-full"
-                    aria-label={`About ${APP_NAME}`}
-                  >
-                    <Info className="size-4" />
-                  </Button>
-                }
-              />
               <div className={duplicateControls}>
                 <Link
                   href="/auth"

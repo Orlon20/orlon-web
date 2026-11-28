@@ -38,7 +38,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import BlurText from "@/components/ui/blur-text"
+import { GreetingReveal } from "@/components/ui/greeting-reveal"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -767,17 +767,10 @@ export function CreateImageView() {
               className="bg-background pointer-events-none sticky top-0 z-10 -mb-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] h-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] shrink-0 mask-b-from-50% md:hidden"
             />
             <div className="pt-app-header flex min-h-0 w-full flex-1 items-center justify-center px-6 pb-[min(8vh,4rem)] md:flex-none md:px-0 md:pt-0 md:pb-0">
-              <BlurText
+              <GreetingReveal
                 as="h1"
                 text="What would you like to create?"
-                trigger="load"
-                effect="blur"
-                animateBy="words"
-                direction="top"
                 delay={28}
-                stepDuration={0.3}
-                blur={8}
-                distance={10}
                 className="max-w-[22rem] justify-center text-center text-[22px] leading-8 font-medium tracking-tight text-balance max-md:transition-opacity max-md:duration-200 max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:text-2xl md:mb-6 md:max-w-none md:text-2xl"
               />
             </div>

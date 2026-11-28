@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
+  countryOf,
   displayName,
   formatAgo,
   formatDate,
@@ -31,12 +32,29 @@ import {
   isSuspended,
   PLAN_LABEL,
   planOf,
+  signInMethods,
 } from "@/lib/admin/format"
-import type { AdminPlan } from "@/lib/admin/types"
+import type { AdminPlan, AdminUser } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
 import { Loader2, Search, ShieldCheck, Users } from "lucide-react"
 import Link from "next/link"
 import { useDeferredValue, useState } from "react"
+
+/** How they sign in, where they are and how much they have used, in one quiet line. */
+function AccountMeta({ user }: { user: AdminUser }) {
+  const chats = Number(user.chats) || 0
+  const parts = [
+    ...signInMethods(user),
+    countryOf(user),
+    chats ? `${formatNumber(chats)} chat${chats === 1 ? "" : "s"}` : null,
+  ].filter((part): part is string => Boolean(part))
+  if (!parts.length) return null
+  return (
+    <span className="text-muted-foreground/70 block truncate text-[9px]">
+      {parts.join(" · ")}
+    </span>
+  )
+}
 
 type PlanFilter = "all" | AdminPlan
 type StatusFilter = "all" | "active" | "suspended"
@@ -353,6 +371,7 @@ export default function AccountsPage() {
                               @{user.username}
                               {user.email ? ` · ${user.email}` : ""}
                             </span>
+                            <AccountMeta user={user} />
                           </span>
                         </Link>
                       </td>
@@ -437,6 +456,7 @@ export default function AccountsPage() {
                           @{user.username}
                           {user.email ? ` · ${user.email}` : ""}
                         </span>
+                        <AccountMeta user={user} />
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
