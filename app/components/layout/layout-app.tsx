@@ -2,8 +2,22 @@
 
 import { Header } from "@/app/components/layout/header"
 import { AppSidebar } from "@/app/components/layout/sidebar/app-sidebar"
+import { cn } from "@/lib/utils"
+import { usePathname } from "next/navigation"
+
+/**
+ * Pages that are read top to bottom rather than typed into hide the main
+ * scrollbar. The chat keeps its own hidden scroll area, so the bar on the
+ * shell would otherwise appear only on Discover and look like a mistake.
+ */
+const QUIET_SCROLL = ["/discover", "/saved", "/projects"]
 
 export function LayoutApp({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() || "/"
+  const quiet = QUIET_SCROLL.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`)
+  )
+
   return (
     // Pinned to the visible viewport (lib/viewport.ts), so the keyboard
     // shrinks the app instead of covering it or scrolling the page away.
@@ -18,7 +32,10 @@ export function LayoutApp({ children }: { children: React.ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="@container relative h-full w-0 flex-shrink flex-grow overflow-y-auto scroll-auto outline-none"
+        className={cn(
+          "@container relative h-full w-0 flex-shrink flex-grow overflow-y-auto scroll-auto outline-none",
+          quiet && "orlon-no-scrollbar"
+        )}
       >
         <Header />
         {children}

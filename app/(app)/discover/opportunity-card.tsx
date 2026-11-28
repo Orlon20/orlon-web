@@ -159,19 +159,22 @@ export function OpportunityCard({
 }
 
 export function CardSkeleton() {
+  // The same proportions as a real card, in a very quiet tone: a placeholder
+  // that is barely there reads as the page settling, where solid grey blocks
+  // read as a broken image.
   return (
     <div
-      className="bg-card border-border/60 flex flex-col gap-2.5 rounded-xl border p-3.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] dark:shadow-none"
+      className="bg-card border-border/40 skeleton-in flex flex-col gap-2.5 rounded-xl border p-3.5"
       aria-hidden
     >
       <div className="flex gap-2.5">
-        <div className="bg-muted size-8 rounded-md" />
+        <div className="bg-muted/50 size-8 shrink-0 rounded-md" />
         <div className="flex flex-1 flex-col gap-1.5 pt-0.5">
-          <div className="bg-muted h-3.5 w-3/4 rounded" />
-          <div className="bg-muted h-3 w-1/3 rounded" />
+          <div className="bg-muted/55 h-3.5 w-3/4 rounded-full" />
+          <div className="bg-muted/40 h-3 w-1/3 rounded-full" />
         </div>
       </div>
-      <div className="bg-muted ml-[42px] h-3 w-1/2 rounded" />
+      <div className="bg-muted/40 ml-[42px] h-3 w-1/2 rounded-full" />
     </div>
   )
 }

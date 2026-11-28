@@ -715,10 +715,12 @@ export function DiscoverView() {
   }
 
   const showHomeSkeleton = useDelayedLoading(
-    homeQuery.isLoading && !homeQuery.data
+    homeQuery.isLoading && !homeQuery.data,
+    400
   )
   const showResultsSkeleton = useDelayedLoading(
-    results.isLoading && !results.data
+    results.isLoading && !results.data,
+    400
   )
 
   const homeMoreAvailable =

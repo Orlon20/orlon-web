@@ -59,7 +59,17 @@
     }
   }
 
-  /* The ring around a live status mark: it grows and fades, then rests. */
+  /* A placeholder card arriving quietly rather than popping in. */
+  @keyframes skeleton-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* A live status mark's ring: it grows and fades, then rests. */
   @keyframes status-mark-breathe {
     0% {
       opacity: 0.55;
@@ -677,6 +687,11 @@ html[data-accent="rose"] {
     /* AnimatedList rows settle one after another. */
     .list-row-in {
       animation: list-row-in 0.42s var(--ease-standard) both;
+    }
+
+    /* A placeholder fades in instead of popping. */
+    .skeleton-in {
+      animation: skeleton-in 0.32s var(--ease-standard) both;
     }
 
     /* A live status mark gets a slow, quiet ring. */
