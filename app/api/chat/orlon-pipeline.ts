@@ -542,6 +542,7 @@ export async function orlonPipelineStream(
 
 async function errorOf(upstream: Response) {
   const data = (await upstream.json().catch(() => null)) as {
+    code?: string
     error?: { message?: string; code?: string } | string
   } | null
   const error =
@@ -551,6 +552,11 @@ async function errorOf(upstream: Response) {
       (typeof error?.message === "string" && error.message) ||
       "Orlon couldn't answer right now. Try again.",
     status: upstream.status || 502,
-    code: typeof error?.code === "string" ? error.code : undefined,
+    code:
+      typeof data?.code === "string"
+        ? data.code
+        : typeof error?.code === "string"
+          ? error.code
+          : undefined,
   }
 }
