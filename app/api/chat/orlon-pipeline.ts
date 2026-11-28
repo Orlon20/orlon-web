@@ -305,13 +305,14 @@ export async function orlonPipelineStream(
   }
   const ask = (
     conversation: string | undefined,
-    depth: ResearchDepth | undefined
+    depth: ResearchDepth | undefined,
+    body = baseBody
   ) =>
     webFetch(`/api/chat/stream`, {
       method: "POST",
       headers: headers(cookie, false),
       body: JSON.stringify({
-        ...baseBody,
+        ...body,
         ...(conversation ? { conversation_id: conversation } : {}),
         ...(depth && depth !== "deep" ? { research_depth: depth } : {}),
       }),
@@ -328,6 +329,25 @@ export async function orlonPipelineStream(
       message: "Orlon could not be reached. Try again.",
       status: 503,
     }
+  }
+
+  // A saved chat can outlive its remote conversation (a guest chat was
+  // cleared, an account changed, or an expired workspace). Once, without
+  // changing the local history, start the remote side again with the earlier
+  // turns as context. A 403 is a real permission answer and is not retried.
+  if (conversationId && (upstream.status === 404 || upstream.status === 410)) {
+    const retryInstructions = [options.instructions?.trim(), recapOf(messages)]
+      .filter(Boolean)
+      .join("\n\n")
+      .slice(0, 25_000)
+    const retryBody = {
+      ...baseBody,
+      ...(retryInstructions ? { instructions: retryInstructions } : {}),
+    }
+    const retry = await ask(undefined, options.depth, retryBody).catch(
+      () => null
+    )
+    if (retry) upstream = retry
   }
 
   if (!upstream.ok || !upstream.body)
