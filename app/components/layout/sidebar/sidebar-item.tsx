@@ -126,7 +126,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "hover:bg-accent/50 focus-within:bg-accent/50 group/chat relative w-full rounded-lg max-md:rounded-xl",
+        "hover:bg-accent/45 focus-within:bg-accent/45 group/chat relative w-full rounded-[10px] max-md:rounded-xl",
         NAV_TRANSITION,
         isActive && "bg-selected hover:bg-selected focus-within:bg-selected"
       ),
@@ -151,20 +151,20 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
       ref={containerRef}
     >
       {isEditing ? (
-        <div className="bg-selected flex h-9 items-center rounded-lg pr-1 pl-3">
+        <div className="bg-selected flex h-8 items-center rounded-[10px] pr-1 pl-3 max-md:h-11 max-md:rounded-xl">
           <input
             ref={inputRef}
             value={editTitle}
             onChange={handleInputChange}
             aria-label="Chat title"
-            className="text-foreground max-h-full w-full min-w-0 bg-transparent text-sm focus:outline-none"
+            className="text-foreground max-h-full w-full min-w-0 bg-transparent text-[13.5px] focus:outline-none max-md:text-[15px]"
             onKeyDown={handleKeyDown}
             autoFocus
           />
           <div className="flex gap-0.5">
             <button
               onClick={handleSaveClick}
-              className="text-muted-icon hover:text-foreground ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover)"
+              className="text-muted-icon hover:text-foreground hover:bg-accent/45 ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-9"
               type="button"
               aria-label="Save title"
             >
@@ -172,7 +172,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
             </button>
             <button
               onClick={handleCancelClick}
-              className="text-muted-icon hover:text-foreground ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover)"
+              className="text-muted-icon hover:text-foreground hover:bg-accent/45 ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-9"
               type="button"
               aria-label="Cancel rename"
             >
@@ -184,7 +184,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
         <>
           <Link
             href={`/c/${chat.id}`}
-            className="block w-full rounded-md outline-none"
+            className="block w-full rounded-[10px] outline-none max-md:rounded-xl"
             prefetch
             onClick={handleLinkClick}
             aria-current={chat.id === currentChatId ? "page" : undefined}
@@ -193,7 +193,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
               className={cn(
                 // A fixed gutter for the action button: titles end in a clean
                 // ellipsis before it and never shift when it appears.
-                "text-foreground/85 truncate py-2 pr-10 pl-3 text-sm leading-5 max-md:py-2.5 max-md:text-[15px] max-md:leading-6",
+                "text-foreground/85 truncate py-1.5 pr-10 pl-3 text-[13.5px] leading-5 max-md:py-2.5 max-md:pr-12 max-md:text-[15px] max-md:leading-6",
                 isActive && "text-foreground"
               )}
               title={displayTitle}

@@ -202,7 +202,8 @@ function Sidebar({
             // Phones: the chat page's own background, so the controls on it
             // read like the composer and header buttons.
             "bg-background text-sidebar-foreground shadow-dialog w-(--sidebar-width) max-w-[calc(100vw-3rem)] touch-pan-y gap-0 overflow-hidden rounded-r-2xl border-none p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none [&>button]:hidden",
-            "data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=closed]:duration-(--duration-dialog) data-[state=open]:duration-(--duration-drawer) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
+            "data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=closed]:duration-(--duration-dialog) data-[state=open]:duration-(--duration-drawer) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none",
+            className
           )}
           overlayClassName="data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=open]:duration-(--duration-drawer) data-[state=closed]:duration-(--duration-dialog) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
           style={
@@ -259,7 +260,7 @@ function Sidebar({
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
           className
         )}
         {...props}

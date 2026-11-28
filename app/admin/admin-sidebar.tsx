@@ -160,7 +160,7 @@ export function AdminSidebar({
   }, [pathname, setOpenMobile])
 
   return (
-    <Sidebar>
+    <Sidebar className="md:border-sidebar-border md:border-r">
       <SidebarHeader className="border-border/50 border-b p-2">
         <div className="flex h-10 items-center gap-1.5">
           <Link

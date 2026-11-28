@@ -112,7 +112,7 @@
   --duration-page: 160ms;
   --duration-dropdown: 180ms;
   --duration-dialog: 200ms;
-  --duration-sidebar: 220ms;
+  --duration-sidebar: 180ms;
   --duration-drawer: 260ms;
 
   --background: oklch(1 0 0);
@@ -196,7 +196,7 @@
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
   /* Same surface as the composer, so the two read as one system. */
-  --sidebar: var(--card);
+  --sidebar: var(--composer);
   --sidebar-foreground: #f5f5f5;
   --sidebar-primary: #f5f5f5;
   --sidebar-primary-foreground: #141414;
@@ -260,7 +260,7 @@
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
   /* Same surface as the composer, so the two read as one system. */
-  --sidebar: var(--card);
+  --sidebar: var(--composer);
   --sidebar-foreground: #f2f2f2;
   --sidebar-primary: #f2f2f2;
   --sidebar-primary-foreground: #000000;
@@ -319,7 +319,7 @@
   --chart-3: #d9b36c;
   --chart-4: #9a86d8;
   --chart-5: #d9848f;
-  --sidebar: #0c1424;
+  --sidebar: var(--composer);
   --sidebar-foreground: #e6edf8;
   --sidebar-primary: #e6edf8;
   --sidebar-primary-foreground: #0a0f1a;
@@ -371,7 +371,7 @@
   --chart-3: #ebcb8b;
   --chart-4: #b48ead;
   --chart-5: #bf616a;
-  --sidebar: #2a303b;
+  --sidebar: var(--composer);
   --sidebar-foreground: #e5e9f0;
   --sidebar-primary: #eceff4;
   --sidebar-primary-foreground: #242933;
@@ -423,7 +423,7 @@
   --chart-3: #d1b06a;
   --chart-4: #a49ac7;
   --chart-5: #c98282;
-  --sidebar: #0f1712;
+  --sidebar: var(--composer);
   --sidebar-foreground: #e8f0ea;
   --sidebar-primary: #e8f0ea;
   --sidebar-primary-foreground: #0c1310;
@@ -475,7 +475,7 @@
   --chart-3: #d5b86e;
   --chart-4: #b291c4;
   --chart-5: #cc8a8a;
-  --sidebar: #1b1410;
+  --sidebar: var(--composer);
   --sidebar-foreground: #f0e7df;
   --sidebar-primary: #f0e7df;
   --sidebar-primary-foreground: #17110e;
@@ -527,7 +527,7 @@
   --chart-3: #3f6688;
   --chart-4: #a9842f;
   --chart-5: #9c5a5a;
-  --sidebar: #f4efe7;
+  --sidebar: var(--composer);
   --sidebar-foreground: #26211c;
   --sidebar-primary: #26211c;
   --sidebar-primary-foreground: #faf7f1;

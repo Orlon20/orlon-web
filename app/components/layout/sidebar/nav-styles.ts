@@ -16,13 +16,10 @@ export const NAV_ICON_ACTIVE = "[&>svg]:text-foreground"
 export const NAV_TRANSITION =
   "transition-colors duration-(--duration-hover) ease-standard"
 
-// Collapsed rail buttons: a 42px target, centred in the 54px rail. The glyph
+// Collapsed rail buttons: a 40px target, centred in the 54px rail. The glyph
 // inset keeps it optically centred on the target, not pushed to one edge.
-export const RAIL_BUTTON = `text-foreground hover:bg-accent/50 active:bg-accent/80 focus-visible:bg-accent/50 ${NAV_ICON_COLOR} flex h-[42px] w-[42px] items-center rounded-lg pl-3 outline-none ${NAV_TRANSITION}`
+// The rail's 8px inset + this 12px inset put the glyph on the same column as
+// the expanded rows, so opening and closing never shifts an icon.
+export const RAIL_BUTTON = `text-foreground/85 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 ${NAV_ICON_COLOR} flex h-10 w-10 items-center rounded-[10px] pl-3 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
 
-// New chat keeps a faint surface, but no permanent outline: the filled
-// surface is reserved for the page you are actually on.
-export const RAIL_BUTTON_PRIMARY =
-  "bg-accent/40 hover:bg-accent/60 active:bg-accent/80"
-
-export const RAIL_BUTTON_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected ${NAV_ICON_ACTIVE}`
+export const RAIL_BUTTON_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`

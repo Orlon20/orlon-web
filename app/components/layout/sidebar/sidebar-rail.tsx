@@ -26,12 +26,7 @@ import { useState, useSyncExternalStore } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible, type AccountNavItem } from "./nav-flags"
 import { CompassIcon, ShapesIcon, SquarePenIcon } from "./nav-icons"
-import {
-  NAV_ICON,
-  RAIL_BUTTON,
-  RAIL_BUTTON_ACTIVE,
-  RAIL_BUTTON_PRIMARY,
-} from "./nav-styles"
+import { NAV_ICON, RAIL_BUTTON, RAIL_BUTTON_ACTIVE } from "./nav-styles"
 import { SidebarToggleIcon } from "./sidebar-toggle-icon"
 
 const noopSubscribe = () => () => {}
@@ -112,8 +107,8 @@ function RailCreateMenu({ pathname }: { pathname: string }) {
               key={href}
               asChild
               className={cn(
-                "text-foreground h-[42px] gap-3 rounded-lg px-3 text-[15px]",
-                current && "bg-selected focus:bg-selected"
+                "text-foreground/85 h-10 gap-3 rounded-[10px] px-3 text-sm",
+                current && "bg-selected focus:bg-selected text-foreground"
               )}
             >
               <Link href={href} aria-current={current ? "page" : undefined}>
@@ -157,7 +152,7 @@ export function SidebarRail({
         inert={open}
         data-nav-icons=""
         className={cn(
-          "bg-sidebar fixed inset-y-0 left-0 z-[5] hidden w-(--sidebar-rail-width) flex-col items-start rounded-r-2xl px-1.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[inset_-1px_0_0_var(--sidebar-border)] select-none md:flex",
+          "bg-sidebar fixed inset-y-0 left-0 z-[5] hidden w-(--sidebar-rail-width) flex-col items-start px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
           "ease-layout transition-opacity duration-(--duration-sidebar)",
           open ? "pointer-events-none opacity-0" : "opacity-100"
         )}
@@ -168,7 +163,7 @@ export function SidebarRail({
               type="button"
               onClick={onOpen}
               aria-label="Open sidebar"
-              className="group/toggle text-foreground/80 hover:text-foreground hover:bg-accent/50 active:bg-accent/80 focus-visible:bg-accent/50 focus-visible:text-foreground mt-0.5 mb-2 ml-px grid size-10 place-items-center rounded-lg transition-colors outline-none"
+              className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent/45 active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 mb-0.5 ml-0.5 grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
             >
               <OrlonIcon className="text-foreground ease-standard col-start-1 row-start-1 h-auto w-[22px] transition-[opacity,transform] duration-(--duration-hover) group-hover/toggle:scale-95 group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-95 group-focus-visible/toggle:opacity-0" />
               <SidebarToggleIcon
@@ -184,7 +179,7 @@ export function SidebarRail({
           </TooltipContent>
         </Tooltip>
 
-        <nav aria-label="Quick navigation" className="flex flex-col gap-1.5">
+        <nav aria-label="Quick navigation" className="flex flex-col gap-px">
           {ITEMS.filter(
             (item) =>
               !("account" in item) || isNavVisible(item.account, signedIn)
@@ -199,7 +194,7 @@ export function SidebarRail({
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       RAIL_BUTTON,
-                      href === "/" && RAIL_BUTTON_PRIMARY,
+                      href === "/" && "text-foreground [&>svg]:text-foreground",
                       active && RAIL_BUTTON_ACTIVE
                     )}
                   >
@@ -217,7 +212,7 @@ export function SidebarRail({
             between phone and desktop, so it mounts in the browser only; a
             same-sized placeholder keeps server and client HTML identical. */}
           {!mounted ? (
-            <span aria-hidden className="block h-[42px] w-[42px]" />
+            <span aria-hidden className="block h-10 w-10" />
           ) : (
             <HistoryTrigger
               hasSidebar={false}
