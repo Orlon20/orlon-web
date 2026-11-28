@@ -48,6 +48,10 @@
       "pattern": "v3.orlon.org",
       "custom_domain": true,
     },
+    {
+      "pattern": "admin.orlon.org",
+      "custom_domain": true,
+    },
   ],
   "observability": {
     "enabled": true,

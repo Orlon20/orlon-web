@@ -259,6 +259,13 @@ export async function proxy(request: NextRequest) {
 
   // Admin subdomain: rewrite admin.orlon.org/* to /admin/*
   if (isAdminHost(request)) {
+    // The old dashboard lived at /console. Keep the bookmark useful and send
+    // it to the new console instead of rewriting it to /admin/console.
+    if (pathname === "/console" || pathname === "/console/") {
+      const url = request.nextUrl.clone()
+      url.pathname = "/admin"
+      return NextResponse.redirect(url, 307)
+    }
     if (
       !pathname.startsWith("/api/") &&
       !pathname.startsWith("/_next/") &&
