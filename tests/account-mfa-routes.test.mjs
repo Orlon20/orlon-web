@@ -10,6 +10,7 @@ const root = await mkdtemp(path.join(tmpdir(), "orlon-mfa-routes-"))
 process.env.CSRF_SECRET = "route-test-csrf-secret"
 process.env.ORLON_MFA_SECRET = secret
 process.env.ORLON_ACCOUNT_DATA_DIR = root
+process.env.ORLON_ADMIN_DATA_DIR = root
 process.env.ORLON_API_BASE_URL = "http://orlon.test"
 
 const TOKEN = "a".repeat(48)
@@ -27,6 +28,8 @@ const USER = {
   membershipEmailVerificationAvailable: false,
   membershipEmailVerified: false,
 }
+
+process.env.ORLON_ADMIN_OWNER = String(USER.created)
 
 // The app talks to Orlon's API; answer just the two calls this flow needs.
 let meCalls = 0
@@ -199,6 +202,9 @@ test("sign-in pauses for MFA, accepts TOTP, trusts a browser and falls back to r
   assert.ok(jar.orlon_session)
   assert.ok(jar.orlon_mfa_trust)
   assert.equal(jar.orlon_mfa_pending, undefined)
+  // The same code that finished account MFA also opens the console for an
+  // owner with no separate admin authenticator.
+  assert.ok(jar.orlon_admin_session)
 
   // A remembered browser skips the authenticator step.
   const outTrusted = await logout.POST(
