@@ -1,6 +1,7 @@
 "use client"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Counter } from "@/components/ui/counter"
 import { ADMIN_RANGES, type AdminRange } from "@/lib/admin/analytics"
 import { avatarOf, initialsOf } from "@/lib/admin/format"
 import type { AdminUser } from "@/lib/admin/types"
@@ -123,6 +124,8 @@ export function Delta({
 export function StatTile({
   label,
   value,
+  count,
+  formatCount,
   hint,
   icon: Icon,
   href,
@@ -132,6 +135,9 @@ export function StatTile({
 }: {
   label: string
   value: string
+  /** When given, the number counts up instead of appearing at once. */
+  count?: number | null
+  formatCount?: (value: number) => string
   hint?: string
   icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>
   href?: string
@@ -159,7 +165,11 @@ export function StatTile({
       </div>
       <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
         <p className="text-[22px] leading-none font-semibold tracking-tight tabular-nums">
-          {value}
+          {typeof count === "number" ? (
+            <Counter value={count} format={formatCount} />
+          ) : (
+            value
+          )}
         </p>
         {delta !== undefined && (
           <Delta value={delta} inverse={inverse} label={compareLabel} />

@@ -13,6 +13,7 @@ import {
   useAdminUsers,
 } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
+import { StatusMark } from "@/components/ui/status-mark"
 import {
   Dialog,
   DialogContent,
@@ -400,24 +401,17 @@ export default function AccountsPage() {
                         {formatMoney(user.spend?.day)}
                       </td>
                       <td className="px-3.5 py-2">
-                        <span
+                        <StatusMark
+                          tone={isSuspended(user) ? "down" : "live"}
+                          pulse={!isSuspended(user)}
+                          label={isSuspended(user) ? "Suspended" : "Active"}
                           className={cn(
-                            "inline-flex h-5 items-center gap-1.5 rounded-full border px-1.5 text-[9px] font-medium",
+                            "h-5 rounded-full border px-1.5 text-[9px] font-medium",
                             isSuspended(user)
                               ? "border-destructive/30 text-destructive"
                               : "border-border/60 text-muted-foreground"
                           )}
-                        >
-                          <span
-                            className={cn(
-                              "size-1.5 rounded-full",
-                              isSuspended(user)
-                                ? "bg-destructive"
-                                : "bg-success"
-                            )}
-                          />
-                          {isSuspended(user) ? "Suspended" : "Active"}
-                        </span>
+                        />
                       </td>
                     </tr>
                   )
@@ -470,12 +464,11 @@ export default function AccountsPage() {
                       >
                         {PLAN_LABEL[currentPlan]}
                       </span>
-                      <span
-                        className={cn(
-                          "size-1.5 rounded-full",
-                          isSuspended(user) ? "bg-destructive" : "bg-success"
-                        )}
-                        aria-label={isSuspended(user) ? "Suspended" : "Active"}
+                      <StatusMark
+                        tone={isSuspended(user) ? "down" : "live"}
+                        pulse={!isSuspended(user)}
+                        label={isSuspended(user) ? "Suspended" : "Active"}
+                        className="text-muted-foreground text-[9px]"
                       />
                     </div>
                   </div>

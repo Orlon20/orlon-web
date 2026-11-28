@@ -12,6 +12,7 @@ import {
 } from "@/app/admin/admin-ui"
 import { TrendChart } from "@/app/admin/charts"
 import { useAdminAudit, useAdminStats } from "@/app/admin/use-admin"
+import { AnimatedList } from "@/components/ui/animated-list"
 import { Button } from "@/components/ui/button"
 import {
   percentChange,
@@ -272,6 +273,8 @@ export default function AdminOverviewPage() {
         <StatTile
           label="Active / day"
           value={formatNumber(Math.round(now.dauAverage))}
+          count={Math.round(now.dauAverage)}
+          formatCount={formatNumber}
           hint={`${formatNumber(now.dauLast)} today · ${formatNumber(
             data.wau
           )} this week`}
@@ -283,6 +286,8 @@ export default function AdminOverviewPage() {
         <StatTile
           label="New accounts"
           value={formatNumber(now.signups)}
+          count={now.signups}
+          formatCount={formatNumber}
           hint={`${formatNumber(data.users)} total · ${formatNumber(
             data.withEmail
           )} with email`}
@@ -294,6 +299,8 @@ export default function AdminOverviewPage() {
         <StatTile
           label="Requests"
           value={formatNumber(now.requests)}
+          count={now.requests}
+          formatCount={formatNumber}
           hint={`${formatNumber(data.totals?.req)} all time`}
           icon={MessageSquare}
           href={goAnalytics("usage")}
@@ -327,6 +334,8 @@ export default function AdminOverviewPage() {
         <StatTile
           label="Paid accounts"
           value={formatNumber(paid)}
+          count={paid}
+          formatCount={formatNumber}
           hint={`${formatNumber(totalPlan)} total · ${formatPercent(
             paid,
             totalPlan
@@ -498,7 +507,7 @@ export default function AdminOverviewPage() {
           flush
         >
           {activity.length ? (
-            <div className="divide-border/40 divide-y">
+            <AnimatedList className="divide-border/40 divide-y">
               {activity.map((entry, index) => (
                 <div
                   key={`${entry.t}-${index}`}
@@ -510,7 +519,7 @@ export default function AdminOverviewPage() {
                   </span>
                 </div>
               ))}
-            </div>
+            </AnimatedList>
           ) : (
             <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
               Nothing has been changed from this console yet.

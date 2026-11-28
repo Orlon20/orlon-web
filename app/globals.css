@@ -46,6 +46,34 @@
       transform: none;
     }
   }
+
+  /* A list row settling into place, used by AnimatedList. */
+  @keyframes list-row-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* The ring around a live status mark: it grows and fades, then rests. */
+  @keyframes status-mark-breathe {
+    0% {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    70% {
+      opacity: 0;
+      transform: scale(2.6);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(2.6);
+    }
+  }
 }
 
 @theme inline {
@@ -644,6 +672,16 @@ html[data-accent="rose"] {
     .greeting-word {
       animation: greeting-word-in 0.62s var(--ease-standard) both;
       will-change: transform, filter, opacity;
+    }
+
+    /* AnimatedList rows settle one after another. */
+    .list-row-in {
+      animation: list-row-in 0.42s var(--ease-standard) both;
+    }
+
+    /* A live status mark gets a slow, quiet ring. */
+    .status-mark-ring {
+      animation: status-mark-breathe 2.4s var(--ease-standard) infinite;
     }
   }
 
