@@ -5,14 +5,7 @@ import { validateCsrfToken } from "./lib/csrf"
 const ADMIN_HOSTNAME = "admin.orlon.org"
 
 /** Reading pages that use the public shell and are safe to cache. */
-const PUBLIC_CONTENT = new Set([
-  "/about",
-  "/help",
-  "/faq",
-  "/contact",
-  "/terms",
-  "/privacy",
-])
+const PUBLIC_CONTENT = new Set(["/terms", "/privacy"])
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 
@@ -247,6 +240,14 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.pathname = "/"
     return NextResponse.redirect(url, 307)
+  }
+
+  // The public contact page is gone. Send old links to the app instead of a
+  // dead page.
+  if (pathname === "/contact" || pathname === "/contact/") {
+    const url = request.nextUrl.clone()
+    url.pathname = "/"
+    return NextResponse.redirect(url, 308)
   }
 
   // Optional defense in depth for a staging hostname. Production does not
