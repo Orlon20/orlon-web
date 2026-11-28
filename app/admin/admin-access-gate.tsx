@@ -203,9 +203,11 @@ function SignIn() {
   return (
     <Shell>
       <div className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300">
-        <h1 className="text-[17px] font-semibold tracking-tight">Sign in</h1>
+        <h1 className="text-[17px] font-semibold tracking-tight">
+          Orlon Console
+        </h1>
         <p className="text-muted-foreground mt-1 text-[11px] leading-4">
-          Orlon account. Access is checked on the server.
+          Sign in with your Orlon account.
         </p>
 
         <form
