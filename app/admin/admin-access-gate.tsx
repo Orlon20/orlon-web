@@ -4,6 +4,7 @@ import { GoogleMark } from "@/components/icons/google-mark"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { OneTimeCode } from "@/components/ui/one-time-code"
 import type { AdminDeniedReason } from "@/lib/admin/identity"
 import { copyText } from "@/lib/clipboard"
 import { csrfToken } from "@/lib/fetch"
@@ -482,16 +483,16 @@ function MfaSetup({ username, home }: { username: string; home: string }) {
     window.setTimeout(() => setCopied(null), 1500)
   }
 
-  const enable = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (busy || code.length !== 6) return
+  const enable = async (event?: React.FormEvent, value = code) => {
+    event?.preventDefault()
+    if (busy || value.length !== 6) return
     setBusy(true)
     setError(null)
     try {
       const response = await fetch("/api/admin/auth/mfa/enable", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code: value }),
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
@@ -685,18 +686,17 @@ function MfaVerify({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const verify = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const verifyCode = async (value: string) => {
     if (busy) return
-    if (!recovery && code.length !== 6) return
-    if (recovery && code.replace(/[^A-Za-z0-9]/g, "").length < 8) return
+    if (!recovery && value.length !== 6) return
+    if (recovery && value.replace(/[^A-Za-z0-9]/g, "").length < 8) return
     setBusy(true)
     setError(null)
     try {
       const response = await fetch("/api/admin/auth/mfa/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, recovery }),
+        body: JSON.stringify({ code: value, recovery }),
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
@@ -722,6 +722,11 @@ function MfaVerify({
     } finally {
       setBusy(false)
     }
+  }
+
+  const verify = (event: React.FormEvent) => {
+    event.preventDefault()
+    void verifyCode(code)
   }
 
   const useAnother = async () => {
@@ -763,29 +768,41 @@ function MfaVerify({
           <Label htmlFor="mfa-code" className="sr-only">
             {recovery ? "Recovery code" : "Authenticator code"}
           </Label>
-          <Input
-            id="mfa-code"
-            inputMode={recovery ? "text" : "numeric"}
-            autoComplete="one-time-code"
-            autoFocus
-            value={code}
-            onChange={(event) =>
-              setCode(
-                recovery
-                  ? event.target.value
-                      .toUpperCase()
-                      .replace(/[^A-Z0-9-]/g, "")
-                      .slice(0, 11)
-                  : event.target.value.replace(/\D/g, "").slice(0, 6)
-              )
-            }
-            placeholder={recovery ? "XXXXX-XXXXX" : "000000"}
-            className={cn(
-              "h-11 text-center font-mono text-[18px]",
-              recovery ? "tracking-[0.12em]" : "tracking-[0.35em]"
-            )}
-            disabled={busy}
-          />
+          {recovery ? (
+            <Input
+              id="mfa-code"
+              inputMode="text"
+              autoComplete="one-time-code"
+              autoFocus
+              value={code}
+              onChange={(event) => {
+                setCode(
+                  event.target.value
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9-]/g, "")
+                    .slice(0, 11)
+                )
+                setError(null)
+              }}
+              placeholder="XXXXX-XXXXX"
+              className="h-11 text-center font-mono text-[18px] tracking-[0.12em]"
+              disabled={busy}
+            />
+          ) : (
+            <OneTimeCode
+              value={code}
+              onChange={(next) => {
+                setCode(next)
+                if (next) setError(null)
+              }}
+              onComplete={(next) => void verifyCode(next)}
+              status={error ? "error" : "idle"}
+              disabled={busy}
+              autoFocus
+              ariaLabel="Authenticator code"
+              inputId="mfa-code"
+            />
+          )}
           <p
             role={error ? "alert" : undefined}
             className="text-destructive mt-1.5 min-h-4 text-[10px] leading-4"

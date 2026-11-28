@@ -9,8 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { OneTimeCode } from "@/components/ui/one-time-code"
 import { reauthAdmin, setReauthHandler } from "@/lib/admin/client"
 import { Loader2, ShieldCheck } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -48,9 +48,7 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
     setError(null)
   }, [])
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const value = code.replace(/\D/g, "").slice(0, 6)
+  const verify = async (value: string) => {
     if (value.length !== 6 || busy) return
     setBusy(true)
     setError(null)
@@ -66,6 +64,11 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
     } finally {
       setBusy(false)
     }
+  }
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    void verify(code)
   }
 
   return (
@@ -92,18 +95,18 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
             <Label htmlFor="reauth-code" className="sr-only">
               Authenticator code
             </Label>
-            <Input
-              id="reauth-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              autoFocus
+            <OneTimeCode
               value={code}
-              onChange={(event) =>
-                setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-              }
-              placeholder="000000"
-              className="h-11 text-center font-mono text-[18px] tracking-[0.35em]"
+              onChange={(next) => {
+                setCode(next)
+                if (next) setError(null)
+              }}
+              onComplete={(next) => void verify(next)}
+              status={error ? "error" : "idle"}
               disabled={busy}
+              autoFocus
+              ariaLabel="Authenticator code"
+              inputId="reauth-code"
             />
             <p
               role={error ? "alert" : undefined}

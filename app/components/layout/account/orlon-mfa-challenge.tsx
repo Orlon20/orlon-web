@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { OneTimeCode } from "@/components/ui/one-time-code"
 import { toast } from "@/components/ui/toast"
 import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
@@ -87,13 +88,12 @@ export function OrlonMfaChallenge() {
     if (!next && !succeeded.current) void cancel()
   }
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const verify = async (value: string) => {
     if (busy || !pending) return
     setBusy(true)
     setError(null)
     try {
-      await verifyMfa(code, remember)
+      await verifyMfa(value, remember)
       succeeded.current = true
       setOpen(false)
       setPending(null)
@@ -102,7 +102,7 @@ export function OrlonMfaChallenge() {
       // challenge (including the admin console) see the new session cookie.
       window.location.reload()
     } catch (caught) {
-      setCode("")
+      if (recovery) setCode("")
       setError(
         caught instanceof Error
           ? caught.message
@@ -111,6 +111,11 @@ export function OrlonMfaChallenge() {
     } finally {
       setBusy(false)
     }
+  }
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    void verify(code)
   }
 
   const normalized = code.replace(/[^A-Za-z0-9]/g, "")
@@ -157,33 +162,42 @@ export function OrlonMfaChallenge() {
                 {recovery ? "Use authenticator" : "Use a recovery code"}
               </button>
             </div>
-            <Input
-              id={`${id}-code`}
-              value={code}
-              onChange={(event) => {
-                const next = event.target.value
-                setCode(
-                  recovery
-                    ? next
-                        .toUpperCase()
-                        .replace(/[^A-Z0-9-]/g, "")
-                        .slice(0, 12)
-                    : next.replace(/\D/g, "").slice(0, 6)
-                )
-              }}
-              ref={codeRef}
-              inputMode={recovery ? "text" : "numeric"}
-              autoComplete="one-time-code"
-              placeholder={recovery ? "XXXXX-XXXXX" : "000000"}
-              className={cn(
-                "h-11 rounded-xl font-mono",
-                recovery
-                  ? "text-center text-sm tracking-[0.14em]"
-                  : "text-center text-[18px] tracking-[0.35em]"
-              )}
-              disabled={busy}
-              aria-invalid={Boolean(error) || undefined}
-            />
+            {recovery ? (
+              <Input
+                id={`${id}-code`}
+                value={code}
+                onChange={(event) => {
+                  setCode(
+                    event.target.value
+                      .toUpperCase()
+                      .replace(/[^A-Z0-9-]/g, "")
+                      .slice(0, 12)
+                  )
+                  setError(null)
+                }}
+                ref={codeRef}
+                inputMode="text"
+                autoComplete="one-time-code"
+                placeholder="XXXXX-XXXXX"
+                className="h-11 rounded-xl text-center font-mono text-sm tracking-[0.14em]"
+                disabled={busy}
+                aria-invalid={Boolean(error) || undefined}
+              />
+            ) : (
+              <OneTimeCode
+                value={code}
+                onChange={(next) => {
+                  setCode(next)
+                  if (next) setError(null)
+                }}
+                onComplete={(next) => void verify(next)}
+                status={error ? "error" : "idle"}
+                disabled={busy}
+                autoFocus
+                ariaLabel="Authenticator code"
+                inputId={`${id}-code`}
+              />
+            )}
           </div>
 
           <label className="text-muted-foreground flex cursor-pointer items-start gap-2.5 text-xs leading-5">

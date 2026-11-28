@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { OneTimeCode } from "@/components/ui/one-time-code"
 import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { READ_ONLY_STAGING } from "@/lib/orlon/read-only"
@@ -77,18 +78,36 @@ export function OrlonAuthDialog({
     setNotice(null)
   }
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const verifyCode = async (value: string) => {
     if (isBusy) return
     setIsBusy(true)
     setError(null)
     setNotice(null)
     try {
-      if (mode === "verify") {
-        await verify("check", code)
-        onOpenChange(false)
-        return
-      }
+      await verify("check", value)
+      onOpenChange(false)
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "That didn't work. Try again."
+      )
+    } finally {
+      setIsBusy(false)
+    }
+  }
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (isBusy) return
+    if (mode === "verify") {
+      await verifyCode(code)
+      return
+    }
+    setIsBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
       const result = await signIn(mode, {
         username: username.trim(),
         password,
@@ -172,16 +191,18 @@ export function OrlonAuthDialog({
           {mode === "verify" ? (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-code`}>Code</Label>
-              <Input
-                id={`${id}-code`}
+              <OneTimeCode
                 value={code}
-                onChange={(e) =>
-                  setCode(e.target.value.replace(/\D/g, "").slice(0, 6))
-                }
-                inputMode="numeric"
-                autoComplete="one-time-code"
+                onChange={(next) => {
+                  setCode(next)
+                  if (next) setError(null)
+                }}
+                onComplete={(next) => void verifyCode(next)}
+                status={error ? "error" : "idle"}
+                disabled={isBusy}
                 autoFocus
-                className="h-11 rounded-xl tracking-[0.3em] md:h-10"
+                ariaLabel="Email verification code"
+                inputId={`${id}-code`}
               />
             </div>
           ) : (

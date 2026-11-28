@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { OneTimeCode } from "@/components/ui/one-time-code"
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
 import { fetchClient } from "@/lib/fetch"
@@ -187,6 +188,7 @@ function MfaDialog({
   const [codes, setCodes] = useState<string[] | null>(null)
   const [codesReplaced, setCodesReplaced] = useState(false)
   const [code, setCode] = useState("")
+  const [useRecovery, setUseRecovery] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
@@ -223,6 +225,7 @@ function MfaDialog({
     setView(status.enrolled ? "overview" : "setup")
     setSetup(null)
     setCode("")
+    setUseRecovery(false)
     setError(null)
     setCodes(null)
     setCopied(null)
@@ -260,15 +263,15 @@ function MfaDialog({
     window.setTimeout(() => setCopied(null), 1500)
   }
 
-  const submitSetup = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (busy || code.length !== 6) return
+  const submitSetup = async (event?: React.FormEvent, value = code) => {
+    event?.preventDefault()
+    if (busy || value.length !== 6) return
     setBusy(true)
     setError(null)
     try {
       const reply = await fetchClient("/api/orlon/account/mfa/enable", {
         method: "POST",
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code: value }),
       })
       if (!reply.ok)
         throw new Error(await readError(reply, "That code didn't match."))
@@ -297,17 +300,18 @@ function MfaDialog({
   }
 
   const submitCode = async (
-    event: React.FormEvent,
-    action: "replace" | "disable"
+    event: React.FormEvent | undefined,
+    action: "replace" | "disable",
+    value = code
   ) => {
-    event.preventDefault()
-    if (busy || !code.trim()) return
+    event?.preventDefault()
+    if (busy || !value.trim()) return
     setBusy(true)
     setError(null)
     try {
       const reply = await fetchClient(
         `/api/orlon/account/mfa/${action === "replace" ? "recovery" : "disable"}`,
-        { method: "POST", body: JSON.stringify({ code }) }
+        { method: "POST", body: JSON.stringify({ code: value }) }
       )
       if (!reply.ok)
         throw new Error(
@@ -524,22 +528,21 @@ function MfaDialog({
                     Open in authenticator
                   </a>
                 </div>
-                <form onSubmit={submitSetup} className="flex flex-col gap-2.5">
-                  <Label htmlFor={`${id}-setup-code`} className="sr-only">
-                    Authenticator code
-                  </Label>
-                  <Input
-                    id={`${id}-setup-code`}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
+                <form
+                  onSubmit={(event) => void submitSetup(event)}
+                  className="flex flex-col gap-2.5"
+                >
+                  <OneTimeCode
                     value={code}
-                    onChange={(event) =>
-                      setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    placeholder="000000"
-                    ref={codeRef}
-                    className="h-11 rounded-xl text-center font-mono text-[18px] tracking-[0.35em]"
+                    onChange={(next) => {
+                      setCode(next)
+                      if (next) setError(null)
+                    }}
+                    onComplete={(next) => void submitSetup(undefined, next)}
+                    status={error ? "error" : "idle"}
                     disabled={busy}
+                    autoFocus
+                    ariaLabel="Authenticator code"
                   />
                   <p
                     role={error ? "alert" : undefined}
@@ -602,30 +605,62 @@ function MfaDialog({
 
         {(view === "replace" || view === "disable") && (
           <form
-            onSubmit={(event) => submitCode(event, view)}
+            onSubmit={(event) => void submitCode(event, view)}
             className="flex flex-col gap-2.5"
           >
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-current-code`}>
-                Authenticator or recovery code
-              </Label>
-              <Input
-                id={`${id}-current-code`}
-                value={code}
-                onChange={(event) =>
-                  setCode(
-                    event.target.value
-                      .toUpperCase()
-                      .replace(/[^A-Z0-9-]/g, "")
-                      .slice(0, 12)
-                  )
-                }
-                autoComplete="one-time-code"
-                placeholder="000000"
-                ref={codeRef}
-                className="h-11 rounded-xl text-center font-mono text-sm tracking-[0.2em]"
-                disabled={busy}
-              />
+              <div className="flex items-baseline justify-between gap-3">
+                <Label htmlFor={`${id}-current-code`}>
+                  {useRecovery ? "Recovery code" : "Authenticator code"}
+                </Label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseRecovery((value) => !value)
+                    setCode("")
+                    setError(null)
+                  }}
+                  className="text-muted-foreground hover:text-foreground text-[0.75rem] underline-offset-4 transition-colors hover:underline"
+                >
+                  {useRecovery
+                    ? "Use an authenticator code"
+                    : "Use a recovery code"}
+                </button>
+              </div>
+              {useRecovery ? (
+                <Input
+                  id={`${id}-current-code`}
+                  value={code}
+                  onChange={(event) => {
+                    setCode(
+                      event.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9-]/g, "")
+                        .slice(0, 12)
+                    )
+                    setError(null)
+                  }}
+                  autoComplete="one-time-code"
+                  autoFocus
+                  placeholder="XXXXX-XXXXX"
+                  ref={codeRef}
+                  className="h-11 rounded-xl text-center font-mono text-sm tracking-[0.14em]"
+                  disabled={busy}
+                />
+              ) : (
+                <OneTimeCode
+                  value={code}
+                  onChange={(next) => {
+                    setCode(next)
+                    if (next) setError(null)
+                  }}
+                  status={error ? "error" : "idle"}
+                  disabled={busy}
+                  autoFocus
+                  ariaLabel="Authenticator code"
+                  inputId={`${id}-current-code`}
+                />
+              )}
             </div>
             <p
               role={error ? "alert" : undefined}
