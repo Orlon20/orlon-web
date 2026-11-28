@@ -25,6 +25,15 @@ export async function POST(request: Request) {
       403
     )
   }
+  if (gate.mfaSource === "account") {
+    return authJson(
+      {
+        error:
+          "Recovery codes are managed in your Orlon account two-factor settings.",
+      },
+      409
+    )
+  }
   const codes = await replaceRecoveryCodes(String(gate.user.created))
   await appendAudit({
     actorId: String(gate.user.created),

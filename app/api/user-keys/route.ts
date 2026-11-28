@@ -139,9 +139,11 @@ export async function POST(request: Request) {
     })
   } catch (error) {
     console.error("Error in POST /api/user-keys:", error)
+    const message = error instanceof Error ? error.message : ""
+    const configured = /API key storage/.test(message)
     return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
+      { error: configured ? message : "Internal server error" },
+      { status: configured ? 503 : 500 }
     )
   }
 }
@@ -187,9 +189,11 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error("Error in DELETE /api/user-keys:", error)
+    const message = error instanceof Error ? error.message : ""
+    const configured = /API key storage/.test(message)
     return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
+      { error: configured ? message : "Internal server error" },
+      { status: configured ? 503 : 500 }
     )
   }
 }

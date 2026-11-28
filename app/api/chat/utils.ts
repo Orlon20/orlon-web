@@ -317,6 +317,7 @@ export function createErrorResponse(error: {
       JSON.stringify({
         error: error.message || "Request failed",
         code: error.code || "REQUEST_ERROR",
+        status: error.statusCode,
       }),
       { status: error.statusCode }
     )
@@ -324,7 +325,10 @@ export function createErrorResponse(error: {
 
   // Fallback for other errors
   return new Response(
-    JSON.stringify({ error: error.message || "Internal server error" }),
+    JSON.stringify({
+      error: error.message || "Internal server error",
+      status: 500,
+    }),
     { status: 500 }
   )
 }

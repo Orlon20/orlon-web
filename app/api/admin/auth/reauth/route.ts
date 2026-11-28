@@ -13,7 +13,8 @@ import {
 } from "@/lib/admin/rate-limit"
 import { sameOrigin } from "@/lib/admin/request"
 import { rotateAdminSession } from "@/lib/admin/session-store"
-import { appendAudit, verifyTotpForAdmin } from "@/lib/admin/store"
+import { appendAudit } from "@/lib/admin/store"
+import { verifyAdminMfaCode } from "@/lib/admin/verify"
 
 export const dynamic = "force-dynamic"
 
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     code?: unknown
   } | null
   const code = typeof body?.code === "string" ? body.code.trim() : ""
-  const result = await verifyTotpForAdmin(
+  const result = await verifyAdminMfaCode(
     String(gate.user?.created ?? ""),
     code
   )
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
   if (!oldToken) {
     return authJson({ error: "Your admin session ended. Sign in again." }, 401)
   }
-  const { token } = rotateAdminSession(
+  const { token } = await rotateAdminSession(
     oldToken,
     String(gate.user?.created ?? ""),
     gate.user?.username ?? "unknown",

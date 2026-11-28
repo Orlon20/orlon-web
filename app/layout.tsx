@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
+import Script from "next/script"
 import "./globals.css"
 import { OrlonMfaChallenge } from "@/app/components/layout/account/orlon-mfa-challenge"
 import { ThemeSync } from "@/app/components/theme/theme-sync"
@@ -69,7 +70,7 @@ export const metadata: Metadata = {
   metadataBase: siteUrl,
   title: {
     default: "Orlon | AI for Chat, Research, Code & Creativity",
-    template: `%s | ${SITE_NAME}`,
+    template: `${SITE_NAME} | %s`,
   },
   description:
     "Orlon is a chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
@@ -224,8 +225,9 @@ if(!localStorage.getItem("theme")&&oldTheme&&valid.indexOf(oldTheme)>=0)localSto
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <script
+        <Script
           id="orlon-legacy-preferences"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `(function(){try{
 var oldTheme=localStorage.getItem("orlon-theme");
@@ -239,8 +241,9 @@ if(side)localStorage.setItem("preferred-layout",side==="open"?"sidebar":"fullscr
           }}
         />
         {themeSeed && (
-          <script
+          <Script
             id="orlon-theme-seed"
+            strategy="beforeInteractive"
             dangerouslySetInnerHTML={{ __html: themeSeed }}
           />
         )}

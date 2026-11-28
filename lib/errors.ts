@@ -364,6 +364,24 @@ export function normalizeError({
   }
 
   if (
+    normalizedCode === "stream_failed" ||
+    has(
+      lower,
+      /orlon couldn.t finish|model can.t answer|something went wrong\. try again|answer right now/
+    )
+  ) {
+    return {
+      ...base,
+      category: "provider",
+      title: "Orlon couldn't finish that answer",
+      message:
+        "The answer stopped before it could be written. Try again, or choose another model.",
+      retry,
+      retryAfterMs: 0,
+    }
+  }
+
+  if (
     EMPTY.has(normalizedCode) ||
     has(
       lower,

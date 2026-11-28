@@ -1,10 +1,10 @@
 "use client"
 
-import { OrlonIcon } from "@/components/icons/orlon"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { AdminDeniedReason } from "@/lib/admin/identity"
+import { copyText } from "@/lib/clipboard"
 import { csrfToken } from "@/lib/fetch"
 import { cn } from "@/lib/utils"
 import {
@@ -70,19 +70,6 @@ function Shell({
         </div>
       </div>
     </main>
-  )
-}
-
-function Brand() {
-  return (
-    <div className="mb-7 flex flex-col items-center text-center">
-      <span className="text-foreground grid size-11 place-items-center rounded-xl">
-        <OrlonIcon className="h-auto w-9" />
-      </span>
-      <p className="text-muted-foreground mt-3 text-[10px] font-medium tracking-[0.16em] uppercase">
-        Orlon Admin Console
-      </p>
-    </div>
   )
 }
 
@@ -172,6 +159,12 @@ function SignIn() {
         )
         return
       }
+      // The Orlon account has an authenticator. Open the shared challenge
+      // instead of refreshing a page the server still sees as signed out.
+      if (data?.state === "mfa_required") {
+        window.dispatchEvent(new Event("orlon:mfa-required"))
+        return
+      }
       router.refresh()
     } catch {
       setError("Orlon can’t be reached right now. Try again.")
@@ -209,18 +202,15 @@ function SignIn() {
 
   return (
     <Shell>
-      <Brand />
       <div className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300">
-        <h1 className="text-center text-[21px] font-semibold tracking-tight">
-          Sign in to manage Orlon.
-        </h1>
-        <p className="text-muted-foreground mt-1.5 text-center text-[12px] leading-5">
-          Use your Orlon account. Access is checked here, on the server.
+        <h1 className="text-[17px] font-semibold tracking-tight">Sign in</h1>
+        <p className="text-muted-foreground mt-1 text-[11px] leading-4">
+          Orlon account. Access is checked on the server.
         </p>
 
         <form
           onSubmit={signIn}
-          className="border-border/70 bg-card mt-6 rounded-lg border p-5"
+          className="border-border/70 bg-card mt-4 rounded-lg border p-4"
         >
           <Label htmlFor="admin-account" className="text-[11px] font-medium">
             Username or email
@@ -290,15 +280,6 @@ function SignIn() {
             Continue with Google
           </Button>
         )}
-
-        <div className="mt-4 text-center">
-          <a
-            href="https://orlon.org"
-            className="text-muted-foreground hover:text-foreground text-[10px] underline-offset-4 hover:underline"
-          >
-            Open Orlon instead
-          </a>
-        </div>
       </div>
     </Shell>
   )
@@ -307,7 +288,6 @@ function SignIn() {
 function Pending({ email }: { email: string | null }) {
   return (
     <Shell>
-      <Brand />
       <div className="border-border/70 bg-card rounded-lg border p-5 text-center">
         <span className="bg-accent text-foreground mx-auto grid size-10 place-items-center rounded-full">
           <MailCheck className="size-4" strokeWidth={1.8} />
@@ -338,7 +318,7 @@ function Denied({ gate }: { gate: AdminGateView }) {
   const accountId = gate.user?.created ? String(gate.user.created) : ""
   const copyId = async () => {
     if (!accountId) return
-    await navigator.clipboard?.writeText(accountId).catch(() => undefined)
+    if (!(await copyText(accountId))) return
     setCopied(true)
     window.setTimeout(() => setCopied(false), 1500)
   }
@@ -368,7 +348,6 @@ function Denied({ gate }: { gate: AdminGateView }) {
 
   return (
     <Shell>
-      <Brand />
       <div className="border-border/70 bg-card rounded-lg border p-5">
         <div className="flex items-start gap-2.5">
           <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
@@ -488,7 +467,11 @@ function MfaSetup({ username }: { username: string }) {
   }, [])
 
   const copy = async (value: string, key: string) => {
-    await navigator.clipboard?.writeText(value).catch(() => undefined)
+    if (!(await copyText(value))) {
+      setError("Couldn’t copy that. Select it and copy it manually.")
+      return
+    }
+    setError(null)
     setCopied(key)
     window.setTimeout(() => setCopied(null), 1500)
   }
@@ -530,7 +513,6 @@ function MfaSetup({ username }: { username: string }) {
   if (recovery) {
     return (
       <Shell wide>
-        <Brand />
         <div className="border-border/70 bg-card animate-in fade-in-0 rounded-lg border p-5">
           <h1 className="text-[17px] font-semibold tracking-tight">
             Save your recovery codes
@@ -572,7 +554,6 @@ function MfaSetup({ username }: { username: string }) {
 
   return (
     <Shell wide>
-      <Brand />
       <div className="border-border/70 bg-card rounded-lg border p-5">
         <div className="flex items-start gap-2.5">
           <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
@@ -734,7 +715,6 @@ function MfaVerify({ recoveryRemaining = 0 }: { recoveryRemaining?: number }) {
 
   return (
     <Shell>
-      <Brand />
       <div className="border-border/70 bg-card rounded-lg border p-5">
         <div className="flex items-start gap-2.5">
           <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
@@ -835,7 +815,6 @@ function MfaVerify({ recoveryRemaining = 0 }: { recoveryRemaining?: number }) {
 function Unsure() {
   return (
     <Shell>
-      <Brand />
       <div className="border-border/70 bg-card rounded-lg border p-5 text-center">
         <span className="bg-accent text-foreground mx-auto grid size-10 place-items-center rounded-full">
           <CircleAlert className="size-4" strokeWidth={1.8} />

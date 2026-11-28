@@ -15,6 +15,7 @@ export async function GET(request: Request) {
     user: gate.user,
     isOwner: gate.isOwner,
     permissions: gate.permissions,
+    mfaSource: gate.mfaSource,
     mfaEnrolledAt: gate.mfaEnrolledAt,
     recoveryRemaining: gate.recoveryRemaining,
     sessionExpiresAt: gate.sessionExpiresAt,

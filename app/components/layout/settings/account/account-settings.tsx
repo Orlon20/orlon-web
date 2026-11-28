@@ -8,6 +8,7 @@ import { useDelayedLoading } from "@/app/hooks/use-delayed-loading"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
+import { GUEST_OWNER, switchLocalOwner } from "@/lib/chat-store/account-vault"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
 import { fetchClient } from "@/lib/fetch"
@@ -273,10 +274,14 @@ export function AccountSettings() {
   const handleSignOut = async () => {
     setDraft(null)
     try {
-      await signOut()
+      // Move the live store to the guest vault before the account session
+      // ends. Waiting for the provider after sign-out races the reload, and
+      // an interrupted switch can leave the account's chats visible.
+      await switchLocalOwner(GUEST_OWNER)
       // The provider vaults this account's history before another person
       // signs in, so unsynchronized chats are not lost.
       await Promise.allSettled([resetChats(), resetMessages()])
+      await signOut()
     } catch (error) {
       toast({
         title: error instanceof Error ? error.message : "Couldn't sign out.",

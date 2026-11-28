@@ -83,3 +83,26 @@ test("a stalled stream is a retryable connection problem", () => {
   assert.match(error.title, /answer stopped/i)
   assert.equal(error.retry, true)
 })
+
+test("a backend stream failure is named instead of falling to unknown", () => {
+  const error = normalizeError({
+    surface: "chat",
+    requestId: "stream-failed-1",
+    raw: "Something went wrong. Try again.",
+    code: "",
+    status: 0,
+  })
+  assert.equal(error.category, "provider")
+  assert.match(error.title, /couldn.t finish/i)
+  assert.equal(error.retry, true)
+})
+
+test("the pipeline's own stream failure uses the same specific message", () => {
+  const error = normalizeError({
+    surface: "chat",
+    requestId: "stream-failed-2",
+    code: "stream_failed",
+  })
+  assert.equal(error.category, "provider")
+  assert.match(error.message, /choose another model/i)
+})

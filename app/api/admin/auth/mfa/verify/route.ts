@@ -13,11 +13,8 @@ import {
 } from "@/lib/admin/rate-limit"
 import { sameOrigin } from "@/lib/admin/request"
 import { createAdminSession } from "@/lib/admin/session-store"
-import {
-  appendAudit,
-  verifyRecoveryForAdmin,
-  verifyTotpForAdmin,
-} from "@/lib/admin/store"
+import { appendAudit } from "@/lib/admin/store"
+import { verifyAdminMfaCode } from "@/lib/admin/verify"
 
 export const dynamic = "force-dynamic"
 
@@ -61,9 +58,11 @@ export async function POST(request: Request) {
   const recovery =
     body?.recovery === true || code.replace(/[^A-Za-z0-9]/g, "").length > 7
 
-  const result = recovery
-    ? await verifyRecoveryForAdmin(String(gate.user.created), code)
-    : await verifyTotpForAdmin(String(gate.user.created), code)
+  const result = await verifyAdminMfaCode(
+    String(gate.user.created),
+    code,
+    recovery
+  )
 
   if (!result.ok) {
     const wait = noteFailure(key)
@@ -88,7 +87,7 @@ export async function POST(request: Request) {
   }
 
   clearFailures(key)
-  const { token } = createAdminSession(
+  const { token } = await createAdminSession(
     String(gate.user.created),
     gate.user.username,
     request.headers.get("user-agent") || ""

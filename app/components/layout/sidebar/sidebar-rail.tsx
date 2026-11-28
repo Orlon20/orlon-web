@@ -126,7 +126,7 @@ function RailCreateMenu({ pathname }: { pathname: string }) {
 /**
  * Compact desktop navigation shown while the sidebar is closed. It sits
  * beneath the sidebar panel, so opening slides the panel over it and closing
- * reveals it again. Every icon lines up with its row in the open sidebar.
+ * reveals it again. The narrow rail centres its icons in its own width.
  */
 export function SidebarRail({
   open,
@@ -152,7 +152,7 @@ export function SidebarRail({
         inert={open}
         data-nav-icons=""
         className={cn(
-          "bg-sidebar fixed inset-y-0 left-0 z-[5] hidden w-(--sidebar-rail-width) flex-col items-start rounded-r-2xl px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
+          "bg-sidebar fixed inset-y-0 left-0 z-[5] hidden w-(--sidebar-rail-width) flex-col items-center rounded-r-2xl px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
           "ease-layout transition-opacity duration-(--duration-sidebar)",
           open ? "pointer-events-none opacity-0" : "opacity-100"
         )}
@@ -163,7 +163,7 @@ export function SidebarRail({
               type="button"
               onClick={onOpen}
               aria-label="Open sidebar"
-              className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent/45 active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 mb-0.5 ml-0.5 grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+              className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent/45 active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 mb-0.5 grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
             >
               <OrlonIcon className="text-foreground ease-standard col-start-1 row-start-1 h-auto w-[22px] transition-[opacity,transform] duration-(--duration-hover) group-hover/toggle:scale-95 group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-95 group-focus-visible/toggle:opacity-0" />
               <SidebarToggleIcon
@@ -222,7 +222,7 @@ export function SidebarRail({
               shortcut={!open}
               tooltip="Search chats"
               tooltipSide="right"
-              classNameTrigger={cn(RAIL_BUTTON, "bg-transparent p-0 pl-3")}
+              classNameTrigger={cn(RAIL_BUTTON, "bg-transparent p-0")}
               icon={<Search {...NAV_ICON} />}
             />
           )}

@@ -201,15 +201,11 @@ export function OrlonMfaChallenge() {
             </span>
           </label>
 
-          <p
-            role={error ? "alert" : "status"}
-            className={cn(
-              "min-h-5 text-sm leading-5",
-              error ? "text-destructive" : "text-muted-foreground"
-            )}
-          >
-            {error}
-          </p>
+          {error && (
+            <p role="alert" className="text-destructive text-sm leading-5">
+              {error}
+            </p>
+          )}
 
           <Button
             type="submit"

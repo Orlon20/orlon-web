@@ -559,7 +559,12 @@ export function useChatCore({
           ? error.message
           : "Couldn't send that message. Try again."
       let code = ""
-      let status = 0
+      let status = Number(
+        (error as { status?: unknown; statusCode?: unknown })?.status ??
+          (error as { statusCode?: unknown })?.statusCode ??
+          0
+      )
+      if (!Number.isFinite(status)) status = 0
       let retryAfterMs = 0
       try {
         const parsed = JSON.parse(message)

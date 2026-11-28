@@ -109,7 +109,7 @@ export async function POST(request: Request) {
   }
 
   clearFailures(key)
-  const { token } = createAdminSession(
+  const { token } = await createAdminSession(
     String(gate.user.created),
     gate.user.username,
     request.headers.get("user-agent") || ""

@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       403
     )
   }
-  deleteAllAdminSessions()
+  await deleteAllAdminSessions()
   await appendAudit({
     actorId: String(gate.user.created),
     actorUsername: gate.user.username,

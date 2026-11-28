@@ -1,3 +1,4 @@
+import { accountMfaStatus } from "@/lib/orlon/account-security"
 import { getSession, type OrlonUser } from "@/lib/orlon/session"
 import { cookies, headers } from "next/headers"
 import {
@@ -36,6 +37,9 @@ type GateBase = {
   isOwner: boolean
   permissions: AdminPermission[]
   mfaEnabled: boolean
+  /** Which record supplies the authenticator: an admin-only one, or the
+   * person's existing Orlon account authenticator. */
+  mfaSource: "admin" | "account" | null
   mfaEnrolledAt: number | null
   recoveryRemaining: number
   grant: AdminGrant | null
@@ -61,6 +65,7 @@ const EMPTY_BASE: GateBase = {
   isOwner: false,
   permissions: [],
   mfaEnabled: false,
+  mfaSource: null,
   mfaEnrolledAt: null,
   recoveryRemaining: 0,
   grant: null,
@@ -221,20 +226,33 @@ export async function getAdminGate(request?: Request): Promise<AdminGate> {
     }
   }
 
-  const mfa = await mfaState(id)
+  const adminMfa = await mfaState(id)
+  // An administrator who already enabled two-factor authentication in their
+  // Orlon account should not be asked to scan a second authenticator. The
+  // admin-only record still wins when it exists, so older consoles keep
+  // their separate factor.
+  const accountMfa = adminMfa.enrolled ? null : await accountMfaStatus(id)
+  const mfaEnabled = adminMfa.enrolled || Boolean(accountMfa?.enrolled)
   const base: GateBase = {
     user: account,
     isOwner,
     permissions,
-    mfaEnabled: mfa.enrolled,
-    mfaEnrolledAt: mfa.enrolledAt,
-    recoveryRemaining: mfa.recoveryRemaining,
+    mfaEnabled,
+    mfaSource: adminMfa.enrolled
+      ? "admin"
+      : accountMfa?.enrolled
+        ? "account"
+        : null,
+    mfaEnrolledAt: adminMfa.enrolledAt || accountMfa?.enrolledAt || null,
+    recoveryRemaining: adminMfa.enrolled
+      ? adminMfa.recoveryRemaining
+      : (accountMfa?.recoveryRemaining ?? 0),
     grant,
     home,
   }
 
   const token = await cookieFrom(request)
-  const found = readAdminSession(token, userAgentFrom(req))
+  const found = await readAdminSession(token, userAgentFrom(req))
   if (found && found.session.adminId === id) {
     return {
       ...base,
@@ -247,7 +265,7 @@ export async function getAdminGate(request?: Request): Promise<AdminGate> {
 
   return {
     ...base,
-    state: mfa.enrolled ? "mfa_required" : "mfa_setup",
+    state: mfaEnabled ? "mfa_required" : "mfa_setup",
   }
 }
 

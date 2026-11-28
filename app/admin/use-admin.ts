@@ -164,6 +164,7 @@ export function useAdminSecurityStatus(enabled = true) {
         }
         isOwner: boolean
         permissions: string[]
+        mfaSource: "admin" | "account" | null
         mfaEnrolledAt: number | null
         recoveryRemaining: number
         sessionExpiresAt: number

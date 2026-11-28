@@ -10,9 +10,9 @@ import { AdminReauth } from "./admin-reauth"
 import { AdminSidebar } from "./admin-sidebar"
 
 export const metadata: Metadata = {
-  title: "Admin - Orlon",
+  title: { absolute: "Orlon Console" },
   robots: { index: false, follow: false, nocache: true },
-  description: "Orlon admin console",
+  description: "Orlon Console",
 }
 
 function gateView(

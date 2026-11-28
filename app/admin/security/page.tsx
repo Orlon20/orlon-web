@@ -7,6 +7,7 @@ import { useAdminSecurityStatus } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
 import { adminFetch } from "@/lib/admin/client"
 import { formatDateTime, initialsOf } from "@/lib/admin/format"
+import { copyText } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 import {
   Check,
@@ -118,9 +119,11 @@ export default function SecurityPage() {
 
   const copyCodes = async () => {
     if (!codes) return
-    await navigator.clipboard
-      ?.writeText(codes.join("\n"))
-      .catch(() => undefined)
+    if (!(await copyText(codes.join("\n")))) {
+      setError("Couldn’t copy the codes. Select them and copy manually.")
+      return
+    }
+    setError(null)
     setCopied(true)
     window.setTimeout(() => setCopied(false), 1500)
   }
@@ -171,7 +174,14 @@ export default function SecurityPage() {
           </div>
         </Panel>
 
-        <Panel title="Authenticator" hint="Required for every sign-in">
+        <Panel
+          title="Authenticator"
+          hint={
+            data.mfaSource === "account"
+              ? "Uses your Orlon account authenticator"
+              : "Required for every sign-in"
+          }
+        >
           <div className="flex items-start gap-2.5">
             <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
               <Smartphone className="size-4" strokeWidth={1.8} />
@@ -180,7 +190,9 @@ export default function SecurityPage() {
               <p className="text-[11px] font-medium">Authenticator app</p>
               <p className="text-muted-foreground mt-0.5 text-[10px] leading-4">
                 {data.mfaEnrolledAt
-                  ? `Enabled ${formatDateTime(data.mfaEnrolledAt)}.`
+                  ? data.mfaSource === "account"
+                    ? `Enabled ${formatDateTime(data.mfaEnrolledAt)} with your Orlon account.`
+                    : `Enabled ${formatDateTime(data.mfaEnrolledAt)}.`
                   : "Not enabled yet."}
               </p>
             </div>
@@ -192,20 +204,27 @@ export default function SecurityPage() {
             />
             <Info label="Last check" value={formatDateTime(data.mfaAt)} />
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="mt-3 h-8 rounded-full px-3 text-[10px]"
-            onClick={rotate}
-            disabled={busy !== null}
-          >
-            {busy === "recovery" ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <RotateCcw className="size-3.5" strokeWidth={1.8} />
-            )}
-            Replace recovery codes
-          </Button>
+          {data.mfaSource === "account" ? (
+            <p className="text-muted-foreground mt-3 text-[10px] leading-4">
+              Recovery codes are managed with your Orlon account two-factor
+              settings.
+            </p>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-3 h-8 rounded-full px-3 text-[10px]"
+              onClick={rotate}
+              disabled={busy !== null}
+            >
+              {busy === "recovery" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <RotateCcw className="size-3.5" strokeWidth={1.8} />
+              )}
+              Replace recovery codes
+            </Button>
+          )}
         </Panel>
 
         <Panel title="Session" hint="This browser">

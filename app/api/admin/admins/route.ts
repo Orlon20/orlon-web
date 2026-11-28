@@ -186,7 +186,7 @@ export async function PUT(request: Request) {
   const permissions = normalizePermissions(body?.permissions)
   if (!permissions.length) {
     await removeGrant(id)
-    deleteSessionsForAdmin(id)
+    await deleteSessionsForAdmin(id)
     await appendAudit({
       actorId: String(gate.user.created),
       actorUsername: gate.user.username,
@@ -244,7 +244,7 @@ export async function DELETE(request: Request) {
   const existing = await getGrant(id)
   if (!existing) return authJson({ error: "That account has no access." }, 404)
   await removeGrant(id)
-  deleteSessionsForAdmin(id)
+  await deleteSessionsForAdmin(id)
   await appendAudit({
     actorId: String(gate.user.created),
     actorUsername: gate.user.username,

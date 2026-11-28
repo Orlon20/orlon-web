@@ -24,6 +24,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { GUEST_OWNER, switchLocalOwner } from "@/lib/chat-store/account-vault"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
 import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
@@ -123,10 +124,14 @@ function AccountMenu({
 
   const handleSignOut = async () => {
     try {
-      await signOut()
+      // Move the live store to the guest vault before the account session
+      // ends. Waiting for the provider after sign-out races the reload, and
+      // an interrupted switch can leave the account's chats visible.
+      await switchLocalOwner(GUEST_OWNER)
       // Hide this account's chats immediately; the chat provider has already
       // vaulted them for this account, so signing back in restores them.
       await Promise.allSettled([resetChats(), resetMessages()])
+      await signOut()
       window.location.assign("/")
     } catch (error) {
       toast({
@@ -175,7 +180,7 @@ function AccountMenu({
                 // inset, 30px avatar), so the avatar doesn't move on toggle.
                 className={cn(
                   RAIL_BUTTON,
-                  "group/account data-[state=open]:bg-accent/45 h-10 pl-1.5"
+                  "group/account data-[state=open]:bg-accent/45 h-10 p-0"
                 )}
                 aria-label={`Account menu for ${name}`}
               >

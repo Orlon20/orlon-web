@@ -19,6 +19,7 @@ import {
   storeAssistantMessage,
   validateAndTrackUsage,
 } from "./api"
+import { orlonChatStream } from "./orlon"
 import { orlonPipelineStream, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
 
@@ -287,6 +288,35 @@ export async function POST(req: Request) {
       })
 
       if (result.type === "error") {
+        // The full Orlon pipeline lives in the private WEB worker. When that
+        // binding is missing (local development) or the worker cannot be
+        // reached, answer through the public chat API instead of leaving the
+        // composer broken. Plan, limit and permission failures are not
+        // connectivity problems and are never bypassed this way.
+        const connectivityFailure =
+          [404, 503].includes(result.status) &&
+          (!result.code ||
+            result.code === "unreachable" ||
+            result.code === "fetch_failed")
+        if (connectivityFailure) {
+          logChatFailure("orlon-pipeline-fallback", result.code, result.status)
+          const direct = await orlonChatStream({
+            request: req,
+            model,
+            messages,
+            instructions,
+            project,
+            timeZone,
+            thinkingEffort,
+          })
+          if (direct.type === "response") return direct.response
+          logChatFailure("orlon-direct", direct.code, direct.status)
+          return createErrorResponse({
+            message: direct.message,
+            statusCode: direct.status,
+            code: direct.code,
+          })
+        }
         logChatFailure("orlon-pipeline", result.code, result.status)
         return createErrorResponse({
           message: result.message,

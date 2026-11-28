@@ -143,3 +143,22 @@ test("the security log is hash-chained and detects edits", async () => {
 test.after(async () => {
   await rm(root, { recursive: true, force: true })
 })
+
+test("the console accepts the account authenticator when it has no separate one", async () => {
+  const id = "1700000000099"
+  const { createAccountMfaEnrollment, finishAccountMfaEnrollment } =
+    await import("../lib/orlon/account-security.ts")
+  const { verifyAdminMfaCode } = await import("../lib/admin/verify.ts")
+  const enrollment = await createAccountMfaEnrollment(id, "account-owner")
+  const now = Date.now()
+  const step = Math.floor(now / 30_000)
+  await finishAccountMfaEnrollment(
+    id,
+    verifyTotp(enrollment.secret, totpCode(enrollment.secret, step), now).step
+  )
+  const result = await verifyAdminMfaCode(
+    id,
+    totpCode(enrollment.secret, step + 1)
+  )
+  assert.equal(result.ok, true)
+})

@@ -572,7 +572,12 @@ export async function orlonPipelineStream(
         )
       }
     },
-    onError: () => "Orlon couldn't finish that answer. Try again.",
+    onError: () =>
+      JSON.stringify({
+        error: "Orlon couldn't finish that answer. Try again.",
+        code: "stream_failed",
+        status: 502,
+      }),
   })
   return { type: "response", response }
 }
