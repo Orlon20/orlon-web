@@ -41,15 +41,6 @@ export default function ContactPage() {
         details before we have had a chance to investigate.
       </p>
 
-      <h2>Before you write</h2>
-      <p>
-        The <Link href="/help">Help page</Link> covers attachments, research,
-        Discover, projects, themes and account controls. The{" "}
-        <Link href="/faq">FAQ</Link> answers common questions about plans, privacy
-        and sources. For a listing, confirm the deadline and eligibility on the
-        original source; Orlon cannot change a third-party listing.
-      </p>
-
       <h2>Operator</h2>
       <p>
         Orlon is operated from Rhode Island, United States. The{" "}

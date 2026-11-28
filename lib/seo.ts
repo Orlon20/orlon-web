@@ -27,30 +27,6 @@ export const PUBLIC_PAGES: PublicPage[] = [
     changeFrequency: "daily",
   },
   {
-    path: "/about",
-    title: "About",
-    description:
-      "What Orlon is, how the chat-first workspace works, and the principles behind its answers, sources and privacy.",
-    priority: 0.8,
-    changeFrequency: "monthly",
-  },
-  {
-    path: "/help",
-    title: "Help",
-    description:
-      "How to use Orlon: chat, attachments, web research, Discover, projects, images, themes and account controls.",
-    priority: 0.7,
-    changeFrequency: "monthly",
-  },
-  {
-    path: "/faq",
-    title: "FAQ",
-    description:
-      "Answers about Orlon accounts, models, sources, privacy, images, limits and the difference between Chat and Research.",
-    priority: 0.7,
-    changeFrequency: "monthly",
-  },
-  {
     path: "/contact",
     title: "Contact",
     description:

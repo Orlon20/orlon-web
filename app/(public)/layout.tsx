@@ -1,9 +1,6 @@
 import Link from "next/link"
 
 const NAV = [
-  { href: "/about", label: "About" },
-  { href: "/help", label: "Help" },
-  { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Contact" },
 ] as const
 
