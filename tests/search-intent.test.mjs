@@ -11,6 +11,9 @@ test("static chat does not wait for a web search", () => {
     "Solve 3x + 5 = 20.",
     "Translate this sentence into French.",
     "test",
+    "Say hello in one short sentence.",
+    "Tell me a joke.",
+    "Give me a short compliment.",
   ]) {
     assert.equal(needsWebSearch(text), false, text)
   }

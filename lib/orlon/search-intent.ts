@@ -19,10 +19,14 @@ const STATIC =
   /\b(write|draft|rewrite|compose|email|letter|essay|poem|story|translate|summari[sz]e|explain|how (?:do|can|should) (?:i|we)|how to|code|function|class|javascript|typescript|python|css|html|regex|sql|debug|solve|calculate|equation|integral|derivative|prove|multiply|divide)\b/i
 const CASUAL =
   /^(?:hi|hello|hey|thanks|thank you|good (?:morning|afternoon|evening)|how are you|what's up|tell me a joke)\b/i
+// A longer but still self-contained social instruction ("say hello in one short sentence").
+const SOCIAL =
+  /^(?:please\s+)?(?:(?:say|reply(?:\s+with)?|respond(?:\s+with)?|answer(?:\s+with)?)\s+(?:hello|hi|hey|thanks|thank you|a greeting|something (?:nice|kind|funny)|a (?:short\s+)?(?:greeting|sentence|compliment|joke))|(?:tell|give)\s+me\s+(?:a|one)\s+(?:short\s+)?(?:joke|compliment|greeting|sentence))\b/i
 
 function isClearlyStatic(value: string) {
   return (
     CASUAL.test(value) ||
+    SOCIAL.test(value) ||
     (STATIC.test(value) &&
       !CURRENT.test(value) &&
       !LOOKUP.test(value) &&
