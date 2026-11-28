@@ -1,6 +1,7 @@
+import { hiddenImageIds, hideImage } from "@/lib/orlon/image-deletions"
 import { generateFallbackImage } from "@/lib/orlon/image-fallback"
 import { webFetch } from "@/lib/orlon/legacy-web"
-import { fail } from "@/lib/orlon/route-utils"
+import { fail, json } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
   deviceCookie,
@@ -102,7 +103,24 @@ export async function GET(request: Request, { params }: Ctx) {
       const reply = await worker(request, "/api/images", {
         cookie: identity.cookie,
       })
-      return relay(reply, await reply.text(), setCookie)
+      const text = await reply.text()
+      let body = text
+      try {
+        const data = JSON.parse(text) as { items?: Array<{ id?: string }> }
+        if (Array.isArray(data.items)) {
+          const hidden = await hiddenImageIds(
+            sessionToken(request),
+            deviceId(request).device
+          )
+          data.items = data.items.filter(
+            (item) => typeof item.id !== "string" || !hidden.has(item.id)
+          )
+          body = JSON.stringify(data)
+        }
+      } catch {
+        // Not the expected list: pass it through untouched.
+      }
+      return relay(reply, body, setCookie)
     }
     if (parts.length === 1 && ID.test(parts[0])) {
       const reply = await worker(request, `/api/images/${parts[0]}`, {
@@ -132,16 +150,14 @@ export async function DELETE(request: Request, { params }: Ctx) {
   const blocked = assertSameOrigin(request)
   if (blocked) return fail(403, blocked)
   if (parts.length !== 1 || !ID.test(parts[0])) return fail(404, "Not found.")
-  const identity = cookieFor(request)
-  try {
-    const reply = await worker(request, `/api/images/${parts[0]}`, {
-      method: "DELETE",
-      cookie: identity.cookie,
-    })
-    return relay(reply, await reply.text(), identity.setCookie)
-  } catch {
-    return fail(503, "Create image can't be reached right now.")
-  }
+  const token = sessionToken(request)
+  if (!token) return fail(401, "Sign in to manage your images.")
+  const { device, fresh } = deviceId(request)
+  // The legacy image service has no delete endpoint. Hide the picture from
+  // this account's library instead of removing the stored bytes, which keeps
+  // old shared links and community copies working.
+  await hideImage(token, device, parts[0])
+  return json({ ok: true }, 200, fresh ? [deviceCookie(device)] : [])
 }
 
 export async function POST(request: Request, { params }: Ctx) {
