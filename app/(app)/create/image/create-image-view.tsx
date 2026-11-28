@@ -673,7 +673,7 @@ export function CreateImageView() {
                         <ErrorNotice
                           error={turn.error}
                           onRetry={
-                            i === turns.length - 1 && !busy
+                            turn.error.retry && i === turns.length - 1 && !busy
                               ? () => {
                                   setTurns((all) =>
                                     all.filter((t) => t.key !== turn.key)
