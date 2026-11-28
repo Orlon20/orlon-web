@@ -14,6 +14,7 @@ import {
   ScrollButton,
   type ScrollToBottomState,
 } from "@/components/prompt-kit/scroll-button"
+import BlurText from "@/components/ui/blur-text"
 import { toNormalizedError } from "@/lib/chat-error"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
@@ -428,9 +429,19 @@ export function Chat({
               initial={false}
               animate={{ opacity: 1 }}
             >
-              <h1 className="animate-in fade-in-0 slide-in-from-bottom-1 max-w-[22rem] text-center text-[22px] leading-8 font-medium tracking-tight text-balance duration-300 motion-reduce:animate-none max-md:transition-opacity max-md:duration-200 max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:text-2xl min-[400px]:leading-9 md:mb-6 md:max-w-none md:text-2xl md:leading-8">
-                {greeting}
-              </h1>
+              <BlurText
+                as="h1"
+                text={greeting}
+                trigger="load"
+                effect="blur"
+                animateBy="words"
+                direction="top"
+                delay={32}
+                stepDuration={0.32}
+                blur={8}
+                distance={10}
+                className="max-w-[22rem] justify-center text-center text-[22px] leading-8 font-medium tracking-tight text-balance max-md:transition-opacity max-md:duration-200 max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:text-2xl min-[400px]:leading-9 md:mb-6 md:max-w-none md:text-2xl md:leading-8"
+              />
             </motion.div>
           ) : (
             <motion.div

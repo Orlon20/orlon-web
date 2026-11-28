@@ -9,6 +9,7 @@ import {
 } from "@/app/components/layout/header-action"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { ErrorNotice } from "@/components/errors/error-notice"
+import BlurText from "@/components/ui/blur-text"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -859,9 +860,19 @@ export function Create3DView() {
             className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center"
           >
             <div className="pt-app-header flex min-h-0 w-full flex-1 items-center justify-center px-6 pb-[min(8vh,4rem)] md:flex-none md:px-0 md:pt-0 md:pb-0">
-              <h1 className="max-w-[22rem] text-center text-[22px] leading-8 font-medium tracking-tight text-balance max-md:transition-opacity max-md:duration-200 max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:text-2xl md:mb-6 md:max-w-none md:text-2xl">
-                What would you like to build?
-              </h1>
+              <BlurText
+                as="h1"
+                text="What would you like to build?"
+                trigger="load"
+                effect="blur"
+                animateBy="words"
+                direction="top"
+                delay={28}
+                stepDuration={0.3}
+                blur={8}
+                distance={10}
+                className="max-w-[22rem] justify-center text-center text-[22px] leading-8 font-medium tracking-tight text-balance max-md:transition-opacity max-md:duration-200 max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:text-2xl md:mb-6 md:max-w-none md:text-2xl"
+              />
             </div>
             <ComposerDock
               composer={composer}
