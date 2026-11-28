@@ -6,6 +6,7 @@
 export type ErrorCategory =
   | "rate_limit"
   | "provider"
+  | "model"
   | "connection"
   | "usage"
   | "empty"
@@ -72,6 +73,14 @@ const RATE = new Set([
   "search_busy",
   "home_busy",
   "busy",
+])
+
+const MODEL = new Set([
+  "model_limit",
+  "model_not_found",
+  "model_removed",
+  "invalid_model",
+  "unknown_model",
 ])
 
 const PROVIDER = new Set([
@@ -200,6 +209,32 @@ export function normalizeError({
     }
   }
 
+  // A model that is no longer in the plan is not a passing outage: retrying
+  // the same model cannot work, so say what to do instead.
+  if (
+    surface === "chat" &&
+    (MODEL.has(normalizedCode) ||
+      has(
+        lower,
+        /available on your plan|plan.{0,24}(?:doesn.t|does not) include|model.{0,24}(?:turned off|removed|not found)/
+      ))
+  ) {
+    return {
+      ...base,
+      category: "model",
+      title:
+        normalizedCode === "model_limit"
+          ? "This model is at its limit"
+          : "That model isn't available",
+      message:
+        normalizedCode === "model_limit"
+          ? "You've used this model's messages for now. Pick another model, or wait for its limit to reset."
+          : "It isn't included in your plan right now. Choose another model and try again.",
+      retry: false,
+      retryAfterMs: 0,
+    }
+  }
+
   if (USAGE.has(normalizedCode)) {
     const pictures = surface === "image" || normalizedCode.includes("image")
     return {
@@ -227,6 +262,26 @@ export function normalizeError({
         "Orlon is handling a lot right now. Wait a moment, then try again.",
       retry,
       retryAfterMs,
+    }
+  }
+
+  // A stream that went silent is a connection problem, not an unknown
+  // failure: the answer may be safe to ask for again.
+  if (
+    normalizedCode === "stalled" ||
+    has(
+      lower,
+      /stopped responding|stopped arriving|stream (?:stalled|timed out)/
+    )
+  ) {
+    return {
+      ...base,
+      category: "connection",
+      title: "The answer stopped",
+      message:
+        "The connection went quiet before the answer finished. Try again.",
+      retry,
+      retryAfterMs: 0,
     }
   }
 

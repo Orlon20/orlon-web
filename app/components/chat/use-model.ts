@@ -1,8 +1,10 @@
 import { toast } from "@/components/ui/toast"
 import { Chats } from "@/lib/chat-store/types"
 import { MODEL_DEFAULT } from "@/lib/config"
+import { useModel as useModelCatalog } from "@/lib/model-store/provider"
+import { resolveModel } from "@/lib/models/resolve"
 import type { UserProfile } from "@/lib/user/types"
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 interface UseModelProps {
   currentChat: Chats | null
@@ -26,19 +28,57 @@ export function useModel({
   updateChatModel,
   chatId,
 }: UseModelProps) {
-  // Calculate the effective model based on priority: chat model > first favorite model > default
-  const getEffectiveModel = useCallback(() => {
-    const firstFavoriteModel = user?.favorite_models?.[0]
-    return currentChat?.model || firstFavoriteModel || MODEL_DEFAULT
-  }, [currentChat?.model, user?.favorite_models])
+  const { models, isLoading: catalogLoading } = useModelCatalog()
+  // The catalog also lists locked models for the upgrade dialog. Only the
+  // ones this person can actually send to count as available here.
+  const availableIds = useMemo(
+    () =>
+      models
+        .filter((model) => model.accessible !== false)
+        .map((model) => model.id),
+    [models]
+  )
+  // Chat model > first favorite model > default, then checked against the
+  // catalog. A saved chat can outlive a model being removed or moved to a
+  // higher plan; sending that id would fail before any answer.
+  const requestedModel =
+    currentChat?.model || user?.favorite_models?.[0] || MODEL_DEFAULT
+  const resolved = useMemo(
+    () => resolveModel(requestedModel, availableIds),
+    [requestedModel, availableIds]
+  )
 
   // Use local state only for temporary overrides, derive base value from props
   const [localSelectedModel, setLocalSelectedModel] = useState<string | null>(
     null
   )
+  const localResolved = useMemo(
+    () =>
+      localSelectedModel
+        ? resolveModel(localSelectedModel, availableIds)
+        : null,
+    [localSelectedModel, availableIds]
+  )
+  const selectedModel = localResolved?.id || resolved.id
 
-  // The actual selected model: local override or computed effective model
-  const selectedModel = localSelectedModel || getEffectiveModel()
+  // Say once why a saved choice changed, and drop an invalid local override.
+  const warnedModel = useRef<string | null>(null)
+  useEffect(() => {
+    if (!catalogLoading && models.length === 0) return
+    const replaced = localResolved?.replaced || resolved.replaced
+    if (!replaced || warnedModel.current === replaced) return
+    warnedModel.current = replaced
+    toast({
+      title: "That model isn't available anymore. Switched to Orlon.",
+      status: "info",
+    })
+    if (localResolved?.replaced) setLocalSelectedModel(null)
+  }, [
+    catalogLoading,
+    models.length,
+    localResolved?.replaced,
+    resolved.replaced,
+  ])
 
   // Function to handle model changes with proper validation and error handling
   const handleModelChange = useCallback(

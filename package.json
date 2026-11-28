@@ -16,6 +16,7 @@
     "build:staging": "NEXT_PUBLIC_ORLON_READ_ONLY=1 NEXT_PUBLIC_SITE_URL=https://staging.orlon.org opennextjs-cloudflare build",
     "deploy:staging": "npm run build:staging && opennextjs-cloudflare deploy",
     "smoke:staging": "bash scripts/smoke-staging.sh",
+    "smoke:prod": "node scripts/smoke-prod.mjs",
     "build:prod": "NEXT_PUBLIC_SITE_URL=https://orlon.org opennextjs-cloudflare build --config wrangler.prod.jsonc",
     "deploy:prod": "npm run check:deploy && npm run build:prod && opennextjs-cloudflare deploy --config wrangler.prod.jsonc",
     "check:deploy": "node --import ./tests/register-ts.mjs --test tests/deploy-isolation.test.mjs"

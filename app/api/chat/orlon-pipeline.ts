@@ -307,8 +307,14 @@ export async function orlonPipelineStream(
     conversation: string | undefined,
     depth: ResearchDepth | undefined,
     body = baseBody
-  ) =>
-    webFetch(`/api/chat/stream`, {
+  ) => {
+    // The first event should arrive immediately. A hung binding or origin is
+    // cut after 30s; the timer is cleared when the response headers land, so
+    // it never limits the stream that follows. A client abort still cancels
+    // the response body through the request signal.
+    const headerTimeout = new AbortController()
+    const timer = setTimeout(() => headerTimeout.abort(), 30_000)
+    return webFetch(`/api/chat/stream`, {
       method: "POST",
       headers: headers(cookie, false),
       body: JSON.stringify({
@@ -317,8 +323,9 @@ export async function orlonPipelineStream(
         ...(depth && depth !== "deep" ? { research_depth: depth } : {}),
       }),
       cache: "no-store",
-      signal: request.signal,
-    })
+      signal: AbortSignal.any([request.signal, headerTimeout.signal]),
+    }).finally(() => clearTimeout(timer))
+  }
 
   let upstream: Response
   try {

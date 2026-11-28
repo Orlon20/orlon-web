@@ -5,6 +5,7 @@ import type { NormalizedError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 import {
   CircleAlert,
+  Cpu,
   FileWarning,
   Gauge,
   ImageOff,
@@ -22,6 +23,7 @@ import { useEffect, useState, type ReactNode } from "react"
 const ICONS = {
   rate_limit: Timer,
   provider: ServerCrash,
+  model: Cpu,
   connection: WifiOff,
   usage: Gauge,
   empty: MessageSquareDashed,
@@ -99,6 +101,11 @@ export function ErrorNotice({
         <p className="text-muted-foreground mt-0.5 text-[13px] leading-5 text-pretty">
           {error.message}
         </p>
+        {error.reference && (
+          <p className="text-muted-foreground/65 mt-1 font-mono text-[10px] leading-4">
+            Reference {error.reference}
+          </p>
+        )}
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {onRetry && (

@@ -43,3 +43,43 @@ test("an exhausted picture allowance is shown as image usage, not rate limiting"
   assert.equal(error.action, "plans")
   assert.equal(error.retry, false)
 })
+
+test("a model missing from the plan is not offered as a retry", () => {
+  const error = normalizeError({
+    surface: "chat",
+    requestId: "plan-model-1",
+    code: "invalid_request",
+    status: 400,
+    raw: "That model isn’t available on your plan.",
+  })
+  assert.equal(error.category, "model")
+  assert.match(error.title, /model/i)
+  assert.match(error.message, /choose another model/i)
+  assert.equal(error.retry, false)
+})
+
+test("a per-model message limit is not reported as rate limiting", () => {
+  const error = normalizeError({
+    surface: "chat",
+    requestId: "model-limit-1",
+    code: "model_limit",
+    status: 429,
+    raw: "You’ve used your 10 messages today on this model.",
+  })
+  assert.equal(error.category, "model")
+  assert.match(error.title, /model is at its limit/i)
+  assert.equal(error.retry, false)
+  assert.equal(error.retryAfterMs, 0)
+})
+
+test("a stalled stream is a retryable connection problem", () => {
+  const error = normalizeError({
+    surface: "chat",
+    requestId: "stalled-1",
+    code: "stalled",
+    status: 504,
+  })
+  assert.equal(error.category, "connection")
+  assert.match(error.title, /answer stopped/i)
+  assert.equal(error.retry, true)
+})

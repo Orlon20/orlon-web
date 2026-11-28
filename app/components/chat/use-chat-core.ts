@@ -68,6 +68,13 @@ type UseChatCoreProps = {
   onReplyFinished?: (chatId: string) => void
 }
 
+/** A dead connection has no error event: notice when the stream goes quiet.
+ * These are deliberately longer than the server's own model-stall limits so
+ * the server gets the first chance to recover. */
+const STREAM_FIRST_EVENT_MS = 180_000
+const STREAM_BETWEEN_EVENTS_MS = 120_000
+const STREAM_WATCH_MS = 5_000
+
 export function useChatCore({
   initialMessages,
   draftValue,
@@ -105,6 +112,7 @@ export function useChatCore({
   const messagesRef = useRef<Message[]>([])
   // One automatic reconnect per sent message, never a loop.
   const autoRetriedRef = useRef(false)
+  const lastStreamActivityRef = useRef(Date.now())
   const autoRetryTimerRef = useRef<number | null>(null)
 
   const { models } = useModel()
@@ -993,7 +1001,44 @@ export function useChatCore({
 
   useEffect(() => {
     messagesRef.current = messages
-  }, [messages])
+    // Any token, activity update or status change proves the stream is alive.
+    lastStreamActivityRef.current = Date.now()
+  }, [messages, status])
+
+  // A stream that never closes leaves the composer spinning forever. Stop a
+  // genuinely silent connection and offer the normal reply retry; the server
+  // still owns the shorter model-stall timeout, so this only catches a dead
+  // browser-to-server connection.
+  useEffect(() => {
+    if (status !== "submitted" && status !== "streaming") return
+    const timer = window.setInterval(() => {
+      const last = messagesRef.current[messagesRef.current.length - 1]
+      const partial =
+        last?.role === "assistant" &&
+        String(last.content ?? "").trim().length > 0
+      const limit = partial ? STREAM_BETWEEN_EVENTS_MS : STREAM_FIRST_EVENT_MS
+      if (Date.now() - lastStreamActivityRef.current < limit) return
+      window.clearInterval(timer)
+      stopGeneration()
+      const lastUser = [...messagesRef.current]
+        .reverse()
+        .find((message) => message.role === "user")
+      const described = describeChatError({
+        phase: "reply",
+        raw: "The answer stopped arriving.",
+        code: "stalled",
+        status: 504,
+        requestId: clientIdOf(lastUser?.id) || newErrorReference(),
+      })
+      setChatError({
+        ...described,
+        title: "The answer stopped",
+        message:
+          "The connection went quiet before the answer finished. Try again.",
+      })
+    }, STREAM_WATCH_MS)
+    return () => window.clearInterval(timer)
+  }, [status, stopGeneration])
 
   useEffect(() => clearAutoRetry, [clearAutoRetry])
 
