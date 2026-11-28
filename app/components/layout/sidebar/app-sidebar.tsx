@@ -67,7 +67,7 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 const SIDEBAR_ROW = `text-foreground/90 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
-  "text-muted-foreground px-3 pt-2 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.78125rem]"
+  "text-muted-foreground px-3 pt-3 pb-1.5 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.78125rem]"
 
 const ICON = NAV_ICON
 
@@ -402,7 +402,7 @@ function ChatHistory({
             ? `${matches.length} ${matches.length === 1 ? "chat" : "chats"}`
             : "No matching chats"}
         </h3>
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1">
           {matches.map((chat) => (
             <SidebarItem
               key={chat.id}
@@ -453,12 +453,12 @@ function ChatHistory({
   ]
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-3">
       <ProjectsSection />
       {sections.map((section) => (
         <section key={section.name} aria-label={section.name}>
           <h3 className={SIDEBAR_LABEL}>{section.name}</h3>
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-1">
             {section.chats.map((chat) => (
               <SidebarItem
                 key={chat.id}
@@ -744,7 +744,7 @@ export function AppSidebar() {
         </nav>
 
         <SidebarContent className="relative min-h-0 gap-0 overflow-hidden">
-          <ScrollArea className="h-full [&_[data-slot=scroll-area-viewport]>div]:!block">
+          <ScrollArea className="orlon-edge-fade-y h-full [&_[data-slot=scroll-area-viewport]>div]:!block">
             <div className="px-2 pb-3">
               {/* Inset to the rows' text so it separates without boxing. */}
               <div aria-hidden="true" className="bg-border/45 mx-3 h-px" />

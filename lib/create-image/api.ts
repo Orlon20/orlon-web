@@ -8,9 +8,11 @@ export type MadeImage = {
   id: string
   title: string
   created: number
-  /** A metered fallback made a picture because the primary image service was unavailable. */
+  /** A fallback made this picture when the primary image service was at capacity. */
   fallback?: boolean
   model?: string
+  /** Self-contained fallback image; primary images use the id-backed route. */
+  src?: string
 }
 
 export class ImageError extends Error {
@@ -53,6 +55,8 @@ export const imageApi = {
       job: string
       conversation_id?: string | null
       image?: string
+      /** A <=512px copy of the reference for the fallback image model. */
+      image_512?: string
       reference_id?: string
     },
     signal: AbortSignal
@@ -63,6 +67,10 @@ export const imageApi = {
         body: JSON.stringify(body),
         signal,
       })
+    ),
+  remove: async (id: string) =>
+    read<{ ok?: boolean }>(
+      await fetchClient(`${BASE}/${id}`, { method: "DELETE" })
     ),
   stop: (job: string) =>
     fetchClient(`${BASE}/stop`, {
@@ -75,4 +83,7 @@ export const imageApi = {
     ),
 }
 
-export const imageSrc = (id: string) => `${BASE}/${id}`
+export const imageSrc = (image: string | MadeImage) =>
+  typeof image === "string"
+    ? `${BASE}/${image}`
+    : image.src || `${BASE}/${image.id}`

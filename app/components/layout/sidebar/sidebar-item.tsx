@@ -151,7 +151,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
       ref={containerRef}
     >
       {isEditing ? (
-        <div className="bg-selected flex h-8 items-center rounded-[10px] pr-1 pl-3 max-md:h-11 max-md:rounded-xl">
+        <div className="bg-selected flex h-10 items-center rounded-[10px] pr-1 pl-3 max-md:h-11 max-md:rounded-xl">
           <input
             ref={inputRef}
             value={editTitle}
@@ -193,7 +193,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
               className={cn(
                 // A fixed gutter for the action button: titles end in a clean
                 // ellipsis before it and never shift when it appears.
-                "text-foreground/90 truncate py-1.5 pr-10 pl-3 text-[0.9375rem] leading-5 max-md:py-2.5 max-md:pr-12 max-md:text-[1rem] max-md:leading-6",
+                "text-foreground/90 truncate py-2.5 pr-10 pl-3 text-[0.9375rem] leading-5 max-md:py-2.5 max-md:pr-12 max-md:text-[1rem] max-md:leading-6",
                 isActive && "text-foreground"
               )}
               title={displayTitle}

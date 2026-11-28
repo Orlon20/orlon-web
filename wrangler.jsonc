@@ -39,6 +39,9 @@
   "images": {
     "binding": "IMAGES",
   },
+  "ai": {
+    "binding": "AI",
+  },
   "routes": [
     {
       "pattern": "staging.orlon.org",

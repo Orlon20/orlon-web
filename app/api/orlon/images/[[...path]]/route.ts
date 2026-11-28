@@ -1,3 +1,4 @@
+import { generateFallbackImage } from "@/lib/orlon/image-fallback"
 import { webFetch } from "@/lib/orlon/legacy-web"
 import { fail } from "@/lib/orlon/route-utils"
 import {
@@ -126,6 +127,23 @@ export async function GET(request: Request, { params }: Ctx) {
   return fail(404, "Not found.")
 }
 
+export async function DELETE(request: Request, { params }: Ctx) {
+  const parts = (await params).path ?? []
+  const blocked = assertSameOrigin(request)
+  if (blocked) return fail(403, blocked)
+  if (parts.length !== 1 || !ID.test(parts[0])) return fail(404, "Not found.")
+  const identity = cookieFor(request)
+  try {
+    const reply = await worker(request, `/api/images/${parts[0]}`, {
+      method: "DELETE",
+      cookie: identity.cookie,
+    })
+    return relay(reply, await reply.text(), identity.setCookie)
+  } catch {
+    return fail(503, "Create image can't be reached right now.")
+  }
+}
+
 export async function POST(request: Request, { params }: Ctx) {
   const parts = (await params).path ?? []
   const blocked = assertSameOrigin(request)
@@ -183,7 +201,46 @@ export async function POST(request: Request, { params }: Ctx) {
             : {}),
         }),
       })
-      return relay(reply, await reply.text(), setCookie, {
+      const text = await reply.text()
+      if (!reply.ok) {
+        const editing = Boolean(
+          body.image || body.image_512 || body.reference_id
+        )
+        const small =
+          typeof body.image_512 === "string"
+            ? body.image_512
+            : typeof body.image === "string"
+              ? body.image
+              : null
+        const capacity =
+          /image_capacity|temporarily at capacity|capacity/i.test(text)
+        if (
+          capacity &&
+          sessionToken(request) &&
+          typeof body.prompt === "string" &&
+          body.prompt.trim() &&
+          (!editing || small)
+        ) {
+          const fallback = await generateFallbackImage({
+            prompt: editing
+              ? `Edit the reference image: ${body.prompt.trim()}`
+              : body.prompt.trim(),
+            image: small,
+          }).catch(() => null)
+          if (fallback) {
+            const headers = new Headers({
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+            })
+            if (setCookie) headers.append("Set-Cookie", setCookie)
+            return new Response(
+              JSON.stringify({ ...fallback, conversation_id: conversation }),
+              { status: 200, headers }
+            )
+          }
+        }
+      }
+      return relay(reply, text, setCookie, {
         conversation_id: conversation,
       })
     }

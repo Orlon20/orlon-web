@@ -58,7 +58,7 @@ function Pills<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex min-w-0 [scrollbar-width:none] gap-1 overflow-x-auto"
+      className="orlon-no-scrollbar flex min-w-0 gap-1 overflow-x-auto"
     >
       {options.map((o) => {
         const active = o.value === value

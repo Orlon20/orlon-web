@@ -54,6 +54,13 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { toast } from "@/components/ui/toast"
 import {
   imageApi,
@@ -73,8 +80,10 @@ import {
   Expand,
   Images,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Share2,
+  Trash2,
   WandSparkles,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
@@ -87,6 +96,7 @@ type TurnMedia = {
   source: string
   /** Kept for retry, so the composer can clear as soon as the message sends. */
   picture?: string
+  pictureSmall?: string
   referenceId?: string
 }
 
@@ -107,6 +117,7 @@ type Turn = {
 
 type SendMedia = {
   picture?: string | null
+  pictureSmall?: string | null
   referenceId?: string | null
   pictureSource?: string
 }
@@ -115,15 +126,17 @@ const ICON = { className: "size-4", strokeWidth: 1.8 } as const
 /** Suggestion pills on the homepage: a lift and icon tint on hover. */
 /** The edit model takes one JPEG of at most 1,000,000 bytes (the Orlon image service's limit). */
 const REFERENCE_MAX_BYTES = 1_000_000
+const LIBRARY_LIMIT = 6
 
 /**
  * A picture becomes the JPEG data URL the edit model takes. A JPEG that already fits (judged by its
  * magic bytes, not its label) is sent untouched. Anything else is flattened onto white, since JPEG has
  * no transparency, and shrunk only as far as the size limit requires (≤ 1536px).
  */
-async function toDataUrl(file: File): Promise<string> {
+async function toDataUrl(file: File, maxEdge = 1536): Promise<string> {
   const magic = new Uint8Array(await file.slice(0, 3).arrayBuffer())
   if (
+    maxEdge >= 1536 &&
     magic[0] === 0xff &&
     magic[1] === 0xd8 &&
     magic[2] === 0xff &&
@@ -142,7 +155,7 @@ async function toDataUrl(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file)
   const canvas = document.createElement("canvas")
   const context = canvas.getContext("2d")!
-  let scale = Math.min(1, 1536 / Math.max(bitmap.width, bitmap.height))
+  let scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
   try {
     for (let step = 0; step < 6; step++) {
       canvas.width = Math.round(bitmap.width * scale)
@@ -162,6 +175,15 @@ async function toDataUrl(file: File): Promise<string> {
     bitmap.close()
   }
   throw new Error("That picture is too large.")
+}
+
+/** The <=480px copy FLUX.2 accepts as a reference. */
+async function shrinkDataUrl(dataUrl: string): Promise<string> {
+  const blob = await fetch(dataUrl).then((response) => response.blob())
+  return toDataUrl(
+    new File([blob], "reference.jpg", { type: blob.type || "image/jpeg" }),
+    480
+  )
 }
 
 const COMPOSER_TRANSITION = { duration: 0.22, ease: EASE_STANDARD }
@@ -198,7 +220,7 @@ function Composer({
     busy
   )
   const canSend = value.trim().length > 0
-  const src = picture ?? (reference ? imageSrc(reference.id) : null)
+  const src = picture ?? (reference ? imageSrc(reference) : null)
   const source = picture ? pictureSource : "Your images"
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -326,7 +348,7 @@ function Reveal({ image, onOpen }: { image: MadeImage; onOpen: () => void }) {
     >
       {!loaded && <div className="aspect-square w-full" />}
       <motion.img
-        src={imageSrc(image.id)}
+        src={imageSrc(image)}
         alt={image.title}
         onLoad={() => setLoaded(true)}
         initial={false}
@@ -360,7 +382,7 @@ function ImageActions({
   return (
     <div className="flex flex-wrap items-center gap-0.5">
       <Button variant="ghost" size="sm" className={action} asChild>
-        <a href={imageSrc(image.id)} download={`orlon-${image.id.slice(0, 8)}`}>
+        <a href={imageSrc(image)} download={`orlon-${image.id.slice(0, 8)}`}>
           <Download {...ICON} className="size-3.5" />
           Download
         </a>
@@ -369,7 +391,7 @@ function ImageActions({
         <Pencil {...ICON} className="size-3.5" />
         Edit
       </Button>
-      {signedIn && (
+      {signedIn && !image.fallback && (
         <Button variant="ghost" size="sm" className={action} onClick={onShare}>
           <Share2 {...ICON} className="size-3.5" />
           Share
@@ -391,6 +413,7 @@ export function CreateImageView() {
   const queryClient = useQueryClient()
   const [prompt, setPrompt] = useState("")
   const [picture, setPicture] = useState<string | null>(null)
+  const [pictureSmall, setPictureSmall] = useState<string | null>(null)
   const [pictureSource, setPictureSource] = useState("Your upload")
   const [reference, setReference] = useState<MadeImage | null>(null)
   const [turns, setTurns] = useState<Turn[]>([])
@@ -418,6 +441,27 @@ export function CreateImageView() {
     endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" })
   }, [turns])
 
+  // The library is a small shelf, not an archive. Keep the six newest and
+  // quietly remove the rest once it is opened.
+  const pruning = useRef(false)
+  useEffect(() => {
+    const items = library.data?.items
+    if (!items || items.length <= LIBRARY_LIMIT || pruning.current) return
+    const oldest = [...items]
+      .sort((a, b) => b.created - a.created)
+      .slice(LIBRARY_LIMIT)
+    pruning.current = true
+    void Promise.allSettled(oldest.map((image) => imageApi.remove(image.id)))
+      .then((results) => {
+        if (results.some((result) => result.status === "fulfilled")) {
+          void queryClient.invalidateQueries({ queryKey: ["image-library"] })
+        }
+      })
+      .finally(() => {
+        pruning.current = false
+      })
+  }, [library.data, queryClient])
+
   // Remix from Community images: attach that picture to the composer.
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("remix")
@@ -428,12 +472,18 @@ export function CreateImageView() {
       .then(async (response) => {
         if (!response.ok) throw new Error()
         const blob = await response.blob()
-        return toDataUrl(new File([blob], "remix", { type: blob.type }))
+        const file = new File([blob], "remix", { type: blob.type })
+        const [full, small] = await Promise.all([
+          toDataUrl(file),
+          toDataUrl(file, 480),
+        ])
+        return { full, small }
       })
-      .then((dataUrl) => {
+      .then(({ full, small }) => {
         setReference(null)
         setPictureSource("Community Images")
-        setPicture(dataUrl)
+        setPicture(full)
+        setPictureSmall(small)
       })
       .catch(() =>
         toast({ title: "That picture couldn't be loaded.", status: "error" })
@@ -452,16 +502,22 @@ export function CreateImageView() {
     // composer. Either way the picture belongs to the message, not the box.
     const sent = media ?? {
       picture,
+      pictureSmall,
       referenceId: reference?.id ?? null,
       pictureSource,
     }
     const sentPicture = sent.picture ?? null
     const sentReferenceId = sent.referenceId ?? null
+    let sentSmall = sent.pictureSmall ?? null
+    if (sentPicture && !sentSmall) {
+      sentSmall = await shrinkDataUrl(sentPicture).catch(() => null)
+    }
     const sentMedia: TurnMedia | undefined = sentPicture
       ? {
           src: sentPicture,
           source: sent.pictureSource || "Your upload",
           picture: sentPicture,
+          ...(sentSmall ? { pictureSmall: sentSmall } : {}),
         }
       : sentReferenceId
         ? {
@@ -485,6 +541,7 @@ export function CreateImageView() {
     const job = generateUUID()
     setBusy({ controller, job })
     setPicture(null)
+    setPictureSmall(null)
     setReference(null)
     try {
       const result = await imageApi.make(
@@ -493,6 +550,7 @@ export function CreateImageView() {
           job,
           conversation_id: conversation,
           ...(sentPicture ? { image: sentPicture } : {}),
+          ...(sentSmall ? { image_512: sentSmall } : {}),
           ...(sentReferenceId ? { reference_id: sentReferenceId } : {}),
         },
         controller.signal
@@ -508,6 +566,7 @@ export function CreateImageView() {
           id: result.id,
           title: result.title,
           created: result.created,
+          ...(result.src ? { src: result.src } : {}),
           ...(result.fallback ? { fallback: true, model: result.model } : {}),
         },
       })
@@ -560,6 +619,7 @@ export function CreateImageView() {
       turn.media
         ? {
             picture: turn.media.picture,
+            pictureSmall: turn.media.pictureSmall,
             referenceId: turn.media.referenceId,
             pictureSource: turn.media.source,
           }
@@ -575,9 +635,18 @@ export function CreateImageView() {
   }
 
   const choosePicture = async (file: File | null) => {
-    if (!file) return setPicture(null)
+    if (!file) {
+      setPicture(null)
+      setPictureSmall(null)
+      return
+    }
     try {
-      setPicture(await toDataUrl(file))
+      const [full, small] = await Promise.all([
+        toDataUrl(file),
+        toDataUrl(file, 480),
+      ])
+      setPicture(full)
+      setPictureSmall(small)
       setPictureSource("Your upload")
       setReference(null)
     } catch (error) {
@@ -586,6 +655,31 @@ export function CreateImageView() {
           error instanceof Error
             ? error.message
             : "That picture couldn't be read.",
+        status: "error",
+      })
+    }
+  }
+
+  const removeImage = async (image: MadeImage) => {
+    try {
+      await imageApi.remove(image.id)
+      queryClient.setQueryData<{ items: MadeImage[] } | undefined>(
+        ["image-library", signedIn],
+        (current) =>
+          current
+            ? {
+                ...current,
+                items: current.items.filter((item) => item.id !== image.id),
+              }
+            : current
+      )
+      toast({ title: "Image deleted.", status: "success" })
+    } catch (error) {
+      toast({
+        title:
+          error instanceof Error
+            ? error.message
+            : "Couldn't delete that image.",
         status: "error",
       })
     }
@@ -609,8 +703,19 @@ export function CreateImageView() {
   }
 
   const editImage = (image: MadeImage) => {
-    setReference(image)
-    setPicture(null)
+    if (image.src) {
+      setReference(null)
+      setPicture(image.src)
+      setPictureSource("Your images")
+      setPictureSmall(null)
+      void shrinkDataUrl(image.src)
+        .then((small) => setPictureSmall(small))
+        .catch(() => undefined)
+    } else {
+      setReference(image)
+      setPicture(null)
+      setPictureSmall(null)
+    }
     setViewing(null)
     setLibraryOpen(false)
   }
@@ -797,8 +902,14 @@ export function CreateImageView() {
         isMobile={isMobile}
         loading={library.isLoading}
         error={library.error instanceof Error ? library.error.message : null}
-        items={library.data?.items ?? []}
+        items={[...(library.data?.items ?? [])]
+          .sort((a, b) => b.created - a.created)
+          .slice(0, LIBRARY_LIMIT)}
+        signedIn={signedIn}
         onPick={(img) => setViewing(img)}
+        onEdit={editImage}
+        onShare={(img) => setSharing(img)}
+        onDelete={removeImage}
       />
       <AlertDialog
         open={sharing !== null}
@@ -848,7 +959,7 @@ function Viewer({
             <div className="grid min-h-0 flex-1 place-items-center bg-black">
               {/* eslint-disable-next-line @next/next/no-img-element -- proxied private image */}
               <img
-                src={imageSrc(image.id)}
+                src={imageSrc(image)}
                 alt={image.title}
                 className="max-h-[76dvh] w-auto max-w-full object-contain"
               />
@@ -866,7 +977,7 @@ function Viewer({
                 onEdit={() => onEdit(image)}
                 onShare={() => onShare(image)}
                 onOpen={() =>
-                  window.open(imageSrc(image.id), "_blank", "noreferrer")
+                  window.open(imageSrc(image), "_blank", "noreferrer")
                 }
               />
             </div>
@@ -884,7 +995,11 @@ function Library({
   loading,
   error,
   items,
+  signedIn,
   onPick,
+  onEdit,
+  onShare,
+  onDelete,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -892,10 +1007,15 @@ function Library({
   loading: boolean
   error: string | null
   items: MadeImage[]
+  signedIn: boolean
   onPick: (img: MadeImage) => void
+  onEdit: (img: MadeImage) => void
+  onShare: (img: MadeImage) => void
+  onDelete: (img: MadeImage) => Promise<void>
 }) {
+  const [deleting, setDeleting] = useState<MadeImage | null>(null)
   const body = (
-    <div className="min-h-0 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:px-5 md:pb-5">
+    <div className="min-h-0 overflow-x-hidden overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:px-5 md:pb-5">
       {loading ? (
         <ul className="grid grid-cols-3 gap-2 md:grid-cols-4" aria-busy>
           {Array.from({ length: 8 }, (_, i) => (
@@ -918,28 +1038,73 @@ function Library({
           </p>
         </div>
       ) : (
-        <ul className="grid grid-cols-3 gap-2 md:grid-cols-4">
+        <ul className="grid min-w-0 grid-cols-3 gap-2 md:grid-cols-4">
           {items.map((img, i) => (
             <motion.li
               key={img.id}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: Math.min(i, 12) * 0.02 }}
+              className="group/img relative min-w-0"
             >
               <button
                 type="button"
                 onClick={() => onPick(img)}
-                className="group/img bg-muted focus-visible:ring-ring block aspect-square w-full overflow-hidden rounded-xl outline-none focus-visible:ring-[3px]"
+                className="bg-muted focus-visible:ring-ring block aspect-square w-full overflow-hidden rounded-xl outline-none focus-visible:ring-[3px]"
                 aria-label={img.title}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- proxied private image */}
                 <img
-                  src={imageSrc(img.id)}
+                  src={imageSrc(img)}
                   alt=""
                   loading="lazy"
                   className="ease-standard size-full object-cover transition-transform duration-500 group-hover/img:scale-105"
                 />
               </button>
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Options for ${img.title}`}
+                    className="border-border/60 bg-background/85 text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full border opacity-0 shadow-xs backdrop-blur-sm transition-[opacity,color] outline-none group-hover/img:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 max-md:opacity-100"
+                  >
+                    <MoreHorizontal className="size-4" strokeWidth={1.9} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-40">
+                  <DropdownMenuItem onSelect={() => onPick(img)}>
+                    <Expand className="size-4" strokeWidth={1.8} />
+                    Open
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onEdit(img)}>
+                    <Pencil className="size-4" strokeWidth={1.8} />
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <a
+                      href={imageSrc(img)}
+                      download={`orlon-${img.id.slice(0, 8)}`}
+                    >
+                      <Download className="size-4" strokeWidth={1.8} />
+                      Download
+                    </a>
+                  </DropdownMenuItem>
+                  {signedIn && !img.fallback && (
+                    <DropdownMenuItem onSelect={() => onShare(img)}>
+                      <Share2 className="size-4" strokeWidth={1.8} />
+                      Share
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setDeleting(img)}
+                  >
+                    <Trash2 className="size-4" strokeWidth={1.8} />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </motion.li>
           ))}
         </ul>
@@ -947,32 +1112,86 @@ function Library({
     </div>
   )
   return isMobile ? (
-    <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[88dvh]">
-        <DrawerHeader className="px-4 pt-2 pb-3 text-left">
-          <DrawerTitle className="text-base font-medium">
-            Your images
-          </DrawerTitle>
-          <DrawerDescription className="text-xs">
-            Everything you&apos;ve made in Create image.
-          </DrawerDescription>
-        </DrawerHeader>
-        {body}
-      </DrawerContent>
-    </Drawer>
+    <>
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        <DrawerContent className="max-h-[88dvh] overflow-hidden">
+          <DrawerHeader className="px-4 pt-2 pb-3 text-left">
+            <DrawerTitle className="text-base font-medium">
+              Your images
+            </DrawerTitle>
+            <DrawerDescription className="text-xs">
+              Everything you&apos;ve made in Create image.
+            </DrawerDescription>
+          </DrawerHeader>
+          {body}
+        </DrawerContent>
+      </Drawer>
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(next) => !next && setDeleting(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this image?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It will be removed from Your images. This can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const target = deleting
+                setDeleting(null)
+                if (target) void onDelete(target)
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   ) : (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[80dvh] flex-col gap-0 p-0 sm:max-w-[720px]">
-        <DialogHeader className="px-5 pt-5 pb-4">
-          <DialogTitle className="text-base font-medium">
-            Your images
-          </DialogTitle>
-          <DialogDescription className="text-xs">
-            Everything you&apos;ve made in Create image.
-          </DialogDescription>
-        </DialogHeader>
-        {body}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="flex max-h-[80dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[720px]">
+          <DialogHeader className="px-5 pt-5 pb-4">
+            <DialogTitle className="text-base font-medium">
+              Your images
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Everything you&apos;ve made in Create image.
+            </DialogDescription>
+          </DialogHeader>
+          {body}
+        </DialogContent>
+      </Dialog>
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(next) => !next && setDeleting(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this image?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It will be removed from Your images. This can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const target = deleting
+                setDeleting(null)
+                if (target) void onDelete(target)
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }

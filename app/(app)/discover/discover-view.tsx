@@ -406,7 +406,7 @@ function CategoryRow({
       role="tablist"
       aria-label="Categories"
       className={cn(
-        "relative isolate -mx-1 flex scroll-px-10 [scrollbar-width:none] gap-0.5 overflow-x-auto overscroll-x-contain px-1 [&::-webkit-scrollbar]:hidden"
+        "orlon-no-scrollbar relative isolate -mx-1 flex scroll-px-10 gap-0.5 overflow-x-auto overscroll-x-contain px-1"
       )}
       style={{ maskImage: edgeMask(edges) }}
     >
@@ -913,7 +913,7 @@ export function DiscoverView() {
         )}
       </form>
 
-      <div className="mt-3">
+      <div className="mt-3 overflow-x-hidden">
         <CategoryRow
           categories={categories}
           active={filters.category}

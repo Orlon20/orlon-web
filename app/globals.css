@@ -1099,3 +1099,31 @@ code {
 .orlon-answer blockquote > :last-child {
   margin-bottom: 0;
 }
+
+/* Horizontal pill rows and the chat history: no browser scrollbar line, and
+   a soft top/bottom fade instead of a hard cut. */
+.orlon-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.orlon-no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.orlon-edge-fade-y {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 14px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 14px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
+}
