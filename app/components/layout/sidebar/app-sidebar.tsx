@@ -195,10 +195,11 @@ function MobileShortcuts({
   // Quiet, borderless shortcuts: the same flat row language as desktop, with
   // a two-line shape that stays easy to hit on a phone.
   const tile =
-    "ease-standard flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[12.5px] leading-4 text-foreground/80 outline-none transition-colors duration-(--duration-hover) hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px]"
-  const on = "bg-selected hover:bg-selected text-foreground active:bg-accent/75"
+    "ease-standard flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[12.5px] leading-4 text-foreground/80 outline-none transition-colors duration-(--duration-hover) hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:text-foreground/80"
+  const on =
+    "bg-selected hover:bg-selected text-foreground active:bg-accent/75 [&>svg]:text-foreground"
   const onOpen =
-    "bg-accent/60 hover:bg-accent/60 text-foreground active:bg-accent/75"
+    "bg-accent/60 hover:bg-accent/60 text-foreground active:bg-accent/75 [&>svg]:text-foreground"
   const links = [
     {
       href: "/discover",
