@@ -64,10 +64,10 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // and selected surfaces match the composer's quiet controls: a flat fill, a
 // small radius, no outline. Rows are 40px on desktop (the same vertical
 // rhythm as the collapsed rail) and stay 44px on touch.
-const SIDEBAR_ROW = `text-foreground/90 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
+const SIDEBAR_ROW = `text-foreground/90 hover:bg-accent/50 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
-  "text-muted-foreground px-3 pt-3 pb-1.5 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.78125rem]"
+  "text-muted-foreground px-3 pt-3 pb-1.5 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
 
 const ICON = NAV_ICON
 
@@ -76,7 +76,7 @@ const ICON = NAV_ICON
 const MOBILE_LAYER = "bg-card border border-input shadow-xs"
 
 // Sidebar and rail icon buttons share the nav rows' shape and surfaces.
-const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent/45 active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:text-foreground focus-visible:ring-ring/35 inline-flex size-9 items-center justify-center rounded-[9px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
+const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent/50 active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:text-foreground focus-visible:ring-ring/35 inline-flex size-9 items-center justify-center rounded-[9px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
 
 function NavLink({
   href,
@@ -185,8 +185,11 @@ function CreateSection({
 }
 
 /**
- * Phones: the destinations as one row of tiles under New chat, so the chat
- * list starts high on the screen. Create opens its tools under the row.
+ * Phones: the upper navigation, under the drawer's search field.
+ *
+ * One full-width New chat row, then Discover and Create side by side, then
+ * Saved and Projects when they apply. Create opens its three tools inline, so
+ * the chat list moves down naturally instead of a menu covering it.
  */
 function MobileShortcuts({
   pathname,
@@ -197,25 +200,21 @@ function MobileShortcuts({
   signedIn: boolean
   onNavigate: () => void
 }) {
-  // Starts closed everywhere; on a Create page the tile is highlighted instead.
+  // Starts closed everywhere; on a Create page the button is highlighted instead.
   const [createOpen, setCreateOpen] = useState(false)
   const panelId = useId()
-  // Quiet, borderless shortcuts: the same flat row language as desktop, with
-  // a two-line shape that stays easy to hit on a phone.
-  const tile =
-    "ease-standard flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-input bg-card px-1 py-2 text-[12.5px] leading-4 text-foreground/80 outline-none transition-colors duration-(--duration-hover) hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:text-foreground/80"
+  const inCreate = pathname.startsWith("/create")
+
+  // One control shape for the whole block: the composer's surface (card, input
+  // border, soft shadow), a 44px target and one radius.
+  const control =
+    "ease-standard text-foreground/90 hover:bg-accent/50 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 flex h-11 min-w-0 items-center gap-2.5 rounded-xl border border-input bg-card px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
   const on =
-    "bg-selected hover:bg-selected text-foreground active:bg-accent/75 [&>svg]:text-foreground"
-  const onOpen =
-    "bg-accent/60 hover:bg-accent/60 text-foreground active:bg-accent/75 [&>svg]:text-foreground"
-  const links = [
-    {
-      href: "/discover",
-      label: "Discover",
-      icon: <CompassIcon {...ICON} />,
-      active: pathname === "/discover",
-      show: true,
-    },
+    "bg-selected hover:bg-selected border-transparent text-foreground [&>svg]:text-foreground"
+  const open =
+    "bg-accent/50 hover:bg-accent/60 text-foreground [&>svg]:text-foreground"
+
+  const secondary = [
     {
       href: "/saved",
       label: "Saved",
@@ -231,38 +230,37 @@ function MobileShortcuts({
       show: isNavVisible("projects", signedIn),
     },
   ].filter((l) => l.show)
-  const inCreate = pathname.startsWith("/create")
 
   return (
-    <div className="flex flex-col gap-1 pt-1">
-      <div
-        className="grid gap-1"
-        style={{
-          gridTemplateColumns: `repeat(${links.length + 1}, minmax(0, 1fr))`,
-        }}
-      >
-        {links.map((l) => (
-          <Link
-            key={l.href}
-            href={l.href}
-            onClick={onNavigate}
-            aria-current={l.active ? "page" : undefined}
-            className={cn(tile, l.active && on)}
-          >
-            {l.icon}
-            <span className="max-w-full truncate">{l.label}</span>
-          </Link>
-        ))}
+    <div className="flex flex-col gap-1.5 pt-1.5">
+      <div className="grid grid-cols-2 gap-1.5">
+        <Link
+          href="/discover"
+          onClick={onNavigate}
+          aria-current={pathname === "/discover" ? "page" : undefined}
+          className={cn(
+            control,
+            "justify-center px-2 font-normal",
+            pathname === "/discover" && on
+          )}
+        >
+          <CompassIcon {...ICON} />
+          <span className="truncate">Discover</span>
+        </Link>
         <button
           type="button"
           aria-expanded={createOpen}
           aria-controls={panelId}
           onClick={() => setCreateOpen((o) => !o)}
-          className={cn(tile, inCreate ? on : createOpen ? onOpen : "")}
+          className={cn(
+            control,
+            "justify-center px-2 font-normal",
+            inCreate ? on : createOpen && open
+          )}
         >
           <ShapesIcon {...ICON} />
-          <span className="flex items-center gap-0.5">
-            Create
+          <span className="truncate">Create</span>
+          <span className="grid shrink-0 place-items-center">
             <ChevronDown
               className={cn(
                 "text-muted-icon ease-standard size-3.5 transition-transform duration-(--duration-dropdown)",
@@ -273,6 +271,8 @@ function MobileShortcuts({
           </span>
         </button>
       </div>
+
+      {/* Inline, not a menu: the rows push the chat list down as they open. */}
       <div
         id={panelId}
         className={cn(
@@ -284,7 +284,7 @@ function MobileShortcuts({
         <div className="min-h-0 overflow-hidden">
           <div
             className={cn(
-              "ease-standard flex flex-col gap-0.5 pt-1 transition-opacity duration-(--duration-dropdown)",
+              "ease-standard flex flex-col transition-opacity duration-(--duration-dropdown)",
               createOpen ? "opacity-100" : "opacity-0"
             )}
           >
@@ -294,13 +294,12 @@ function MobileShortcuts({
                 <Link
                   key={href}
                   href={href}
-                  className={cn(
-                    SIDEBAR_ROW,
-                    "pl-7",
-                    active && SIDEBAR_ROW_ACTIVE
-                  )}
-                  aria-current={active ? "page" : undefined}
                   onClick={onNavigate}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "ease-standard text-foreground/85 hover:bg-accent/50 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 flex h-10 items-center gap-2.5 rounded-lg pr-3 pl-3.5 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
+                    active && "text-foreground [&>svg]:text-foreground"
+                  )}
                 >
                   <Icon {...ICON} />
                   <span className="truncate">{label}</span>
@@ -310,6 +309,27 @@ function MobileShortcuts({
           </div>
         </div>
       </div>
+
+      {secondary.length > 0 && (
+        <div className="grid grid-cols-2 gap-1.5">
+          {secondary.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              onClick={onNavigate}
+              aria-current={l.active ? "page" : undefined}
+              className={cn(
+                control,
+                "justify-center px-2 font-normal",
+                l.active && on
+              )}
+            >
+              {l.icon}
+              <span className="truncate">{l.label}</span>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -341,7 +361,7 @@ function ProjectsSection() {
               href={`/p/${p.id}`}
               aria-current={pathname === `/p/${p.id}` ? "page" : undefined}
               className={cn(
-                "text-foreground/90 hover:bg-accent/45 hover:text-foreground focus-visible:bg-accent/45 focus-visible:ring-ring/35 flex h-8 items-center gap-3 rounded-[10px] pr-3 pl-3 text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6",
+                "text-foreground/90 hover:bg-accent/50 hover:text-foreground focus-visible:bg-accent/50 focus-visible:ring-ring/35 flex h-8 items-center gap-3 rounded-[10px] pr-3 pl-3 text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6",
                 NAV_TRANSITION,
                 active && "bg-selected hover:bg-selected text-foreground"
               )}
@@ -358,7 +378,7 @@ function ProjectsSection() {
           <Link
             href="/projects"
             className={cn(
-              "text-muted-foreground hover:text-foreground hover:bg-accent/45 focus-visible:bg-accent/45 focus-visible:ring-ring/35 flex h-8 items-center rounded-[10px] pr-3 pl-[42px] text-[0.8125rem] outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-10 max-md:rounded-xl",
+              "text-muted-foreground hover:text-foreground hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-ring/35 flex h-8 items-center rounded-[10px] pr-3 pl-[42px] text-[0.8125rem] outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-10 max-md:rounded-xl",
               NAV_TRANSITION
             )}
           >
@@ -619,7 +639,7 @@ export function AppSidebar() {
                     type="button"
                     onClick={() => setQuery("")}
                     aria-label="Clear search"
-                    className="text-muted-icon hover:text-foreground hover:bg-accent/45 active:bg-accent/75 focus-visible:ring-ring/35 absolute right-2 grid size-7 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+                    className="text-muted-icon hover:text-foreground hover:bg-accent/50 active:bg-accent/75 focus-visible:ring-ring/35 absolute right-2 grid size-7 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
                   >
                     <X className="size-3.5" strokeWidth={2} />
                   </button>
@@ -629,7 +649,7 @@ export function AppSidebar() {
                 type="button"
                 onClick={handleClose}
                 // A quiet glyph: the 44px target stays, the surface does not.
-                className="text-muted-icon hover:text-foreground hover:bg-accent/45 active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 ease-standard grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                className="text-muted-icon hover:text-foreground hover:bg-accent/50 active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 ease-standard grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
                 aria-label="Close sidebar"
               >
                 <X className="size-[18px]" strokeWidth={2} />
@@ -643,7 +663,7 @@ export function AppSidebar() {
                 aria-label={`${APP_NAME} home`}
                 // Mark only: a 40px target whose 22px logo is centred on the
                 // nav icons' column (29px from the sidebar edge).
-                className="text-foreground hover:bg-accent/45 focus-visible:bg-accent/45 focus-visible:ring-ring/35 ease-standard ml-0.5 grid size-10 place-items-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                className="text-foreground hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-ring/35 ease-standard ml-0.5 grid size-10 place-items-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
               >
                 <OrlonIcon className="h-auto w-[22px] shrink-0" />
               </Link>
@@ -699,7 +719,9 @@ export function AppSidebar() {
             href="/"
             icon={<SquarePenIcon {...ICON} />}
             label="New chat"
-            className="bg-accent/25 text-foreground hover:bg-accent/50 [&>svg]:text-foreground max-md:border-input max-md:bg-card font-medium max-md:border"
+            // Phones get one full-width bordered row, matching the pair
+            // underneath: the plus sits left, the label in medium weight.
+            className="bg-accent/25 text-foreground hover:bg-accent/50 [&>svg]:text-foreground font-medium max-md:h-11 max-md:gap-2.5 max-md:rounded-xl max-md:border max-md:border-input max-md:bg-card max-md:px-3 max-md:shadow-xs max-md:hover:bg-accent/50"
             active={false}
             onNavigate={closeMobile}
           />

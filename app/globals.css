@@ -21,6 +21,28 @@
   --spacing-app-header: 56px;
   --spacing-input-area: 134px;
 
+  /* Type scale. Five sizes carry the whole product; anything outside this set
+     is a mistake. `--text-meta` is the quiet line under a name, `--text-label`
+     a field or group label, `--text-ui` the default control text, `--text-body`
+     what a person reads, and `--text-title` a section heading. */
+  --text-meta: 0.6875rem; /* 11px */
+  --text-meta--line-height: 1rem;
+  --text-label: 0.8125rem; /* 13px */
+  --text-label--line-height: 1.125rem;
+  --text-ui: 0.875rem; /* 14px */
+  --text-ui--line-height: 1.25rem;
+  --text-body: 0.9375rem; /* 15px */
+  --text-body--line-height: 1.5rem;
+  --text-title: 1.375rem; /* 22px */
+  --text-title--line-height: 1.75rem;
+
+  /* Icon strokes. A 16-20px icon reads at 1.8; a small glyph inside a chip or
+     checkmark needs 2.4 to hold its weight; a large empty-state glyph at 24px+
+     needs 1.6 so it does not look inked on. */
+  --stroke-icon: 1.8;
+  --stroke-glyph: 2.4;
+  --stroke-large: 1.6;
+
   @keyframes loading-dots {
     0%,
     100% {
@@ -1188,6 +1210,65 @@ code {
 
 /* Horizontal pill rows and the chat history: no browser scrollbar line, and
    a soft top/bottom fade instead of a hard cut. */
+/* A primary button's face catching the light under the pointer
+   (SpecularButton). Off on touch and for reduced motion. */
+.specular-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.specular-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--spec-on, 0);
+  transition: opacity 220ms var(--ease-standard);
+  background: radial-gradient(
+    110px circle at var(--spec-x, 50%) var(--spec-y, 50%),
+    color-mix(in oklab, var(--background) 26%, transparent),
+    transparent 65%
+  );
+}
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .specular-button::before {
+    display: none;
+  }
+}
+
+/* A card edge that catches the light under the pointer (RefineFrame). One
+   hairline, brightest where the pointer is; nothing on touch or reduced
+   motion, where --refine-on stays 0. */
+.refine-frame {
+  position: relative;
+  isolation: isolate;
+}
+.refine-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: var(--refine-on, 0);
+  transition: opacity 200ms var(--ease-standard);
+  background: radial-gradient(
+    120px circle at var(--refine-x, 50%) var(--refine-y, 0%),
+    color-mix(in oklab, var(--foreground) 34%, transparent),
+    transparent 70%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .refine-frame::after {
+    display: none;
+  }
+}
+
 .orlon-no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

@@ -126,7 +126,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "hover:bg-accent/45 focus-within:bg-accent/45 focus-within:ring-ring/35 group/chat relative w-full rounded-[10px] outline-none focus-within:ring-[3px] focus-within:ring-inset max-md:rounded-xl",
+        "hover:bg-accent/50 focus-within:bg-accent/45 focus-within:ring-ring/35 group/chat relative w-full rounded-[10px] outline-none focus-within:ring-[3px] focus-within:ring-inset max-md:rounded-xl",
         NAV_TRANSITION,
         isActive && "bg-selected hover:bg-selected focus-within:bg-selected"
       ),
@@ -164,7 +164,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
           <div className="flex gap-0.5">
             <button
               onClick={handleSaveClick}
-              className="text-muted-icon hover:text-foreground hover:bg-accent/45 ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-9"
+              className="text-muted-icon hover:text-foreground hover:bg-accent/50 ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-9"
               type="button"
               aria-label="Save title"
             >
@@ -172,7 +172,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
             </button>
             <button
               onClick={handleCancelClick}
-              className="text-muted-icon hover:text-foreground hover:bg-accent/45 ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-9"
+              className="text-muted-icon hover:text-foreground hover:bg-accent/50 ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-9"
               type="button"
               aria-label="Cancel rename"
             >

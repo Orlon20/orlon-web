@@ -2,6 +2,7 @@
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Counter } from "@/components/ui/counter"
+import { RefineFrame } from "@/components/ui/refine-frame"
 import { ADMIN_RANGES, type AdminRange } from "@/lib/admin/analytics"
 import { avatarOf, initialsOf } from "@/lib/admin/format"
 import type { AdminUser } from "@/lib/admin/types"
@@ -183,18 +184,27 @@ export function StatTile({
     </>
   )
 
-  const className = cn(
+  // The same lit edge the rest of Orlon's cards use, so a console tile does
+  // not feel like a different product. The focus ring stays on the link, which
+  // is the element that actually takes focus.
+  const shell = cn(
     "border-border/60 bg-card rounded-lg border p-3",
-    href &&
-      "hover:border-border hover:bg-accent/20 focus-visible:ring-ring group block transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+    href && "hover:bg-accent/20 group transition-colors duration-(--duration-hover)"
   )
 
-  return href ? (
-    <Link href={href} className={className}>
-      {body}
-    </Link>
-  ) : (
-    <div className={className}>{body}</div>
+  return (
+    <RefineFrame className={shell}>
+      {href ? (
+        <Link
+          href={href}
+          className="focus-visible:ring-ring block rounded-md outline-none focus-visible:ring-[3px]"
+        >
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
+    </RefineFrame>
   )
 }
 

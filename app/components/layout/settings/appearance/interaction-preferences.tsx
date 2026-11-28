@@ -21,7 +21,7 @@ function ToggleRow({
     // The whole row is the target, not just the switch.
     <label
       htmlFor={id}
-      className="hover:bg-accent/40 active:bg-accent/70 flex min-h-16 cursor-pointer items-center justify-between gap-4 px-4 py-3 transition-colors duration-(--duration-hover)"
+      className="hover:bg-accent/50 active:bg-accent/75 flex min-h-16 cursor-pointer items-center justify-between gap-4 px-4 py-3 transition-colors duration-(--duration-hover)"
     >
       <span className="min-w-0">
         <span className="block text-[15px]">{title}</span>

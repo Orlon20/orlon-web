@@ -849,7 +849,7 @@ function Quiz({ spec }: { spec: QuizSpec }) {
               onClick={() => setChosen(i)}
               className={cn(
                 "bg-muted/40 ease-standard focus-visible:ring-ring flex items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-[background-color,opacity,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:cursor-default max-sm:min-h-12 max-sm:text-[15px]",
-                !answered && "hover:bg-accent/60 active:scale-[0.995]",
+                !answered && "hover:bg-accent/50 active:scale-[0.995]",
                 right && "bg-success/10 ring-success/30 ring-1",
                 wrong && "bg-destructive/10 ring-destructive/30 ring-1",
                 answered && !right && !wrong && "opacity-55"
@@ -1080,7 +1080,7 @@ function Followups({ spec }: { spec: FollowupsSpec }) {
               type="button"
               disabled={pending !== null}
               onClick={() => send(o)}
-              className="group/fu text-muted-foreground hover:text-foreground hover:bg-accent/60 ease-standard max-sm:bg-muted/40 max-sm:text-foreground/85 max-sm:active:bg-accent focus-visible:ring-ring -mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-[background-color,color] duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:cursor-default max-sm:mx-0 max-sm:min-h-11 max-sm:w-full max-sm:rounded-xl max-sm:px-3 max-sm:text-[15px]"
+              className="group/fu text-muted-foreground hover:text-foreground hover:bg-accent/50 ease-standard max-sm:bg-muted/40 max-sm:text-foreground/85 max-sm:active:bg-accent focus-visible:ring-ring -mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-[background-color,color] duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:cursor-default max-sm:mx-0 max-sm:min-h-11 max-sm:w-full max-sm:rounded-xl max-sm:px-3 max-sm:text-[15px]"
             >
               {pending === o ? (
                 <Loader2
@@ -1124,7 +1124,7 @@ function Palette({ spec }: { spec: PaletteSpec }) {
                 type="button"
                 onClick={() => copy(c.hex, c.hex)}
                 aria-label={`Copy ${c.hex}`}
-                className="active:bg-accent/60 flex min-h-12 w-full items-center gap-3 rounded-lg px-1 text-left transition-colors"
+                className="active:bg-accent/75 flex min-h-12 w-full items-center gap-3 rounded-lg px-1 text-left transition-colors"
               >
                 <span
                   className="border-border/60 size-7 shrink-0 rounded-lg border"

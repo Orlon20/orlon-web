@@ -51,7 +51,6 @@ export async function GET(request: Request) {
     reason === "link"
       ? reason
       : "error"
-
   const headers = new Headers({
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
@@ -82,6 +81,10 @@ export async function GET(request: Request) {
           const user = publicUser(raw)
           const pending = raw.verificationPending === true
           let challenge: string | null = null
+          // `result` already means "error" before a code is exchanged, so the
+          // second-factor check needs its own flag: on a normal success the
+          // session must be issued, and only a failed check may block it.
+          let mfaChecked = true
           if (!pending) {
             try {
               challenge = await accountMfaChallenge(
@@ -93,7 +96,7 @@ export async function GET(request: Request) {
             } catch {
               // Do not sign anyone in if the second factor can't be checked.
               challenge = null
-              result = "error"
+              mfaChecked = false
             }
           }
           if (challenge) {
@@ -103,13 +106,15 @@ export async function GET(request: Request) {
             )
             headers.append("Set-Cookie", challenge)
             result = "mfa"
-          } else if (result !== "error") {
+          } else if (mfaChecked) {
             headers.append(
               "Set-Cookie",
               sessionCookie(data.token, pending, isSecureRequest(request))
             )
             headers.append("Set-Cookie", termsCookie())
             result = "ok"
+          } else {
+            result = "error"
           }
         }
       }

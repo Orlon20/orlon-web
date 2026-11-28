@@ -191,7 +191,7 @@ export function ColorPicker({
           type="button"
           aria-label={`${label}: ${value}`}
           className={cn(
-            "border-input hover:bg-accent/40 data-[state=open]:bg-accent/40 focus-visible:ring-ring ease-standard flex h-8 w-full items-center gap-2 rounded-md border px-2 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+            "border-input hover:bg-accent/50 data-[state=open]:bg-accent/40 focus-visible:ring-ring ease-standard flex h-8 w-full items-center gap-2 rounded-md border px-2 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
             className
           )}
         >

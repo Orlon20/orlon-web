@@ -55,7 +55,7 @@ import { useAssistantMessageSelection } from "./useAssistantMessageSelection"
 
 // One shape for every response action: 32px, no border, a quiet hover wash.
 const ACTION_BUTTON =
-  "ease-standard text-muted-icon hover:text-foreground hover:bg-accent/60 active:bg-accent focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg bg-transparent outline-none transition-[color,background-color,scale] duration-(--duration-hover) focus-visible:ring-[3px] active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 max-sm:size-9"
+  "ease-standard text-muted-icon hover:text-foreground hover:bg-accent/50 active:bg-accent focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg bg-transparent outline-none transition-[color,background-color,scale] duration-(--duration-hover) focus-visible:ring-[3px] active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 max-sm:size-9"
 
 type MessageAssistantProps = {
   children: string
@@ -485,7 +485,7 @@ export function MessageAssistant({
                       transition={{ duration: 0.15, ease: EASE_STANDARD }}
                       className="grid place-items-center"
                     >
-                      <Check className="size-4" strokeWidth={1.7} />
+                      <Check className="size-4" strokeWidth={1.8} />
                     </motion.span>
                   ) : (
                     <motion.span
@@ -496,7 +496,7 @@ export function MessageAssistant({
                       transition={{ duration: 0.12, ease: EASE_STANDARD }}
                       className="grid place-items-center"
                     >
-                      <Copy className="size-4" strokeWidth={1.7} />
+                      <Copy className="size-4" strokeWidth={1.8} />
                     </motion.span>
                   )}
                 </AnimatePresence>
@@ -517,11 +517,11 @@ export function MessageAssistant({
                 {isReading ? (
                   <Square
                     className="size-4"
-                    strokeWidth={1.7}
+                    strokeWidth={1.8}
                     fill="currentColor"
                   />
                 ) : (
-                  <Volume2 className="size-4" strokeWidth={1.7} />
+                  <Volume2 className="size-4" strokeWidth={1.8} />
                 )}
               </button>
             </MessageAction>
@@ -535,7 +535,7 @@ export function MessageAssistant({
                   disabled={status === "streaming" || status === "submitted"}
                   type="button"
                 >
-                  <RotateCcw className="size-4" strokeWidth={1.7} />
+                  <RotateCcw className="size-4" strokeWidth={1.8} />
                 </button>
               </MessageAction>
             ) : null}
@@ -550,7 +550,7 @@ export function MessageAssistant({
                         aria-label="More actions"
                         type="button"
                       >
-                        <Ellipsis className="size-4" strokeWidth={1.7} />
+                        <Ellipsis className="size-4" strokeWidth={1.8} />
                       </button>
                     </DropdownMenuTrigger>
                   </TooltipTrigger>
@@ -563,7 +563,7 @@ export function MessageAssistant({
                   className="min-w-44"
                 >
                   <DropdownMenuItem onSelect={handleQuoteAnswer}>
-                    <Quote className="size-4" strokeWidth={1.7} />
+                    <Quote className="size-4" strokeWidth={1.8} />
                     Quote in reply
                   </DropdownMenuItem>
                 </DropdownMenuContent>

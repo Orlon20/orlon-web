@@ -82,7 +82,7 @@ export function UserMenu({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="hover:bg-accent/50 active:bg-accent/80 focus-visible:bg-accent/50 data-[state=open]:bg-accent/50 flex h-12 w-full items-center gap-3 rounded-lg px-2 text-left transition-colors outline-none"
+              className="hover:bg-accent/50 active:bg-accent/75 focus-visible:bg-accent/50 data-[state=open]:bg-accent/50 flex h-12 w-full items-center gap-3 rounded-lg px-2 text-left transition-colors outline-none"
               aria-label={`Account menu for ${name}`}
             >
               <Avatar className="size-8">

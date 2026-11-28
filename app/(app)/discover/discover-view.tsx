@@ -36,6 +36,7 @@ import {
   hasRefinements,
   type Category,
   type Filters,
+  type HomeFeed,
   type Opportunity,
   type SearchResult,
 } from "@/lib/orlon/discover"
@@ -63,6 +64,22 @@ import { OpportunityDetail } from "./opportunity-detail"
 import { PersonaliseCard, TuneDiscover } from "./tune-discover"
 
 const ICON = { className: "size-4 shrink-0", strokeWidth: 1.8 } as const
+
+/**
+ * The categories Discover publishes. They are shown before the counts arrive
+ * so the page has its shape on the first frame; the live list replaces them a
+ * moment later, counts and all.
+ */
+const KNOWN_CATEGORIES: Category[] = [
+  { id: "jobs", label: "Jobs", count: 0, note: null },
+  { id: "internships", label: "Internships", count: 0, note: null },
+  { id: "scholarships", label: "Scholarships", count: 0, note: null },
+  { id: "grants", label: "Grants", count: 0, note: null },
+  { id: "hackathons", label: "Hackathons", count: 0, note: null },
+  { id: "startups", label: "Startups", count: 0, note: null },
+  { id: "events", label: "Events", count: 0, note: null },
+  { id: "deals", label: "Deals", count: 0, note: null },
+]
 
 // Select needs a non-empty value for "any".
 const ANY = "any"
@@ -381,13 +398,10 @@ function CategoryRow({
   categories,
   active,
   onSelect,
-  loading = false,
 }: {
   categories: Category[]
   active: string
   onSelect: (id: string) => void
-  /** While the counts are on their way, show quiet placeholders instead of a lone "All". */
-  loading?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const edges = useScrollEdges(ref, [categories.length])
@@ -413,16 +427,6 @@ function CategoryRow({
       )}
       style={{ maskImage: edgeMask(edges) }}
     >
-      {loading &&
-        categories.length === 0 &&
-        [0, 1, 2, 3].map((i) => (
-          <span
-            key={`placeholder-${i}`}
-            aria-hidden
-            className="bg-muted/60 h-9 shrink-0 animate-pulse rounded-full"
-            style={{ width: `${52 + i * 12}px` }}
-          />
-        ))}
       {[{ id: "all", label: "All", count: 0, note: null }, ...categories].map(
         (c) => {
           const selected = active === c.id
@@ -462,7 +466,14 @@ function CategoryRow({
   )
 }
 
-export function DiscoverView() {
+export function DiscoverView({
+  initialHome = null,
+  initialCategories = null,
+}: {
+  /** The feed as it was on the server, so the first paint has listings. */
+  initialHome?: HomeFeed | null
+  initialCategories?: Category[] | null
+} = {}) {
   const isMobile = useBreakpoint(768)
   const { account } = useOrlonAccount()
   const signedIn = account.state === "signedIn"
@@ -486,6 +497,9 @@ export function DiscoverView() {
   const categoriesQuery = useQuery({
     queryKey: ["discover-categories"],
     queryFn: discoverApi.categories,
+    ...(initialCategories
+      ? { initialData: { categories: initialCategories } }
+      : {}),
     staleTime: 10 * 60_000,
     retry: false,
   })
@@ -493,7 +507,7 @@ export function DiscoverView() {
     categoriesQuery.error instanceof DiscoverError &&
     categoriesQuery.error.code === "discover_unavailable"
   const categories: Category[] = useMemo(
-    () => categoriesQuery.data?.categories ?? [],
+    () => categoriesQuery.data?.categories ?? KNOWN_CATEGORIES,
     [categoriesQuery.data]
   )
   const labels = useMemo(
@@ -507,6 +521,7 @@ export function DiscoverView() {
   const homeQuery = useQuery({
     queryKey: ["discover-home"],
     queryFn: discoverApi.home,
+    ...(initialHome ? { initialData: initialHome } : {}),
     enabled: browsing && !unavailable,
     staleTime: 5 * 60_000,
     retry: false,
@@ -714,15 +729,16 @@ export function DiscoverView() {
     }
   }
 
-  // Only a slow answer earns placeholders. Showing them at once made a
-  // quick load flash grey blocks for a frame.
+  // The pills and the page's shape are already here, so placeholders only
+  // need to cover a genuinely slow answer. They are quiet enough that a
+  // quarter of a second is not a flash.
   const showHomeSkeleton = useDelayedLoading(
     homeQuery.isLoading && !homeQuery.data,
-    600
+    250
   )
   const showResultsSkeleton = useDelayedLoading(
     results.isLoading && !results.data,
-    600
+    250
   )
 
   const homeMoreAvailable =
@@ -934,7 +950,6 @@ export function DiscoverView() {
         <CategoryRow
           categories={categories}
           active={filters.category}
-          loading={categoriesQuery.isLoading}
           onSelect={(id) => setFilters((f) => ({ ...f, category: id }))}
         />
       </div>

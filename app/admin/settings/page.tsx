@@ -6,6 +6,7 @@ import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
 import { SectionLocked } from "@/app/admin/admin-ui"
 import { useAdminAction, useAdminControls } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
+import { SpecularButton } from "@/components/ui/specular-button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import type { AdminControls } from "@/lib/admin/types"
@@ -208,9 +209,8 @@ function ControlsPanel({
             disabled={readOnly}
           />
           {!readOnly && (
-            <Button
-              size="sm"
-              className="mt-3 h-8 rounded-full px-3"
+            <SpecularButton
+              className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring ease-standard mt-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50"
               onClick={savePauseMessage}
               disabled={action.isPending}
             >
@@ -218,7 +218,7 @@ function ControlsPanel({
                 <Loader2 className="size-3.5 animate-spin" />
               )}
               Save message
-            </Button>
+            </SpecularButton>
           )}
         </section>
 

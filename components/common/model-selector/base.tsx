@@ -211,7 +211,7 @@ export function ModelSelector({
           "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors duration-(--duration-hover) max-md:min-h-11",
           "hover:bg-accent/50 hover:text-accent-foreground",
           "focus-visible:bg-accent/50 focus-visible:text-accent-foreground focus-visible:outline-hidden",
-          "active:bg-accent/70",
+          "active:bg-accent/75",
           "data-[selected=true]:bg-selected",
           "data-[selected=true]:hover:bg-selected",
           "data-[selected=true]:focus-visible:bg-selected"

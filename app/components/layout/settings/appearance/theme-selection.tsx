@@ -302,7 +302,7 @@ export function ThemeSelection() {
                     "focus-visible:ring-ring ease-standard flex h-9 w-full items-center gap-2 rounded-full border px-3 text-xs transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
                     on
                       ? "bg-selected text-foreground border-transparent"
-                      : "border-border/60 text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                      : "border-border/60 text-muted-foreground hover:bg-accent/50 hover:text-foreground"
                   )}
                 >
                   <span

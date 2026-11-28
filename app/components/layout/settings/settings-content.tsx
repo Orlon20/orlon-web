@@ -142,7 +142,7 @@ function AccountCard({
       type="button"
       onClick={onOpen}
       className={cn(
-        "group/acct hover:bg-accent/60 active:bg-accent focus-visible:ring-ring ease-standard flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+        "group/acct hover:bg-accent/50 active:bg-accent focus-visible:ring-ring ease-standard flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
         className
       )}
     >
@@ -211,20 +211,20 @@ export function SettingsDesktop({
             type="button"
             onClick={onClose}
             aria-label="Back to Orlon"
-            className="text-muted-foreground hover:text-foreground hover:bg-accent/60 focus-visible:ring-ring ease-standard -ml-2 grid size-9 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent/50 focus-visible:ring-ring ease-standard -ml-2 grid size-9 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
           >
             <ChevronLeft className="size-5" strokeWidth={1.8} />
           </button>
           <p className="text-lg font-semibold tracking-tight">Settings</p>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6">
           <AccountCard onOpen={() => setChosen("account")} className="mb-4" />
           {GROUPS.map((group) => {
             const items = sections.filter((s) => s.group === group)
             if (!items.length) return null
             return (
               <div key={group} className="mb-4">
-                <p className="text-muted-foreground px-3 pb-1.5 text-xs font-medium">
+                <p className="text-muted-foreground/80 px-3 pb-1.5 text-[11px] font-medium tracking-[0.06em] uppercase">
                   {group}
                 </p>
                 <ul className="flex flex-col gap-0.5">
@@ -271,8 +271,8 @@ export function SettingsDesktop({
         </div>
       </nav>
 
-      <div className="relative min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-2xl px-10 pt-14 pb-24">
+      <div className="relative min-w-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto w-full max-w-2xl px-10 pt-12 pb-24">
           <AnimatePresence mode="wait" initial={false}>
             <motion.header
               key={active.id}
@@ -334,7 +334,7 @@ export function SettingsMobile({
         <button
           type="button"
           onClick={pop}
-          className="text-foreground/85 hover:bg-accent/60 active:bg-accent ease-standard flex h-10 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none"
+          className="text-foreground/85 hover:bg-accent/50 active:bg-accent ease-standard flex h-10 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none"
         >
           <ChevronLeft className="size-5" strokeWidth={1.8} />
           Settings
@@ -364,9 +364,9 @@ export function SettingsMobile({
               key={page.id}
               {...slide}
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
-              className="absolute inset-0 z-20 overflow-y-auto bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
+              className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <h2 className="px-1 text-[28px] leading-9 font-semibold tracking-tight">
+              <h2 className="px-1 pt-1 text-[28px] leading-9 font-semibold tracking-tight">
                 {page.label}
               </h2>
               <p className="text-muted-foreground mt-1 mb-6 px-1 text-[15px]">
@@ -379,9 +379,9 @@ export function SettingsMobile({
               key="list"
               {...slide}
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
-              className="absolute inset-0 z-20 overflow-y-auto bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
+              className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <p className="mb-4 px-1 text-[30px] leading-9 font-semibold tracking-tight">
+              <p className="mb-5 px-1 text-[30px] leading-9 font-semibold tracking-tight">
                 Settings
               </p>
               <div className="bg-card mb-6 rounded-2xl p-1">
@@ -394,7 +394,7 @@ export function SettingsMobile({
                 if (!items.length) return null
                 return (
                   <section key={group} className="mb-6" aria-label={group}>
-                    <p className="text-muted-foreground px-1 pb-2 text-[13px] font-medium">
+                    <p className="text-muted-foreground/80 px-1 pb-2 text-[11px] font-medium tracking-[0.06em] uppercase">
                       {group}
                     </p>
                     <ul className="bg-card divide-border/60 divide-y overflow-hidden rounded-2xl">

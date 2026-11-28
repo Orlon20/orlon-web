@@ -163,7 +163,7 @@ export function SidebarRail({
               type="button"
               onClick={onOpen}
               aria-label="Open sidebar"
-              className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent/45 active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 mb-0.5 grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+              className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent/50 active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 mb-0.5 grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
             >
               <OrlonIcon className="text-foreground ease-standard col-start-1 row-start-1 h-auto w-[22px] transition-[opacity,transform] duration-(--duration-hover) group-hover/toggle:scale-95 group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-95 group-focus-visible/toggle:opacity-0" />
               <SidebarToggleIcon

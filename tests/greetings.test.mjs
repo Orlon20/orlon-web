@@ -24,7 +24,9 @@ test("the greeting library is large, unique and calm", () => {
   for (const greeting of GREETINGS) {
     assert.ok(!greeting.includes("—"), greeting)
     assert.ok(!/[\u{1f300}-\u{1faff}]/u.test(greeting), greeting)
-    assert.ok(greeting.length <= 60, greeting)
+    // A greeting has to fit one line on a phone: at 21px a 28-character
+    // line still fits a 360px screen, and two lines push the composer down.
+    assert.ok(greeting.length <= 28, `${greeting} (${greeting.length})`)
   }
 })
 

@@ -1,3 +1,4 @@
+import { prefetchDiscover } from "@/lib/orlon/discover-prefetch"
 import { noIndexMetadata } from "@/lib/seo"
 import type { Metadata } from "next"
 import { DiscoverView } from "./discover-view"
@@ -10,6 +11,13 @@ export const metadata: Metadata = noIndexMetadata(
   "Search public jobs, internships, grants, scholarships, hackathons and events in Orlon Discover."
 )
 
-export default function Page() {
-  return <DiscoverView />
+// The feed is personal only through the device cookie, so it is read per
+// request rather than at build time.
+export const dynamic = "force-dynamic"
+
+export default async function Page() {
+  // Read the feed here so the first paint already has counts and listings
+  // instead of an empty page waiting on two client fetches.
+  const { home, categories } = await prefetchDiscover()
+  return <DiscoverView initialHome={home} initialCategories={categories} />
 }

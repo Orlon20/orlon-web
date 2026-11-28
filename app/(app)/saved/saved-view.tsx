@@ -24,7 +24,7 @@ import {
 } from "@/lib/orlon/discover"
 import { cn } from "@/lib/utils"
 import { useQuery } from "@tanstack/react-query"
-import { Bookmark, Compass } from "lucide-react"
+import { Bookmark, Clock, Compass } from "lucide-react"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
@@ -149,8 +149,22 @@ export function SavedView() {
     return sort === "deadline" ? [...list].sort(byDeadline) : list
   }, [all, activeCategory, sort])
   const showSkeleton = useDelayedLoading(
-    savedQuery.isLoading && !savedQuery.data
+    savedQuery.isLoading && !savedQuery.data,
+    250
   )
+  // How many of the kept opportunities close within the week. It is the one
+  // thing worth surfacing above the grid: a saved item is easy to forget.
+  // The clock is read once per visit, so the count is stable while the page
+  // is open and the render stays pure.
+  const [openedAt] = useState(() => Date.now())
+  const closingSoon = useMemo(() => {
+    const week = openedAt + 7 * 86400000
+    return all.filter((o) => {
+      if (!o.deadline) return false
+      const at = Date.parse(o.deadline)
+      return Number.isFinite(at) && at >= openedAt && at <= week
+    }).length
+  }, [all, openedAt])
 
   const authDialog = (
     <OrlonAuthDialog
@@ -241,17 +255,28 @@ export function SavedView() {
         className="bg-background pointer-events-none sticky top-0 z-30 -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
       />
 
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
             Saved
           </h1>
           <p className="text-muted-foreground text-[0.875rem] leading-5">
             {savedQuery.isSuccess
-              ? `${all.length} ${all.length === 1 ? "opportunity" : "opportunities"} you've kept from Discover.`
+              ? all.length === 0
+                ? "Opportunities you've kept from Discover."
+                : `${all.length} ${all.length === 1 ? "opportunity" : "opportunities"} you've kept from Discover.`
               : "Opportunities you've kept from Discover."}
           </p>
         </div>
+        {savedQuery.isSuccess && closingSoon > 0 && (
+          <Link
+            href="/discover"
+            className="border-warning/30 bg-warning/10 text-warning focus-visible:ring-ring inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium outline-none transition-colors hover:bg-warning/15 focus-visible:ring-[3px]"
+          >
+            <Clock className="size-3" strokeWidth={2} />
+            {closingSoon} closing this week
+          </Link>
+        )}
       </div>
 
       <LayoutGroup>
@@ -286,7 +311,7 @@ export function SavedView() {
           />
         </div>
 
-        <div className="mt-4 grid gap-2.5 @xl/discover:grid-cols-2 @4xl/discover:grid-cols-3">
+        <div className="mt-5 grid auto-rows-fr gap-2.5 @xl/discover:grid-cols-2 @4xl/discover:grid-cols-3">
           {showSkeleton ? (
             Array.from({ length: 6 }, (_, i) => <CardSkeleton key={i} />)
           ) : (

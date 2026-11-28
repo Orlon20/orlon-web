@@ -214,7 +214,7 @@ export function MessageUser({
       <MessageActions className="flex gap-0 transition-opacity duration-150 max-md:pointer-events-none max-md:opacity-0 max-md:group-focus-within:pointer-events-auto max-md:group-focus-within:opacity-100 md:opacity-0 md:duration-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
         <MessageAction tooltip={copied ? "Copied!" : "Copy text"} side="bottom">
           <button
-            className="hover:bg-accent/60 text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
+            className="hover:bg-accent/50 text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
             aria-label="Copy text"
             data-icon-motion="ph-copy"
             onClick={copyToClipboard}
@@ -230,7 +230,7 @@ export function MessageUser({
             delayDuration={0}
           >
             <button
-              className="hover:bg-accent/60 text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
+              className="hover:bg-accent/50 text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
               aria-label={isEditing ? "Cancel edit" : "Edit message"}
               data-icon-motion="pencil"
               onClick={isEditing ? handleEditCancel : handleEditStart}
