@@ -38,7 +38,14 @@ export function sameOrigin(request: Request) {
     .map((value) => value.trim())
     .filter(Boolean)
   try {
-    return hosts.includes(new URL(origin).host)
+    const source = new URL(origin)
+    if (hosts.includes(source.host)) return true
+    // A proxy may rewrite admin.orlon.org to orlon.org while keeping the
+    // browser's Origin. Both are the same Orlon site; accept that pair.
+    const orlon = (hostname: string) =>
+      hostname === "orlon.org" || hostname.endsWith(".orlon.org")
+    if (!orlon(source.hostname)) return false
+    return hosts.some((host) => orlon(host.split(":")[0]))
   } catch {
     return false
   }

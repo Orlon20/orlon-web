@@ -162,3 +162,32 @@ test("the console accepts the account authenticator when it has no separate one"
   )
   assert.equal(result.ok, true)
 })
+
+test("either an admin or an account authenticator opens the console", async () => {
+  const id = "1700000000110"
+  const { createAccountMfaEnrollment, finishAccountMfaEnrollment } =
+    await import("../lib/orlon/account-security.ts")
+  const { verifyAdminMfaCode } = await import("../lib/admin/verify.ts")
+
+  const account = await createAccountMfaEnrollment(id, "dual-owner")
+  const accountStep = Math.floor(Date.now() / 30_000)
+  await finishAccountMfaEnrollment(
+    id,
+    verifyTotp(account.secret, totpCode(account.secret, accountStep)).step
+  )
+
+  const admin = await createMfaEnrollment(id)
+  const adminStep = Math.floor(Date.now() / 30_000) + 2
+  await finishMfaEnrollment(
+    id,
+    verifyTotp(admin.secret, totpCode(admin.secret, adminStep)).step
+  )
+
+  // A code from the account authenticator is accepted even though this
+  // console also has its own, different enrollment.
+  const viaAccount = await verifyAdminMfaCode(
+    id,
+    totpCode(account.secret, accountStep + 1)
+  )
+  assert.equal(viaAccount.ok, true)
+})

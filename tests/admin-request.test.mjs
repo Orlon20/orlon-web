@@ -14,6 +14,15 @@ test("same-origin requests are accepted even after a host rewrite", () => {
     sameOrigin(
       request({
         origin: "https://admin.orlon.org",
+        host: "orlon.org",
+      })
+    ),
+    true
+  )
+  assert.equal(
+    sameOrigin(
+      request({
+        origin: "https://admin.orlon.org",
         host: "admin.orlon.org",
         "x-forwarded-host": "orlon.org",
       })

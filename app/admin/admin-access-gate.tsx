@@ -754,7 +754,7 @@ function MfaVerify({
             <p className="text-muted-foreground mt-1 text-[11px] leading-5">
               {recovery
                 ? `One code works once. ${recoveryRemaining} remaining.`
-                : "The six-digit code changes every 30 seconds."}
+                : "Use your Orlon account or admin console authenticator."}
             </p>
           </div>
         </div>

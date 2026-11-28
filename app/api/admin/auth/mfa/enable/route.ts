@@ -13,7 +13,7 @@ import {
   noteFailure,
 } from "@/lib/admin/rate-limit"
 import { sameOrigin } from "@/lib/admin/request"
-import { createAdminSession } from "@/lib/admin/session-store"
+import { createAdminSession, readAdminSession } from "@/lib/admin/session-store"
 import {
   appendAudit,
   confirmEnrollmentSecret,
@@ -119,11 +119,28 @@ export async function POST(request: Request) {
   }
 
   clearFailures(key)
+  const userAgent = request.headers.get("user-agent") || ""
   const { token } = await createAdminSession(
     String(gate.user.created),
     gate.user.username,
-    request.headers.get("user-agent") || ""
+    userAgent
   )
+  let stored = false
+  for (let attempt = 0; attempt < 3 && !stored; attempt++) {
+    if (attempt)
+      await new Promise((resolve) => setTimeout(resolve, 80 * attempt))
+    stored = Boolean(await readAdminSession(token, userAgent))
+  }
+  if (!stored) {
+    return authJson(
+      {
+        error:
+          "The console session couldn’t be saved. Try again, or use another browser.",
+        code: "admin_session_failed",
+      },
+      503
+    )
+  }
   await appendAudit({
     actorId: String(gate.user.created),
     actorUsername: gate.user.username,
