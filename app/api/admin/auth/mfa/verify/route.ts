@@ -26,13 +26,11 @@ export async function POST(request: Request) {
   if (gate.state === "ok") {
     return authJson({ ok: true })
   }
-  if (gate.state === "mfa_setup") {
-    return authJson(
-      { error: "Set up your authenticator before signing in." },
-      409
-    )
-  }
-  if (gate.state !== "mfa_required") {
+  // mfa_setup is allowed through: the page may have rendered from a newer
+  // read than this POST (or the account authenticator was enrolled a moment
+  // ago). Verification still requires a real enrolled authenticator, so this
+  // cannot bypass the second factor.
+  if (gate.state !== "mfa_required" && gate.state !== "mfa_setup") {
     const failure = gateFailure(gate)
     if (failure) return authJson(failure.body, failure.status)
   }
@@ -76,13 +74,15 @@ export async function POST(request: Request) {
     return authJson(
       {
         error:
-          result.reason === "replayed"
-            ? "That code was already used. Wait for the next one."
-            : recovery
-              ? "That recovery code didn’t match. Try another one."
-              : "That code didn’t match. Try the current one.",
+          result.reason === "not_enrolled"
+            ? "Set up an authenticator before signing in."
+            : result.reason === "replayed"
+              ? "That code was already used. Wait for the next one."
+              : recovery
+                ? "That recovery code didn’t match. Try another one."
+                : "That code didn’t match. Try the current one.",
       },
-      401
+      result.reason === "not_enrolled" ? 409 : 401
     )
   }
 

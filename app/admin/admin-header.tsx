@@ -8,6 +8,7 @@ const SECTIONS: Array<[string, string]> = [
   ["/admin/analytics", "Analytics"],
   ["/admin/users", "Accounts"],
   ["/admin/models", "Models"],
+  ["/admin/reports", "Reports"],
   ["/admin/settings", "Controls"],
   ["/admin/audit", "Audit log"],
   ["/admin/security", "Security"],
@@ -26,7 +27,7 @@ export function AdminHeader() {
       />
       <span aria-hidden className="bg-border mx-0.5 h-4 w-px" />
       <div className="flex min-w-0 items-center gap-1.5 text-sm">
-        <span className="text-muted-foreground hidden sm:inline">Admin</span>
+        <span className="text-muted-foreground hidden sm:inline">Console</span>
         <ChevronRight
           aria-hidden
           className="text-muted-foreground/60 hidden size-3.5 shrink-0 sm:block"

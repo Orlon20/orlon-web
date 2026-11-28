@@ -20,6 +20,7 @@ import {
   finishMfaEnrollment,
   pendingMfaSecret,
 } from "@/lib/admin/store"
+import { accountMfaStatus } from "@/lib/orlon/account-security"
 
 export const dynamic = "force-dynamic"
 
@@ -35,6 +36,15 @@ export async function POST(request: Request) {
   }
   if (!gate.user) {
     return authJson({ error: "Sign in with your Orlon account first." }, 401)
+  }
+  if ((await accountMfaStatus(String(gate.user.created))).enrolled) {
+    return authJson(
+      {
+        error: "Use the authenticator already set up on your Orlon account.",
+        code: "use_account_mfa",
+      },
+      409
+    )
   }
 
   const ip = clientIp(request.headers)

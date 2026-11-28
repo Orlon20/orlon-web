@@ -28,9 +28,14 @@ import {
   Loader2,
   RotateCcw,
   ShieldCheck,
+  StickyNote,
+  Trash2,
+  TriangleAlert,
+  Unlock,
+  UserRoundPen,
 } from "lucide-react"
 import Link from "next/link"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { useState } from "react"
 import { AdminAccessCard } from "./admin-access"
 
@@ -422,6 +427,300 @@ function AccessCard({ user }: { user: AdminUser }) {
   )
 }
 
+function SupportCard({ user }: { user: AdminUser }) {
+  const action = useAdminAction()
+  const router = useRouter()
+  const [warning, setWarning] = useState("")
+  const [note, setNote] = useState(user.note ?? "")
+  const [rename, setRename] = useState(user.username)
+  const [password, setPassword] = useState("")
+  const [message, setMessage] = useState<string | null>(null)
+  const warnings = user.warnings ?? []
+  const locked =
+    typeof user.lockedUntil === "number" && user.lockedUntil > Date.now()
+
+  const run = async (path: string, body: unknown, done: string) => {
+    setMessage(null)
+    try {
+      await action.mutateAsync({ path, body })
+      setMessage(done)
+      return true
+    } catch {
+      // The action error is rendered below.
+      return false
+    }
+  }
+
+  const remove = async () => {
+    await action.mutateAsync({
+      path: `/user/${user.username}/delete`,
+      body: { confirmation: user.username },
+    })
+    router.replace("/admin/users")
+    router.refresh()
+  }
+
+  const renameAccount = async () => {
+    const next = rename.trim().toLowerCase()
+    await action.mutateAsync({
+      path: `/user/${user.username}/rename`,
+      body: { username: next },
+    })
+    router.replace(`/admin/users/${next}`)
+    router.refresh()
+  }
+
+  return (
+    <Card
+      title="Support and safety"
+      hint="Warnings, private notes, account recovery and the irreversible delete."
+    >
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium">
+            <TriangleAlert className="size-3.5" strokeWidth={1.8} />
+            Warnings
+          </p>
+          {warnings.length > 0 ? (
+            <ul className="text-muted-foreground space-y-1 text-[10px] leading-4">
+              {warnings.slice(-4).map((entry, index) => (
+                <li key={entry.id || index}>
+                  {entry.reason || "Warning"}
+                  {entry.at ? ` · ${formatDate(entry.at)}` : ""}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground text-[10px]">
+              No warnings on this account.
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Input
+              value={warning}
+              onChange={(event) => setWarning(event.target.value)}
+              maxLength={240}
+              placeholder="Reason shown to them"
+              className="h-8 text-[11px]"
+              disabled={action.isPending}
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-full px-3 text-[10px]"
+              disabled={!warning.trim() || action.isPending}
+              onClick={() =>
+                run(
+                  `/user/${user.username}/warn`,
+                  { reason: warning.trim() },
+                  "Warning sent."
+                ).then((ok) => ok && setWarning(""))
+              }
+            >
+              Warn
+            </Button>
+            {warnings.length > 0 && (
+              <AdminConfirm
+                title="Clear every warning?"
+                description={<p>Every warning on this account is removed.</p>}
+                confirmLabel="Clear warnings"
+                onConfirm={() =>
+                  run(
+                    `/user/${user.username}/clearwarn`,
+                    {},
+                    "Warnings cleared."
+                  )
+                }
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 rounded-full px-2 text-[10px]"
+                  disabled={action.isPending}
+                >
+                  Clear
+                </Button>
+              </AdminConfirm>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium">
+            <StickyNote className="size-3.5" strokeWidth={1.8} />
+            Private note
+          </p>
+          <textarea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder="Only visible in the console"
+            className="border-input bg-background focus-visible:ring-ring w-full resize-y rounded-lg border px-2.5 py-1.5 text-[11px] outline-none focus-visible:ring-[3px]"
+            disabled={action.isPending}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-full px-3 text-[10px]"
+            disabled={action.isPending}
+            onClick={() =>
+              run(
+                `/user/${user.username}/note`,
+                { note },
+                note.trim() ? "Note saved." : "Note cleared."
+              )
+            }
+          >
+            Save note
+          </Button>
+        </div>
+
+        <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium">
+            <UserRoundPen className="size-3.5" strokeWidth={1.8} />
+            Rename account
+          </p>
+          <div className="flex gap-2">
+            <Input
+              value={rename}
+              onChange={(event) => setRename(event.target.value)}
+              maxLength={24}
+              className="h-8 text-[11px]"
+              disabled={action.isPending}
+            />
+            <AdminConfirm
+              title="Rename this account?"
+              description={
+                <p>
+                  <strong>@{user.username}</strong> becomes @
+                  {rename.trim().toLowerCase()}. They are signed out and must
+                  use the new name.
+                </p>
+              }
+              confirmLabel="Rename"
+              requireText={user.username}
+              onConfirm={renameAccount}
+            >
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-full px-3 text-[10px]"
+                disabled={
+                  action.isPending ||
+                  !rename.trim() ||
+                  rename.trim().toLowerCase() === user.username
+                }
+              >
+                Rename
+              </Button>
+            </AdminConfirm>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium">
+            <KeyRound className="size-3.5" strokeWidth={1.8} />
+            Set a password
+          </p>
+          <div className="flex gap-2">
+            <Input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              minLength={8}
+              maxLength={128}
+              placeholder="8–128 characters"
+              className="h-8 text-[11px]"
+              disabled={action.isPending}
+            />
+            <AdminConfirm
+              title="Replace the password?"
+              description={
+                <p>
+                  The password for <strong>@{user.username}</strong> changes
+                  now. Every session is signed out.
+                </p>
+              }
+              confirmLabel="Set password"
+              requireText={user.username}
+              onConfirm={() =>
+                run(
+                  `/user/${user.username}/password`,
+                  { confirmation: user.username, password },
+                  "Password updated."
+                ).then((ok) => ok && setPassword(""))
+              }
+            >
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-full px-3 text-[10px]"
+                disabled={action.isPending || password.length < 8}
+              >
+                Set
+              </Button>
+            </AdminConfirm>
+          </div>
+        </div>
+      </div>
+
+      <div className="border-border/40 mt-4 flex flex-wrap items-center gap-2 border-t pt-3">
+        <AdminConfirm
+          title="Clear the sign-in lockout?"
+          description="They can try their password again immediately."
+          confirmLabel="Unlock"
+          onConfirm={() =>
+            run(`/user/${user.username}/unlock`, {}, "Sign-in lockout cleared.")
+          }
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-full px-3 text-[10px]"
+            disabled={action.isPending}
+          >
+            <Unlock className="size-3.5" strokeWidth={1.8} />
+            Unlock sign-in
+            {locked ? ` until ${formatDateTime(user.lockedUntil)}` : ""}
+          </Button>
+        </AdminConfirm>
+        <AdminConfirm
+          title={`Delete @${user.username} permanently?`}
+          description={
+            <p>
+              The account, chats, images and sign-in records are removed. This
+              cannot be undone.
+            </p>
+          }
+          confirmLabel="Delete account"
+          destructive
+          requireText={user.username}
+          onConfirm={remove}
+        >
+          <Button
+            size="sm"
+            variant="destructive"
+            className="ml-auto h-8 rounded-full px-3 text-[10px]"
+            disabled={action.isPending}
+          >
+            <Trash2 className="size-3.5" strokeWidth={1.8} />
+            Delete account
+          </Button>
+        </AdminConfirm>
+      </div>
+      {message && (
+        <p className="text-muted-foreground mt-2 text-[11px]">{message}</p>
+      )}
+      {action.isError && (
+        <p className="text-destructive mt-2 text-[11px]">
+          {action.error.message}
+        </p>
+      )}
+    </Card>
+  )
+}
+
 export default function AccountPage() {
   const { username } = useParams<{ username: string }>()
   const { can } = useAdminPermissions()
@@ -567,6 +866,8 @@ export default function AccountPage() {
       </div>
 
       <AccessCard user={account} />
+
+      {can("accounts.manage") && <SupportCard user={account} />}
 
       <p className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
         <ShieldCheck className="size-3.5" strokeWidth={1.8} />

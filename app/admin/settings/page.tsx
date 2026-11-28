@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import type { AdminControls } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
-import { Loader2, Megaphone, ShieldAlert } from "lucide-react"
+import { Loader2, Megaphone, RefreshCw, ShieldAlert, Users } from "lucide-react"
 import { useState } from "react"
 
 const SWITCHES = [
@@ -295,10 +295,74 @@ function ControlsPanel({
   )
 }
 
+function MaintenancePanel() {
+  const action = useAdminAction()
+  const [message, setMessage] = useState<string | null>(null)
+
+  const run = async (path: string, done: string) => {
+    setMessage(null)
+    await action.mutateAsync({ path, body: {} })
+    setMessage(done)
+  }
+
+  return (
+    <section className="border-border/60 bg-card rounded-lg border p-3.5">
+      <h2 className="text-[13px] font-semibold tracking-tight">Maintenance</h2>
+      <p className="text-muted-foreground mt-0.5 text-[10px] leading-5">
+        Run these after a settings change or when guests need their trial
+        messages back.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <AdminConfirm
+          title="Give every guest their messages back?"
+          description="Every device gets the full guest allowance again. Existing conversations are not deleted."
+          confirmLabel="Reset guests"
+          onConfirm={() => run("/guests/reset", "Guest messages reset.")}
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-full px-3 text-[11px]"
+            disabled={action.isPending}
+          >
+            <Users className="size-3.5" strokeWidth={1.8} />
+            Reset guest messages
+          </Button>
+        </AdminConfirm>
+        <AdminConfirm
+          title="Clear the settings cache?"
+          description="All Workers reload the latest plans and controls on the next request. Nothing is deleted."
+          confirmLabel="Clear cache"
+          onConfirm={() => run("/caches/clear", "Settings cache cleared.")}
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-full px-3 text-[11px]"
+            disabled={action.isPending}
+          >
+            <RefreshCw className="size-3.5" strokeWidth={1.8} />
+            Clear settings cache
+          </Button>
+        </AdminConfirm>
+      </div>
+      {message && (
+        <p className="text-muted-foreground mt-2 text-[10px]">{message}</p>
+      )}
+      {action.isError && (
+        <p className="text-destructive mt-2 text-[11px]">
+          {action.error.message}
+        </p>
+      )}
+    </section>
+  )
+}
+
 export default function ControlsPage() {
-  const { can } = useAdminPermissions()
+  const { can, isOwner } = useAdminPermissions()
   const allowed = can("controls.view")
   const canManage = can("controls.manage")
+  const canMaintain = isOwner || can("models.manage")
   const controls = useAdminControls(allowed)
 
   if (!allowed) {
@@ -339,6 +403,7 @@ export default function ControlsPage() {
           : "View-only access. Ask the owner for controls management to change these switches."}
       </div>
       <ControlsPanel data={controls.data} readOnly={!canManage} />
+      {canMaintain && <MaintenancePanel />}
     </div>
   )
 }

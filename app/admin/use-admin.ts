@@ -6,6 +6,7 @@ import type {
   AdminConfig,
   AdminControls,
   AdminNewModels,
+  AdminReports,
   AdminStats,
   AdminUser,
   AdminUsers,
@@ -77,6 +78,17 @@ export function useAdminNewModels(enabled = true) {
     queryKey: ["admin", "models-new"],
     queryFn: () => adminFetch<AdminNewModels>("/models/new"),
     staleTime: 2 * 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled,
+  })
+}
+
+export function useAdminReports(enabled = true) {
+  return useQuery({
+    queryKey: ["admin", "reports"],
+    queryFn: () => adminFetch<AdminReports>("/reports"),
+    staleTime: 15_000,
     retry: false,
     refetchOnWindowFocus: false,
     enabled,

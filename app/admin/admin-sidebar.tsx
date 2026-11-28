@@ -33,6 +33,7 @@ import {
   ChartNoAxesCombined,
   ChevronUp,
   ExternalLink,
+  Flag,
   History,
   LayoutDashboard,
   LogOut,
@@ -60,6 +61,7 @@ const GROUPS: Array<{
     href: string
     icon: typeof LayoutDashboard
     section: Section
+    ownerOnly?: boolean
   }>
 }> = [
   {
@@ -93,6 +95,13 @@ const GROUPS: Array<{
         href: "/admin/models",
         icon: Boxes,
         section: "models",
+      },
+      {
+        title: "Reports",
+        href: "/admin/reports",
+        icon: Flag,
+        section: "overview",
+        ownerOnly: true,
       },
     ],
   },
@@ -140,7 +149,7 @@ export function AdminSidebar({
   const groups = GROUPS.map((group) => ({
     ...group,
     items: group.items.filter(
-      (item) => admin.isOwner || sections[item.section]
+      (item) => admin.isOwner || (!item.ownerOnly && sections[item.section])
     ),
   })).filter((group) => group.items.length > 0)
 
@@ -170,7 +179,7 @@ export function AdminSidebar({
             <OrlonIcon className="text-foreground h-auto w-[22px] shrink-0" />
             <span className="text-sm font-semibold tracking-tight">Orlon</span>
             <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[9px] font-medium tracking-[0.08em] uppercase">
-              Admin
+              Console
             </span>
           </Link>
           <button

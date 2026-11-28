@@ -7,9 +7,21 @@ import {
   AdminSkeleton,
 } from "@/app/admin/admin-state"
 import { Chip, PageHead, SectionLocked, UserAvatar } from "@/app/admin/admin-ui"
-import { useAdminAdmins, useAdminUsers } from "@/app/admin/use-admin"
+import {
+  useAdminAction,
+  useAdminAdmins,
+  useAdminUsers,
+} from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import {
   displayName,
   formatAgo,
@@ -22,7 +34,7 @@ import {
 } from "@/lib/admin/format"
 import type { AdminPlan } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
-import { Search, ShieldCheck, Users } from "lucide-react"
+import { Loader2, Search, ShieldCheck, Users } from "lucide-react"
 import Link from "next/link"
 import { useDeferredValue, useState } from "react"
 
@@ -32,9 +44,130 @@ type StatusFilter = "all" | "active" | "suspended"
 const selectClass =
   "border-input bg-background text-foreground focus-visible:ring-ring h-8 rounded-full border px-2.5 text-[11px] outline-none focus-visible:ring-[3px]"
 
+function BulkPlanDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const action = useAdminAction()
+  const [names, setNames] = useState("")
+  const [plan, setPlan] = useState<AdminPlan>("plus")
+  const [days, setDays] = useState("30")
+  const [result, setResult] = useState<string | null>(null)
+
+  const apply = async () => {
+    setResult(null)
+    const users = [
+      ...new Set(
+        names
+          .split(/[\s,]+/)
+          .map((name) => name.trim().replace(/^@/, "").toLowerCase())
+          .filter(Boolean)
+      ),
+    ].slice(0, 200)
+    const data = await action.mutateAsync({
+      path: "/users/plan",
+      body: { users, plan, days: Number(days) },
+    })
+    setResult(
+      `Updated ${Number((data as { updated?: number })?.updated ?? users.length)} account${users.length === 1 ? "" : "s"}.`
+    )
+    setNames("")
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Bulk plan</DialogTitle>
+          <DialogDescription>
+            Give the same plan to several accounts at once. Names are usernames,
+            separated by spaces or commas.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <Textarea
+            value={names}
+            onChange={(event) => setNames(event.target.value)}
+            rows={3}
+            placeholder="alex, sam, taylor"
+            className="min-h-20 text-[12px]"
+            disabled={action.isPending}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="grid gap-1 text-[11px]">
+              <span className="text-muted-foreground">Plan</span>
+              <select
+                value={plan}
+                onChange={(event) => setPlan(event.target.value as AdminPlan)}
+                className={selectClass}
+                disabled={action.isPending}
+              >
+                <option value="free">Free</option>
+                <option value="go">Go</option>
+                <option value="plus">Plus</option>
+                <option value="pro">Pro</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-[11px]">
+              <span className="text-muted-foreground">For</span>
+              <select
+                value={days}
+                onChange={(event) => setDays(event.target.value)}
+                className={selectClass}
+                disabled={action.isPending || plan === "free"}
+              >
+                <option value="0">Until changed</option>
+                <option value="7">7 days</option>
+                <option value="30">30 days</option>
+                <option value="90">90 days</option>
+                <option value="365">1 year</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              className="h-8 rounded-full px-4 text-[11px]"
+              onClick={apply}
+              disabled={!names.trim() || action.isPending}
+            >
+              {action.isPending && (
+                <Loader2 className="size-3.5 animate-spin" />
+              )}
+              Apply plan
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 rounded-full px-3 text-[11px]"
+              onClick={() => onOpenChange(false)}
+              disabled={action.isPending}
+            >
+              Close
+            </Button>
+          </div>
+          {result && (
+            <p className="text-muted-foreground text-[10px]">{result}</p>
+          )}
+          {action.isError && (
+            <p className="text-destructive text-[11px]">
+              {action.error.message}
+            </p>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export default function AccountsPage() {
   const { can, isOwner } = useAdminPermissions()
   const allowed = can("accounts.view")
+  const canManage = can("accounts.manage")
+  const [bulkOpen, setBulkOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [plan, setPlan] = useState<PlanFilter>("all")
   const [status, setStatus] = useState<StatusFilter>("all")
@@ -138,6 +271,17 @@ export default function AccountsPage() {
             <ShieldCheck className="size-3" strokeWidth={1.8} />
             Admins
           </button>
+        )}
+        {canManage && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-full px-3 text-[10px]"
+            onClick={() => setBulkOpen(true)}
+          >
+            <Users className="size-3.5" strokeWidth={1.8} />
+            Bulk plan
+          </Button>
         )}
         <p className="text-muted-foreground ml-auto text-[10px] tabular-nums">
           {users.data
@@ -371,6 +515,7 @@ export default function AccountsPage() {
           )}
         </>
       )}
+      <BulkPlanDialog open={bulkOpen} onOpenChange={setBulkOpen} />
     </div>
   )
 }

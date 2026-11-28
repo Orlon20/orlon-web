@@ -441,6 +441,10 @@ function MfaSetup({ username }: { username: string }) {
       .then(async (response) => {
         const data = await response.json().catch(() => null)
         if (!response.ok) {
+          if (data?.code === "use_account_mfa") {
+            router.refresh()
+            return
+          }
           throw new Error(
             typeof data?.error === "string"
               ? data.error
@@ -686,6 +690,13 @@ function MfaVerify({ recoveryRemaining = 0 }: { recoveryRemaining?: number }) {
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
+        // The page and this request can disagree while an account
+        // authenticator is being enrolled. Let the server choose setup or
+        // verification again instead of leaving a dead-end error.
+        if (response.status === 409) {
+          router.refresh()
+          return
+        }
         setError(
           typeof data?.error === "string"
             ? data.error

@@ -275,3 +275,17 @@ export type AdminNewModels = {
   autoSynced?: boolean
   models: AdminNewModel[]
 }
+
+export type AdminReport = {
+  id: string
+  t: number
+  user: string | null
+  model: string | null
+  reason: string | null
+  text: string
+  ask: string
+}
+
+export type AdminReports = {
+  reports: AdminReport[]
+}
