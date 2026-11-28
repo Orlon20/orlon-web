@@ -138,8 +138,9 @@ export default async function RootLayout({
         <body
           className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         >
-          <script
+          <Script
             id="orlon-legacy-preferences"
+            strategy="beforeInteractive"
             dangerouslySetInnerHTML={{
               __html: `(function(){try{
 var oldTheme=localStorage.getItem("orlon-theme");
