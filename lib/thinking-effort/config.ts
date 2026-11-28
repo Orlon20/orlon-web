@@ -15,9 +15,9 @@ export const THINKING_EFFORT_LABELS: Record<ThinkingEffort, string> = {
 }
 
 export const THINKING_EFFORT_DESCRIPTIONS: Record<ThinkingEffort, string> = {
-  low: "Quick answers with light reasoning.",
-  medium: "Balanced reasoning for most questions.",
-  high: "Deepest reasoning for hard problems. Slower, uses more allowance.",
+  low: "Quick, light reasoning.",
+  medium: "Balanced for most questions.",
+  high: "Deep reasoning. Slower.",
 }
 
 export function parseThinkingEffort(value: unknown): ThinkingEffort | null {
