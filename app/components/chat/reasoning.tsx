@@ -2,7 +2,7 @@ import { Markdown } from "@/components/prompt-kit/markdown"
 import { cn } from "@/lib/utils"
 import { CaretDownIcon } from "@phosphor-icons/react"
 import { AnimatePresence, motion } from "motion/react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 type ReasoningProps = {
   reasoning: string
@@ -15,31 +15,55 @@ const TRANSITION = {
   bounce: 0,
 }
 
+/** A short, calm duration: "8s", "1m 12s". */
+function formatDuration(seconds: number) {
+  const whole = Math.max(1, Math.round(seconds))
+  if (whole < 60) return `${whole}s`
+  const minutes = Math.floor(whole / 60)
+  const rest = whole % 60
+  return rest ? `${minutes}m ${rest}s` : `${minutes}m`
+}
+
 export function Reasoning({ reasoning, isStreaming }: ReasoningProps) {
-  // Stays closed while thinking and after; it opens only when tapped.
+  // Stays closed while thinking and after; it opens only when tapped. The
+  // label still says how long the model spent before its first word.
   const [isExpanded, setIsExpanded] = useState(false)
+  const startedAt = useRef<number | null>(null)
+  const [seconds, setSeconds] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (isStreaming) {
+      startedAt.current = Date.now()
+      setSeconds(null)
+      return
+    }
+    if (startedAt.current !== null) {
+      setSeconds((Date.now() - startedAt.current) / 1000)
+      startedAt.current = null
+    }
+  }, [isStreaming])
 
   return (
     <div>
       <button
-        className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-[13px] transition-colors"
+        className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-[0.9375rem] transition-colors"
         onClick={() => setIsExpanded((expanded) => !expanded)}
         type="button"
         aria-expanded={isExpanded}
       >
         {isStreaming ? (
           <span className="shimmer-text">Thinking</span>
+        ) : seconds !== null ? (
+          <span>Thought for {formatDuration(seconds)}</span>
         ) : (
           <span>Thought it through</span>
         )}
-        {!isStreaming && (
-          <CaretDownIcon
-            className={cn(
-              "size-3 transition-transform",
-              isExpanded ? "rotate-180" : ""
-            )}
-          />
-        )}
+        <CaretDownIcon
+          className={cn(
+            "size-3.5 transition-transform",
+            isExpanded ? "rotate-180" : ""
+          )}
+        />
       </button>
 
       <AnimatePresence initial={false}>
@@ -51,7 +75,7 @@ export function Reasoning({ reasoning, isStreaming }: ReasoningProps) {
             exit={{ height: 0, opacity: 0 }}
             transition={TRANSITION}
           >
-            <div className="text-muted-foreground border-muted-foreground/20 flex flex-col border-l pl-4 text-sm">
+            <div className="text-muted-foreground border-muted-foreground/20 flex flex-col border-l pl-4 text-[0.9375rem] leading-6">
               <Markdown>{reasoning}</Markdown>
             </div>
           </motion.div>

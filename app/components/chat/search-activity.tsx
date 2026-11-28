@@ -250,18 +250,18 @@ export function SearchActivity({
   if (working) {
     // One quiet line, like the finished summary: what Orlon is doing now.
     const current = [...steps].reverse().find((s) => s.state === "active")
-    const label = current
-      ? current.phase === "search"
-        ? turn.research
-          ? "Researching"
-          : "Searching the web"
-        : current.label.replace(/^Opening\b/, "Reading")
+    const searching =
+      current?.phase === "search" ||
+      current?.phase === "sources" ||
+      /^Opening\b/.test(current?.label || "")
+    const label = searching
+      ? "Searching"
       : steps.length
-        ? "Writing the answer"
+        ? "Writing"
         : "Thinking"
     return (
       <div className="not-prose -ml-2 w-full" aria-live="polite">
-        <span className="text-muted-foreground inline-flex h-7 max-w-full items-center px-2 text-[13px]">
+        <span className="text-muted-foreground inline-flex h-7 max-w-full items-center px-2 text-[0.9375rem]">
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={label}

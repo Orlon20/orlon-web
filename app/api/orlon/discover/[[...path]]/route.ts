@@ -81,21 +81,44 @@ async function forward(request: Request, parts: string[]) {
     if (body.length > 8000) return fail(413, "That request is too large.")
   }
 
+  const init: RequestInit = {
+    method: request.method,
+    headers: {
+      Accept: rule.binary ? "image/*" : "application/json",
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      Cookie: cookie,
+      "X-Orlon-Client": "web",
+      "User-Agent": "Orlon-Web",
+    },
+    body,
+    cache: "no-store",
+    signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
+  }
+
   let reply: Response
   try {
-    reply = await webFetch(target, {
-      method: request.method,
-      headers: {
-        Accept: rule.binary ? "image/*" : "application/json",
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        Cookie: cookie,
-        "X-Orlon-Client": "web",
-        "User-Agent": "Orlon-Web",
-      },
-      body,
-      cache: "no-store",
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
-    })
+    reply = await webFetch(target, init)
+    // `next dev` has no local orlon-web service. Read-only Discover requests
+    // can use the deployed proxy so the feed still works while developing.
+    if (
+      process.env.NODE_ENV !== "production" &&
+      request.method === "GET" &&
+      reply.status === 503
+    ) {
+      const text = await reply
+        .clone()
+        .text()
+        .catch(() => "")
+      if (/worker .*not found|running locally/i.test(text)) {
+        const origin = (
+          process.env.ORLON_DISCOVER_ORIGIN || "https://orlon.org"
+        ).replace(/\/$/, "")
+        reply = await fetch(
+          `${origin}/api/orlon${target.replace(/^\/api/, "")}`,
+          init
+        )
+      }
+    }
   } catch {
     return fail(503, "Discover can't be reached right now. Try again.")
   }
