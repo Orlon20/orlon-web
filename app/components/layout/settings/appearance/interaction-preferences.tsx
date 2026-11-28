@@ -1,6 +1,6 @@
 "use client"
 
-import { Switch } from "@/components/ui/switch"
+import { SquishSwitch } from "@/components/ui/squish-switch"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { useId } from "react"
 import { Group } from "../account/shared"
@@ -29,7 +29,12 @@ function ToggleRow({
           {description}
         </span>
       </span>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      <SquishSwitch
+        id={id}
+        checked={checked}
+        onChange={onChange}
+        ariaLabel={title}
+      />
     </label>
   )
 }
