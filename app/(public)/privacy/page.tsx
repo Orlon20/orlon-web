@@ -8,7 +8,7 @@ import {
   type LegalSection,
 } from "@/lib/legal"
 import { pageMetadata } from "@/lib/seo"
-import { PublicArticle } from "../public-article"
+import { LegalNote, PublicArticle } from "../public-article"
 
 export const metadata = pageMetadata({
   title: "Privacy Policy",
@@ -44,17 +44,18 @@ export default function PrivacyPage() {
     <PublicArticle
       title="Privacy Policy"
       intro={`Updated ${LEGAL_UPDATED} · Version ${LEGAL_VERSION}`}
+      sections={PRIVACY_SECTIONS}
     >
       {PRIVACY_SECTIONS.map((section) => (
         <Section key={section.id} section={section} />
       ))}
-      <p>
+      <LegalNote>
         Questions about this policy? Email{" "}
         <a href={`mailto:${SUPPORT_EMAIL}?subject=Privacy%20request`}>
           {SUPPORT_EMAIL}
         </a>
         . See also the <Link href="/terms">Terms of Service</Link>.
-      </p>
+      </LegalNote>
     </PublicArticle>
   )
 }

@@ -138,23 +138,12 @@ export default async function RootLayout({
         <body
           className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         >
-          <Script
-            id="orlon-legacy-preferences"
-            strategy="beforeInteractive"
-            dangerouslySetInnerHTML={{
-              __html: `(function(){try{
-var oldTheme=localStorage.getItem("orlon-theme");
-var valid=["system","light","dark","amoled","midnight","nord","forest","mocha","paper"];
-if(!localStorage.getItem("theme")&&oldTheme&&valid.indexOf(oldTheme)>=0)localStorage.setItem("theme",oldTheme);
-}catch(e){}})()`,
-            }}
-          />
+          {/* Legal pages keep Orlon's own appearance. A guest theme or accent
+              saved in this browser belongs to the app, not to a document
+              someone may open from a link, so it is not applied here. */}
           <ThemeProvider
             attribute="class"
-            defaultTheme={DEFAULT_THEME}
-            storageKey={THEME_STORAGE_KEY}
-            themes={THEME_IDS.filter((id) => id !== "system")}
-            enableSystem
+            forcedTheme="light"
             enableColorScheme={false}
           >
             {children}

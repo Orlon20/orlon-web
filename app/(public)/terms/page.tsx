@@ -8,7 +8,7 @@ import {
   type LegalSection,
 } from "@/lib/legal"
 import { pageMetadata } from "@/lib/seo"
-import { PublicArticle } from "../public-article"
+import { LegalNote, PublicArticle } from "../public-article"
 
 export const metadata = pageMetadata({
   title: "Terms of Service",
@@ -44,17 +44,18 @@ export default function TermsPage() {
     <PublicArticle
       title="Terms of Service"
       intro={`Updated ${LEGAL_UPDATED} · Version ${LEGAL_VERSION}`}
+      sections={TERMS_SECTIONS}
     >
       {TERMS_SECTIONS.map((section) => (
         <Section key={section.id} section={section} />
       ))}
-      <p>
+      <LegalNote>
         Questions about these terms? Email{" "}
         <a href={`mailto:${SUPPORT_EMAIL}?subject=Orlon%20terms`}>
           {SUPPORT_EMAIL}
         </a>
         . See also the <Link href="/privacy">Privacy Policy</Link>.
-      </p>
+      </LegalNote>
     </PublicArticle>
   )
 }
