@@ -71,7 +71,7 @@ const UI_TRIGGERS: Record<UiKind, RegExp> = {
     /\b(timeline|history of|chronolog\w*|when did|milestones?|schedule|itinerary|over the years)\b/i,
   quiz: /\b(quiz|test me|practi[cs]e (questions?|test)|flashcards?|exam prep|check my understanding)\b/i,
   choices:
-    /\b(help me (choose|decide|pick)|not sure (what|which)|which (should|would) (i|you)|recommend|options?|ideas?|plan|design|build|make me)\b/i,
+    /\b(help me (choose|decide|pick)|not sure (what|which)|which (should|would) (i|you)|what are my options|give me (a few )?options)\b/i,
   // Offered on substantive requests only (see buildSystemPrompt).
   followups: /$^/,
   palette: /\b(colou?rs?|palette|hex|brand(ing)?|theme|design system)\b/i,
@@ -93,6 +93,27 @@ const UI_BLOCK = /```orlon[-_]?ui\s*\n([\s\S]*?)```/gi
 // question shape plus an opportunity word.
 const SEEKING =
   /\b(find|show|list|search|look(ing)? for|any|are there|where can i|recommend|suggest|need|want|get me|help me find|apply (to|for)|open|upcoming|good)\b/i
+
+// A repair, a build instruction or a lookup has an obvious next step already:
+// adding suggestion chips there is noise, and the instruction block that
+// carries them costs about 257 tokens on every such turn.
+const TASK_WORD =
+  /\b(fix|fixing|debug|refactor|rewrite|re-?write|migrate|install|set ?up|configure|deploy|optimi[sz]e|error|exception|stack ?trace|bug|crash|fails?|failing|broken|not working|doesn't work|won't|write|create|make|build|generate|convert|translate|summari[sz]e|shorten|format)\b/i
+
+/** Whether suggestion chips would help after this message.
+ *
+ * They help after an answer that opens further questions. They do not help
+ * after a repair, a build instruction or a conversion, where the next step is
+ * already obvious and the chips only repeat it. The instruction block that
+ * carries them costs about 257 tokens, so this is a real saving on every
+ * debugging turn rather than a cosmetic one.
+ */
+export function wantsFollowups(text: string) {
+  const t = text.trim()
+  if (t.split(/\s+/).length < 8) return false
+  if (TASK_WORD.test(t)) return false
+  return true
+}
 
 /** Whether a message should search Discover for real listings. */
 export function wantsListings(text: string) {
@@ -235,8 +256,9 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
   }
 
   const kinds = selectUiKinds(latest, previousAnswer)
-  // Follow-ups help after real work, not after "thanks" or a quick fact.
-  if (latest.trim().split(/\s+/).length >= 8 && !kinds.includes("followups"))
+  // Follow-ups help after an answer that opens further questions, not after
+  // "thanks", a quick fact, or a task the person is already in the middle of.
+  if (wantsFollowups(latest) && !kinds.includes("followups"))
     kinds.push("followups")
   if (kinds.length) {
     parts.push(
