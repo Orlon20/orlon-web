@@ -32,7 +32,7 @@ import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import { dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
-import { Check, Loader2, Mic } from "lucide-react"
+import { Loader2, Mic } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ButtonPlusMenu } from "./button-plus-menu"
 import { ButtonSearch } from "./button-search"
@@ -440,7 +440,10 @@ export function ChatInput({
                 {isTranscribing ? (
                   <Loader2 className="size-4 animate-spin" strokeWidth={1.8} />
                 ) : voiceActive ? (
-                  <Check className="size-[18px]" strokeWidth={2.2} />
+                  <span
+                    aria-hidden
+                    className="size-2.5 rounded-[3px] bg-current"
+                  />
                 ) : (
                   <Mic className="size-[18px]" strokeWidth={1.8} />
                 )}

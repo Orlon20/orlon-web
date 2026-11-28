@@ -107,7 +107,7 @@ export function VoiceWave({
       exit={{ opacity: 0, scaleX: 0.92 }}
       transition={{ duration: 0.18 }}
       className={cn(
-        "flex min-w-0 flex-1 origin-right items-center gap-2",
+        "border-border/40 bg-muted/45 flex min-w-0 flex-1 origin-right items-center gap-2 rounded-full border px-2",
         className
       )}
       role="status"
