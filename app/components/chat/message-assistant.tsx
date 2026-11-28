@@ -1,3 +1,4 @@
+import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import { ErrorNotice } from "@/components/errors/error-notice"
 import {
   Message,
@@ -26,7 +27,6 @@ import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
 import { browserSpeechAvailable, speechChunks, speechText } from "@/lib/speech"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
-import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import type { Message as MessageAISDK } from "@ai-sdk/react"
 import {
   Check,
@@ -385,10 +385,7 @@ export function MessageAssistant({
     >
       <div
         ref={messageRef}
-        className={cn(
-          "relative flex min-w-full flex-col gap-1.5",
-          isLast && "pb-6 md:pb-8"
-        )}
+        className="relative flex min-w-full flex-col gap-1.5"
         {...(isQuoteEnabled && { "data-message-id": messageId })}
       >
         {reasoningText && (

@@ -127,7 +127,7 @@ export function Conversation({
           <ScrollStateReporter onChange={onScrollStateChange} />
         )}
         <ChatContainerContent
-          className="flex w-full flex-col items-center pt-20 pb-8"
+          className="flex w-full flex-col items-center pt-20 pb-14 md:pb-16"
           style={{
             scrollbarGutter: "stable both-edges",
             scrollbarWidth: "none",
