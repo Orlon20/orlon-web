@@ -91,7 +91,6 @@ export function Conversation({
   // Captured once: removing or adding the animation class later would replay
   // it, and a fresh send must show its message immediately.
   const [animateOnMount] = useState(animateIn)
-  const initialMessageCount = useRef(messages.length)
   const last = messages[messages.length - 1]
   // A failed reply with no words is replaced by the inline error, not shown
   // beside it as an empty assistant bubble.
@@ -100,6 +99,12 @@ export function Conversation({
     last?.role === "assistant" &&
     !String(last.content ?? "").trim()
   const shown = replaceLast ? messages.slice(0, -1) : messages
+  // The reply can start a beat before its first token reaches state. Keep the
+  // placeholder until the assistant message exists, otherwise it disappears
+  // for a frame, the conversation shrinks, and the view bounces up and back.
+  const waitingForReply =
+    shown[shown.length - 1]?.role === "user" &&
+    (status === "submitted" || status === "streaming")
 
   if (!messages || messages.length === 0)
     return <div className="h-full w-full"></div>
@@ -135,12 +140,6 @@ export function Conversation({
         >
           {shown?.map((message, index) => {
             const isLast = index === shown.length - 1 && status !== "submitted"
-            // Anchor the reply, never the person's own message: a tall image
-            // message must not be pushed under the header by the scroll anchor.
-            const hasScrollAnchor =
-              isLast &&
-              message.role === "assistant" &&
-              shown.length > initialMessageCount.current
 
             return (
               <Message
@@ -157,7 +156,6 @@ export function Conversation({
                 onDelete={onDelete}
                 onEdit={onEdit}
                 onReload={onReload}
-                hasScrollAnchor={hasScrollAnchor}
                 parts={message.parts}
                 annotations={message.annotations}
                 status={status}
@@ -171,21 +169,19 @@ export function Conversation({
               </Message>
             )
           })}
-          {status === "submitted" &&
-            shown.length > 0 &&
-            shown[shown.length - 1].role === "user" && (
-              <div
-                className={cn(
-                  "group flex w-full flex-col items-start px-3 pb-2 md:px-6",
-                  COMPOSER_MAX_WIDTH
-                )}
-                aria-live="polite"
-              >
-                <span className="text-muted-foreground shimmer-text text-[0.875rem]">
-                  Thinking
-                </span>
-              </div>
-            )}
+          {waitingForReply && (
+            <div
+              className={cn(
+                "group flex w-full flex-col items-start px-3 pb-2 md:px-6",
+                COMPOSER_MAX_WIDTH
+              )}
+              aria-live="polite"
+            >
+              <span className="text-muted-foreground shimmer-text text-[0.875rem]">
+                Thinking
+              </span>
+            </div>
+          )}
           {error && (
             <div className={cn("w-full px-3 pb-2 md:px-6", COMPOSER_MAX_WIDTH)}>
               <ErrorNotice

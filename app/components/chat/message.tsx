@@ -16,7 +16,6 @@ type MessageProps = {
   onDelete: (id: string) => void
   onEdit: (id: string, newText: string) => Promise<void> | void
   onReload: () => void
-  hasScrollAnchor?: boolean
   parts?: MessageType["parts"]
   /** Structured data streamed with a reply (e.g. Discover listings). */
   annotations?: MessageType["annotations"]
@@ -36,7 +35,6 @@ export function Message({
   reply,
   onEdit,
   onReload,
-  hasScrollAnchor,
   parts,
   annotations,
   status,
@@ -67,7 +65,6 @@ export function Message({
         onReload={onReload}
         onEdit={onEdit}
         id={id}
-        hasScrollAnchor={hasScrollAnchor}
         attachments={attachments}
         className={className}
         messageGroupId={messageGroupId}
@@ -86,7 +83,6 @@ export function Message({
         onReload={onReload}
         isLast={isLast}
         reply={reply ?? null}
-        hasScrollAnchor={hasScrollAnchor}
         parts={parts}
         annotations={annotations}
         status={status}

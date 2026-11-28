@@ -33,7 +33,6 @@ import { SuccessCheck } from "./success-check"
 const getTextFromDataUrl = (dataUrl: string) => textFromAttachmentUrl(dataUrl)
 
 export type MessageUserProps = {
-  hasScrollAnchor?: boolean
   attachments?: MessageType["experimental_attachments"]
   children: string
   copied: boolean
@@ -47,7 +46,6 @@ export type MessageUserProps = {
 }
 
 export function MessageUser({
-  hasScrollAnchor,
   attachments,
   children,
   copied,
@@ -109,7 +107,6 @@ export function MessageUser({
       className={cn(
         "group flex w-full flex-col items-end gap-0.5 px-3 pb-1.5 outline-none md:px-6 md:pb-2",
         COMPOSER_MAX_WIDTH,
-        hasScrollAnchor && "min-h-scroll-anchor",
         className
       )}
     >

@@ -89,14 +89,6 @@
   /* Elevation: only genuinely floating layers use these (theme-aware). */
   --shadow-elevated: var(--elevation-menu);
   --shadow-dialog: var(--elevation-dialog);
-
-  --spacing-scroll-area: calc(
-    -1 * (var(--spacing-input-area) + var(--spacing-app-header))
-  );
-  --spacing-scroll-anchor-offset: 140px;
-  --spacing-scroll-anchor: calc(
-    var(--spacing-scroll-area) - var(--spacing-scroll-anchor-offset) + 100dvh
-  );
 }
 
 :root {

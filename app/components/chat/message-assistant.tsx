@@ -61,7 +61,6 @@ type MessageAssistantProps = {
   children: string
   isLast?: boolean
   reply?: string | null
-  hasScrollAnchor?: boolean
   copied?: boolean
   copyToClipboard?: () => void
   onReload?: () => void
@@ -77,7 +76,6 @@ export function MessageAssistant({
   children: streamedText,
   isLast,
   reply = null,
-  hasScrollAnchor,
   copied,
   copyToClipboard,
   onReload,
@@ -379,7 +377,6 @@ export function MessageAssistant({
       className={cn(
         "group flex w-full flex-1 items-start gap-4 px-3 pb-1.5 md:px-6 md:pb-2",
         COMPOSER_MAX_WIDTH,
-        hasScrollAnchor && "min-h-scroll-anchor",
         className
       )}
     >
