@@ -1,0 +1,396 @@
+/**
+ * One error vocabulary for Chat, Image, 3D and Discover. Provider text never
+ * reaches the UI: only a category, a short explanation, safe codes and a
+ * stable reference do.
+ */
+export type ErrorCategory =
+  | "rate_limit"
+  | "provider"
+  | "connection"
+  | "usage"
+  | "empty"
+  | "image"
+  | "auth"
+  | "attachment"
+  | "context"
+  | "too_long"
+  | "unknown"
+
+export type ErrorAction = "plans" | "signin" | "new_chat" | "edit"
+
+export type NormalizedError = {
+  /** Stable request id. The same request always maps to this id. */
+  requestId: string
+  category: ErrorCategory
+  title: string
+  message: string
+  /** Short support reference derived from requestId. */
+  reference: string
+  /** Safe backend code, when one exists. */
+  code?: string
+  status?: number
+  /** Retry can start after this interval (rate limits). */
+  retryAfterMs: number
+  retry: boolean
+  action?: ErrorAction
+}
+
+const has = (text: string, pattern: RegExp) => pattern.test(text)
+
+const AUTH = new Set([
+  "authentication_error",
+  "authentication_required",
+  "auth_required",
+  "sign_in_required",
+  "not_signed_in",
+  "session_expired",
+  "unauthorized",
+])
+
+const USAGE = new Set([
+  "daily_limit_reached",
+  "usage_limit",
+  "usage_limit_reached",
+  "allowance_too_low",
+  "plan_required",
+  "paid_locked",
+  "quota_exceeded",
+  "guest_chat_limit",
+  "guest_image_limit",
+  "guest_limit",
+  "free_today",
+  "request_cost",
+  "payment_required",
+])
+
+const RATE = new Set([
+  "rate_limit",
+  "rate_limited",
+  "rate_limit_exceeded",
+  "too_many_requests",
+  "search_busy",
+  "home_busy",
+  "busy",
+])
+
+const PROVIDER = new Set([
+  "server_error",
+  "provider_error",
+  "provider_unavailable",
+  "upstream_error",
+  "model_unavailable",
+  "model_not_available",
+  "service_unavailable",
+  "bad_gateway",
+  "gateway_timeout",
+])
+
+const EMPTY = new Set([
+  "empty_response",
+  "no_response",
+  "no_content",
+  "empty_answer",
+])
+
+const IMAGE = new Set([
+  "image_capacity",
+  "image_failed",
+  "image_error",
+  "image_generation_failed",
+  "image_timeout",
+  "image_unavailable",
+])
+
+export function errorReference(requestId: string) {
+  let hash = 2166136261
+  for (let i = 0; i < requestId.length; i++) {
+    hash ^= requestId.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return `ORL-${(hash >>> 0).toString(16).toUpperCase().padStart(8, "0")}`
+}
+
+function retryAfterFrom(raw: string): number {
+  try {
+    const parsed = JSON.parse(raw)
+    const value =
+      parsed?.retryAfterMs ??
+      parsed?.retryAfter ??
+      parsed?.retry_after ??
+      parsed?.error?.retryAfterMs ??
+      parsed?.error?.retryAfter ??
+      parsed?.error?.retry_after
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value < 1000 ? value * 1000 : value
+    }
+    if (typeof value === "string" && /^\d+$/.test(value)) {
+      const n = Number(value)
+      return n < 1000 ? n * 1000 : n
+    }
+  } catch {
+    // Plain text below.
+  }
+  const match = raw.match(
+    /\b(?:in|after)\s+(\d{1,3})\s*(s|sec|secs|seconds?|m|min|mins|minutes?)\b/i
+  )
+  if (!match) return 0
+  const n = Number(match[1])
+  return /^m/i.test(match[2]) ? n * 60_000 : n * 1000
+}
+
+export function normalizeError({
+  surface,
+  requestId,
+  raw = "",
+  code = "",
+  status = 0,
+  retry = true,
+}: {
+  surface: "chat" | "image" | "3d" | "discover"
+  requestId: string
+  raw?: string
+  code?: string
+  status?: number
+  retry?: boolean
+}): NormalizedError {
+  const lower = `${raw} ${code}`.toLowerCase()
+  const normalizedCode = code.toLowerCase()
+  const reference = errorReference(requestId)
+  const base = {
+    requestId,
+    reference,
+    code: code || undefined,
+    status: status || undefined,
+  }
+
+  const unavailable = (): NormalizedError =>
+    surface === "discover"
+      ? {
+          ...base,
+          category: "provider",
+          title: "Discover is temporarily unavailable",
+          message: "The opportunity feed couldn't load. Try again in a moment.",
+          retry,
+          retryAfterMs: retryAfterFrom(raw),
+        }
+      : {
+          ...base,
+          category: "provider",
+          title: "This model is temporarily unavailable",
+          message:
+            "This model is temporarily unavailable. Try again in a moment, or choose another model.",
+          retry,
+          retryAfterMs: retryAfterFrom(raw),
+        }
+
+  if (
+    AUTH.has(normalizedCode) ||
+    status === 401 ||
+    has(lower, /sign in|sign-in|unauthor|session expired|not signed in/)
+  ) {
+    return {
+      ...base,
+      category: "auth",
+      title: "Sign in to continue",
+      message: "This needs an account. Sign in and send your request again.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "signin",
+    }
+  }
+
+  if (USAGE.has(normalizedCode)) {
+    return {
+      ...base,
+      category: "usage",
+      title: "You've reached your usage limit",
+      message:
+        "Your plan's allowance is used for now. It resets automatically, or you can review the plans.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "plans",
+    }
+  }
+
+  if (RATE.has(normalizedCode) || status === 429) {
+    const retryAfterMs = retryAfterFrom(raw) || 5000
+    return {
+      ...base,
+      category: "rate_limit",
+      title: "Too many requests",
+      message:
+        "Orlon is handling a lot right now. Wait a moment, then try again.",
+      retry,
+      retryAfterMs,
+    }
+  }
+
+  if (surface === "image" && IMAGE.has(normalizedCode)) {
+    return {
+      ...base,
+      category: "image",
+      title: "Unable to generate your image",
+      message: "The image service couldn't finish that. Try again.",
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    }
+  }
+
+  // Status and explicit provider codes win over prose: a 5xx that mentions a
+  // quota is still a provider failure, never the person's plan limit.
+  if (
+    PROVIDER.has(normalizedCode) ||
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504
+  ) {
+    return unavailable()
+  }
+
+  if (
+    has(
+      lower,
+      /you(?:'ve| have) (?:used|reached)|your (?:plan|daily|weekly|monthly|guest).{0,32}(?:limit|allowance)|usage limit|allowance (?:is|has|for)|(?:daily|weekly|monthly) (?:limit|allowance)|resets (?:at|in)|plan's limit/
+    )
+  ) {
+    return {
+      ...base,
+      category: "usage",
+      title: "You've reached your usage limit",
+      message:
+        "Your plan's allowance is used for now. It resets automatically, or you can review the plans.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "plans",
+    }
+  }
+
+  if (has(lower, /\b429\b|too many requests|rate[_ ]?limit|slow down/)) {
+    return {
+      ...base,
+      category: "rate_limit",
+      title: "Too many requests",
+      message:
+        "Orlon is handling a lot right now. Wait a moment, then try again.",
+      retry,
+      retryAfterMs: retryAfterFrom(raw) || 5000,
+    }
+  }
+
+  if (
+    has(
+      lower,
+      /provider|upstream|service unavailable|bad gateway|gateway timeout|model.*not.*available|server error|internal server/
+    )
+  ) {
+    return unavailable()
+  }
+
+  if (
+    has(
+      lower,
+      /fetch failed|failed to fetch|networkerror|network error|connection|econn|timeout|timed out|offline|socket|dns|could(?: not|n.t) be reached|interrupted/
+    )
+  ) {
+    return {
+      ...base,
+      category: "connection",
+      title: "Connection interrupted",
+      message: "We couldn't reach Orlon. Check your connection and try again.",
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    }
+  }
+
+  if (
+    EMPTY.has(normalizedCode) ||
+    has(
+      lower,
+      /empty response|didn.t return|no response|returned nothing|empty answer/
+    )
+  ) {
+    return {
+      ...base,
+      category: "empty",
+      title: "The model didn't return a response",
+      message: "Try again. If it keeps happening, choose another model.",
+      retry,
+      retryAfterMs: 0,
+    }
+  }
+
+  if (
+    has(
+      lower,
+      /conversation is too long|too many messages|context (?:window|limit)|conversation has reached/
+    )
+  ) {
+    return {
+      ...base,
+      category: "context",
+      title: "Conversation too long",
+      message:
+        "This chat has reached its context limit. Start a new chat to keep going.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "new_chat",
+    }
+  }
+
+  if (
+    has(lower, /message.*too long|message_too_long|that message is too long/)
+  ) {
+    return {
+      ...base,
+      category: "too_long",
+      title: "Message too long",
+      message: "That message is too long. Shorten it and try again.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "edit",
+    }
+  }
+
+  if (
+    has(
+      lower,
+      /attach|attachment|\bfiles?\b|image|vision|no_vision|jpeg|png|webp|pdf|unsupported file|file type/
+    )
+  ) {
+    return {
+      ...base,
+      category: "attachment",
+      title: "That attachment isn't supported",
+      message:
+        "This model can't open that attachment. Remove it or use a model that can see images.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "edit",
+    }
+  }
+
+  if (surface === "image") {
+    return {
+      ...base,
+      category: "image",
+      title: "Unable to generate your image",
+      message: "The image service couldn't finish that. Try again.",
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    }
+  }
+
+  if (status >= 500) {
+    return unavailable()
+  }
+
+  return {
+    ...base,
+    category: "unknown",
+    title: "Something went wrong",
+    message: "Something went wrong. Try again.",
+    retry,
+    retryAfterMs: retryAfterFrom(raw),
+  }
+}

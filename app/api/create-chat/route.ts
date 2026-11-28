@@ -1,21 +1,41 @@
+import { cleanChatTitle } from "@/lib/chat-title"
 import { createChatInDb } from "./api"
+
+// Model ids are short slugs; anything else is not worth a database round trip.
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,159}$/
 
 export async function POST(request: Request) {
   try {
     const { userId, title, model, isAuthenticated, projectId } =
       await request.json()
 
-    if (!userId) {
+    if (typeof userId !== "string" || !userId) {
       return new Response(JSON.stringify({ error: "Missing userId" }), {
         status: 400,
       })
     }
 
+    if (
+      typeof model !== "string" ||
+      !MODEL_ID.test(model) ||
+      (title !== undefined && typeof title !== "string") ||
+      (projectId !== undefined && typeof projectId !== "string")
+    ) {
+      return new Response(JSON.stringify({ error: "Invalid chat request" }), {
+        status: 400,
+      })
+    }
+
+    // A title is the first message, not a fixed field. Truncate instead of
+    // rejecting, so an older client with a long prompt still gets a chat.
+    const cleanTitle =
+      typeof title === "string" ? cleanChatTitle(title) : undefined
+
     const chat = await createChatInDb({
       userId,
-      title,
+      title: cleanTitle,
       model,
-      isAuthenticated,
+      isAuthenticated: isAuthenticated === true,
       projectId,
     })
 

@@ -1,3 +1,5 @@
+import { isApplePlatform } from "@/lib/shortcuts"
+
 export function CommandFooter() {
   //   const [showPreview, setShowPreview] = useState(false)
   //   const { preferences, setShowConversationPreviews } = useUserPreferences()
@@ -51,8 +53,8 @@ export function CommandFooter() {
             </div>
             <div className="flex items-center gap-1.5">
               <div className="flex flex-row items-center gap-0.5">
-                <span className="border-border bg-muted inline-flex size-5 items-center justify-center rounded-sm border">
-                  ⌘
+                <span className="border-border bg-muted inline-flex h-5 min-w-5 items-center justify-center rounded-sm border px-1">
+                  {isApplePlatform() ? "⌘" : "Ctrl"}
                 </span>
                 <span className="border-border bg-muted inline-flex size-5 items-center justify-center rounded-sm border">
                   K

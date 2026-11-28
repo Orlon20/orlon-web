@@ -28,10 +28,17 @@ import { useChats } from "@/lib/chat-store/chats/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
 import type { Chats } from "@/lib/chat-store/types"
 import { useChatPreview } from "@/lib/hooks/use-chat-preview"
+import { shortcutLabel } from "@/lib/shortcuts"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
-import { Check, PencilSimple, TrashSimple, X } from "@phosphor-icons/react"
-import { Pin, PinOff } from "lucide-react"
+import {
+  Check,
+  PencilSimple,
+  PushPinIcon,
+  PushPinSlashIcon,
+  TrashSimple,
+  X,
+} from "@phosphor-icons/react"
 import { useRouter } from "next/navigation"
 import { useCallback, useMemo, useRef, useState } from "react"
 import { ChatPreviewPanel } from "./chat-preview-panel"
@@ -47,6 +54,8 @@ type CommandHistoryProps = {
   setIsOpen: (open: boolean) => void
   onOpenChange?: (open: boolean) => void
   hasPopover?: boolean
+  /** Both sidebar variants can be mounted; only one owns ⌘K at a time. */
+  shortcut?: boolean
 }
 
 type CommandItemEditProps = {
@@ -241,9 +250,9 @@ function CommandItemRow({
                 aria-label={chat.pinned ? "Unpin" : "Pin"}
               >
                 {chat.pinned ? (
-                  <PinOff className="group-hover/edit:text-primary size-3 stroke-[1.5px] transition-colors duration-150" />
+                  <PushPinSlashIcon className="group-hover/edit:text-primary size-3 transition-colors" />
                 ) : (
-                  <Pin className="group-hover/edit:text-primary size-3 stroke-[1.5px] transition-colors duration-150" />
+                  <PushPinIcon className="group-hover/edit:text-primary size-3 transition-colors" />
                 )}
               </Button>
             </TooltipTrigger>
@@ -336,6 +345,7 @@ export function CommandHistory({
   setIsOpen,
   onOpenChange,
   hasPopover = true,
+  shortcut = true,
 }: CommandHistoryProps) {
   const { chatId } = useChatSession()
   const router = useRouter()
@@ -378,7 +388,7 @@ export function CommandHistory({
   }
 
   useKeyShortcut(
-    (e: KeyboardEvent) => e.key === "k" && (e.metaKey || e.ctrlKey),
+    (e: KeyboardEvent) => shortcut && e.key === "k" && (e.metaKey || e.ctrlKey),
     () => handleOpenChange(!isOpen)
   )
 
@@ -496,7 +506,7 @@ export function CommandHistory({
             }
           }}
           className={cn(
-            "group group data-[selected=true]:bg-accent flex w-full items-center justify-between rounded-md",
+            "group group data-[selected=true]:bg-accent flex w-full items-center justify-between rounded-xl",
             isCurrentChatEditOrDelete ? "!py-2" : "py-2",
             isCurrentChatEditOrDelete &&
               "bg-accent data-[selected=true]:bg-accent",
@@ -560,7 +570,7 @@ export function CommandHistory({
       {hasPopover ? (
         <Tooltip>
           <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-          <TooltipContent>History ⌘+K</TooltipContent>
+          <TooltipContent>History {shortcutLabel(["mod", "K"])}</TooltipContent>
         </Tooltip>
       ) : (
         trigger
@@ -602,7 +612,7 @@ export function CommandHistory({
                 <CommandGroup
                   heading={
                     <div className="flex items-center gap-1 font-semibold break-all">
-                      <Pin className="size-3" />
+                      <PushPinIcon className="size-3" />
                       Pinned
                     </div>
                   }

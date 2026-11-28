@@ -1,0 +1,19 @@
+# https://developers.cloudflare.com/workers/static-assets/headers
+# https://opennext.js.org/cloudflare/caching#static-assets-caching
+/_next/static/*
+  Cache-Control: public,max-age=31536000,immutable
+
+/og-orlon.png
+  Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
+/icon-192.png
+  Cache-Control: public,max-age=31536000,immutable
+/icon-512.png
+  Cache-Control: public,max-age=31536000,immutable
+/apple-icon.png
+  Cache-Control: public,max-age=31536000,immutable
+/orlon-mark.svg
+  Cache-Control: public,max-age=31536000,immutable
+/orlon-wordmark.svg
+  Cache-Control: public,max-age=31536000,immutable
+/llms.txt
+  Cache-Control: public,max-age=86400,stale-while-revalidate=604800

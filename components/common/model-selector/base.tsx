@@ -1,8 +1,10 @@
 "use client"
 
-import { PopoverContentAuth } from "@/app/components/chat-input/popover-content-auth"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useKeyShortcut } from "@/app/hooks/use-key-shortcut"
+import { useMenuFocusReturn } from "@/app/hooks/use-menu-focus-return"
+import { ModelIcon } from "@/components/common/model-icon"
+import { ThinkingEffortControl } from "@/components/common/model-selector/thinking-effort"
 import { Button } from "@/components/ui/button"
 import {
   Drawer,
@@ -14,11 +16,12 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { Popover, PopoverTrigger } from "@/components/ui/popover"
 import {
   Tooltip,
   TooltipContent,
@@ -27,15 +30,21 @@ import {
 import { useModel } from "@/lib/model-store/provider"
 import { filterAndSortModels } from "@/lib/model-store/utils"
 import { ModelConfig } from "@/lib/models/types"
-import { PROVIDERS } from "@/lib/providers"
+import { shortcutLabel } from "@/lib/shortcuts"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import {
   CaretDownIcon,
+  Check,
   MagnifyingGlassIcon,
-  StarIcon,
 } from "@phosphor-icons/react"
-import { useRef, useState } from "react"
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { ProModelDialog } from "./pro-dialog"
 import { SubMenu } from "./sub-menu"
 
@@ -43,23 +52,109 @@ type ModelSelectorProps = {
   selectedModelId: string
   setSelectedModelId: (modelId: string) => void
   className?: string
-  isUserAuthenticated?: boolean
+}
+
+type ProviderGroup = {
+  provider: string
+  models: ModelConfig[]
+}
+
+function restrictedLabel(model: ModelConfig) {
+  if (
+    model.orlonTier === "go" ||
+    model.orlonTier === "plus" ||
+    model.orlonTier === "pro"
+  ) {
+    return `${model.orlonTier.charAt(0).toUpperCase()}${model.orlonTier.slice(1)}`
+  }
+
+  if (model.requiresAccount) return "Sign in"
+  return "Restricted"
+}
+
+function groupModelsByProvider(models: ModelConfig[]): ProviderGroup[] {
+  const providerModels = new Map<string, ModelConfig[]>()
+
+  for (const model of models) {
+    const provider = model.provider?.trim() || "Other"
+    const existing = providerModels.get(provider)
+    if (existing) {
+      existing.push(model)
+    } else {
+      providerModels.set(provider, [model])
+    }
+  }
+
+  return Array.from(providerModels.entries())
+    .sort(([a], [b]) => {
+      if (a.toLowerCase() === "orlon") return -1
+      if (b.toLowerCase() === "orlon") return 1
+      return a.localeCompare(b, undefined, { sensitivity: "base" })
+    })
+    .map(([provider, groupModels]) => ({
+      provider,
+      models: groupModels,
+    }))
+}
+
+const noopSubscribe = () => () => {}
+function readRememberedModel() {
+  try {
+    return localStorage.getItem("orlon:model-label")
+  } catch {
+    return null
+  }
 }
 
 export function ModelSelector({
   selectedModelId,
   setSelectedModelId,
   className,
-  isUserAuthenticated = true,
 }: ModelSelectorProps) {
-  const { models, isLoading: isLoadingModels, favoriteModels } = useModel()
+  const {
+    models,
+    isLoading: isLoadingModels,
+    favoriteModels,
+    error: modelsError,
+    refreshModels,
+  } = useModel()
   const { isModelHidden } = useUserPreferences()
 
-  const currentModel = models.find((model) => model.id === selectedModelId)
-  const currentProvider = PROVIDERS.find(
-    (provider) => provider.id === currentModel?.icon
+  const liveModel = models.find((model) => model.id === selectedModelId)
+  // The catalog arrives a moment after the page. The last model shown is
+  // remembered (name and icon only), so the button reads the same from the
+  // first frame instead of switching from a placeholder to the name.
+  const rememberedRaw = useSyncExternalStore(
+    noopSubscribe,
+    readRememberedModel,
+    () => null
   )
+  useEffect(() => {
+    if (!liveModel) return
+    const { id, name, icon, iconUrl } = liveModel
+    try {
+      localStorage.setItem(
+        "orlon:model-label",
+        JSON.stringify({ id, name, icon, iconUrl })
+      )
+    } catch {
+      /* not remembered */
+    }
+  }, [liveModel])
+  const rememberedModel = useMemo(() => {
+    try {
+      const saved = JSON.parse(rememberedRaw || "null")
+      return saved?.id === selectedModelId && typeof saved.name === "string"
+        ? (saved as Pick<ModelConfig, "id" | "name" | "icon" | "iconUrl">)
+        : null
+    } catch {
+      return null
+    }
+  }, [rememberedRaw, selectedModelId])
+  const currentModel = liveModel
+  const labelModel = liveModel ?? rememberedModel
   const isMobile = useBreakpoint(768)
+  const { triggerProps, onCloseAutoFocus } = useMenuFocusReturn()
 
   const [hoveredModel, setHoveredModel] = useState<string | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -72,7 +167,10 @@ export function ModelSelector({
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   useKeyShortcut(
-    (e) => (e.key === "p" || e.key === "P") && e.metaKey && e.shiftKey,
+    (e) =>
+      (e.key === "p" || e.key === "P") &&
+      (e.metaKey || e.ctrlKey) &&
+      e.shiftKey,
     () => {
       if (isMobile) {
         setIsDrawerOpen((prev) => !prev)
@@ -82,16 +180,40 @@ export function ModelSelector({
     }
   )
 
+  const renderCatalogError = () => (
+    <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+      <p className="text-muted-foreground mb-1 text-sm">
+        Couldn&apos;t load models.
+      </p>
+      <Button
+        variant="ghost"
+        size="sm"
+        type="button"
+        onClick={() => refreshModels()}
+      >
+        Try again
+      </Button>
+    </div>
+  )
+
   const renderModelItem = (model: ModelConfig) => {
     const isLocked = !model.accessible
-    const provider = PROVIDERS.find((provider) => provider.id === model.icon)
 
     return (
-      <div
+      <button
         key={model.id}
+        type="button"
+        role="option"
+        aria-selected={selectedModelId === model.id}
+        data-selected={selectedModelId === model.id}
         className={cn(
-          "flex w-full items-center justify-between px-3 py-2",
-          selectedModelId === model.id && "bg-accent"
+          "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors duration-(--duration-hover) max-md:min-h-11",
+          "hover:bg-accent/50 hover:text-accent-foreground",
+          "focus-visible:bg-accent/50 focus-visible:text-accent-foreground focus-visible:outline-hidden",
+          "active:bg-accent/70",
+          "data-[selected=true]:bg-selected",
+          "data-[selected=true]:hover:bg-selected",
+          "data-[selected=true]:focus-visible:bg-selected"
         )}
         onClick={() => {
           if (isLocked) {
@@ -109,42 +231,66 @@ export function ModelSelector({
         }}
       >
         <div className="flex items-center gap-3">
-          {provider?.icon && <provider.icon className="size-5" />}
+          <ModelIcon model={model} />
           <div className="flex flex-col gap-0">
             <span className="text-sm">{model.name}</span>
           </div>
         </div>
-        {isLocked && (
-          <div className="border-input bg-accent text-muted-foreground flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-medium">
-            <StarIcon className="size-2" />
-            <span>Locked</span>
+        {isLocked ? (
+          <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
+            {restrictedLabel(model)}
           </div>
-        )}
-      </div>
+        ) : selectedModelId === model.id ? (
+          <Check className="size-4 shrink-0" weight="bold" />
+        ) : null}
+      </button>
     )
   }
 
   // Get the hovered model data
   const hoveredModelData = models.find((model) => model.id === hoveredModel)
 
-  const filteredModels = filterAndSortModels(
-    models,
-    favoriteModels || [],
-    searchQuery,
-    isModelHidden
+  const filteredModels = useMemo(
+    () =>
+      filterAndSortModels(
+        models,
+        favoriteModels || [],
+        searchQuery,
+        isModelHidden
+      ),
+    [models, favoriteModels, searchQuery, isModelHidden]
+  )
+  const groupedModels = useMemo(
+    () => groupModelsByProvider(filteredModels),
+    [filteredModels]
   )
 
   const trigger = (
     <Button
       variant="outline"
-      className={cn("dark:bg-secondary justify-between", className)}
+      data-icon-motion="chevron-down"
+      data-icon-target="last"
+      className={cn("dark:bg-secondary justify-between md:h-[34px]", className)}
       disabled={isLoadingModels}
     >
       <div className="flex items-center gap-2">
-        {currentProvider?.icon && <currentProvider.icon className="size-5" />}
-        <span>{currentModel?.name || "Select model"}</span>
+        {labelModel ? (
+          <>
+            <ModelIcon model={labelModel as ModelConfig} />
+            <span>{labelModel.name}</span>
+          </>
+        ) : isLoadingModels ? (
+          // Same footprint as a name, without words that would then change.
+          <>
+            <span aria-hidden className="bg-muted size-5 rounded-full" />
+            <span aria-hidden className="bg-muted h-3 w-12 rounded-full" />
+            <span className="sr-only">Loading models</span>
+          </>
+        ) : (
+          <span>Select model</span>
+        )}
       </div>
-      <CaretDownIcon className="size-4 opacity-50" />
+      <CaretDownIcon className="text-muted-icon size-4" />
     </Button>
   )
 
@@ -152,37 +298,6 @@ export function ModelSelector({
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     e.stopPropagation()
     setSearchQuery(e.target.value)
-  }
-
-  // If user is not authenticated, show the auth popover
-  if (!isUserAuthenticated) {
-    return (
-      <Popover>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>
-              <Button
-                size="sm"
-                variant="secondary"
-                className={cn(
-                  "border-border dark:bg-secondary text-accent-foreground h-9 w-auto border bg-transparent",
-                  className
-                )}
-                type="button"
-              >
-                {currentProvider?.icon && (
-                  <currentProvider.icon className="size-5" />
-                )}
-                {currentModel?.name}
-                <CaretDownIcon className="size-4" />
-              </Button>
-            </PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent>Select a model</TooltipContent>
-        </Tooltip>
-        <PopoverContentAuth />
-      </Popover>
-    )
   }
 
   if (isMobile) {
@@ -196,44 +311,49 @@ export function ModelSelector({
         <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
           <DrawerContent>
-            <DrawerHeader>
-              <DrawerTitle>Select Model</DrawerTitle>
+            <DrawerHeader className="px-4 pt-2 pb-3 text-left">
+              <DrawerTitle className="text-base font-medium">
+                Choose a model
+              </DrawerTitle>
             </DrawerHeader>
             <div className="px-4 pb-2">
-              <div className="relative">
-                <MagnifyingGlassIcon className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
+              {/* Same pill as Discover's search and the composer surface. */}
+              <div className="bg-card border-input focus-within:border-ring/60 ease-standard relative h-10 rounded-full border transition-[border-color] duration-(--duration-select)">
+                <MagnifyingGlassIcon className="text-muted-icon absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
                 <Input
                   ref={searchInputRef}
-                  placeholder="Search models..."
-                  className="pl-8"
+                  placeholder="Search models"
+                  className="h-full rounded-full border-0 bg-transparent pl-10 shadow-none focus-visible:ring-0 dark:bg-transparent"
                   value={searchQuery}
                   onChange={handleSearchChange}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
             </div>
-            <div className="flex h-full flex-col space-y-0 overflow-y-auto px-4 pb-6">
+            <ThinkingEffortControl model={currentModel} className="px-4" />
+            <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&::-webkit-scrollbar]:hidden">
               {isLoadingModels ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                   <p className="text-muted-foreground mb-2 text-sm">
-                    Loading models...
+                    Loading models…
                   </p>
                 </div>
-              ) : filteredModels.length > 0 ? (
-                filteredModels.map((model) => renderModelItem(model))
+              ) : modelsError && models.length === 0 ? (
+                renderCatalogError()
+              ) : groupedModels.length > 0 ? (
+                groupedModels.map((group) => (
+                  <div key={group.provider}>
+                    <div className="text-muted-foreground px-3 pt-3 pb-1 text-[11px] font-medium">
+                      {group.provider}
+                    </div>
+                    {group.models.map((model) => renderModelItem(model))}
+                  </div>
+                ))
               ) : (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                  <p className="text-muted-foreground mb-2 text-sm">
+                  <p className="text-muted-foreground text-sm">
                     No results found.
                   </p>
-                  <a
-                    href="https://github.com/ibelick/zola/issues/new?title=Model%20Request%3A%20"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-muted-foreground text-sm underline"
-                  >
-                    Request a new model
-                  </a>
                 </div>
               )}
             </div>
@@ -264,22 +384,30 @@ export function ModelSelector({
           }}
         >
           <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild {...triggerProps}>
+              {trigger}
+            </DropdownMenuTrigger>
           </TooltipTrigger>
-          <TooltipContent>Switch model ⌘⇧P</TooltipContent>
+          <TooltipContent>
+            Switch model {shortcutLabel(["mod", "shift", "P"])}
+          </TooltipContent>
           <DropdownMenuContent
-            className="flex h-[320px] w-[300px] flex-col space-y-0.5 overflow-visible p-0"
+            // Always opens above the composer, like chat, shrinking to the
+            // room there instead of flipping underneath it.
+            className="flex h-[min(380px,calc(var(--radix-dropdown-menu-content-available-height)-8px))] w-[300px] flex-col space-y-0.5 overflow-visible p-0"
             align="start"
             sideOffset={4}
             forceMount
             side="top"
+            avoidCollisions={false}
+            onCloseAutoFocus={onCloseAutoFocus}
           >
             <div className="bg-background sticky top-0 z-10 rounded-t-md border-b px-0 pt-0 pb-0">
               <div className="relative">
-                <MagnifyingGlassIcon className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
+                <MagnifyingGlassIcon className="text-muted-icon absolute top-2.5 left-2.5 h-4 w-4" />
                 <Input
                   ref={searchInputRef}
-                  placeholder="Search models..."
+                  placeholder="Search models"
                   className="dark:bg-popover rounded-b-none border border-none pl-8 shadow-none focus-visible:ring-0"
                   value={searchQuery}
                   onChange={handleSearchChange}
@@ -289,75 +417,76 @@ export function ModelSelector({
                 />
               </div>
             </div>
-            <div className="flex h-full flex-col space-y-0 overflow-y-auto px-1 pt-0 pb-0">
+            <ThinkingEffortControl model={currentModel} />
+            <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-1 pt-0 pb-0 [&::-webkit-scrollbar]:hidden">
               {isLoadingModels ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                   <p className="text-muted-foreground mb-2 text-sm">
-                    Loading models...
+                    Loading models…
                   </p>
                 </div>
-              ) : filteredModels.length > 0 ? (
-                filteredModels.map((model) => {
-                  const isLocked = !model.accessible
-                  const provider = PROVIDERS.find(
-                    (provider) => provider.id === model.icon
-                  )
+              ) : modelsError && models.length === 0 ? (
+                renderCatalogError()
+              ) : groupedModels.length > 0 ? (
+                groupedModels.map((group) => (
+                  <DropdownMenuGroup key={group.provider}>
+                    <DropdownMenuLabel className="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-medium">
+                      {group.provider}
+                    </DropdownMenuLabel>
+                    {group.models.map((model) => {
+                      const isLocked = !model.accessible
 
-                  return (
-                    <DropdownMenuItem
-                      key={model.id}
-                      className={cn(
-                        "flex w-full items-center justify-between px-3 py-2",
-                        selectedModelId === model.id && "bg-accent"
-                      )}
-                      onSelect={() => {
-                        if (isLocked) {
-                          setSelectedProModel(model.id)
-                          setIsProDialogOpen(true)
-                          return
-                        }
+                      return (
+                        <DropdownMenuItem
+                          key={model.id}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded-xl px-3 py-2",
+                            selectedModelId === model.id && "bg-selected"
+                          )}
+                          onSelect={() => {
+                            if (isLocked) {
+                              setSelectedProModel(model.id)
+                              setIsProDialogOpen(true)
+                              return
+                            }
 
-                        setSelectedModelId(model.id)
-                        setIsDropdownOpen(false)
-                      }}
-                      onFocus={() => {
-                        if (isDropdownOpen) {
-                          setHoveredModel(model.id)
-                        }
-                      }}
-                      onMouseEnter={() => {
-                        if (isDropdownOpen) {
-                          setHoveredModel(model.id)
-                        }
-                      }}
-                    >
-                      <div className="flex items-center gap-3">
-                        {provider?.icon && <provider.icon className="size-5" />}
-                        <div className="flex flex-col gap-0">
-                          <span className="text-sm">{model.name}</span>
-                        </div>
-                      </div>
-                      {isLocked && (
-                        <div className="border-input bg-accent text-muted-foreground flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-medium">
-                          <span>Locked</span>
-                        </div>
-                      )}
-                    </DropdownMenuItem>
-                  )
-                })
+                            setSelectedModelId(model.id)
+                            setIsDropdownOpen(false)
+                          }}
+                          onFocus={() => {
+                            if (isDropdownOpen) {
+                              setHoveredModel(model.id)
+                            }
+                          }}
+                          onMouseEnter={() => {
+                            if (isDropdownOpen) {
+                              setHoveredModel(model.id)
+                            }
+                          }}
+                        >
+                          <div className="flex items-center gap-3">
+                            <ModelIcon model={model} />
+                            <div className="flex flex-col gap-0">
+                              <span className="text-sm">{model.name}</span>
+                            </div>
+                          </div>
+                          {isLocked ? (
+                            <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
+                              {restrictedLabel(model)}
+                            </div>
+                          ) : selectedModelId === model.id ? (
+                            <Check className="size-4 shrink-0" weight="bold" />
+                          ) : null}
+                        </DropdownMenuItem>
+                      )
+                    })}
+                  </DropdownMenuGroup>
+                ))
               ) : (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                  <p className="text-muted-foreground mb-1 text-sm">
+                  <p className="text-muted-foreground text-sm">
                     No results found.
                   </p>
-                  <a
-                    href="https://github.com/ibelick/zola/issues/new?title=Model%20Request%3A%20"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-muted-foreground text-sm underline"
-                  >
-                    Request a new model
-                  </a>
                 </div>
               )}
             </div>

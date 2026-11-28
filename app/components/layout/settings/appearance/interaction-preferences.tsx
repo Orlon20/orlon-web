@@ -2,6 +2,37 @@
 
 import { Switch } from "@/components/ui/switch"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
+import { useId } from "react"
+import { Group } from "../account/shared"
+
+function ToggleRow({
+  title,
+  description,
+  checked,
+  onChange,
+}: {
+  title: string
+  description: string
+  checked: boolean
+  onChange: (value: boolean) => void
+}) {
+  const id = useId()
+  return (
+    // The whole row is the target, not just the switch.
+    <label
+      htmlFor={id}
+      className="hover:bg-accent/40 active:bg-accent/70 flex min-h-16 cursor-pointer items-center justify-between gap-4 px-4 py-3 transition-colors duration-(--duration-hover)"
+    >
+      <span className="min-w-0">
+        <span className="block text-[15px]">{title}</span>
+        <span className="text-muted-foreground block text-[13px] leading-5">
+          {description}
+        </span>
+      </span>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+    </label>
+  )
+}
 
 export function InteractionPreferences() {
   const {
@@ -9,71 +40,32 @@ export function InteractionPreferences() {
     setPromptSuggestions,
     setShowToolInvocations,
     setShowConversationPreviews,
-    setMultiModelEnabled,
   } = useUserPreferences()
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Prompt Suggestions */}
-      <div>
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-medium">Prompt suggestions</h3>
-            <p className="text-muted-foreground text-xs">
-              Show suggested prompts when starting a new conversation
-            </p>
-          </div>
-          <Switch
-            checked={preferences.promptSuggestions}
-            onCheckedChange={setPromptSuggestions}
-          />
-        </div>
-      </div>
-      {/* Tool Invocations */}
-      <div>
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-medium">Tool invocations</h3>
-            <p className="text-muted-foreground text-xs">
-              Show tool execution details in conversations
-            </p>
-          </div>
-          <Switch
-            checked={preferences.showToolInvocations}
-            onCheckedChange={setShowToolInvocations}
-          />
-        </div>
-      </div>
-      {/* Conversation Previews */}
-      <div>
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-medium">Conversation previews</h3>
-            <p className="text-muted-foreground text-xs">
-              Show conversation previews in history
-            </p>
-          </div>
-          <Switch
-            checked={preferences.showConversationPreviews}
-            onCheckedChange={setShowConversationPreviews}
-          />
-        </div>
-      </div>
-      {/* Multi-Model Chat */}
-      <div>
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-medium">Multi-model chat</h3>
-            <p className="text-muted-foreground text-xs">
-              Send prompts to multiple models at once
-            </p>
-          </div>
-          <Switch
-            checked={preferences.multiModelEnabled}
-            onCheckedChange={setMultiModelEnabled}
-          />
-        </div>
-      </div>
+    <div className="flex flex-col gap-7 pb-12">
+      <Group label="Chat">
+        <ToggleRow
+          title="Prompt suggestions"
+          description="Suggested prompts when you start a new conversation."
+          checked={preferences.promptSuggestions}
+          onChange={setPromptSuggestions}
+        />
+        <ToggleRow
+          title="Tool details"
+          description="What tools did while answering, shown in the conversation."
+          checked={preferences.showToolInvocations}
+          onChange={setShowToolInvocations}
+        />
+      </Group>
+      <Group label="History" index={1}>
+        <ToggleRow
+          title="Conversation previews"
+          description="A preview of each chat when you search your history."
+          checked={preferences.showConversationPreviews}
+          onChange={setShowConversationPreviews}
+        />
+      </Group>
     </div>
   )
 }

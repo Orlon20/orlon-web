@@ -124,7 +124,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "border-border hover:bg-accent/50 group/chat relative rounded-lg border transition-colors",
+        "hover:bg-accent/50 focus-within:bg-accent/50 group/chat ease-standard relative rounded-xl transition-colors duration-(--duration-hover)",
         isEditing || isMenuOpen ? "bg-accent/50" : ""
       ),
     [isEditing, isMenuOpen]
@@ -133,7 +133,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
   const menuClassName = useMemo(
     () =>
       cn(
-        "absolute top-3 right-3 opacity-0 transition-opacity group-hover/chat:opacity-100",
+        "absolute top-1/2 right-2 -translate-y-1/2 opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100",
         isMobile && "opacity-100 group-hover/chat:opacity-100"
       ),
     [isMobile]
@@ -146,11 +146,10 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
         onClick={handleContainerClick}
         ref={containerRef}
       >
-        <div className="flex items-center p-3">
-          <ChatCircleIcon
-            size={16}
-            className="text-muted-foreground mr-3 flex-shrink-0"
-          />
+        <div className="flex items-center gap-3 py-2.5 pr-2 pl-3">
+          <span className="bg-muted/70 text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
+            <ChatCircleIcon size={16} />
+          </span>
           <input
             ref={inputRef}
             value={editTitle}
@@ -188,22 +187,25 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
     >
       <Link
         href={`/c/${chat.id}`}
-        className="block p-3"
+        className="flex items-center gap-3 rounded-xl py-2.5 pr-12 pl-3 outline-none"
         onClick={handleLinkClick}
         prefetch
       >
-        <div className="flex items-start justify-between">
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate font-medium">{displayTitle}</h3>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {chat.updated_at
-                ? formatDate(chat.updated_at)
-                : chat.created_at
-                  ? formatDate(chat.created_at)
-                  : null}
-            </p>
-          </div>
-        </div>
+        <span className="bg-muted/70 text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
+          <ChatCircleIcon size={16} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">
+            {displayTitle}
+          </span>
+          <span className="text-muted-foreground block text-xs">
+            {chat.updated_at
+              ? formatDate(chat.updated_at)
+              : chat.created_at
+                ? formatDate(chat.created_at)
+                : null}
+          </span>
+        </span>
       </Link>
 
       <div className={menuClassName} key={chat.id}>

@@ -1,0 +1,462 @@
+/**
+ * Intelligent UI: validated, versioned specs the model writes in fenced
+ * ```orlon-ui blocks (the original Orlon format). Every field is checked and
+ * clamped here; a spec that doesn't fit returns null and the reply shows a
+ * quiet text fallback instead. Nothing here is ever rendered as HTML or run.
+ */
+import { compileFormula } from "./formula"
+
+const MAX_TEXT = 300
+const str = (v: unknown, max = MAX_TEXT) =>
+  typeof v === "string" ? v.trim().slice(0, max) : ""
+const num = (v: unknown) =>
+  typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e15 ? v : null
+const arr = (v: unknown, max: number) =>
+  Array.isArray(v) ? v.slice(0, max) : []
+const obj = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : null
+const safeUrl = (v: unknown) => {
+  if (typeof v !== "string") return null
+  try {
+    const u = new URL(v)
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : null
+  } catch {
+    return null
+  }
+}
+
+export type ChartSpec = {
+  type: "chart"
+  title: string
+  kind: "line" | "bar" | "area" | "scatter" | "pie" | "donut"
+  provenance: "user" | "estimate" | "example" | "sourced"
+  labels: string[]
+  series: { name: string; values: number[] }[]
+  unit: string
+  xLabel: string
+  yLabel: string
+}
+export type CalculatorSpec = {
+  type: "calculator"
+  title: string
+  note: string
+  inputs: {
+    id: string
+    label: string
+    value: number
+    min?: number
+    max?: number
+    step?: number
+    prefix: string
+    suffix: string
+    options?: { label: string; value: number }[]
+  }[]
+  outputs: {
+    label: string
+    formula: (v: Record<string, number>) => number
+    prefix: string
+    suffix: string
+    decimals: number
+  }[]
+}
+export type StepsSpec = {
+  type: "steps"
+  title: string
+  items: { title: string; detail: string }[]
+}
+export type FlowStage = { title: string; detail: string }
+export type FlowSpec = {
+  type: "flow"
+  title: string
+  steps: (FlowStage | FlowStage[])[]
+}
+export type StatsSpec = {
+  type: "stats"
+  title: string
+  items: { label: string; value: string; detail: string }[]
+}
+export type CompareSpec = {
+  type: "compare"
+  title: string
+  options: { name: string; summary: string; pros: string[]; cons: string[] }[]
+  rows: {
+    label: string
+    unit: string
+    better: "high" | "low" | ""
+    values: (string | number)[]
+  }[]
+  pick: string
+}
+export type TimelineSpec = {
+  type: "timeline"
+  title: string
+  events: { when: string; title: string; detail: string }[]
+}
+export type QuizSpec = {
+  type: "quiz"
+  title: string
+  question: string
+  options: string[]
+  answer: number
+  explain: string
+}
+export type ChoicesSpec = {
+  type: "choices"
+  title: string
+  question: string
+  options: string[]
+  /** Several answers allowed: the person picks, then presses Continue. */
+  multi: boolean
+}
+export type FollowupsSpec = {
+  type: "followups"
+  options: string[]
+}
+export type PaletteSpec = {
+  type: "palette"
+  title: string
+  colors: { name: string; hex: string; role: string }[]
+}
+export type DraftSpec = {
+  type: "draft"
+  title: string
+  kind: string
+  subject: string
+  body: string
+}
+export type PicksSpec = {
+  type: "picks"
+  title: string
+  items: {
+    name: string
+    subtitle: string
+    description: string
+    price: string
+    url: string | null
+  }[]
+}
+
+export type UiSpec =
+  | ChartSpec
+  | CalculatorSpec
+  | StepsSpec
+  | FlowSpec
+  | StatsSpec
+  | CompareSpec
+  | TimelineSpec
+  | QuizSpec
+  | ChoicesSpec
+  | PaletteSpec
+  | DraftSpec
+  | PicksSpec
+  | FollowupsSpec
+
+const CHART_KINDS = ["line", "bar", "area", "scatter", "pie", "donut"] as const
+const PROVENANCE = ["user", "estimate", "example", "sourced"] as const
+
+function chart(d: Record<string, unknown>, title: string): ChartSpec | null {
+  const kind = CHART_KINDS.find((k) => k === d.kind) ?? "line"
+  const labels = arr(d.labels, 48).map((l) => str(l, 40))
+  const series = arr(d.series, 4)
+    .map(obj)
+    .filter(Boolean)
+    .map((s) => ({
+      name: str(s!.name, 40),
+      values: arr(s!.values, 48).map(num),
+    }))
+  if (labels.length < 2 || labels.some((l) => !l) || !series.length) return null
+  if (
+    series.some(
+      (s) =>
+        s.values.length !== labels.length || s.values.some((v) => v === null)
+    )
+  )
+    return null
+  if (
+    (kind === "pie" || kind === "donut") &&
+    (series.length !== 1 ||
+      labels.length > 12 ||
+      series[0].values.some((v) => (v as number) < 0))
+  )
+    return null
+  return {
+    type: "chart",
+    title,
+    kind,
+    provenance: PROVENANCE.find((p) => p === d.provenance) ?? "example",
+    labels,
+    series: series.map((s) => ({ name: s.name, values: s.values as number[] })),
+    unit: str(d.unit, 12),
+    xLabel: str(d.xLabel, 40),
+    yLabel: str(d.yLabel, 40),
+  }
+}
+
+function calculator(
+  d: Record<string, unknown>,
+  title: string
+): CalculatorSpec | null {
+  const inputs = arr(d.inputs, 8)
+    .map(obj)
+    .filter(Boolean)
+    .map((i) => {
+      const options = arr(i!.options, 6)
+        .map(obj)
+        .filter(Boolean)
+        .map((o) => ({ label: str(o!.label, 30), value: num(o!.value) }))
+      return {
+        id: str(i!.id, 24),
+        label: str(i!.label, 40),
+        value: num(i!.value) ?? options[0]?.value ?? 0,
+        min: num(i!.min) ?? undefined,
+        max: num(i!.max) ?? undefined,
+        step: num(i!.step) ?? undefined,
+        prefix: str(i!.prefix, 4),
+        suffix: str(i!.suffix, 8),
+        options:
+          options.length >= 2 &&
+          options.every((o) => o.label && o.value !== null)
+            ? (options as { label: string; value: number }[])
+            : undefined,
+      }
+    })
+  if (
+    !inputs.length ||
+    inputs.some((i) => !/^[A-Za-z_]\w*$/.test(i.id) || !i.label)
+  )
+    return null
+  const ids = inputs.map((i) => i.id)
+  const outputs = arr(d.outputs, 6)
+    .map(obj)
+    .filter(Boolean)
+    .map((o) => ({
+      label: str(o!.label, 40),
+      formula: compileFormula(str(o!.formula, 300), ids),
+      prefix: str(o!.prefix, 4),
+      suffix: str(o!.suffix, 8),
+      decimals: Math.min(6, Math.max(0, num(o!.decimals) ?? 2)),
+    }))
+  if (!outputs.length || outputs.some((o) => !o.label || !o.formula))
+    return null
+  return {
+    type: "calculator",
+    title,
+    note: str(d.note),
+    inputs,
+    outputs: outputs as CalculatorSpec["outputs"],
+  }
+}
+
+function textItems<K extends string>(list: unknown, max: number, keys: K[]) {
+  return arr(list, max)
+    .map(obj)
+    .filter(Boolean)
+    .map(
+      (i) =>
+        Object.fromEntries(keys.map((k) => [k, str(i![k])])) as Record<
+          K,
+          string
+        >
+    )
+}
+
+const HEX = /^#[0-9a-f]{6}$/i
+
+/** Validates one parsed object into a renderable spec, or null. */
+export function validateSpec(raw: unknown): UiSpec | null {
+  const d = obj(raw)
+  if (!d || (d.v !== undefined && d.v !== 1)) return null
+  const title = str(d.title, 80)
+  switch (d.type) {
+    case "chart":
+      return chart(d, title)
+    case "calculator":
+      return calculator(d, title)
+    case "steps": {
+      const items = textItems(d.items, 20, ["title", "detail"]).filter(
+        (i) => i.title
+      )
+      return items.length >= 2 ? { type: "steps", title, items } : null
+    }
+    case "flow": {
+      const steps = arr(d.steps, 10)
+        .map((s) =>
+          Array.isArray(s)
+            ? textItems(s, 3, ["title", "detail"]).filter((x) => x.title)
+            : textItems([s], 1, ["title", "detail"])[0]
+        )
+        .filter((s) =>
+          Array.isArray(s) ? s.length > 0 : s?.title
+        ) as FlowSpec["steps"]
+      return steps.length >= 2 ? { type: "flow", title, steps } : null
+    }
+    case "stats": {
+      const items = textItems(d.items, 6, ["label", "value", "detail"]).filter(
+        (i) => i.label && i.value
+      )
+      return items.length >= 2 ? { type: "stats", title, items } : null
+    }
+    case "compare": {
+      const options = arr(d.options, 4)
+        .map(obj)
+        .filter(Boolean)
+        .map((o) => ({
+          name: str(o!.name, 60),
+          summary: str(o!.summary),
+          pros: arr(o!.pros, 5)
+            .map((p) => str(p, 120))
+            .filter(Boolean),
+          cons: arr(o!.cons, 5)
+            .map((p) => str(p, 120))
+            .filter(Boolean),
+        }))
+      if (options.length < 2 || options.some((o) => !o.name)) return null
+      const rows = arr(d.rows, 16)
+        .map(obj)
+        .filter(Boolean)
+        .map((r) => ({
+          label: str(r!.label, 60),
+          unit: str(r!.unit, 10),
+          better: (r!.better === "high" || r!.better === "low"
+            ? r!.better
+            : "") as "high" | "low" | "",
+          values: arr(r!.values, 4).map((v) =>
+            typeof v === "number" ? (num(v) ?? "") : str(v, 60)
+          ),
+        }))
+        .filter((r) => r.label && r.values.length === options.length)
+      return { type: "compare", title, options, rows, pick: str(d.pick, 60) }
+    }
+    case "timeline": {
+      const events = textItems(d.events, 16, [
+        "when",
+        "title",
+        "detail",
+      ]).filter((e) => e.title)
+      return events.length >= 2 ? { type: "timeline", title, events } : null
+    }
+    case "quiz": {
+      const options = arr(d.options, 4)
+        .map((o) => str(o, 120))
+        .filter(Boolean)
+      const answer = num(d.answer)
+      if (
+        options.length < 2 ||
+        answer === null ||
+        answer < 0 ||
+        answer >= options.length
+      )
+        return null
+      return {
+        type: "quiz",
+        title,
+        question: str(d.question),
+        options,
+        answer,
+        explain: str(d.explain),
+      }
+    }
+    case "choices": {
+      const multi = d.multi === true
+      const options = [
+        ...new Set(
+          arr(d.options, multi ? 8 : 6)
+            .map((o) => str(o, 80))
+            .filter(Boolean)
+        ),
+      ]
+      return options.length >= 2
+        ? { type: "choices", title, question: str(d.question), options, multi }
+        : null
+    }
+    case "followups": {
+      const options = [
+        ...new Set(
+          arr(d.options, 3)
+            .map((o) => str(o, 90))
+            .filter(Boolean)
+        ),
+      ]
+      return options.length ? { type: "followups", options } : null
+    }
+    case "palette": {
+      const colors = arr(d.colors, 10)
+        .map(obj)
+        .filter(Boolean)
+        .map((c) => ({
+          name: str(c!.name, 30),
+          hex: str(c!.hex, 7),
+          role: str(c!.role, 40),
+        }))
+        .filter((c) => HEX.test(c.hex))
+      return colors.length >= 2 ? { type: "palette", title, colors } : null
+    }
+    case "draft": {
+      const body = str(d.body, 8000)
+      return body
+        ? {
+            type: "draft",
+            title,
+            kind: str(d.kind, 30),
+            subject: str(d.subject, 160),
+            body,
+          }
+        : null
+    }
+    case "picks": {
+      const items = arr(d.items, 8)
+        .map(obj)
+        .filter(Boolean)
+        .map((i) => ({
+          name: str(i!.name, 60),
+          subtitle: str(i!.subtitle, 80),
+          description: str(i!.description, 200),
+          price: str(i!.price, 60),
+          url: safeUrl(i!.url),
+        }))
+        .filter((i) => i.name)
+      return items.length ? { type: "picks", title, items } : null
+    }
+    default:
+      return null
+  }
+}
+
+/** Parses a block's text: null while incomplete or invalid. */
+export function parseSpec(source: string): UiSpec | null {
+  if (source.length > 16000) return null
+  try {
+    return validateSpec(JSON.parse(source))
+  } catch {
+    return null
+  }
+}
+
+/** The language names a fenced block may use for Intelligent UI. */
+export const UI_LANGUAGES = new Set(["orlon-ui", "orlon_ui", "orlonui"])
+
+const UI_TYPES =
+  "chart|calculator|steps|flow|stats|compare|timeline|quiz|choices|palette|draft|picks|followups"
+
+/**
+ * Whether a fenced block is a Smart UI piece, even when the model fenced it
+ * as plain ```json (or gave no language). A spec is recognised by its
+ * opening: the versioned "v":1 marker and a known "type", in either order,
+ * at the very start of the object, which an ordinary JSON example the
+ * person asked for will not have. Works on partial text while it streams,
+ * so the raw payload never shows.
+ */
+export function isUiBlock(language: string | undefined, text: string) {
+  const lang = (language ?? "").toLowerCase()
+  if (UI_LANGUAGES.has(lang)) return true
+  if (lang && lang !== "json" && lang !== "jsonc" && lang !== "json5") return false
+  const head = text.trimStart().slice(0, 120)
+  if (!head.startsWith("{")) return false
+  const v = /^\{\s*(?:"type"\s*:\s*"[a-z]+"\s*,\s*)?"v"\s*:\s*1\b/
+  const type = new RegExp(
+    `^\\{\\s*(?:"v"\\s*:\\s*1\\s*,\\s*)?"type"\\s*:\\s*"(?:${UI_TYPES})"`
+  )
+  return v.test(head) && type.test(head)
+}

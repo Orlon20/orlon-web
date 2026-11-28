@@ -13,10 +13,11 @@ import {
   Check,
   MagnifyingGlass,
   PencilSimple,
+  PushPinIcon,
+  PushPinSlashIcon,
   TrashSimple,
   X,
 } from "@phosphor-icons/react"
-import { Pin, PinOff } from "lucide-react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import React, { useCallback, useMemo, useState } from "react"
@@ -221,7 +222,7 @@ export function DrawerHistory({
                 <span className="line-clamp-1 text-base font-normal">
                   {chat.title || "Untitled Chat"}
                 </span>
-                <span className="mr-2 text-xs font-normal text-gray-500">
+                <span className="text-muted-foreground mr-2 text-xs font-normal">
                   {formatDate(chat?.updated_at || chat?.created_at)}
                 </span>
               </Link>
@@ -239,9 +240,9 @@ export function DrawerHistory({
                     aria-label={chat.pinned ? "Unpin" : "Pin"}
                   >
                     {chat.pinned ? (
-                      <PinOff className="size-4 stroke-[1.5px]" />
+                      <PushPinSlashIcon className="size-4" />
                     ) : (
-                      <Pin className="size-4 stroke-[1.5px]" />
+                      <PushPinIcon className="size-4" />
                     )}
                   </Button>
                   <Button
@@ -309,7 +310,7 @@ export function DrawerHistory({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <MagnifyingGlass className="absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 transform text-gray-400" />
+              <MagnifyingGlass className="text-muted-icon absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 transform" />
             </div>
           </div>
 
@@ -329,7 +330,7 @@ export function DrawerHistory({
                   {pinnedChats.length > 0 && (
                     <div className="space-y-0.5">
                       <h3 className="text-muted-foreground flex items-center gap-1 pl-2 text-sm font-medium">
-                        <Pin className="size-3" />
+                        <PushPinIcon className="size-3" />
                         Pinned
                       </h3>
                       <div className="space-y-2">

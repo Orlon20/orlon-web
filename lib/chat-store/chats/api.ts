@@ -1,7 +1,9 @@
 import { readFromIndexedDB, writeToIndexedDB } from "@/lib/chat-store/persist"
 import type { Chat, Chats } from "@/lib/chat-store/types"
+import { cleanChatTitle } from "@/lib/chat-title"
 import { createClient } from "@/lib/supabase/client"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
+import { generateUUID } from "@/lib/utils"
 import { MODEL_DEFAULT } from "../../config"
 import { fetchClient } from "../../fetch"
 import {
@@ -142,7 +144,7 @@ export async function createChat(
   systemPrompt: string
 ): Promise<string> {
   const id = await createChatInDb(userId, title, model, systemPrompt)
-  const finalId = id ?? crypto.randomUUID()
+  const finalId = id ?? generateUUID()
 
   await writeToIndexedDB("chats", {
     id: finalId,
@@ -185,6 +187,27 @@ export async function updateChatModel(chatId: string, model: string) {
   }
 }
 
+/** Moves a chat into a project on this device (null takes it out). */
+export async function updateChatProject(
+  chatId: string,
+  projectId: string | null
+) {
+  const all = await getCachedChats()
+  const updated = (all as Chats[]).map((c) =>
+    c.id === chatId ? { ...c, project_id: projectId } : c
+  )
+  await writeToIndexedDB("chats", updated)
+}
+
+/** Takes every chat out of a project (the chats themselves are kept). */
+export async function clearProjectFromChats(projectId: string) {
+  const all = await getCachedChats()
+  const updated = (all as Chats[])
+    .filter((c) => c.project_id === projectId)
+    .map((c) => ({ ...c, project_id: null }))
+  if (updated.length) await writeToIndexedDB("chats", updated)
+}
+
 export async function toggleChatPin(chatId: string, pinned: boolean) {
   try {
     const res = await fetchClient(API_ROUTE_TOGGLE_CHAT_PIN, {
@@ -219,6 +242,27 @@ export async function createNewChat(
   isAuthenticated?: boolean,
   projectId?: string
 ): Promise<Chats> {
+  // Orlon accounts keep chats on this device and in Orlon's account API. The
+  // create-chat route only exists for the Supabase-backed variant, so a local
+  // id avoids a full network round trip before the first message.
+  if (!isSupabaseEnabled) {
+    const now = new Date().toISOString()
+    const chat: Chats = {
+      id: generateUUID(),
+      title: cleanChatTitle(title) || "New Chat",
+      model: model || MODEL_DEFAULT,
+      user_id: userId,
+      created_at: now,
+      updated_at: now,
+      public: true,
+      project_id: projectId ?? null,
+      pinned: false,
+      pinned_at: null,
+    }
+    await writeToIndexedDB("chats", chat)
+    return chat
+  }
+
   try {
     const payload: {
       userId: string
@@ -228,7 +272,9 @@ export async function createNewChat(
       projectId?: string
     } = {
       userId,
-      title: title || "New Chat",
+      // The chat is named after its first message; a long prompt used to
+      // exceed the create endpoint's title limit and fail the whole send.
+      title: cleanChatTitle(title),
       model: model || MODEL_DEFAULT,
       isAuthenticated,
     }
@@ -257,7 +303,8 @@ export async function createNewChat(
       user_id: responseData.chat.user_id,
       public: responseData.chat.public,
       updated_at: responseData.chat.updated_at,
-      project_id: responseData.chat.project_id || null,
+      // Without a backend the project lives on this device only.
+      project_id: responseData.chat.project_id || projectId || null,
       pinned: responseData.chat.pinned ?? false,
       pinned_at: responseData.chat.pinned_at ?? null,
     }
@@ -265,7 +312,9 @@ export async function createNewChat(
     await writeToIndexedDB("chats", chat)
     return chat
   } catch (error) {
-    console.error("Error creating new chat:", error)
-    throw error
+    // The conversation shows the reason and keeps the draft; a second copy
+    // in the console only makes a recoverable failure look like a crash.
+    if (error instanceof Error) throw error
+    throw new Error("Couldn't create this chat. Try again.")
   }
 }

@@ -1,0 +1,237 @@
+import type { Attachment } from "@/lib/file-handling"
+
+// Orlon accepts at most four attachments per turn. Images must be JPEG, PNG
+// or WebP data URLs and text files are capped at 200k characters.
+export const ORLON_ATTACHMENT_LIMIT = 4
+export const ORLON_MAX_TEXT_CHARS = 200_000
+export const ORLON_MAX_IMAGE_BYTES = 2_900_000
+
+export const ORLON_IMAGE_ACCEPT = "image/jpeg,image/png,image/webp"
+export const ORLON_FILE_ACCEPT = [
+  ".txt",
+  ".md",
+  ".markdown",
+  ".json",
+  ".csv",
+  ".tsv",
+  ".js",
+  ".jsx",
+  ".ts",
+  ".tsx",
+  ".py",
+  ".html",
+  ".htm",
+  ".css",
+  ".scss",
+  ".yaml",
+  ".yml",
+  ".sql",
+  ".sh",
+  ".bash",
+  ".toml",
+  ".xml",
+  ".log",
+  ".go",
+  ".rs",
+  ".java",
+  ".c",
+  ".cpp",
+  ".h",
+  ".hpp",
+  ".rb",
+  ".php",
+  ".swift",
+  ".kt",
+  ".kts",
+  ".dockerfile",
+].join(",")
+
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
+const TEXT_TYPES = new Set([
+  "application/json",
+  "application/xml",
+  "application/javascript",
+  "application/typescript",
+])
+const TEXT_EXTENSIONS = new Set(
+  ORLON_FILE_ACCEPT.split(",").map((extension) => extension.slice(1))
+)
+
+function extensionOf(name: string) {
+  if (/^dockerfile$/i.test(name)) return "dockerfile"
+  return name.split(".").pop()?.toLowerCase() || ""
+}
+
+export function isOrlonImage(file: File) {
+  return IMAGE_TYPES.has(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name)
+}
+
+export function isOrlonText(file: File) {
+  return (
+    file.type.startsWith("text/") ||
+    TEXT_TYPES.has(file.type) ||
+    TEXT_EXTENSIONS.has(extensionOf(file.name))
+  )
+}
+
+export function attachmentValidationError(file: File): string | null {
+  if (isOrlonImage(file)) {
+    if (
+      !IMAGE_TYPES.has(file.type) &&
+      !/\.(jpe?g|png|webp)$/i.test(file.name)
+    ) {
+      return "Only JPEG, PNG or WebP images can be attached."
+    }
+    if (file.size > ORLON_MAX_IMAGE_BYTES) {
+      return "Images must be smaller than 2.9 MB."
+    }
+    return null
+  }
+
+  if (isOrlonText(file)) {
+    if (file.size > ORLON_MAX_TEXT_CHARS * 4) {
+      return `Text files must be smaller than ${ORLON_MAX_TEXT_CHARS.toLocaleString()} characters.`
+    }
+    return null
+  }
+
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+    return "PDF attachments aren't supported in this build yet."
+  }
+
+  return "Attach a JPEG, PNG or WebP image, or a text/code file."
+}
+
+export function validateOrlonFiles(files: File[]): string[] {
+  const errors: string[] = []
+
+  for (const file of files) {
+    const error = attachmentValidationError(file)
+    if (error) errors.push(`${file.name}: ${error}`)
+  }
+
+  return errors
+}
+
+function readAsDataUrl(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("Could not read that file."))
+    reader.onerror = () => reject(new Error("Could not read that file."))
+    reader.readAsDataURL(file)
+  })
+}
+
+function readAsText(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("Could not read that file."))
+    reader.onerror = () => reject(new Error("Could not read that file."))
+    reader.readAsText(file)
+  })
+}
+
+function utf8ToBase64(value: string) {
+  const bytes = new TextEncoder().encode(value)
+  let binary = ""
+  const chunk = 0x8000
+
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk))
+  }
+
+  return btoa(binary)
+}
+
+/**
+ * Convert browser files into the attachment shape AI SDK sends to our chat
+ * route. Images travel as data URLs (under Orlon's 4 MB encoded limit) and text
+ * files travel as base64 text data URLs so the server can decode them.
+ */
+export async function prepareOrlonAttachments(
+  files: File[]
+): Promise<{ attachments: Attachment[]; errors: string[] }> {
+  const attachments: Attachment[] = []
+  const errors: string[] = []
+
+  if (files.length > ORLON_ATTACHMENT_LIMIT) {
+    return {
+      attachments: [],
+      errors: [`Attach up to ${ORLON_ATTACHMENT_LIMIT} files per message.`],
+    }
+  }
+
+  for (const file of files) {
+    const validationError = attachmentValidationError(file)
+    if (validationError) {
+      errors.push(`${file.name}: ${validationError}`)
+      continue
+    }
+
+    try {
+      if (isOrlonImage(file)) {
+        const url = await readAsDataUrl(file)
+        if (url.length > 4_000_000) {
+          errors.push(`${file.name}: Images must be smaller than 2.9 MB.`)
+          continue
+        }
+        attachments.push({
+          name: file.name,
+          contentType: file.type || "image/jpeg",
+          url,
+        })
+        continue
+      }
+
+      const text = await readAsText(file)
+      if (text.length > ORLON_MAX_TEXT_CHARS) {
+        errors.push(
+          `${file.name}: Text files must be smaller than ${ORLON_MAX_TEXT_CHARS.toLocaleString()} characters.`
+        )
+        continue
+      }
+      if (!text.trim()) {
+        errors.push(`${file.name}: That file is empty.`)
+        continue
+      }
+
+      attachments.push({
+        name: file.name,
+        contentType: "text/plain",
+        url: `data:text/plain;base64,${utf8ToBase64(text)}`,
+      })
+    } catch {
+      errors.push(`${file.name}: That file couldn't be read.`)
+    }
+  }
+
+  return { attachments, errors }
+}
+
+export function textFromAttachmentUrl(url: string): string {
+  const comma = url.indexOf(",")
+  if (comma === -1) return ""
+
+  const metadata = url.slice(0, comma)
+  const payload = url.slice(comma + 1)
+
+  try {
+    if (metadata.includes(";base64")) {
+      const binary = atob(payload)
+      const bytes = Uint8Array.from(binary, (character) =>
+        character.charCodeAt(0)
+      )
+      return new TextDecoder().decode(bytes)
+    }
+
+    return decodeURIComponent(payload)
+  } catch {
+    return ""
+  }
+}

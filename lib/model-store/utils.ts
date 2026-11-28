@@ -1,13 +1,9 @@
-import { FREE_MODELS_IDS } from "@/lib/config"
 import { ModelConfig } from "@/lib/models/types"
 
 /**
- * Utility function to filter and sort models based on favorites, search, and visibility
- * @param models - All available models
- * @param favoriteModels - Array of favorite model IDs
- * @param searchQuery - Search query to filter by model name
- * @param isModelHidden - Function to check if a model is hidden
- * @returns Filtered and sorted models
+ * Filter and order models for the selector. Search matches both the model and
+ * its provider so "google" finds every Google model, while Orlon Auto stays at
+ * the top of the catalog.
  */
 export function filterAndSortModels(
   models: ModelConfig[],
@@ -15,30 +11,36 @@ export function filterAndSortModels(
   searchQuery: string,
   isModelHidden: (modelId: string) => boolean
 ): ModelConfig[] {
+  const query = searchQuery.trim().toLowerCase()
+  const validFavorites = (favoriteModels || []).filter((id) =>
+    models.some((model) => model.id === id)
+  )
+
   return models
     .filter((model) => !isModelHidden(model.id))
     .filter((model) => {
-      // If user has favorite models, only show favorites
-      if (favoriteModels && favoriteModels.length > 0) {
-        return favoriteModels.includes(model.id)
-      }
-      // If no favorites, show all models
-      return true
+      if (!query) return true
+
+      return (
+        model.name.toLowerCase().includes(query) ||
+        model.provider.toLowerCase().includes(query) ||
+        model.id.toLowerCase().includes(query) ||
+        (model.modelFamily?.toLowerCase().includes(query) ?? false)
+      )
     })
-    .filter((model) =>
-      model.name.toLowerCase().includes(searchQuery.toLowerCase())
-    )
     .sort((a, b) => {
-      // If user has favorite models, maintain their order
-      if (favoriteModels && favoriteModels.length > 0) {
-        const aIndex = favoriteModels.indexOf(a.id)
-        const bIndex = favoriteModels.indexOf(b.id)
-        return aIndex - bIndex
+      const aAutomatic = a.automatic || a.id === "orlon/auto"
+      const bAutomatic = b.automatic || b.id === "orlon/auto"
+      if (aAutomatic !== bAutomatic) return aAutomatic ? -1 : 1
+
+      const aFavorite = validFavorites.indexOf(a.id)
+      const bFavorite = validFavorites.indexOf(b.id)
+      if (aFavorite !== bFavorite) {
+        if (aFavorite === -1) return 1
+        if (bFavorite === -1) return -1
+        return aFavorite - bFavorite
       }
 
-      // Fallback to original sorting (free models first)
-      const aIsFree = FREE_MODELS_IDS.includes(a.id)
-      const bIsFree = FREE_MODELS_IDS.includes(b.id)
-      return aIsFree === bIsFree ? 0 : aIsFree ? -1 : 1
+      return 0
     })
 }

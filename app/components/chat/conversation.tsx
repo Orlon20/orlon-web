@@ -1,12 +1,16 @@
+import { ErrorNotice } from "@/components/errors/error-notice"
 import {
   ChatContainerContent,
   ChatContainerRoot,
 } from "@/components/prompt-kit/chat-container"
-import { Loader } from "@/components/prompt-kit/loader"
-import { ScrollButton } from "@/components/prompt-kit/scroll-button"
+import {
+  ScrollStateReporter,
+  type ScrollToBottomState,
+} from "@/components/prompt-kit/scroll-button"
 import { ExtendedMessageAISDK } from "@/lib/chat-store/messages/api"
+import type { NormalizedError } from "@/lib/errors"
 import { Message as MessageType } from "@ai-sdk/react"
-import { useRef } from "react"
+import { useRef, type ReactNode } from "react"
 import { Message } from "./message"
 
 type ConversationProps = {
@@ -17,6 +21,13 @@ type ConversationProps = {
   onReload: () => void
   onQuote?: (text: string, messageId: string) => void
   isUserAuthenticated?: boolean
+  onScrollStateChange?: (state: ScrollToBottomState | null) => void
+  /** The single failed-response state, shown inside the conversation. */
+  error?: NormalizedError | null
+  errorAction?: ReactNode
+  onRetryError?: () => void
+  onDismissError?: () => void
+  retryingError?: boolean
 }
 
 export function Conversation({
@@ -27,31 +38,55 @@ export function Conversation({
   onReload,
   onQuote,
   isUserAuthenticated,
+  onScrollStateChange,
+  error,
+  errorAction,
+  onRetryError,
+  onDismissError,
+  retryingError = false,
 }: ConversationProps) {
   const initialMessageCount = useRef(messages.length)
+  const last = messages[messages.length - 1]
+  // A failed reply with no words is replaced by the inline error, not shown
+  // beside it as an empty assistant bubble.
+  const replaceLast =
+    Boolean(error) &&
+    last?.role === "assistant" &&
+    !String(last.content ?? "").trim()
+  const shown = replaceLast ? messages.slice(0, -1) : messages
 
   if (!messages || messages.length === 0)
     return <div className="h-full w-full"></div>
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center overflow-x-hidden overflow-y-auto">
+    <div className="relative flex h-full w-full flex-col items-center overflow-hidden">
       <div className="pointer-events-none absolute top-0 right-0 left-0 z-10 mx-auto flex w-full flex-col justify-center">
         <div className="h-app-header bg-background flex w-full lg:hidden lg:h-0" />
         <div className="h-app-header bg-background flex w-full mask-b-from-4% mask-b-to-100% lg:hidden" />
       </div>
-      <ChatContainerRoot className="relative w-full">
+      {/* A short fade on open covers the frame before the view settles at
+          the newest message. This is the only scroll container; the wrapper
+          above must stay clipped so mobile scrolling cannot bounce between
+          two nested scrollers. */}
+      <ChatContainerRoot className="animate-in fade-in-0 relative min-h-0 w-full flex-1 duration-200 motion-reduce:animate-none">
+        {onScrollStateChange && (
+          <ScrollStateReporter onChange={onScrollStateChange} />
+        )}
         <ChatContainerContent
-          className="flex w-full flex-col items-center pt-20 pb-4"
+          className="flex w-full flex-col items-center pt-20 pb-8"
           style={{
             scrollbarGutter: "stable both-edges",
             scrollbarWidth: "none",
           }}
         >
-          {messages?.map((message, index) => {
-            const isLast =
-              index === messages.length - 1 && status !== "submitted"
+          {shown?.map((message, index) => {
+            const isLast = index === shown.length - 1 && status !== "submitted"
+            // Anchor the reply, never the person's own message: a tall image
+            // message must not be pushed under the header by the scroll anchor.
             const hasScrollAnchor =
-              isLast && messages.length > initialMessageCount.current
+              isLast &&
+              message.role === "assistant" &&
+              shown.length > initialMessageCount.current
 
             return (
               <Message
@@ -60,11 +95,17 @@ export function Conversation({
                 variant={message.role}
                 attachments={message.experimental_attachments}
                 isLast={isLast}
+                reply={
+                  shown[index + 1]?.role === "user"
+                    ? shown[index + 1].content
+                    : null
+                }
                 onDelete={onDelete}
                 onEdit={onEdit}
                 onReload={onReload}
                 hasScrollAnchor={hasScrollAnchor}
                 parts={message.parts}
+                annotations={message.annotations}
                 status={status}
                 onQuote={onQuote}
                 messageGroupId={
@@ -77,15 +118,28 @@ export function Conversation({
             )
           })}
           {status === "submitted" &&
-            messages.length > 0 &&
-            messages[messages.length - 1].role === "user" && (
-              <div className="group min-h-scroll-anchor flex w-full max-w-3xl flex-col items-start gap-2 px-6 pb-2">
-                <Loader />
+            shown.length > 0 &&
+            shown[shown.length - 1].role === "user" && (
+              <div
+                className="group flex w-full max-w-[720px] flex-col items-start px-3 pb-2 md:px-6"
+                aria-live="polite"
+              >
+                <span className="text-muted-foreground shimmer-text text-[13px]">
+                  Thinking
+                </span>
               </div>
             )}
-          <div className="absolute bottom-0 flex w-full max-w-3xl flex-1 items-end justify-end gap-4 px-6 pb-2">
-            <ScrollButton className="absolute top-[-50px] right-[30px]" />
-          </div>
+          {error && (
+            <div className="w-full max-w-[720px] px-3 pb-2 md:px-6">
+              <ErrorNotice
+                error={error}
+                onRetry={onRetryError}
+                retrying={retryingError}
+                onDismiss={onDismissError}
+                action={errorAction}
+              />
+            </div>
+          )}
         </ChatContainerContent>
       </ChatContainerRoot>
     </div>

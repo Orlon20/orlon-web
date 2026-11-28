@@ -11,26 +11,34 @@ export const dynamic = "force-dynamic"
 // Create a separate component that uses useSearchParams
 function AuthErrorContent() {
   const searchParams = useSearchParams()
-  const message =
-    searchParams.get("message") || "An error occurred during authentication."
+  // Provider text never reaches the page. Guests only need to know what
+  // happened and what they can do next; the server keeps the diagnostic.
+  const reason = (searchParams.get("message") || "").toLowerCase()
+  const message = /cancel|denied/.test(reason)
+    ? "Sign-in was cancelled. Try again when you're ready."
+    : /expired|invalid|already used|missing authentication code/.test(reason)
+      ? "That sign-in link has expired or was already used. Try again."
+      : /supabase|not enabled|configuration|missing user info/.test(reason)
+        ? "Sign-in isn't available right now. Try again in a moment."
+        : "That sign-in didn't finish. Try again."
 
   return (
     <div className="w-full max-w-md space-y-8">
       <div className="text-center">
-        <h1 className="text-3xl font-medium tracking-tight text-white sm:text-4xl">
-          Authentication Error
+        <h1 className="text-foreground text-3xl font-medium tracking-tight sm:text-4xl">
+          Couldn&apos;t sign you in
         </h1>
-        <div className="mt-6 rounded-md bg-red-500/10 p-4">
-          <p className="text-red-400">{message}</p>
+        <div className="bg-destructive/10 mt-6 rounded-2xl p-4">
+          <p className="text-destructive text-sm leading-5">{message}</p>
         </div>
         <div className="mt-8">
           <Button
             variant="secondary"
-            className="w-full text-base sm:text-base"
+            className="w-full rounded-full text-base sm:text-base"
             size="lg"
             asChild
           >
-            <Link href="/auth">Try Again</Link>
+            <Link href="/auth">Try again</Link>
           </Button>
         </div>
       </div>
@@ -40,14 +48,14 @@ function AuthErrorContent() {
 
 export default function AuthErrorPage() {
   return (
-    <div className="flex h-screen flex-col bg-zinc-800 text-white">
+    <div className="bg-background text-foreground flex h-dvh w-full flex-1 flex-col">
       {/* Header */}
       <header className="p-4">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-white hover:bg-zinc-700"
+          className="hover:bg-accent inline-flex items-center gap-1 rounded-xl px-2 py-1 transition-colors"
         >
-          <ArrowLeft className="size-5 text-white" />
+          <ArrowLeft className="text-muted-icon size-5" />
           <span className="font-base ml-2 hidden text-sm sm:inline-block">
             Back to Chat
           </span>
@@ -60,10 +68,10 @@ export default function AuthErrorPage() {
         </Suspense>
       </main>
 
-      <footer className="py-6 text-center text-sm text-zinc-500">
+      <footer className="text-muted-foreground py-6 text-center text-sm">
         <p>
           Need help? {/* @todo */}
-          <Link href="/" className="text-zinc-400 hover:underline">
+          <Link href="/" className="text-foreground/80 hover:underline">
             Contact Support
           </Link>
         </p>

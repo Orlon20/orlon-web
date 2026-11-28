@@ -96,6 +96,17 @@ function PromptInput({
   )
 }
 
+/**
+ * Phones and tablets raise the on-screen keyboard for any focus that is not a
+ * deliberate tap, so only pointer-precise devices get focus without asking.
+ */
+export function canFocusUnprompted() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(hover: hover) and (pointer: fine)").matches
+  )
+}
+
 export type PromptInputTextareaProps = {
   disableAutosize?: boolean
 } & React.ComponentProps<typeof Textarea>
@@ -133,7 +144,6 @@ function PromptInputTextarea({
   return (
     <Textarea
       ref={textareaRef}
-      autoFocus
       value={value}
       onChange={(e) => setValue(e.target.value)}
       onKeyDown={handleKeyDown}

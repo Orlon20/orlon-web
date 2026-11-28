@@ -14,7 +14,7 @@ const stores: Record<string, any> = {}
 
 const isClient = typeof window !== "undefined"
 const DB_NAME = "zola-db"
-const DB_VERSION = 2
+const DB_VERSION = 3
 
 let storesReady = false
 let storesReadyResolve: () => void = () => {}
@@ -34,6 +34,7 @@ function initDatabase() {
       if (!db.objectStoreNames.contains("messages"))
         db.createObjectStore("messages")
       if (!db.objectStoreNames.contains("sync")) db.createObjectStore("sync")
+      if (!db.objectStoreNames.contains("vault")) db.createObjectStore("vault")
     }
 
     request.onsuccess = () => {
@@ -104,6 +105,8 @@ function initDatabaseAndStores(): void {
                   stores.messages = createStore(DB_NAME, "messages")
                 if (newObjectStores.includes("sync"))
                   stores.sync = createStore(DB_NAME, "sync")
+                if (newObjectStores.includes("vault"))
+                  stores.vault = createStore(DB_NAME, "vault")
 
                 storesReady = true
                 storesReadyResolve()
@@ -131,6 +134,8 @@ function initDatabaseAndStores(): void {
           stores.messages = createStore(DB_NAME, "messages")
         if (objectStores.includes("sync"))
           stores.sync = createStore(DB_NAME, "sync")
+        if (objectStores.includes("vault"))
+          stores.vault = createStore(DB_NAME, "vault")
 
         storesReady = true
         storesReadyResolve()
@@ -160,7 +165,7 @@ export async function ensureDbReady() {
 }
 
 export async function readFromIndexedDB<T>(
-  table: "chats" | "messages" | "sync",
+  table: "chats" | "messages" | "sync" | "vault",
   key?: string
 ): Promise<T | T[]> {
   await ensureDbReady()
@@ -196,7 +201,7 @@ export async function readFromIndexedDB<T>(
 }
 
 export async function writeToIndexedDB<T extends { id: string | number }>(
-  table: "chats" | "messages" | "sync",
+  table: "chats" | "messages" | "sync" | "vault",
   data: T | T[]
 ): Promise<void> {
   await ensureDbReady()
@@ -224,7 +229,7 @@ export async function writeToIndexedDB<T extends { id: string | number }>(
 }
 
 export async function deleteFromIndexedDB(
-  table: "chats" | "messages" | "sync",
+  table: "chats" | "messages" | "sync" | "vault",
   key?: string
 ): Promise<void> {
   await ensureDbReady()
@@ -252,6 +257,29 @@ export async function deleteFromIndexedDB(
   }
 }
 
+/** Write that must succeed (the vault cannot silently lose a backup). */
+export async function writeToIndexedDBStrict<T extends { id: string | number }>(
+  table: "chats" | "messages" | "sync" | "vault",
+  data: T | T[]
+): Promise<void> {
+  await ensureDbReady()
+  if (!isClient) throw new Error("Browser storage is not available.")
+  const store = stores[table]
+  if (!store) throw new Error("Browser storage is not ready.")
+  const entries: [IDBValidKey, T][] = Array.isArray(data)
+    ? data.map((item) => [item.id, item])
+    : [[data.id, data]]
+  await setMany(entries, store)
+}
+
+/** Clear the live chat copy, keeping account vaults and the active-owner key. */
+export async function clearChatStores() {
+  if (!isClient) return
+  await ensureDbReady()
+  await deleteFromIndexedDB("chats")
+  await deleteFromIndexedDB("messages")
+}
+
 export async function clearAllIndexedDBStores() {
   if (!isClient) {
     console.warn("clearAllIndexedDBStores: not client")
@@ -262,4 +290,5 @@ export async function clearAllIndexedDBStores() {
   await deleteFromIndexedDB("chats")
   await deleteFromIndexedDB("messages")
   await deleteFromIndexedDB("sync")
+  await deleteFromIndexedDB("vault")
 }

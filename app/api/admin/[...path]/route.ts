@@ -1,0 +1,165 @@
+import { canUseAdminApi } from "@/lib/admin/access"
+import { authJson, gateFailure } from "@/lib/admin/auth-response"
+import { getAdminGate } from "@/lib/admin/identity"
+import { adminPath } from "@/lib/admin/paths"
+import { sameOrigin } from "@/lib/admin/request"
+import { ADMIN_API_ORIGIN, ownerApiKey } from "@/lib/admin/server"
+import { isRecentAdminAuth } from "@/lib/admin/session-store"
+import { appendAudit } from "@/lib/admin/store"
+import { NextRequest, NextResponse } from "next/server"
+
+export const dynamic = "force-dynamic"
+
+const MAX_BODY = 1_000_000
+const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"])
+
+async function forward(
+  request: NextRequest,
+  context: { params: Promise<{ path?: string[] }> }
+) {
+  const gate = await getAdminGate(request)
+  const failure = gateFailure(gate)
+  if (failure) return authJson(failure.body, failure.status)
+  if (gate.state !== "ok" || !gate.user) {
+    return authJson({ error: "Sign in again." }, 401)
+  }
+
+  const method = request.method.toUpperCase()
+  if (!METHODS.has(method)) {
+    return authJson({ error: "Method not allowed." }, 405)
+  }
+  if (method !== "GET" && !sameOrigin(request)) {
+    return authJson({ error: "Open the admin console to continue." }, 403)
+  }
+
+  const segments = (await context.params).path ?? []
+  const path = adminPath(segments)
+  if (!path) {
+    return authJson({ error: "Not found." }, 404)
+  }
+
+  if (!canUseAdminApi(gate, method, path)) {
+    return authJson(
+      { error: "You don’t have access to that part of the console." },
+      403
+    )
+  }
+
+  // Writes are the operations that can suspend people, change pricing or
+  // pause the platform. A session older than ten minutes confirms TOTP again.
+  if (method !== "GET" && !isRecentAdminAuth(gate.session)) {
+    return authJson(
+      {
+        error: "Confirm your authenticator code to continue.",
+        code: "reauth_required",
+      },
+      403
+    )
+  }
+
+  let body: string | undefined
+  if (method !== "GET" && method !== "DELETE") {
+    body = await request.text()
+    if (body.length > MAX_BODY) {
+      return authJson({ error: "That request is too large." }, 413)
+    }
+  }
+
+  let serverKey: string
+  try {
+    serverKey = ownerApiKey()
+  } catch (error) {
+    return authJson(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "The owner API is not configured.",
+      },
+      503
+    )
+  }
+
+  if (method !== "GET") {
+    try {
+      await appendAudit({
+        actorId: String(gate.user.created),
+        actorUsername: gate.user.username,
+        action: "api.write.started",
+        target: path,
+        detail: { method },
+      })
+    } catch {
+      return authJson(
+        { error: "The security log is unavailable. Try again shortly." },
+        503
+      )
+    }
+  }
+
+  let upstream: Response
+  try {
+    upstream = await fetch(
+      `${ADMIN_API_ORIGIN}/v1/console${path}${request.nextUrl.search}`,
+      {
+        method,
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${serverKey}`,
+          ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        },
+        body,
+        cache: "no-store",
+        signal: AbortSignal.timeout(20_000),
+      }
+    )
+  } catch {
+    await appendAudit({
+      actorId: String(gate.user.created),
+      actorUsername: gate.user.username,
+      action: "api.write.failed",
+      target: path,
+      detail: { method, reason: "unreachable" },
+    }).catch(() => undefined)
+    return authJson(
+      { error: "The admin API can’t be reached right now. Try again." },
+      503
+    )
+  }
+
+  const text = await upstream.text()
+  const response = new NextResponse(text, {
+    status: upstream.status,
+    headers: {
+      "Content-Type":
+        upstream.headers.get("content-type") || "application/json",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+    },
+  })
+
+  if (method !== "GET") {
+    await appendAudit({
+      actorId: String(gate.user.created),
+      actorUsername: gate.user.username,
+      action: "api.write.finished",
+      target: path,
+      detail: { method, status: upstream.status },
+    }).catch(() => undefined)
+  }
+
+  return response
+}
+
+type Context = { params: Promise<{ path?: string[] }> }
+const handle = (request: NextRequest, context: Context) =>
+  forward(request, context)
+
+export {
+  handle as DELETE,
+  handle as GET,
+  handle as PATCH,
+  handle as POST,
+  handle as PUT,
+}

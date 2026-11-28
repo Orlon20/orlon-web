@@ -1,14 +1,16 @@
 "use client"
 
+import { isLightTheme } from "@/lib/theme"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, ToasterProps } from "sonner"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+  const { resolvedTheme, theme = "system" } = useTheme()
+  const sonnerTheme = isLightTheme(resolvedTheme ?? theme) ? "light" : "dark"
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={sonnerTheme as ToasterProps["theme"]}
       className="toaster group"
       style={
         {

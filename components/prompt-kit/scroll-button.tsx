@@ -1,42 +1,87 @@
 "use client"
 
-import { Button, buttonVariants } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import { type VariantProps } from "class-variance-authority"
-import { ChevronDown } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { ArrowDownIcon } from "@phosphor-icons/react"
+import { AnimatePresence, motion } from "motion/react"
+import { useEffect } from "react"
 import { useStickToBottomContext } from "use-stick-to-bottom"
 
-export type ScrollButtonProps = {
-  className?: string
-  variant?: VariantProps<typeof buttonVariants>["variant"]
-  size?: VariantProps<typeof buttonVariants>["size"]
-} & React.ButtonHTMLAttributes<HTMLButtonElement>
+export type ScrollToBottomState = {
+  isAtBottom: boolean
+  scrollToBottom: () => void
+}
 
-function ScrollButton({
-  className,
-  variant = "outline",
-  size = "sm",
-  ...props
-}: ScrollButtonProps) {
+/**
+ * Renders inside the stick-to-bottom container and lifts its scroll state out,
+ * so the button can sit above the composer instead of inside the scroller.
+ */
+function ScrollStateReporter({
+  onChange,
+}: {
+  onChange: (state: ScrollToBottomState | null) => void
+}) {
   const { isAtBottom, scrollToBottom } = useStickToBottomContext()
 
+  useEffect(() => {
+    onChange({ isAtBottom, scrollToBottom })
+  }, [onChange, isAtBottom, scrollToBottom])
+
+  useEffect(() => () => onChange(null), [onChange])
+
+  return null
+}
+
+const ENTER_EASE = [0.22, 1, 0.36, 1] as const
+const EXIT_EASE = [0.4, 0, 1, 1] as const
+
+type ScrollButtonProps = {
+  visible: boolean
+  onClick: () => void
+}
+
+/**
+ * Floating jump-to-latest control. The parent positions it relative to the
+ * composer; `bottom-full` keeps it clear of the input at any height. It stays
+ * a plain arrow while generating: the status line carries the animation, so
+ * there is never a second spinner.
+ */
+function ScrollButton({ visible, onClick }: ScrollButtonProps) {
   return (
-    <Button
-      variant={variant}
-      size={size}
-      className={cn(
-        "h-10 w-10 rounded-full transition-all duration-150 ease-out",
-        !isAtBottom
-          ? "translate-y-0 scale-100 opacity-100"
-          : "pointer-events-none translate-y-4 scale-95 opacity-0",
-        className
-      )}
-      onClick={() => scrollToBottom()}
-      {...props}
-    >
-      <ChevronDown className="h-5 w-5" />
-    </Button>
+    <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center pb-3">
+      <AnimatePresence>
+        {visible && (
+          <motion.div
+            key="scroll-to-bottom"
+            className="pointer-events-auto"
+            initial={{ opacity: 0, y: 8, scale: 0.92 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              scale: 1,
+              transition: { duration: 0.2, ease: ENTER_EASE },
+            }}
+            exit={{
+              opacity: 0,
+              y: 8,
+              scale: 0.92,
+              transition: { duration: 0.15, ease: EXIT_EASE },
+            }}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Scroll to bottom"
+              className="size-10 rounded-full"
+              onClick={onClick}
+            >
+              <ArrowDownIcon className="size-4" />
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   )
 }
 
-export { ScrollButton }
+export { ScrollButton, ScrollStateReporter }

@@ -25,8 +25,14 @@ function ChatContainerRoot({
 }: ChatContainerRootProps) {
   return (
     <StickToBottom
-      className={cn("flex overflow-y-auto", className)}
-      resize="smooth"
+      className={cn(
+        "chat-scrollbar-hidden flex [scrollbar-width:none] overflow-y-auto [&::-webkit-scrollbar]:hidden",
+        className
+      )}
+      resize={{ damping: 0.9, stiffness: 0.1, mass: 0.8 }}
+      damping={0.9}
+      stiffness={0.1}
+      mass={0.8}
       initial="instant"
       role="log"
       {...props}

@@ -1,0 +1,556 @@
+/**
+ * Chat through Orlon's own pipeline: the Orlon website's /api/chat/stream,
+ * called server-side with the person's session and device cookies (as the
+ * Discover proxy does), so web search, research, sources, Discover listings
+ * and Smart UI all come from Orlon and Orlon's limits and research allowance
+ * apply. Orlon keeps the conversation; this app keeps a local copy and links
+ * the two by Orlon's conversation id.
+ *
+ * Orlon's stream events become the AI SDK data stream: text as text, and
+ * everything else (turn ids, activity, sources, listings, the final reply
+ * when Orlon corrected it) as message annotations, which are saved with the
+ * message so a reload shows the same thing.
+ */
+import { clientIdOf } from "@/lib/chat-error"
+import {
+  ORLON_ANNOTATION,
+  type OrlonActivityStep,
+  type OrlonSource,
+} from "@/lib/orlon/chat-annotations"
+import { webFetch } from "@/lib/orlon/legacy-web"
+import { deviceId, SESSION_COOKIE, sessionToken } from "@/lib/orlon/session"
+import { isThin } from "@/lib/orlon/thin-answer"
+import {
+  createDataStreamResponse,
+  formatDataStreamPart,
+  type JSONValue,
+} from "ai"
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+type IncomingAttachment = { name?: string; url?: string; contentType?: string }
+type IncomingMessage = {
+  id?: string
+  role?: string
+  content?: string
+  experimental_attachments?: IncomingAttachment[]
+}
+
+export type ResearchDepth = "quick" | "standard" | "research" | "deep"
+
+export type PipelineOptions = {
+  request: Request
+  model: string
+  messages: IncomingMessage[]
+  /** The person's own instructions and the project's, already combined. */
+  instructions?: string
+  timeZone?: string
+  effort?: string | null
+  /** Orlon's conversation for this chat, once linked. */
+  conversationId?: string
+  /** How hard to search; absent lets Orlon decide (automatic research). */
+  depth?: ResearchDepth
+  /** The person confirmed a Deep Research run. */
+  deep?: boolean
+  /** Whether this turn may search the web before answering. */
+  web?: boolean
+  /** The local history changed (an edit), so Orlon's copy must be aligned. */
+  edited?: boolean
+}
+
+export type PipelineResult =
+  | { type: "response"; response: Response }
+  | { type: "error"; message: string; status: number; code?: string }
+
+function cookies(request: Request) {
+  const token = sessionToken(request)
+  const { device } = deviceId(request)
+  return {
+    device,
+    signedIn: Boolean(token),
+    header: [
+      `orlon_device=${device}`,
+      token ? `${SESSION_COOKIE}=${token}` : "",
+    ]
+      .filter(Boolean)
+      .join("; "),
+  }
+}
+
+function headers(cookie: string, json = true): HeadersInit {
+  return {
+    Accept: json ? "application/json" : "text/event-stream",
+    "Content-Type": "application/json",
+    Cookie: cookie,
+    "X-Orlon-Client": "web",
+    "User-Agent": "Orlon-Web",
+  }
+}
+
+const textOf = (m: IncomingMessage) =>
+  typeof m.content === "string" ? m.content.trim() : ""
+
+function decodeDataUrl(url: string) {
+  const comma = url.indexOf(",")
+  if (comma < 0) return null
+  const meta = url.slice(5, comma)
+  const body = url.slice(comma + 1)
+  try {
+    return meta.includes(";base64")
+      ? Buffer.from(body, "base64").toString("utf8")
+      : decodeURIComponent(body)
+  } catch {
+    return null
+  }
+}
+
+/** This message's files in Orlon's attachment format (images and text). */
+function attachmentsOf(message: IncomingMessage) {
+  const out: { name: string; size: number; image?: string; text?: string }[] =
+    []
+  for (const a of message.experimental_attachments || []) {
+    if (
+      out.length >= 4 ||
+      typeof a.url !== "string" ||
+      !a.url.startsWith("data:")
+    )
+      continue
+    const name = (
+      typeof a.name === "string" && a.name ? a.name : "attachment"
+    ).slice(0, 200)
+    if (
+      /^data:image\/(png|jpe?g|webp);/i.test(a.url) &&
+      a.url.length <= 4_000_000
+    ) {
+      out.push({ name, size: Math.round(a.url.length * 0.75), image: a.url })
+    } else if (
+      !a.contentType ||
+      a.contentType.startsWith("text/") ||
+      a.contentType === "application/json"
+    ) {
+      const text = decodeDataUrl(a.url)
+      if (text?.trim())
+        out.push({ name, size: text.length, text: text.slice(0, 200_000) })
+    }
+  }
+  return out
+}
+
+/**
+ * When the chat here no longer matches Orlon's copy (a retried answer, an
+ * edited message), Orlon's copy is cut back to the first message that
+ * differs, so the next answer is written from the same history.
+ */
+async function alignConversation(
+  conversationId: string,
+  localUsers: string[],
+  cookie: string,
+  signal: AbortSignal
+): Promise<"ok" | "missing"> {
+  const reply = await webFetch(
+    `/api/conversations/${conversationId}/messages`,
+    {
+      headers: headers(cookie),
+      cache: "no-store",
+      signal,
+    }
+  )
+  if (reply.status === 404 || reply.status === 403) return "missing"
+  if (!reply.ok) return "ok"
+  const data = (await reply.json().catch(() => null)) as unknown
+  const list = Array.isArray(data)
+    ? data
+    : Array.isArray((data as { messages?: unknown })?.messages)
+      ? (data as { messages: unknown[] }).messages
+      : []
+  const users = (
+    list as { id?: string; role?: string; content?: string }[]
+  ).filter((m) => m && m.role === "USER" && typeof m.id === "string")
+  let at = 0
+  while (
+    at < users.length &&
+    at < localUsers.length &&
+    String(users[at].content || "").trim() === localUsers[at]
+  )
+    at++
+  if (at < users.length) {
+    await webFetch(`/api/conversations/${conversationId}/truncate`, {
+      method: "POST",
+      headers: headers(cookie),
+      body: JSON.stringify({ message_id: users[at].id }),
+      cache: "no-store",
+      signal,
+    }).catch(() => {})
+  }
+  return "ok"
+}
+
+/** Earlier turns of a chat Orlon has never seen, as context for its first answer. */
+function recapOf(messages: IncomingMessage[]) {
+  const earlier = messages
+    .slice(0, -1)
+    .filter((m) => (m.role === "user" || m.role === "assistant") && textOf(m))
+    .slice(-8)
+    .map(
+      (m) =>
+        `${m.role === "user" ? "Person" : "Orlon"}: ${textOf(m)
+          .replace(/```orlon-ui[\s\S]*?```/g, "")
+          .slice(0, 1200)}`
+    )
+  if (!earlier.length) return ""
+  return `Earlier in this conversation (for context only):\n${earlier.join("\n\n")}`.slice(
+    0,
+    9000
+  )
+}
+
+function sourceOf(raw: unknown): OrlonSource | null {
+  if (!raw || typeof raw !== "object") return null
+  const s = raw as Record<string, unknown>
+  if (typeof s.url !== "string" || !/^https?:\/\//.test(s.url)) return null
+  const str = (v: unknown, n: number) =>
+    typeof v === "string" ? v.slice(0, n) : undefined
+  return {
+    url: s.url.slice(0, 2000),
+    title: str(s.title, 200) || "",
+    site: str(s.site, 120),
+    snippet: str(s.snippet, 240),
+    published: str(s.published, 40),
+    type: str(s.type, 20),
+  }
+}
+
+/** The SSE frames of a response body, as {event, data}. */
+async function* frames(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ""
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let cut: number
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut)
+      buffer = buffer.slice(cut + 2)
+      let event = "message"
+      const data: string[] = []
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) event = line.slice(6).trim()
+        else if (line.startsWith("data:")) data.push(line.slice(5).trimStart())
+      }
+      if (!data.length) continue
+      try {
+        yield {
+          event,
+          data: JSON.parse(data.join("\n")) as Record<string, unknown>,
+        }
+      } catch {
+        /* a malformed frame is skipped */
+      }
+    }
+  }
+}
+
+export async function orlonPipelineStream(
+  options: PipelineOptions
+): Promise<PipelineResult> {
+  const { request, messages } = options
+  const last = [...messages].reverse().find((m) => m.role === "user")
+  const text = last ? textOf(last) : ""
+  if (!last || (!text && !(last.experimental_attachments || []).length)) {
+    return { type: "error", message: "Message must not be empty.", status: 400 }
+  }
+  const { header: cookie } = cookies(request)
+
+  // The page's id for this submission. Retries send it again, so Orlon can
+  // echo an answer it already saved instead of generating and charging twice.
+  const clientId = clientIdOf(last.id)
+
+  let conversationId =
+    options.conversationId && UUID.test(options.conversationId)
+      ? options.conversationId.toLowerCase()
+      : undefined
+  const localUsers = messages
+    .slice(0, messages.lastIndexOf(last))
+    .filter((m) => m.role === "user")
+    .map(textOf)
+  if (conversationId && options.edited) {
+    const state = await alignConversation(
+      conversationId,
+      localUsers,
+      cookie,
+      request.signal
+    ).catch(() => "ok" as const)
+    if (state === "missing") conversationId = undefined
+  }
+
+  // A chat Orlon hasn't seen yet carries its earlier turns as context.
+  const recap = conversationId ? "" : recapOf(messages)
+  const instructions = [options.instructions?.trim(), recap]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 25_000)
+
+  const baseBody = {
+    message: text || "Look at the attached file.",
+    ...(options.web !== undefined ? { web: options.web } : {}),
+    ...(clientId ? { client_id: clientId } : {}),
+    ...(options.model ? { model: options.model } : {}),
+    ...(instructions ? { instructions } : {}),
+    ...(options.timeZone ? { timezone: options.timeZone } : {}),
+    ...(options.effort ? { effort: options.effort } : {}),
+    ...(options.deep ? { agent_mode: true } : {}),
+    ...(attachmentsOf(last).length ? { attachments: attachmentsOf(last) } : {}),
+  }
+  const ask = (
+    conversation: string | undefined,
+    depth: ResearchDepth | undefined
+  ) =>
+    webFetch(`/api/chat/stream`, {
+      method: "POST",
+      headers: headers(cookie, false),
+      body: JSON.stringify({
+        ...baseBody,
+        ...(conversation ? { conversation_id: conversation } : {}),
+        ...(depth && depth !== "deep" ? { research_depth: depth } : {}),
+      }),
+      cache: "no-store",
+      signal: request.signal,
+    })
+
+  let upstream: Response
+  try {
+    upstream = await ask(conversationId, options.depth)
+  } catch {
+    return {
+      type: "error",
+      message: "Orlon could not be reached. Try again.",
+      status: 503,
+    }
+  }
+
+  if (!upstream.ok || !upstream.body)
+    return { type: "error", ...(await errorOf(upstream)) }
+
+  // A thin answer (Orlon says it couldn't find or confirm what was asked)
+  // is retried once, automatically, at the thorough Research depth. Only
+  // when Orlon chose the depth itself; never after Research or Deep Research.
+  const mayEscalate =
+    !options.deep &&
+    (!options.depth ||
+      options.depth === "quick" ||
+      options.depth === "standard")
+
+  const first = upstream.body
+  const response = createDataStreamResponse({
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Accel-Buffering": "no",
+    },
+    execute: async (writer) => {
+      const steps = new Map<string, OrlonActivityStep>()
+      const annotate = (value: Record<string, unknown>) =>
+        writer.writeMessageAnnotation(value as unknown as JSONValue)
+      let streamed = 0
+
+      const pump = async (
+        body: ReadableStream<Uint8Array>,
+        holdDone: boolean
+      ) => {
+        const turn = {
+          conversationId: "",
+          userMessageId: "",
+          text: "",
+          searched: false,
+          failed: false,
+          done: null as Record<string, unknown> | null,
+        }
+        for await (const { event, data } of frames(body)) {
+          if (event === "meta") {
+            turn.conversationId = String(data.conversation_id || "")
+            turn.userMessageId = String(data.user_message_id || "")
+            annotate({
+              type: ORLON_ANNOTATION.turn,
+              conversationId: turn.conversationId,
+              userMessageId: turn.userMessageId,
+              research: data.research === true,
+            })
+          } else if (event === "activity") {
+            const id = String(data.id || "")
+            if (!id) continue
+            if (!steps.has(id) && steps.size >= 20) continue
+            if (data.phase === "search") turn.searched = true
+            steps.set(id, {
+              id,
+              phase: String(data.phase || ""),
+              label: String(data.label || "").slice(0, 160),
+              state:
+                data.state === "completed" || data.state === "failed"
+                  ? data.state
+                  : "active",
+              queries: Array.isArray(data.queries)
+                ? data.queries.slice(0, 4).map((q) => String(q).slice(0, 160))
+                : [],
+              sources: Array.isArray(data.sources)
+                ? (
+                    data.sources.map(sourceOf).filter(Boolean) as OrlonSource[]
+                  ).slice(0, 8)
+                : [],
+            })
+            annotate({
+              type: ORLON_ANNOTATION.activity,
+              steps: [...steps.values()],
+            })
+          } else if (event === "sources") {
+            const sources = (Array.isArray(data.sources) ? data.sources : [])
+              .map(sourceOf)
+              .filter(Boolean)
+              .slice(0, 20)
+            if (sources.length)
+              annotate({ type: ORLON_ANNOTATION.sources, sources })
+          } else if (event === "listings") {
+            const items = Array.isArray(data.listings)
+              ? data.listings.slice(0, 6)
+              : []
+            if (items.length)
+              annotate({
+                type: "discover-listings",
+                query: String(data.query || ""),
+                items,
+              })
+          } else if (event === "delta") {
+            if (typeof data.text === "string" && data.text) {
+              turn.text += data.text
+              streamed += data.text.length
+              writer.write(formatDataStreamPart("text", data.text))
+            }
+          } else if (event === "done") {
+            if (data.searched === true) turn.searched = true
+            if (typeof data.content === "string") turn.text = data.content
+            const sources = (Array.isArray(data.sources) ? data.sources : [])
+              .map(sourceOf)
+              .filter(Boolean)
+              .slice(0, 20)
+            turn.done = {
+              type: ORLON_ANNOTATION.done,
+              conversationId: String(data.conversation_id || ""),
+              messageId: String(data.message_id || ""),
+              searched: data.searched === true,
+              ...(sources.length ? { sources } : {}),
+              ...(typeof data.content === "string"
+                ? { content: data.content.slice(0, 200_000) }
+                : {}),
+              ...(typeof data.free_today_left === "number"
+                ? { freeTodayLeft: data.free_today_left }
+                : {}),
+            }
+            if (!holdDone) annotate(turn.done)
+          } else if (event === "error") {
+            turn.failed = true
+            writer.write(
+              formatDataStreamPart(
+                "error",
+                typeof data.message === "string" && data.message
+                  ? data.message.slice(0, 300)
+                  : "Orlon couldn't finish that answer."
+              )
+            )
+          }
+        }
+        return turn
+      }
+
+      let result = await pump(first, mayEscalate)
+
+      if (
+        mayEscalate &&
+        result.done &&
+        !result.failed &&
+        !request.signal.aborted &&
+        result.conversationId &&
+        result.userMessageId &&
+        isThin(result.text, result.searched)
+      ) {
+        // Hide the thin answer at once and say what's happening; take it
+        // back out of Orlon's copy, then ask again at Research depth.
+        const deeper: OrlonActivityStep = {
+          id: "escalate",
+          phase: "search",
+          label: "Not enough found. Searching more thoroughly",
+          state: "active",
+          queries: [],
+          sources: [],
+        }
+        steps.set(deeper.id, deeper)
+        annotate({ type: ORLON_ANNOTATION.escalate, at: streamed })
+        annotate({
+          type: ORLON_ANNOTATION.activity,
+          steps: [...steps.values()],
+        })
+        const cut = await webFetch(
+          `/api/conversations/${result.conversationId}/truncate`,
+          {
+            method: "POST",
+            headers: headers(cookie),
+            body: JSON.stringify({ message_id: result.userMessageId }),
+            cache: "no-store",
+            signal: request.signal,
+          }
+        ).catch(() => null)
+        const again = cut?.ok
+          ? await ask(result.conversationId, "research").catch(() => null)
+          : null
+        const thin = result
+        if (again?.ok && again.body) {
+          result = await pump(again.body, false)
+          steps.set(deeper.id, {
+            ...deeper,
+            label: "Searched more thoroughly",
+            state: "completed",
+          })
+        } else {
+          // The retry couldn't start: the first answer stands after all.
+          steps.set(deeper.id, {
+            ...deeper,
+            label: "Couldn't search further",
+            state: "failed",
+          })
+          annotate({ ...thin.done, content: thin.text })
+        }
+        annotate({
+          type: ORLON_ANNOTATION.activity,
+          steps: [...steps.values()],
+        })
+      } else if (mayEscalate && result.done) {
+        annotate(result.done)
+      }
+
+      if (!result.failed) {
+        writer.write(
+          formatDataStreamPart("finish_message", {
+            finishReason: "stop",
+            usage: { promptTokens: 0, completionTokens: 0 },
+          })
+        )
+      }
+    },
+    onError: () => "Orlon couldn't finish that answer. Try again.",
+  })
+  return { type: "response", response }
+}
+
+async function errorOf(upstream: Response) {
+  const data = (await upstream.json().catch(() => null)) as {
+    error?: { message?: string; code?: string } | string
+  } | null
+  const error =
+    typeof data?.error === "object" ? data.error : { message: data?.error }
+  return {
+    message:
+      (typeof error?.message === "string" && error.message) ||
+      "Orlon couldn't answer right now. Try again.",
+    status: upstream.status || 502,
+    code: typeof error?.code === "string" ? error.code : undefined,
+  }
+}

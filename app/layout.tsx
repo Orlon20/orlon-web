@@ -1,18 +1,46 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import "./globals.css"
+import { OrlonMfaChallenge } from "@/app/components/layout/account/orlon-mfa-challenge"
+import { ThemeSync } from "@/app/components/theme/theme-sync"
+import { MotionProvider } from "@/components/motion-primitives/motion-provider"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ChatsProvider } from "@/lib/chat-store/chats/provider"
 import { ChatSessionProvider } from "@/lib/chat-store/session/provider"
 import { ModelProvider } from "@/lib/model-store/provider"
+import {
+  OrlonAccountProvider,
+  type OrlonAccountState,
+} from "@/lib/orlon/account-provider"
+import { getSession } from "@/lib/orlon/session"
+import { hasCurrentTerms, TERMS_COOKIE } from "@/lib/orlon/terms"
+import { TermsProvider } from "@/lib/orlon/terms-provider"
+import { getAccountTheme } from "@/lib/orlon/theme-store"
+import { ProjectsProvider } from "@/lib/projects/provider"
+import { IS_STAGING, SITE_NAME, SITE_URL } from "@/lib/seo"
 import { TanstackQueryProvider } from "@/lib/tanstack-query/tanstack-query-provider"
+import {
+  DEFAULT_THEME,
+  getThemeStorageKey,
+  isAccentId,
+  isThemeId,
+  THEME_IDS,
+  THEME_STORAGE_KEY,
+  themeSeedScript,
+} from "@/lib/theme"
 import { UserPreferencesProvider } from "@/lib/user-preference-store/provider"
+import {
+  defaultPreferences,
+  PREFERENCES_COOKIE,
+  type UserPreferences,
+} from "@/lib/user-preference-store/utils"
 import { UserProvider } from "@/lib/user-store/provider"
 import { getUserProfile } from "@/lib/user/api"
 import { ThemeProvider } from "next-themes"
-import Script from "next/script"
+import { cookies, headers } from "next/headers"
+import type { CSSProperties } from "react"
 import { LayoutClient } from "./layout-client"
 
 const geistSans = Geist({
@@ -25,10 +53,71 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 })
 
+// The page resizes with the on-screen keyboard (the composer stays above it
+// without a jump), and safe-area insets are available to the layout.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+}
+
+const siteUrl = new URL(SITE_URL)
+const SOCIAL_IMAGE = "/og-orlon.png?v=brand-20261127"
+
 export const metadata: Metadata = {
-  title: "Zola",
+  metadataBase: siteUrl,
+  title: {
+    default: "Orlon | AI for Chat, Research, Code & Creativity",
+    template: `%s | ${SITE_NAME}`,
+  },
   description:
-    "Zola is the open-source interface for AI chat. Multi-model, BYOK-ready, and fully self-hostable. Use Claude, OpenAI, Gemini, local models, and more, all in one place.",
+    "Orlon is a chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
+  applicationName: SITE_NAME,
+  category: "productivity",
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  robots: IS_STAGING
+    ? { index: false, follow: false, nocache: true }
+    : { index: true, follow: true },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/apple-icon.png",
+  },
+  manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: "Orlon | AI for Chat, Research, Code & Creativity",
+    description:
+      "A chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
+    images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630, alt: "Orlon" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Orlon | AI for Chat, Research, Code & Creativity",
+    description:
+      "A chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
+    images: [SOCIAL_IMAGE],
+  },
+  formatDetection: { telephone: false },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
+}
+
+/** Guest preferences mirrored into a cookie by the preferences provider. */
+function guestPreferences(raw: string | undefined): UserPreferences {
+  if (!raw) return defaultPreferences
+  try {
+    const value = JSON.parse(decodeURIComponent(raw))
+    return value && typeof value === "object"
+      ? { ...defaultPreferences, ...value }
+      : defaultPreferences
+  } catch {
+    return defaultPreferences
+  }
 }
 
 export default async function RootLayout({
@@ -36,51 +125,179 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const isDev = process.env.NODE_ENV === "development"
-  const isOfficialDeployment = process.env.ZOLA_OFFICIAL === "true"
+  const requestHeaders = await headers()
+
+  // Public reading pages do not use the account, chat or project stores. A
+  // small shell keeps their HTML free of personal data and lets the edge cache
+  // it safely; the chat shell still resolves the account before its first
+  // paint.
+  if (requestHeaders.get("x-orlon-public") === "1") {
+    return (
+      <html lang="en" suppressHydrationWarning>
+        <body
+          className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        >
+          <script
+            id="orlon-legacy-preferences"
+            dangerouslySetInnerHTML={{
+              __html: `(function(){try{
+var oldTheme=localStorage.getItem("orlon-theme");
+var valid=["system","light","dark","amoled","midnight","nord","forest","mocha","paper"];
+if(!localStorage.getItem("theme")&&oldTheme&&valid.indexOf(oldTheme)>=0)localStorage.setItem("theme",oldTheme);
+}catch(e){}})()`,
+            }}
+          />
+          <ThemeProvider
+            attribute="class"
+            defaultTheme={DEFAULT_THEME}
+            storageKey={THEME_STORAGE_KEY}
+            themes={THEME_IDS.filter((id) => id !== "system")}
+            enableSystem
+            enableColorScheme={false}
+          >
+            {children}
+          </ThemeProvider>
+        </body>
+      </html>
+    )
+  }
+
   const userProfile = await getUserProfile()
+  // Resolve the Orlon account before the first paint so signed-out controls
+  // never flash while a session is restored. The token never leaves the server.
+  const session = await getSession(
+    new Request("http://orlon.local/", {
+      headers: { cookie: requestHeaders.get("cookie") ?? "" },
+    })
+  )
+  const initialAccount: OrlonAccountState =
+    session.state === "signedIn" || session.state === "pending"
+      ? { state: session.state, user: session.user }
+      : { state: session.state }
+  const accountId =
+    session.state === "signedIn" || session.state === "pending"
+      ? String(session.user.created ?? session.user.username)
+      : null
+  // Appearance travels with the account. Reading it here means a second
+  // device paints the same theme and accent on its first frame, not after
+  // hydration.
+  const accountTheme = accountId ? await getAccountTheme(accountId) : null
+  // The sidebar cookie is written on every toggle; fall back to the saved
+  // layout preference so the first server render already has the right width.
+  const cookieStore = await cookies()
+  const termsAccepted = hasCurrentTerms(cookieStore.get(TERMS_COOKIE)?.value)
+  const sidebarCookie = cookieStore.get("sidebar_state")?.value
+  const sidebarDefaultOpen = sidebarCookie
+    ? sidebarCookie === "true"
+    : userProfile?.preferences?.layout === "sidebar"
+  const guestCookie = cookieStore.get(PREFERENCES_COOKIE)?.value
+  const guestPrefs = guestCookie ? guestPreferences(guestCookie) : null
+  const signedInProfile = Boolean(userProfile && !userProfile.anonymous)
+  const savedTheme =
+    accountTheme?.theme ??
+    (signedInProfile ? userProfile?.preferences?.theme : guestPrefs?.theme)
+  const savedAccent =
+    accountTheme?.accent ??
+    (signedInProfile ? userProfile?.preferences?.accent : guestPrefs?.accent)
+  const initialTheme = isThemeId(savedTheme) ? savedTheme : null
+  const initialAccent = isAccentId(savedAccent) ? savedAccent : null
+  // Once a signed-in preference exists, keep it in a per-account key: a new
+  // device has no stale local theme and a different account cannot inherit it.
+  // Before the first synced choice, leave the existing shared key alone so an
+  // older local theme is not reset.
+  const appearanceId = accountId ?? (signedInProfile ? userProfile?.id : null)
+  const themeStorageKey =
+    appearanceId && initialTheme
+      ? getThemeStorageKey(appearanceId, false)
+      : THEME_STORAGE_KEY
+  const themeSeed =
+    appearanceId && initialTheme
+      ? themeSeedScript(themeStorageKey, initialTheme)
+      : null
 
   return (
-    <html lang="en" suppressHydrationWarning>
-      {isOfficialDeployment ? (
-        <Script
-          defer
-          src="https://assets.onedollarstats.com/stonks.js"
-          {...(isDev ? { "data-debug": "zola.chat" } : {})}
-        />
-      ) : null}
+    <html
+      lang="en"
+      data-accent={initialAccent ?? undefined}
+      suppressHydrationWarning
+    >
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <script
+          id="orlon-legacy-preferences"
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{
+var oldTheme=localStorage.getItem("orlon-theme");
+var valid=["system","light","dark","amoled","midnight","nord","forest","mocha","paper"];
+if(!localStorage.getItem("theme")&&oldTheme&&valid.indexOf(oldTheme)>=0)localStorage.setItem("theme",oldTheme);
+if(!localStorage.getItem("user-preferences")){
+var side=localStorage.getItem("orlon-sidebar");
+if(side)localStorage.setItem("preferred-layout",side==="open"?"sidebar":"fullscreen");
+}
+}catch(e){}})()`,
+          }}
+        />
+        {themeSeed && (
+          <script
+            id="orlon-theme-seed"
+            dangerouslySetInnerHTML={{ __html: themeSeed }}
+          />
+        )}
         <TanstackQueryProvider>
           <LayoutClient />
           <UserProvider initialUser={userProfile}>
             <ModelProvider>
-              <ChatsProvider userId={userProfile?.id}>
-                <ChatSessionProvider>
-                  <UserPreferencesProvider
-                    userId={userProfile?.id}
-                    initialPreferences={userProfile?.preferences}
-                  >
-                    <TooltipProvider
-                      delayDuration={200}
-                      skipDelayDuration={500}
-                    >
-                      <ThemeProvider
-                        attribute="class"
-                        defaultTheme="light"
-                        enableSystem
-                        disableTransitionOnChange
-                      >
-                        <SidebarProvider defaultOpen>
-                          <Toaster position="top-center" />
-                          {children}
-                        </SidebarProvider>
-                      </ThemeProvider>
-                    </TooltipProvider>
-                  </UserPreferencesProvider>
-                </ChatSessionProvider>
-              </ChatsProvider>
+              <TermsProvider initialAccepted={termsAccepted}>
+                <OrlonAccountProvider initialAccount={initialAccount}>
+                  <OrlonMfaChallenge />
+                  <ChatsProvider userId={userProfile?.id}>
+                    <ProjectsProvider>
+                      <ChatSessionProvider>
+                        <UserPreferencesProvider
+                          userId={userProfile?.id}
+                          initialPreferences={
+                            userProfile && !userProfile.anonymous
+                              ? userProfile.preferences
+                              : guestPreferences(guestCookie)
+                          }
+                        >
+                          <TooltipProvider
+                            delayDuration={200}
+                            skipDelayDuration={500}
+                          >
+                            <ThemeProvider
+                              attribute="class"
+                              defaultTheme={initialTheme ?? DEFAULT_THEME}
+                              storageKey={themeStorageKey}
+                              themes={THEME_IDS.filter((id) => id !== "system")}
+                              enableSystem
+                              enableColorScheme={false}
+                            >
+                              <ThemeSync
+                                syncedTheme={accountTheme?.theme ?? null}
+                                syncedAccent={accountTheme?.accent ?? null}
+                              />
+                              <SidebarProvider
+                                defaultOpen={sidebarDefaultOpen}
+                                style={
+                                  {
+                                    "--sidebar-width": "240px",
+                                    "--sidebar-rail-width": "54px",
+                                  } as CSSProperties
+                                }
+                              >
+                                <Toaster position="top-center" />
+                                <MotionProvider>{children}</MotionProvider>
+                              </SidebarProvider>
+                            </ThemeProvider>
+                          </TooltipProvider>
+                        </UserPreferencesProvider>
+                      </ChatSessionProvider>
+                    </ProjectsProvider>
+                  </ChatsProvider>
+                </OrlonAccountProvider>
+              </TermsProvider>
             </ModelProvider>
           </UserProvider>
         </TanstackQueryProvider>

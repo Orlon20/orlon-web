@@ -56,7 +56,7 @@ export function SidebarProjectMenu({
               onStartEditing()
             }}
           >
-            <PencilSimple size={16} className="mr-2" />
+            <PencilSimple className="size-4" />
             Rename
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -68,7 +68,7 @@ export function SidebarProjectMenu({
               setIsDeleteDialogOpen(true)
             }}
           >
-            <Trash size={16} className="mr-2" />
+            <Trash className="size-4" />
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>

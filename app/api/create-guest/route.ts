@@ -1,10 +1,20 @@
 import { createGuestServerClient } from "@/lib/supabase/server-guest"
 
+/**
+ * Guest profiles, created once per anonymous Supabase session.
+ *
+ * The id comes from an anonymous sign-in, so it must look like a UUID and the
+ * response must never echo back anything else from `users`: the service-role
+ * client bypasses RLS, so whatever this route returns is public to anyone who
+ * knows an id. Only the id and the guest flag are ever returned.
+ */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function POST(request: Request) {
   try {
     const { userId } = await request.json()
 
-    if (!userId) {
+    if (typeof userId !== "string" || !UUID.test(userId)) {
       return new Response(JSON.stringify({ error: "Missing userId" }), {
         status: 400,
       })
@@ -22,46 +32,51 @@ export async function POST(request: Request) {
     }
 
     // Check if the user record already exists.
-    let { data: userData } = await supabase
+    const { data: userData } = await supabase
       .from("users")
-      .select("*")
+      .select("id, anonymous")
       .eq("id", userId)
       .maybeSingle()
 
-    if (!userData) {
-      const { data, error } = await supabase
-        .from("users")
-        .insert({
-          id: userId,
-          email: `${userId}@anonymous.example`,
-          anonymous: true,
-          message_count: 0,
-          premium: false,
-          created_at: new Date().toISOString(),
-        })
-        .select("*")
-        .single()
-
-      if (error || !data) {
-        console.error("Error creating guest user:", error)
-        return new Response(
-          JSON.stringify({
-            error: "Failed to create guest user",
-            details: error?.message,
-          }),
-          { status: 500 }
-        )
-      }
-
-      userData = data
+    if (userData) {
+      return new Response(
+        JSON.stringify({
+          user: { id: userId, anonymous: userData.anonymous === true },
+        }),
+        { status: 200 }
+      )
     }
 
-    return new Response(JSON.stringify({ user: userData }), { status: 200 })
+    const { data, error } = await supabase
+      .from("users")
+      .insert({
+        id: userId,
+        email: `${userId}@anonymous.example`,
+        anonymous: true,
+        message_count: 0,
+        premium: false,
+        created_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single()
+
+    if (error || !data) {
+      console.error("Error creating guest user:", error)
+      return new Response(
+        JSON.stringify({ error: "Failed to create guest user" }),
+        { status: 500 }
+      )
+    }
+
+    return new Response(
+      JSON.stringify({ user: { id: userId, anonymous: true } }),
+      { status: 200 }
+    )
   } catch (err: unknown) {
     console.error("Error in create-guest endpoint:", err)
 
     return new Response(
-      JSON.stringify({ error: (err as Error).message || "Internal server error" }),
+      JSON.stringify({ error: "Internal server error" }),
       { status: 500 }
     )
   }

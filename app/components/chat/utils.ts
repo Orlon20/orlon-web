@@ -7,7 +7,7 @@ export const addUTM = (url: string) => {
       return url // Return original URL for non-http(s) URLs
     }
 
-    u.searchParams.set("utm_source", "zola.chat")
+    u.searchParams.set("utm_source", "orlon.org")
     u.searchParams.set("utm_medium", "research")
     return u.toString()
   } catch {
@@ -27,8 +27,8 @@ export const getFavicon = (url: string | null) => {
       return null
     }
 
-    const domain = urlObj.hostname
-    return `https://www.google.com/s2/favicons?domain=${domain}&sz=32`
+    const host = urlObj.hostname.replace(/^www\./, "")
+    return `/api/favicon?host=${encodeURIComponent(host)}`
   } catch {
     // No need to log errors for invalid URLs
     return null

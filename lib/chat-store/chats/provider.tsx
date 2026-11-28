@@ -1,8 +1,24 @@
 "use client"
 
 import { toast } from "@/components/ui/toast"
-import { createContext, useContext, useEffect, useMemo, useState } from "react"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
+import { pullLegacyChats } from "@/lib/orlon/legacy-chat-import"
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { MODEL_DEFAULT, SYSTEM_PROMPT_DEFAULT } from "../../config"
+import {
+  ensureLocalOwner,
+  GUEST_OWNER,
+  ownerKey,
+  switchLocalOwner,
+} from "../account-vault"
 import type { Chats } from "../types"
 import {
   createNewChat as createNewChatFromDb,
@@ -38,6 +54,10 @@ interface ChatsContextType {
   bumpChat: (id: string) => Promise<void>
   togglePinned: (id: string, pinned: boolean) => Promise<void>
   pinnedChats: Chats[]
+  /** Moves a chat into a project (null takes it out). */
+  setChatProject: (id: string, projectId: string | null) => Promise<void>
+  /** Takes every chat out of a project, keeping the chats. */
+  releaseProject: (projectId: string) => Promise<void>
 }
 const ChatsContext = createContext<ChatsContextType | null>(null)
 
@@ -56,32 +76,152 @@ export function ChatsProvider({
 }) {
   const [isLoading, setIsLoading] = useState(true)
   const [chats, setChats] = useState<Chats[]>([])
+  const { account } = useOrlonAccount()
+  const signedInName =
+    account.state === "signedIn" ? account.user.username : null
+  const owner =
+    account.state === "signedIn"
+      ? ownerKey(account.user.username)
+      : account.state === "signedOut"
+        ? GUEST_OWNER
+        : null
+  const importedFor = useRef<string | null>(null)
+  const ownerErrorShown = useRef(false)
+  const channelRef = useRef<BroadcastChannel | null>(null)
+  const signalKey = userId ? `orlon:chats:${owner ?? userId}` : null
+
+  const refresh = useCallback(async () => {
+    if (!userId) return
+    const fresh = await fetchAndCacheChats(userId)
+    setChats(fresh)
+  }, [userId])
+
+  /**
+   * Let the same account's other tabs know the sidebar changed. The event
+   * carries no data: each tab re-reads its own store, so a slow write never
+   * publishes a half-finished list. BroadcastChannel is the fast path;
+   * localStorage is the fallback for browsers without it.
+   */
+  const notifyChanged = useCallback(() => {
+    if (!signalKey || typeof window === "undefined") return
+    try {
+      channelRef.current?.postMessage("changed")
+    } catch {
+      // The channel closed between tabs; storage still carries the signal.
+    }
+    try {
+      localStorage.setItem(signalKey, String(Date.now()))
+    } catch {
+      // Private mode with storage disabled: same-tab state is still correct.
+    }
+  }, [signalKey])
+
+  useEffect(() => {
+    if (!signalKey) return
+    let timer: number | null = null
+    const schedule = () => {
+      if (timer !== null) window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        timer = null
+        void refresh()
+      }, 120)
+    }
+
+    let channel: BroadcastChannel | null = null
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel(signalKey)
+        channel.onmessage = schedule
+      }
+    } catch {
+      channel = null
+    }
+    channelRef.current = channel
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === signalKey && event.newValue) schedule()
+    }
+    window.addEventListener("storage", onStorage)
+
+    return () => {
+      if (timer !== null) window.clearTimeout(timer)
+      channel?.close()
+      if (channelRef.current === channel) channelRef.current = null
+      window.removeEventListener("storage", onStorage)
+    }
+  }, [refresh, signalKey])
 
   useEffect(() => {
     if (!userId) return
+    if (!signedInName) importedFor.current = null
 
+    let alive = true
     const load = async () => {
       setIsLoading(true)
+
+      // Account data is kept in its own vault. Switching accounts never
+      // deletes the previous person's unsynchronized chats, and a failed
+      // switch shows an empty store rather than the wrong person's history.
+      if (owner) {
+        try {
+          await ensureLocalOwner(owner)
+          const moved = await switchLocalOwner(owner)
+          if (moved.switched && alive) {
+            window.dispatchEvent(new Event("orlon:chats-reset"))
+          }
+        } catch {
+          if (alive) {
+            setChats([])
+            window.dispatchEvent(new Event("orlon:chats-reset"))
+            if (!ownerErrorShown.current) {
+              ownerErrorShown.current = true
+              toast({
+                title: "Couldn't switch local chat history safely.",
+                description:
+                  "Your previous chats are still on this device. Reload to try again.",
+                status: "error",
+              })
+            }
+          }
+          if (alive) setIsLoading(false)
+          return
+        }
+      }
+
       const cached = await getCachedChats()
+      if (!alive) return
       setChats(cached)
+      // Local history is real content. Show it now and revalidate quietly;
+      // an empty cache waits for the account so "No chats yet" cannot flash.
+      if (cached.length > 0) setIsLoading(false)
 
       try {
-        const fresh = await fetchAndCacheChats(userId)
-        setChats(fresh)
+        let fresh = await fetchAndCacheChats(userId)
+
+        // The old website kept its own copy. Bring those conversations across
+        // before a first-time account is called empty, then let the normal
+        // local store take over.
+        if (signedInName && importedFor.current !== signedInName) {
+          importedFor.current = signedInName
+          try {
+            const result = await pullLegacyChats()
+            if (result.chats > 0) fresh = await getCachedChats()
+          } catch {
+            // Import is an enhancement; the app keeps working with local history.
+          }
+        }
+
+        if (alive) setChats(fresh)
       } finally {
-        setIsLoading(false)
+        if (alive) setIsLoading(false)
       }
     }
 
-    load()
-  }, [userId])
-
-  const refresh = async () => {
-    if (!userId) return
-
-    const fresh = await fetchAndCacheChats(userId)
-    setChats(fresh)
-  }
+    void load()
+    return () => {
+      alive = false
+    }
+  }, [owner, signedInName, userId])
 
   const updateTitle = async (id: string, title: string) => {
     let previousState: Chats[] | null = null
@@ -96,6 +236,7 @@ export function ChatsProvider({
     })
     try {
       await updateChatTitle(id, title)
+      notifyChanged()
     } catch {
       if (previousState) setChats(previousState)
       toast({ title: "Failed to update title", status: "error" })
@@ -112,6 +253,7 @@ export function ChatsProvider({
 
     try {
       await deleteChatFromDb(id)
+      notifyChanged()
       if (id === currentChatId && redirect) redirect()
     } catch {
       setChats(prev)
@@ -159,11 +301,14 @@ export function ChatsProvider({
         newChat,
         ...prev.filter((c) => c.id !== optimisticId),
       ])
+      notifyChanged()
 
       return newChat
-    } catch {
+    } catch (error) {
       setChats(prev)
-      toast({ title: "Failed to create chat", status: "error" })
+      // The chat composer shows the real reason in the conversation and
+      // keeps the draft, so the failure stays recoverable.
+      throw error
     }
   }
 
@@ -181,6 +326,7 @@ export function ChatsProvider({
     setChats((prev) => prev.map((c) => (c.id === id ? { ...c, model } : c)))
     try {
       await updateChatModelFromDb(id, model)
+      notifyChanged()
     } catch {
       setChats(prev)
       toast({ title: "Failed to update model", status: "error" })
@@ -217,6 +363,7 @@ export function ChatsProvider({
     try {
       const { toggleChatPin } = await import("./api")
       await toggleChatPin(id, pinned)
+      notifyChanged()
     } catch {
       setChats(prevChats)
       toast({
@@ -224,6 +371,33 @@ export function ChatsProvider({
         status: "error",
       })
     }
+  }
+
+  const setChatProject = async (id: string, projectId: string | null) => {
+    const prevChats = chats
+    setChats((all) =>
+      all.map((c) => (c.id === id ? { ...c, project_id: projectId } : c))
+    )
+    try {
+      const { updateChatProject } = await import("./api")
+      await updateChatProject(id, projectId)
+      notifyChanged()
+    } catch {
+      setChats(prevChats)
+      toast({ title: "Couldn't move that chat", status: "error" })
+      throw new Error("move failed")
+    }
+  }
+
+  const releaseProject = async (projectId: string) => {
+    setChats((all) =>
+      all.map((c) =>
+        c.project_id === projectId ? { ...c, project_id: null } : c
+      )
+    )
+    const { clearProjectFromChats } = await import("./api")
+    await clearProjectFromChats(projectId)
+    notifyChanged()
   }
 
   const pinnedChats = useMemo(
@@ -255,6 +429,8 @@ export function ChatsProvider({
         isLoading,
         togglePinned,
         pinnedChats,
+        setChatProject,
+        releaseProject,
       }}
     >
       {children}

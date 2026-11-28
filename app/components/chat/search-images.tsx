@@ -1,4 +1,3 @@
-import Image from "next/image"
 import { useState } from "react"
 import { addUTM, getFavicon, getSiteName } from "./utils"
 
@@ -29,9 +28,12 @@ export function SearchImages({ results }: { results: ImageResult[] }) {
             rel="noopener noreferrer"
             className="group/image relative block overflow-hidden rounded-xl"
           >
-            <Image
+            {/* eslint-disable-next-line @next/next/no-img-element -- search results are arbitrary remote images */}
+            <img
               src={img.imageUrl}
               alt={img.title}
+              loading="lazy"
+              decoding="async"
               onError={() => handleError(i)}
               onLoad={(e) => e.currentTarget.classList.remove("opacity-0")}
               className="h-full max-h-48 min-h-40 w-full object-cover opacity-0 transition-opacity duration-150 ease-out"
@@ -39,9 +41,14 @@ export function SearchImages({ results }: { results: ImageResult[] }) {
             <div className="bg-primary absolute right-0 bottom-0 left-0 flex flex-col gap-0.5 px-2.5 py-1.5 opacity-0 transition-opacity duration-100 ease-out group-hover/image:opacity-100">
               <div className="flex items-center gap-1">
                 {favicon && (
-                  <Image
+                  // eslint-disable-next-line @next/next/no-img-element -- a 16px same-origin icon
+                  <img
                     src={favicon}
-                    alt="favicon"
+                    alt=""
+                    width={16}
+                    height={16}
+                    loading="lazy"
+                    decoding="async"
                     className="h-4 w-4 rounded-full"
                   />
                 )}

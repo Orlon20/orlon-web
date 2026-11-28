@@ -1,12 +1,16 @@
-# Zola Installation Guide
+# Orlon Installation Guide
 
-Zola is a free, open-source AI chat app with multi-model support. This guide covers how to install and run Zola on different platforms, including Docker deployment options.
+Orlon uses Zola's self-hosted foundation. This guide covers the inherited
+Supabase, provider, Ollama, and Docker setup. Some upstream commands still
+reference the original Zola repository; they describe the same technical
+architecture and are kept for attribution and reference.
 
-![Zola screenshot](./public/cover_zola.webp)
+For the Orlon foundation, `npm run dev` is enough to preview the interface
+without any backend keys.
 
 ## Prerequisites
 
-- Node.js 18.x or later
+- Node.js 20.9.x or later
 - npm or yarn
 - Git
 - Supabase account (for auth and storage)

@@ -1,0 +1,40 @@
+import { authJson, gateFailure } from "@/lib/admin/auth-response"
+import { getAdminGate } from "@/lib/admin/identity"
+import { otpauthUrl } from "@/lib/admin/mfa"
+import { sameOrigin } from "@/lib/admin/request"
+import { appendAudit, createMfaEnrollment } from "@/lib/admin/store"
+
+export const dynamic = "force-dynamic"
+
+export async function POST(request: Request) {
+  if (!sameOrigin(request)) {
+    return authJson({ error: "Open the admin console to continue." }, 403)
+  }
+  const gate = await getAdminGate(request)
+  if (gate.state === "ok" || gate.state === "mfa_required") {
+    return authJson({ error: "The authenticator is already set up." }, 409)
+  }
+  if (gate.state !== "mfa_setup") {
+    const failure = gateFailure(gate)
+    if (failure) return authJson(failure.body, failure.status)
+  }
+  if (!gate.user) {
+    return authJson({ error: "Sign in with your Orlon account first." }, 401)
+  }
+
+  const { secret } = await createMfaEnrollment(String(gate.user.created))
+  const uri = otpauthUrl(secret, gate.user.username)
+  try {
+    await appendAudit({
+      actorId: String(gate.user.created),
+      actorUsername: gate.user.username,
+      action: "mfa.setup.started",
+    })
+  } catch {
+    return authJson(
+      { error: "The security log is unavailable. Try again shortly." },
+      503
+    )
+  }
+  return authJson({ secret, uri, account: gate.user.username })
+}

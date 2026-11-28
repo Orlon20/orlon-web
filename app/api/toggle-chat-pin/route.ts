@@ -17,14 +17,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true }, { status: 200 })
     }
 
+    const { data: authData } = await supabase.auth.getUser()
+    if (!authData?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
     const toggle = pinned
       ? { pinned: true, pinned_at: new Date().toISOString() }
       : { pinned: false, pinned_at: null }
 
+    // Scope the write to the signed-in person as well as its id, so a loose
+    // row-level policy can never let one account pin another's chat.
     const { error } = await supabase
       .from("chats")
       .update(toggle)
       .eq("id", chatId)
+      .eq("user_id", authData.user.id)
 
     if (error) {
       return NextResponse.json(

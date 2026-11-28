@@ -2,6 +2,7 @@
 
 import { fetchClient } from "@/lib/fetch"
 import { ModelConfig } from "@/lib/models/types"
+import { isSupabaseEnabled } from "@/lib/supabase/config"
 import {
   createContext,
   useCallback,
@@ -10,24 +11,12 @@ import {
   useState,
 } from "react"
 
-type UserKeyStatus = {
-  openrouter: boolean
-  openai: boolean
-  mistral: boolean
-  google: boolean
-  perplexity: boolean
-  xai: boolean
-  anthropic: boolean
-  [key: string]: boolean // Allow for additional providers
-}
-
 type ModelContextType = {
   models: ModelConfig[]
-  userKeyStatus: UserKeyStatus
   favoriteModels: string[]
   isLoading: boolean
+  error: string | null
   refreshModels: () => Promise<void>
-  refreshUserKeyStatus: () => Promise<void>
   refreshFavoriteModels: () => Promise<void>
   refreshFavoriteModelsSilent: () => Promise<void>
   refreshAll: () => Promise<void>
@@ -37,53 +26,31 @@ const ModelContext = createContext<ModelContextType | undefined>(undefined)
 
 export function ModelProvider({ children }: { children: React.ReactNode }) {
   const [models, setModels] = useState<ModelConfig[]>([])
-  const [userKeyStatus, setUserKeyStatus] = useState<UserKeyStatus>({
-    openrouter: false,
-    openai: false,
-    mistral: false,
-    google: false,
-    perplexity: false,
-    xai: false,
-    anthropic: false,
-  })
   const [favoriteModels, setFavoriteModels] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const fetchModels = useCallback(async () => {
     try {
       const response = await fetchClient("/api/models")
-      if (response.ok) {
-        const data = await response.json()
-        setModels(data.models || [])
+      if (!response.ok) {
+        throw new Error("Failed to fetch models")
       }
-    } catch (error) {
-      console.error("Failed to fetch models:", error)
-    }
-  }, [])
 
-  const fetchUserKeyStatus = useCallback(async () => {
-    try {
-      const response = await fetchClient("/api/user-key-status")
-      if (response.ok) {
-        const data = await response.json()
-        setUserKeyStatus(data)
-      }
-    } catch (error) {
-      console.error("Failed to fetch user key status:", error)
-      // Set default values on error
-      setUserKeyStatus({
-        openrouter: false,
-        openai: false,
-        mistral: false,
-        google: false,
-        perplexity: false,
-        xai: false,
-        anthropic: false,
-      })
+      const data = await response.json()
+      setModels(Array.isArray(data.models) ? data.models : [])
+      setError(typeof data.error === "string" && data.error ? data.error : null)
+    } catch (fetchError) {
+      console.error("Failed to fetch models:", fetchError)
+      setModels([])
+      setError("Couldn't load the Orlon model catalog.")
     }
   }, [])
 
   const fetchFavoriteModels = useCallback(async () => {
+    // Favourites are stored per Supabase user; there is nothing to fetch
+    // without an auth backend (the route would only return a 500).
+    if (!isSupabaseEnabled) return
     try {
       const response = await fetchClient(
         "/api/user-preferences/favorite-models"
@@ -106,15 +73,6 @@ export function ModelProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false)
     }
   }, [fetchModels])
-
-  const refreshUserKeyStatus = useCallback(async () => {
-    setIsLoading(true)
-    try {
-      await fetchUserKeyStatus()
-    } finally {
-      setIsLoading(false)
-    }
-  }, [fetchUserKeyStatus])
 
   const refreshFavoriteModels = useCallback(async () => {
     setIsLoading(true)
@@ -139,15 +97,11 @@ export function ModelProvider({ children }: { children: React.ReactNode }) {
   const refreshAll = useCallback(async () => {
     setIsLoading(true)
     try {
-      await Promise.all([
-        fetchModels(),
-        fetchUserKeyStatus(),
-        fetchFavoriteModels(),
-      ])
+      await Promise.all([fetchModels(), fetchFavoriteModels()])
     } finally {
       setIsLoading(false)
     }
-  }, [fetchModels, fetchUserKeyStatus, fetchFavoriteModels])
+  }, [fetchModels, fetchFavoriteModels])
 
   // Initial data fetch
   useEffect(() => {
@@ -159,11 +113,10 @@ export function ModelProvider({ children }: { children: React.ReactNode }) {
     <ModelContext.Provider
       value={{
         models,
-        userKeyStatus,
         favoriteModels,
         isLoading,
+        error,
         refreshModels,
-        refreshUserKeyStatus,
         refreshFavoriteModels,
         refreshFavoriteModelsSilent,
         refreshAll,

@@ -1,0 +1,63 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "orlon-v3-prod",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-27",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "keep_names": false,
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "orlon-v3-prod",
+    },
+    {
+      // The original orlon-web Worker, reached privately. Image storage,
+      // old-chat sync and the original Discover endpoints still live there.
+      "binding": "WEB",
+      "service": "orlon-web",
+    },
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "NEXT_INC_CACHE_KV",
+      "id": "64ffd206fc28456286729091fef7fb04",
+    },
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "orlon-v3-prod",
+      "database_id": "b9b9b511-ac99-4355-9f53-64fcd1777eb1",
+    },
+  ],
+  "images": {
+    "binding": "IMAGES",
+  },
+  "routes": [
+    {
+      "pattern": "orlon.org",
+      "custom_domain": true,
+    },
+    {
+      "pattern": "v3.orlon.org",
+      "custom_domain": true,
+    },
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+  },
+  "vars": {
+    "ORLON_API_BASE_URL": "https://api.orlon.org",
+    "ORLON_DISCOVER_ORIGIN": "https://legacy.orlon.org",
+    "ORLON_PUBLIC_ORIGIN": "https://legacy.orlon.org",
+    "ORLON_WEB_ORIGIN": "https://legacy.orlon.org",
+    "ORLON_GOOGLE_WEB_ORIGIN": "https://orlon.org",
+  },
+}

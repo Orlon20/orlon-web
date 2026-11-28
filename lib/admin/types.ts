@@ -1,0 +1,277 @@
+/** Shapes returned by Orlon's existing owner console API (/v1/console). */
+
+export type AdminPlan = "free" | "go" | "plus" | "pro"
+
+export type AdminAlert = {
+  level: "info" | "warn" | "bad" | string
+  text: string
+}
+
+export type AdminCost = {
+  chat?: number
+  code?: number
+  voice?: number
+  image?: number
+  model3d?: number
+}
+
+export type AdminModelDay = {
+  n?: number
+  err?: number
+  cost?: number
+  tin?: number
+  tout?: number
+  /** Total reply time in milliseconds. Divide by `c` for the average. */
+  ms?: number
+  /** Replies that completed successfully and were timed. */
+  c?: number
+}
+
+export type AdminLatency = {
+  n?: number
+  sum?: number
+  b?: number[]
+}
+
+export type AdminPlanDay = {
+  req?: number
+  errs?: number
+  limited?: number
+  capped?: number
+}
+
+export type AdminClientDay = {
+  req?: number
+  chat?: number
+  dau?: number
+}
+
+export type AdminDay = {
+  day: string
+  signupsTotal?: number
+  dau?: number
+  ok?: number
+  errs?: number
+  req?: Record<string, number>
+  err?: Record<string, number>
+  /** Older days stored a single number; current days are split by product. */
+  cost?: AdminCost | number
+  tin?: number
+  tout?: number
+  chars?: number
+  secs?: number
+  models?: Record<string, AdminModelDay>
+  lat?: Record<string, AdminLatency>
+  byPlan?: Record<string, AdminPlanDay>
+  clients?: Record<string, AdminClientDay>
+  logins?: { ok?: number; fail?: number; locked?: number; oauth?: number }
+  countries?: Record<string, number>
+  domains?: Record<string, number>
+  hours?: number[]
+  signups?: Record<string, number>
+  ratings?: Record<string, { up?: number; down?: number }>
+  events?: Record<string, number>
+  refs?: Record<string, number>
+  signupRefs?: Record<string, number>
+  tech?: Record<string, number>
+  devices?: number
+  limited?: number
+  capped?: number
+  signedOut?: number
+  auto?: number
+  explicit?: number
+  guests?: { start?: number; msg?: number; limit?: number }
+}
+
+export type AdminSpend = {
+  day?: number
+  week?: number
+}
+
+export type AdminBackup = {
+  day?: string | null
+  accounts?: number
+  done?: boolean
+}
+
+export type AdminTopUser = {
+  username: string
+  cost?: number
+  requests?: number
+  chats?: number
+  voice?: number
+  country?: string | null
+}
+
+export type AdminStats = {
+  users?: number
+  withEmail?: number
+  suspended?: number
+  dau?: number
+  wau?: number
+  mau?: number
+  active24h?: number
+  plans?: Partial<Record<AdminPlan, number>>
+  days?: AdminDay[]
+  totals?: {
+    req?: number
+    errs?: number
+    cost?: number
+    tin?: number
+    tout?: number
+    chars?: number
+    signups?: number
+  }
+  spend?: AdminSpend
+  limits?: { daily?: number; weekly?: number }
+  alertBudget?: number | string | null
+  alerts?: AdminAlert[]
+  reports?: number
+  moderation?: boolean
+  providers?: Record<string, number>
+  domains?: Record<string, number>
+  top?: AdminTopUser[]
+  system?: {
+    backups?: AdminBackup | null
+    uncensored?: boolean
+    cheaperModels?: boolean
+    botCheck?: boolean
+    ownerAlerts?: boolean
+  }
+}
+
+export type AdminProfile = {
+  name?: string | null
+  color?: string | null
+  /** A data URL, kept with the account so every phone shows the same photo. */
+  image?: string | null
+  at?: number | null
+}
+
+export type AdminUser = {
+  username: string
+  name?: string | null
+  email?: string | null
+  created?: number
+  lastSeen?: number
+  country?: string | null
+  plan?: AdminPlan | null
+  planUntil?: number | null
+  planSince?: number | null
+  suspended?: boolean
+  suspendedUntil?: number | null
+  suspendReason?: string | null
+  creatorVerified?: boolean
+  creatorBadge?: string | null
+  verified?: boolean
+  requests?: number
+  chats?: number
+  voice?: number
+  tin?: number
+  tout?: number
+  cost?: number
+  spend?: AdminSpend
+  lastClient?: string | null
+  model?: string | null
+  /** Raw account records store a provider map; the detail endpoint returns a list. */
+  providers?: string[] | Record<string, string>
+  profile?: AdminProfile | null
+  googleProfile?: { name?: string | null; image?: string | null } | null
+  warnings?: Array<{ id?: string; at?: number; reason?: string }>
+  note?: string | null
+  banked_resets_count?: number
+  last_usage_reset_at?: number | null
+  limitDaily?: number | null
+  limitWeekly?: number | null
+  limitImageDaily?: number | null
+  limitImageWeekly?: number | null
+  active?: string[]
+  attempts?: number
+  lockedUntil?: number | null
+  sessionVersion?: string
+}
+
+export type AdminUsers = {
+  total: number
+  users: AdminUser[]
+}
+
+export type AdminAudit = {
+  log?: Array<{ t?: number; what?: string }>
+}
+
+export type AdminControls = {
+  controls: {
+    signupsOpen?: boolean
+    guestOpen?: boolean
+    voiceOpen?: boolean
+    imagesOpen?: boolean
+    galleryOpen?: boolean
+    chatPaused?: boolean
+    webPaused?: boolean
+    pauseMessage?: string
+  }
+  announcement: { text?: string; level?: string } | null
+}
+
+export type AdminModel = {
+  id: string
+  name: string
+  usualName?: string
+  provider?: string
+  logo?: string
+  description?: string
+  vision?: boolean
+  reasoning?: boolean
+  free?: boolean
+  removed?: boolean
+  added?: boolean
+  defaultTier?: string
+  relativeCost?: number
+  in?: number
+  out?: number
+  protected?: boolean
+}
+
+export type AdminNewModel = {
+  id: string
+  name: string
+  provider?: string
+  description?: string
+  vision?: boolean
+  reasoning?: boolean
+  created?: number
+  context?: number
+  in?: number
+  out?: number
+  free?: boolean
+  hf?: string
+  defaultTier?: string
+  cost?: number
+}
+
+export type AdminConfig = {
+  config?: Record<string, unknown> & {
+    models?: Record<string, string>
+    removed?: string[]
+    names?: Record<string, string>
+  }
+  models: AdminModel[]
+  plans?: Record<string, unknown>
+  guestMessages?: number
+  network?: { daily?: number; weekly?: number; monthly?: number }
+  moderation?: boolean
+  alertBudget?: number | string
+  freeDaily?: {
+    enabled?: boolean
+    cap?: number
+    day?: string
+    today?: string
+    override?: string
+  }
+}
+
+export type AdminNewModels = {
+  autoSynced?: boolean
+  models: AdminNewModel[]
+}

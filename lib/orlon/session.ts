@@ -1,0 +1,277 @@
+import { createHash, randomBytes } from "crypto"
+import { validateCsrfToken } from "@/lib/csrf"
+import { ORLON_API_BASE_URL } from "./catalog"
+
+/**
+ * Orlon account sessions, mirroring the production web worker's contract:
+ * the session token lives only in an HttpOnly cookie; `/v1/auth/me` is the
+ * single source of truth for who is signed in and on which plan; a backend
+ * hiccup never signs anyone out ("unsure"), only a definite 401 does.
+ */
+
+export const SESSION_COOKIE = "orlon_session"
+export const DEVICE_COOKIE = "orlon_device"
+
+const TOKEN = /^[A-Za-z0-9._~+/=-]{20,4096}$/
+const DEVICE = /^[a-f0-9]{32}$/
+const MONTH = 30 * 86400
+const PENDING_AGE = 30 * 60
+const VERIFY_MS = 60_000
+const PLANS = ["free", "go", "plus", "pro"] as const
+
+export type OrlonPlan = (typeof PLANS)[number]
+
+export type OrlonUser = {
+  username: string
+  /** The account's immutable creation timestamp, used for owner bootstrap. */
+  created: number | null
+  name: string | null
+  email: string | null
+  /** null when the server could not confirm the plan; never a guessed "free". */
+  plan: OrlonPlan | null
+  planStatus: "active" | "expired" | "free" | null
+  planUntil: number | null
+  /** "kofi" for a paid membership, "owner" for an Orlon grant. */
+  planSource: "kofi" | "owner" | null
+  /** The paid plan that recently ended, if any. */
+  planLapsed: Exclude<OrlonPlan, "free"> | null
+  verified: boolean
+  /** Whether a separate Ko-fi payment email can be linked to this account. */
+  membershipEmailVerificationAvailable: boolean
+  membershipEmailVerified: boolean
+}
+
+export type OrlonSession =
+  | { state: "signedIn"; token: string; user: OrlonUser }
+  | { state: "pending"; token: string; user: OrlonUser }
+  | { state: "signedOut" }
+  | { state: "unsure" }
+
+type RawUser = Record<string, unknown>
+
+export function publicUser(user: RawUser): OrlonUser {
+  const plan = PLANS.includes(user.plan as OrlonPlan)
+    ? (user.plan as OrlonPlan)
+    : null
+  const known = user.planKnown !== false && plan !== null
+  // An older server that sends no plan information at all means Free.
+  const legacy = user.planKnown === undefined && user.plan === undefined
+  const status = user.planStatus
+  return {
+    username: String(user.username),
+    created:
+      typeof user.created === "number" && Number.isFinite(user.created)
+        ? user.created
+        : null,
+    name: typeof user.name === "string" && user.name.trim() ? user.name : null,
+    email: typeof user.email === "string" ? user.email : null,
+    plan: known ? plan : legacy ? "free" : null,
+    planStatus: known
+      ? status === "active" || status === "expired" || status === "free"
+        ? status
+        : plan === "free"
+          ? "free"
+          : "active"
+      : null,
+    planUntil:
+      known && typeof user.planUntil === "number" ? user.planUntil : null,
+    planSource:
+      known && (user.planSource === "kofi" || user.planSource === "owner")
+        ? user.planSource
+        : null,
+    planLapsed:
+      known &&
+      (user.planLapsed === "go" ||
+        user.planLapsed === "plus" ||
+        user.planLapsed === "pro")
+        ? user.planLapsed
+        : null,
+    verified: user.verified === true,
+    membershipEmailVerificationAvailable:
+      user.membershipEmailVerificationAvailable === true,
+    membershipEmailVerified: user.membershipEmailVerified === true,
+  }
+}
+
+function readCookie(request: Request, name: string): string | undefined {
+  const header = request.headers.get("cookie")
+  if (!header) return undefined
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=")
+    if (key === name) return decodeURIComponent(rest.join("="))
+  }
+  return undefined
+}
+
+export function sessionToken(request: Request): string | null {
+  const token = readCookie(request, SESSION_COOKIE) || ""
+  return TOKEN.test(token) ? token : null
+}
+
+export function deviceId(request: Request): { device: string; fresh: boolean } {
+  const existing = readCookie(request, DEVICE_COOKIE) || ""
+  return DEVICE.test(existing)
+    ? { device: existing, fresh: false }
+    : { device: randomBytes(16).toString("hex"), fresh: true }
+}
+
+const secure = () => process.env.NODE_ENV === "production"
+const cookieDomain = () => {
+  const value = process.env.ORLON_COOKIE_DOMAIN?.trim()
+  return value ? `; Domain=${value}` : ""
+}
+
+export function sessionCookie(token: string, pending = false) {
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/${cookieDomain()}; Max-Age=${pending ? PENDING_AGE : MONTH}; HttpOnly; SameSite=Lax${secure() ? "; Secure" : ""}`
+}
+
+export function clearSessionCookie() {
+  return `${SESSION_COOKIE}=; Path=/${cookieDomain()}; Max-Age=0; HttpOnly; SameSite=Lax${secure() ? "; Secure" : ""}`
+}
+
+export function deviceCookie(device: string) {
+  return `${DEVICE_COOKIE}=${device}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure() ? "; Secure" : ""}`
+}
+
+export function orlonHeaders(device: string, token?: string | null) {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-Quark-Device": device,
+    "X-Orlon-Client": "web",
+  }
+  if (token) headers.Authorization = `Bearer ${token}`
+  return headers
+}
+
+// Per server instance: sha256(token) -> verified session, so a burst of
+// requests from one page asks Orlon once.
+const verified = new Map<
+  string,
+  { until: number; session: Extract<OrlonSession, { user: OrlonUser }> }
+>()
+const inflight = new Map<string, Promise<OrlonSession>>()
+
+const digest = (token: string) =>
+  createHash("sha256").update(token).digest("hex")
+
+export function forgetSession(token: string | null) {
+  if (token) verified.delete(digest(token))
+}
+
+async function askMe(token: string, device: string): Promise<OrlonSession> {
+  const key = digest(token)
+  const hit = verified.get(key)
+  let reply: Response | null = null
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/me`, {
+        headers: orlonHeaders(device, token),
+        cache: "no-store",
+        signal: AbortSignal.timeout(4000),
+      })
+    } catch {
+      reply = null
+    }
+    if (reply && (reply.status === 200 || reply.status === 401)) break
+  }
+
+  if (reply?.status === 401) {
+    verified.delete(key)
+    return { state: "signedOut" }
+  }
+  if (!reply || reply.status !== 200) {
+    return hit ? hit.session : { state: "unsure" }
+  }
+
+  let data: { user?: RawUser; verificationPending?: boolean } = {}
+  try {
+    data = await reply.json()
+  } catch {
+    return hit ? hit.session : { state: "unsure" }
+  }
+  const raw = data.user
+  if (!raw || typeof raw.username !== "string") {
+    return hit ? hit.session : { state: "unsure" }
+  }
+
+  const user = publicUser(raw)
+  const pending =
+    data.verificationPending === true || raw.verificationPending === true
+  const session = pending
+    ? ({ state: "pending", token, user } as const)
+    : ({ state: "signedIn", token, user } as const)
+  if (verified.size > 500) verified.clear()
+  // An answer without a confirmed plan is only trusted for a moment.
+  verified.set(key, {
+    until: Date.now() + (raw.planKnown === false ? 3000 : VERIFY_MS),
+    session,
+  })
+  return session
+}
+
+export async function getSession(
+  request: Request,
+  { fresh = false } = {}
+): Promise<OrlonSession> {
+  const token = sessionToken(request)
+  if (!token) return { state: "signedOut" }
+  const key = digest(token)
+  const hit = verified.get(key)
+  if (!fresh && hit && Date.now() < hit.until) return hit.session
+  const running = inflight.get(key)
+  if (running) return running
+  const { device } = deviceId(request)
+  const promise = askMe(token, device).finally(() => inflight.delete(key))
+  inflight.set(key, promise)
+  return promise
+}
+
+/**
+ * State-changing account routes accept only same-origin requests carrying a
+ * CSRF token that matches the cookie. (The global proxy skips /api routes.)
+ */
+export function assertSameOrigin(request: Request): string | null {
+  const url = new URL(request.url)
+  const origin = request.headers.get("origin")
+  const site = request.headers.get("sec-fetch-site")
+  if (site && site !== "same-origin") return "Open Orlon to continue."
+  if (origin) {
+    // Compare against the host the browser actually used. On a LAN or behind
+    // a proxy, Next can still report the internal localhost URL here.
+    const host =
+      request.headers.get("x-forwarded-host") ||
+      request.headers.get("host") ||
+      url.host
+    try {
+      if (new URL(origin).host !== host) return "Open Orlon to continue."
+    } catch {
+      return "Open Orlon to continue."
+    }
+  }
+  const header = request.headers.get("x-csrf-token") || ""
+  const cookie = readCookie(request, "csrf_token") || ""
+  if (!header || header !== cookie || !validateCsrfToken(header)) {
+    return "Your session expired. Refresh the page and try again."
+  }
+  return null
+}
+
+// A soft per-instance brake on password attempts; Orlon's server has its own.
+const attempts = new Map<string, number[]>()
+export function throttled(request: Request): boolean {
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "-"
+  const now = Date.now()
+  const list = (attempts.get(ip) || []).filter((t) => now - t < 300_000)
+  if (list.length >= 10) return true
+  list.push(now)
+  attempts.set(ip, list)
+  if (attempts.size > 2000) attempts.clear()
+  return false
+}
+
+export function isValidToken(value: unknown): value is string {
+  return typeof value === "string" && TOKEN.test(value)
+}

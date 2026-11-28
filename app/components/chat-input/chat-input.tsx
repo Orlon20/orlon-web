@@ -1,20 +1,43 @@
 "use client"
 
+import { ComposerSendButton } from "@/app/components/chat-input/composer-send-button"
+import {
+  COMPOSER_ACTIONS,
+  COMPOSER_SURFACE,
+  COMPOSER_TEXTAREA,
+  COMPOSER_VOICE_BUTTON,
+} from "@/app/components/chat-input/composer-styles"
+import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { ModelSelector } from "@/components/common/model-selector/base"
 import {
+  canFocusUnprompted,
   PromptInput,
   PromptInputAction,
   PromptInputActions,
   PromptInputTextarea,
 } from "@/components/prompt-kit/prompt-input"
 import { Button } from "@/components/ui/button"
+import { toast } from "@/components/ui/toast"
+import { fetchClient } from "@/lib/fetch"
+import { useModel } from "@/lib/model-store/provider"
 import { getModelInfo } from "@/lib/models"
-import { ArrowUpIcon, StopIcon } from "@phosphor-icons/react"
-import { useCallback, useEffect, useMemo, useRef } from "react"
-import { PromptSystem } from "../suggestions/prompt-system"
-import { ButtonFileUpload } from "./button-file-upload"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
+import {
+  ORLON_ATTACHMENT_LIMIT,
+  ORLON_FILE_ACCEPT,
+  ORLON_IMAGE_ACCEPT,
+  validateOrlonFiles,
+} from "@/lib/orlon/attachments"
+import { isSupabaseEnabled } from "@/lib/supabase/config"
+import { cn } from "@/lib/utils"
+import { Check, Loader2, Mic } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ButtonPlusMenu } from "./button-plus-menu"
 import { ButtonSearch } from "./button-search"
+import { clipboardImages, preparePastedImages } from "./clipboard-images"
 import { FileList } from "./file-list"
+import { useDictation } from "./use-dictation"
+import { VoiceWave } from "./voice-wave"
 
 type ChatInputProps = {
   value: string
@@ -25,8 +48,6 @@ type ChatInputProps = {
   files: File[]
   onFileUpload: (files: File[]) => void
   onFileRemove: (file: File) => void
-  onSuggestion: (suggestion: string) => void
-  hasSuggestions?: boolean
   onSelectModel: (model: string) => void
   selectedModel: string
   isUserAuthenticated: boolean
@@ -45,8 +66,6 @@ export function ChatInput({
   files,
   onFileUpload,
   onFileRemove,
-  onSuggestion,
-  hasSuggestions,
   onSelectModel,
   selectedModel,
   isUserAuthenticated,
@@ -56,38 +75,89 @@ export function ChatInput({
   enableSearch,
   quotedText,
 }: ChatInputProps) {
-  const selectModelConfig = getModelInfo(selectedModel)
+  // The live catalog first (Orlon's models aren't in the static list).
+  const { models: catalogModels } = useModel()
+  const selectModelConfig =
+    catalogModels.find((m) => m.id === selectedModel) ??
+    getModelInfo(selectedModel)
   const hasSearchSupport = Boolean(selectModelConfig?.webSearch)
   const isOnlyWhitespace = (text: string) => !/[^\s]/.test(text)
+  const isGenerating =
+    isSubmitting || status === "submitted" || status === "streaming"
+  const canSend = !isOnlyWhitespace(value) || files.length > 0
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const dragDepthRef = useRef(0)
+
+  const { account } = useOrlonAccount()
+  const dictation = useDictation({
+    value,
+    onValueChange,
+    focusCaret: () => textareaRef.current?.focus(),
+    signedIn: account.state === "signedIn",
+  })
+  const { isListening, isTranscribing, toggle: toggleDictation } = dictation
+  const voiceActive = isListening || isTranscribing
+
+  const [isImproving, setIsImproving] = useState(false)
+  const canImprove = !isOnlyWhitespace(value) && !isGenerating && !isImproving
+  const latestValueRef = useRef(value)
+  useEffect(() => {
+    latestValueRef.current = value
+  }, [value])
+
+  // Failures leave the original prompt untouched. A result is applied only if
+  // the text is still the one that was sent, so typing during the request is kept.
+  const handleImprove = useCallback(async () => {
+    if (!canImprove) return
+    const original = value
+    setIsImproving(true)
+    try {
+      const response = await fetchClient("/api/improve", {
+        method: "POST",
+        body: JSON.stringify({ prompt: original }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok || typeof data?.prompt !== "string") {
+        toast({
+          title: data?.error || "Couldn't improve that. Try again.",
+          status: "error",
+        })
+        return
+      }
+      if (latestValueRef.current !== original) return
+      onValueChange(data.prompt)
+      // Arrives after a request, so it isn't a tap: don't raise the keyboard.
+      if (canFocusUnprompted()) textareaRef.current?.focus()
+    } catch {
+      toast({ title: "Couldn't improve that. Try again.", status: "error" })
+    } finally {
+      setIsImproving(false)
+    }
+  }, [canImprove, onValueChange, value])
 
   const handleSend = useCallback(() => {
-    if (isSubmitting) {
-      return
-    }
-
-    if (status === "streaming") {
+    if (isGenerating) {
       stop()
       return
     }
 
+    if (isSubmitting || !canSend) {
+      return
+    }
+
     onSend()
-  }, [isSubmitting, onSend, status, stop])
+  }, [canSend, isGenerating, isSubmitting, onSend, stop])
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (isSubmitting) {
-        e.preventDefault()
-        return
-      }
-
-      if (e.key === "Enter" && status === "streaming") {
+      if (isGenerating || isSubmitting) {
         e.preventDefault()
         return
       }
 
       if (e.key === "Enter" && !e.shiftKey) {
-        if (isOnlyWhitespace(value)) {
+        if (!canSend) {
           return
         }
 
@@ -95,47 +165,112 @@ export function ChatInput({
         onSend()
       }
     },
-    [isSubmitting, onSend, status, value]
+    [canSend, isGenerating, isSubmitting, onSend]
   )
 
-  const handlePaste = useCallback(
-    async (e: React.ClipboardEvent) => {
-      const items = e.clipboardData?.items
-      if (!items) return
+  const handleFilesAdded = useCallback(
+    (newFiles: File[]) => {
+      const available = ORLON_ATTACHMENT_LIMIT - files.length
 
-      const hasImageContent = Array.from(items).some((item) =>
-        item.type.startsWith("image/")
-      )
-
-      if (!isUserAuthenticated && hasImageContent) {
-        e.preventDefault()
+      if (available <= 0) {
+        toast({
+          title: `Attach up to ${ORLON_ATTACHMENT_LIMIT} files per message.`,
+          status: "error",
+        })
         return
       }
 
-      if (isUserAuthenticated && hasImageContent) {
-        const imageFiles: File[] = []
-
-        for (const item of Array.from(items)) {
-          if (item.type.startsWith("image/")) {
-            const file = item.getAsFile()
-            if (file) {
-              const newFile = new File(
-                [file],
-                `pasted-image-${Date.now()}.${file.type.split("/")[1]}`,
-                { type: file.type }
-              )
-              imageFiles.push(newFile)
-            }
-          }
-        }
-
-        if (imageFiles.length > 0) {
-          onFileUpload(imageFiles)
-        }
+      const accepted = newFiles.slice(0, available)
+      if (accepted.length < newFiles.length) {
+        toast({
+          title: `Attach up to ${ORLON_ATTACHMENT_LIMIT} files per message.`,
+          status: "error",
+        })
       }
-      // Text pasting will work by default for everyone
+
+      if (isSupabaseEnabled) {
+        onFileUpload(accepted)
+        return
+      }
+
+      const errors = validateOrlonFiles(accepted)
+      if (errors.length > 0) {
+        toast({
+          title:
+            errors.length === 1 ? errors[0] : "Some files couldn't be attached",
+          description:
+            errors.length > 1
+              ? errors
+                  .slice(1)
+                  .map((error) => error.replace(/^[^:]+:\s*/, ""))
+                  .join(" ")
+              : undefined,
+          status: "error",
+        })
+      }
+
+      const valid = accepted.filter(
+        (file) => !errors.some((error) => error.startsWith(`${file.name}:`))
+      )
+      if (valid.length > 0) {
+        onFileUpload(valid)
+      }
     },
-    [isUserAuthenticated, onFileUpload]
+    [files.length, onFileUpload]
+  )
+
+  const handlePaste = useCallback(
+    (event: React.ClipboardEvent) => {
+      const images = clipboardImages(event.clipboardData)
+      if (images.length === 0) return
+
+      const canAttachImages = isUserAuthenticated || !isSupabaseEnabled
+      if (!canAttachImages) {
+        event.preventDefault()
+        return
+      }
+
+      // Keep the browser from also pasting the image as text/HTML.
+      event.preventDefault()
+      handleFilesAdded(preparePastedImages(images))
+    },
+    [handleFilesAdded, isUserAuthenticated]
+  )
+
+  const handleDragEnter = useCallback((event: React.DragEvent) => {
+    event.preventDefault()
+    dragDepthRef.current += 1
+    if (event.dataTransfer.types.includes("Files")) {
+      setIsDragging(true)
+    }
+  }, [])
+
+  const handleDragOver = useCallback((event: React.DragEvent) => {
+    event.preventDefault()
+    if (event.dataTransfer.types.includes("Files")) {
+      event.dataTransfer.dropEffect = "copy"
+    }
+  }, [])
+
+  const handleDragLeave = useCallback((event: React.DragEvent) => {
+    event.preventDefault()
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
+    if (dragDepthRef.current === 0) {
+      setIsDragging(false)
+    }
+  }, [])
+
+  const handleDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault()
+      dragDepthRef.current = 0
+      setIsDragging(false)
+
+      if (event.dataTransfer.files.length > 0) {
+        handleFilesAdded(Array.from(event.dataTransfer.files))
+      }
+    },
+    [handleFilesAdded]
   )
 
   useEffect(() => {
@@ -153,6 +288,32 @@ export function ChatInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quotedText, onValueChange])
 
+  // Intelligent UI pieces (choices, draft revisions) fill the composer; the
+  // person still reviews and sends. Text is capped, and only ever text.
+  const valueRef = useRef(value)
+  useEffect(() => {
+    valueRef.current = value
+  }, [value])
+  useEffect(() => {
+    const onCompose = (event: Event) => {
+      const text = (event as CustomEvent<unknown>).detail
+      if (typeof text !== "string" || !text.trim()) return
+      // An unsent draft is kept; the new text goes after it.
+      const draft = valueRef.current.trimEnd()
+      onValueChange(
+        draft ? `${draft}\n\n${text.slice(0, 2000)}` : text.slice(0, 2000)
+      )
+      requestAnimationFrame(() => {
+        const el = textareaRef.current
+        if (!el) return
+        if (canFocusUnprompted()) el.focus()
+        el.setSelectionRange(el.value.length, el.value.length)
+      })
+    }
+    window.addEventListener("orlon:compose", onCompose)
+    return () => window.removeEventListener("orlon:compose", onCompose)
+  }, [onValueChange])
+
   useMemo(() => {
     if (!hasSearchSupport && enableSearch) {
       setEnableSearch?.(false)
@@ -160,44 +321,55 @@ export function ChatInput({
   }, [hasSearchSupport, enableSearch, setEnableSearch])
 
   return (
-    <div className="relative flex w-full flex-col gap-4">
-      {hasSuggestions && (
-        <PromptSystem
-          onValueChange={onValueChange}
-          onSuggestion={onSuggestion}
-          value={value}
-        />
-      )}
-      <div
-        className="relative order-2 px-2 pb-3 sm:pb-4 md:order-1"
-        onClick={() => textareaRef.current?.focus()}
+    <div
+      className="relative w-full min-w-0"
+      onClick={() => textareaRef.current?.focus()}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      <PromptInput
+        className={cn(COMPOSER_SURFACE, isDragging && "ring-ring/40 ring-1")}
+        maxHeight="min(200px, 28dvh)"
+        value={value}
+        onValueChange={onValueChange}
       >
-        <PromptInput
-          className="bg-popover relative z-10 p-0 pt-1 shadow-xs backdrop-blur-xl"
-          maxHeight={200}
-          value={value}
-          onValueChange={onValueChange}
-        >
-          <FileList files={files} onFileRemove={onFileRemove} />
-          <PromptInputTextarea
-            ref={textareaRef}
-            placeholder="Ask Zola"
-            onKeyDown={handleKeyDown}
-            onPaste={handlePaste}
-            className="min-h-[44px] pt-3 pl-4 text-base leading-[1.3] sm:text-base md:text-base"
-          />
-          <PromptInputActions className="mt-3 w-full justify-between p-2">
-            <div className="flex gap-2">
-              <ButtonFileUpload
-                onFileUpload={onFileUpload}
-                isUserAuthenticated={isUserAuthenticated}
-                model={selectedModel}
+        <FileList files={files} onFileRemove={onFileRemove} />
+        <PromptInputTextarea
+          ref={textareaRef}
+          placeholder="Ask anything"
+          onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
+          className={COMPOSER_TEXTAREA}
+        />
+        <PromptInputActions className={COMPOSER_ACTIONS}>
+          {voiceActive ? (
+            <VoiceWave
+              analyser={dictation.analyser}
+              startedAt={dictation.startedAt}
+              transcribing={isTranscribing}
+              onCancel={dictation.cancel}
+            />
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <ButtonPlusMenu
+                onFilesAdded={handleFilesAdded}
+                fileAccept={
+                  isSupabaseEnabled
+                    ? ".txt,.md,image/jpeg,image/png,image/gif,image/webp,image/svg,image/heic,image/heif"
+                    : ORLON_FILE_ACCEPT
+                }
+                imageAccept={ORLON_IMAGE_ACCEPT}
+                onImprove={handleImprove}
+                canImprove={canImprove}
+                isImproving={isImproving}
+                disabled={isGenerating}
               />
               <ModelSelector
                 selectedModelId={selectedModel}
                 setSelectedModelId={onSelectModel}
-                isUserAuthenticated={isUserAuthenticated}
-                className="rounded-full"
+                className={cn(COMPOSER_CONTROL, "gap-1.5 px-3 md:h-9")}
               />
               {hasSearchSupport ? (
                 <ButtonSearch
@@ -207,27 +379,51 @@ export function ChatInput({
                 />
               ) : null}
             </div>
+          )}
+          <div className="flex shrink-0 items-center gap-1.5">
             <PromptInputAction
-              tooltip={status === "streaming" ? "Stop" : "Send"}
+              tooltip={
+                isListening
+                  ? "Done"
+                  : isTranscribing
+                    ? "Transcribing"
+                    : "Voice typing"
+              }
             >
               <Button
                 size="sm"
-                className="size-9 rounded-full transition-all duration-300 ease-out"
-                disabled={!value || isSubmitting || isOnlyWhitespace(value)}
+                variant="ghost"
+                className={COMPOSER_VOICE_BUTTON}
                 type="button"
-                onClick={handleSend}
-                aria-label={status === "streaming" ? "Stop" : "Send message"}
+                aria-label={
+                  isListening ? "Finish voice typing" : "Voice typing"
+                }
+                aria-pressed={isListening}
+                disabled={isTranscribing}
+                onClick={toggleDictation}
+                data-icon-motion={voiceActive ? "none" : "mic"}
+                data-recording={voiceActive ? "true" : "false"}
               >
-                {status === "streaming" ? (
-                  <StopIcon className="size-4" />
+                {isTranscribing ? (
+                  <Loader2 className="size-4 animate-spin" strokeWidth={1.8} />
+                ) : voiceActive ? (
+                  <Check className="size-[18px]" strokeWidth={2.2} />
                 ) : (
-                  <ArrowUpIcon className="size-4" />
+                  <Mic className="size-[18px]" strokeWidth={1.8} />
                 )}
               </Button>
             </PromptInputAction>
-          </PromptInputActions>
-        </PromptInput>
-      </div>
+            <ComposerSendButton
+              canSend={canSend && !isSubmitting}
+              generating={isGenerating}
+              sendLabel="Send message"
+              stopLabel="Stop generating"
+              onSend={handleSend}
+              onStop={stop}
+            />
+          </div>
+        </PromptInputActions>
+      </PromptInput>
     </div>
   )
 }

@@ -48,14 +48,14 @@ export default function LoginPage() {
         <div className="w-full max-w-md space-y-8">
           <div className="text-center">
             <h1 className="text-foreground text-3xl font-medium tracking-tight sm:text-4xl">
-              Welcome to Zola
+              Welcome to Orlon
             </h1>
             <p className="text-muted-foreground mt-3">
               Sign in below to increase your message limits.
             </p>
           </div>
           {error && (
-            <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
+            <div className="bg-destructive/10 text-destructive rounded-2xl p-3 text-sm">
               {error}
             </div>
           )}

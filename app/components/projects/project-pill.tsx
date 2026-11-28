@@ -1,0 +1,80 @@
+"use client"
+
+import { useChats } from "@/lib/chat-store/chats/provider"
+import { useChatSession } from "@/lib/chat-store/session/provider"
+import { useProjects } from "@/lib/projects/provider"
+import { FolderOpen, X } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
+import Link from "next/link"
+import { usePathname, useSearchParams } from "next/navigation"
+
+const PILL =
+  "bg-background/80 border-border/70 text-foreground/85 supports-[backdrop-filter]:bg-background/60 pointer-events-auto flex h-8 max-w-[min(60vw,22rem)] items-center gap-1.5 rounded-full border text-[13px] shadow-xs backdrop-blur-md"
+
+/**
+ * Where this chat lives, in the header's centre: "New chat in X" while
+ * starting one from a project (with a way out), the project's name inside
+ * one of its chats (back to the project). Nothing outside projects.
+ */
+export function ProjectPill() {
+  const pathname = usePathname()
+  const params = useSearchParams()
+  const { chatId } = useChatSession()
+  const { getChatById } = useChats()
+  const { getProject } = useProjects()
+
+  const starting =
+    pathname === "/" ? getProject(params.get("project")) : undefined
+  const inChat = chatId
+    ? getProject(getChatById(chatId)?.project_id)
+    : undefined
+  const project = starting ?? inChat
+
+  return (
+    <AnimatePresence initial={false}>
+      {project && (
+        <motion.div
+          key={project.id}
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.2 }}
+          className="min-w-0"
+        >
+          {starting ? (
+            <div className={`${PILL} pr-1 pl-3`}>
+              <FolderOpen
+                className="text-muted-foreground size-3.5 shrink-0"
+                strokeWidth={1.8}
+              />
+              <span className="truncate">
+                <span className="text-muted-foreground max-sm:hidden">
+                  New chat in{" "}
+                </span>
+                {project.name}
+              </span>
+              <Link
+                href="/"
+                aria-label="Start a chat outside this project"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent/80 grid size-6 shrink-0 place-items-center rounded-full transition-colors"
+              >
+                <X className="size-3.5" strokeWidth={2} />
+              </Link>
+            </div>
+          ) : (
+            <Link
+              href={`/p/${project.id}`}
+              className={`${PILL} hover:text-foreground hover:border-border px-3 transition-colors`}
+            >
+              <FolderOpen
+                className="text-muted-foreground size-3.5 shrink-0"
+                strokeWidth={1.8}
+              />
+              <span className="truncate">{project.name}</span>
+            </Link>
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}

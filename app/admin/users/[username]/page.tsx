@@ -1,0 +1,577 @@
+"use client"
+
+import { AdminConfirm } from "@/app/admin/admin-confirm"
+import { useAdminPermissions } from "@/app/admin/admin-permissions"
+import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
+import { SectionLocked, UserAvatar } from "@/app/admin/admin-ui"
+import { useAdminAction, useAdminUser } from "@/app/admin/use-admin"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  displayName,
+  formatAgo,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  isSuspended,
+  PLAN_LABEL,
+  planOf,
+  providerList,
+} from "@/lib/admin/format"
+import type { AdminPlan, AdminUser } from "@/lib/admin/types"
+import { cn } from "@/lib/utils"
+import {
+  ArrowLeft,
+  Ban,
+  KeyRound,
+  Loader2,
+  RotateCcw,
+  ShieldCheck,
+} from "lucide-react"
+import Link from "next/link"
+import { useParams } from "next/navigation"
+import { useState } from "react"
+import { AdminAccessCard } from "./admin-access"
+
+function Card({
+  title,
+  hint,
+  children,
+  className,
+}: {
+  title: string
+  hint?: string
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <section
+      className={cn(
+        "border-border/60 bg-card rounded-lg border p-3.5",
+        className
+      )}
+    >
+      <h2 className="text-[13px] font-semibold tracking-tight">{title}</h2>
+      {hint && (
+        <p className="text-muted-foreground mt-0.5 text-[11px] leading-5">
+          {hint}
+        </p>
+      )}
+      <div className="mt-3">{children}</div>
+    </section>
+  )
+}
+
+function Info({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="border-border/40 flex items-baseline justify-between gap-3 border-b py-2 text-[12px] last:border-0">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="min-w-0 truncate text-right font-medium">{value}</span>
+    </div>
+  )
+}
+
+function PlanForm({ user }: { user: AdminUser }) {
+  const action = useAdminAction()
+  const [plan, setPlan] = useState<AdminPlan>(planOf(user))
+  const [days, setDays] = useState("0")
+  const [saved, setSaved] = useState<string | null>(null)
+
+  const save = async () => {
+    setSaved(null)
+    await action.mutateAsync({
+      path: `/user/${user.username}/plan`,
+      body: { plan, days: Number(days) },
+    })
+    setSaved("Plan saved. Their devices pick it up within a minute.")
+  }
+
+  return (
+    <Card title="Plan and access" hint="Grant or renew a membership tier.">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1.5 text-[12px]">
+          <span className="text-muted-foreground">Plan</span>
+          <select
+            value={plan}
+            onChange={(event) => setPlan(event.target.value as AdminPlan)}
+            className="border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-2.5 text-[13px] outline-none focus-visible:ring-[3px]"
+          >
+            <option value="free">Free</option>
+            <option value="go">Go</option>
+            <option value="plus">Plus</option>
+            <option value="pro">Pro</option>
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-[12px]">
+          <span className="text-muted-foreground">For</span>
+          <select
+            value={days}
+            onChange={(event) => setDays(event.target.value)}
+            className="border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-2.5 text-[13px] outline-none focus-visible:ring-[3px]"
+          >
+            <option value="0">Until changed</option>
+            <option value="7">7 days</option>
+            <option value="30">30 days</option>
+            <option value="90">90 days</option>
+            <option value="365">1 year</option>
+          </select>
+        </label>
+      </div>
+      {user.planUntil && planOf(user) !== "free" && (
+        <p className="text-muted-foreground mt-2 text-[11px]">
+          Current plan ends {formatDate(user.planUntil)}.
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <AdminConfirm
+          title="Change this plan?"
+          description={
+            <p>
+              Set <strong>@{user.username}</strong> to {PLAN_LABEL[plan]}. Their
+              limits and model access update on the next request.
+            </p>
+          }
+          confirmLabel="Save plan"
+          requireText={user.username}
+          onConfirm={save}
+        >
+          <Button size="sm" className="h-8 rounded-full px-3">
+            Save plan
+          </Button>
+        </AdminConfirm>
+        {saved && (
+          <span className="text-muted-foreground text-[11px]">{saved}</span>
+        )}
+        {action.isError && (
+          <span className="text-destructive text-[11px]">
+            {action.error.message}
+          </span>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+function AllowanceForm({ user }: { user: AdminUser }) {
+  const action = useAdminAction()
+  const [daily, setDaily] = useState(
+    user.limitDaily === null || user.limitDaily === undefined
+      ? ""
+      : String(user.limitDaily)
+  )
+  const [weekly, setWeekly] = useState(
+    user.limitWeekly === null || user.limitWeekly === undefined
+      ? ""
+      : String(user.limitWeekly)
+  )
+  const [imageDaily, setImageDaily] = useState(
+    user.limitImageDaily === null || user.limitImageDaily === undefined
+      ? ""
+      : String(user.limitImageDaily)
+  )
+  const [imageWeekly, setImageWeekly] = useState(
+    user.limitImageWeekly === null || user.limitImageWeekly === undefined
+      ? ""
+      : String(user.limitImageWeekly)
+  )
+  const [saved, setSaved] = useState<string | null>(null)
+
+  const save = async () => {
+    setSaved(null)
+    try {
+      await action.mutateAsync({
+        path: `/user/${user.username}/limits`,
+        body: {
+          daily: daily === "" ? "" : Number(daily),
+          weekly: weekly === "" ? "" : Number(weekly),
+          imageDaily: imageDaily === "" ? "" : Number(imageDaily),
+          imageWeekly: imageWeekly === "" ? "" : Number(imageWeekly),
+        },
+      })
+      setSaved("Allowances saved.")
+    } catch {
+      // The action error is rendered below.
+    }
+  }
+
+  const field = (
+    label: string,
+    value: string,
+    set: (value: string) => void,
+    placeholder: string
+  ) => (
+    <label className="grid gap-1.5 text-[12px]">
+      <span className="text-muted-foreground">{label}</span>
+      <Input
+        type="number"
+        min="0"
+        step="0.01"
+        value={value}
+        onChange={(event) => set(event.target.value)}
+        placeholder={placeholder}
+        className="h-9 text-[13px]"
+      />
+    </label>
+  )
+
+  return (
+    <Card
+      title="Allowances"
+      hint="Override this person's plan limits. Leave a field empty to use the plan default."
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field("Chat per day ($)", daily, setDaily, "Plan default")}
+        {field("Chat per week ($)", weekly, setWeekly, "Plan default")}
+        {field("Images per day", imageDaily, setImageDaily, "Plan default")}
+        {field("Images per week", imageWeekly, setImageWeekly, "Plan default")}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          className="h-8 rounded-full px-3"
+          onClick={save}
+          disabled={action.isPending}
+        >
+          {action.isPending && <Loader2 className="size-3.5 animate-spin" />}
+          Save allowances
+        </Button>
+        {saved && (
+          <span className="text-muted-foreground text-[11px]">{saved}</span>
+        )}
+        {action.isError && (
+          <span className="text-destructive text-[11px]">
+            {action.error.message}
+          </span>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+function AccessCard({ user }: { user: AdminUser }) {
+  const action = useAdminAction()
+  const [reason, setReason] = useState("")
+  const [hours, setHours] = useState("24")
+  const [message, setMessage] = useState<string | null>(null)
+  const suspended = isSuspended(user)
+
+  const suspend = async () => {
+    await action.mutateAsync({
+      path: `/user/${user.username}/suspend`,
+      body: { on: true, hours: Number(hours), reason },
+    })
+    setMessage("Account suspended.")
+  }
+
+  const restore = async () => {
+    try {
+      await action.mutateAsync({
+        path: `/user/${user.username}/suspend`,
+        body: { on: false },
+      })
+      setMessage("Suspension lifted.")
+    } catch {
+      // The action error is rendered below.
+    }
+  }
+
+  const signOut = async () => {
+    await action.mutateAsync({
+      path: `/user/${user.username}/signout`,
+      body: { confirmation: user.username },
+    })
+    setMessage("Signed out on all devices.")
+  }
+
+  const resetUsage = async () => {
+    await action.mutateAsync({
+      path: "/usage/reset-user",
+      body: {
+        request_id: crypto.randomUUID(),
+        user_id: user.username,
+      },
+    })
+    setMessage("Today's and this week's usage reset.")
+  }
+
+  return (
+    <Card
+      title="Account access"
+      hint="Sensitive actions require the username for confirmation."
+    >
+      {suspended ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-destructive inline-flex items-center gap-1.5 text-[12px]">
+            <Ban className="size-3.5" strokeWidth={1.8} />
+            Suspended
+            {user.suspendedUntil &&
+              ` until ${formatDateTime(user.suspendedUntil)}`}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 rounded-full px-3"
+            onClick={restore}
+            disabled={action.isPending}
+          >
+            {action.isPending && <Loader2 className="size-3.5 animate-spin" />}
+            Lift suspension
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+          <label className="grid gap-1.5 text-[12px]">
+            <span className="text-muted-foreground">Suspend for</span>
+            <select
+              value={hours}
+              onChange={(event) => setHours(event.target.value)}
+              className="border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-2.5 text-[13px] outline-none focus-visible:ring-[3px]"
+            >
+              <option value="1">1 hour</option>
+              <option value="6">6 hours</option>
+              <option value="24">1 day</option>
+              <option value="72">3 days</option>
+              <option value="168">7 days</option>
+              <option value="720">30 days</option>
+              <option value="0">No end date</option>
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-[12px]">
+            <span className="text-muted-foreground">Reason (optional)</span>
+            <Input
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={200}
+              placeholder="Shown to them"
+              className="h-9 text-[13px]"
+            />
+          </label>
+          <div className="flex items-end">
+            <AdminConfirm
+              title="Suspend this account?"
+              description={
+                <p>
+                  <strong>@{user.username}</strong> will be signed out and
+                  unable to chat until the suspension ends.
+                </p>
+              }
+              confirmLabel="Suspend account"
+              destructive
+              requireText={user.username}
+              onConfirm={suspend}
+            >
+              <Button
+                size="sm"
+                variant="destructive"
+                className="h-9 rounded-full px-3"
+              >
+                Suspend
+              </Button>
+            </AdminConfirm>
+          </div>
+        </div>
+      )}
+
+      <div className="border-border/40 mt-4 flex flex-wrap gap-2 border-t pt-4">
+        <AdminConfirm
+          title="Sign out every device?"
+          description={
+            <p>
+              Every active session for <strong>@{user.username}</strong> will be
+              revoked. They can sign back in.
+            </p>
+          }
+          confirmLabel="Sign out"
+          requireText={user.username}
+          onConfirm={signOut}
+        >
+          <Button size="sm" variant="outline" className="h-8 rounded-full px-3">
+            <KeyRound className="size-3.5" strokeWidth={1.8} />
+            Sign out devices
+          </Button>
+        </AdminConfirm>
+        <AdminConfirm
+          title="Reset today's usage?"
+          description={
+            <p>
+              Restore today&apos;s and this week&apos;s chat, voice and image
+              allowances for <strong>@{user.username}</strong>. This does not
+              refund provider charges.
+            </p>
+          }
+          confirmLabel="Reset usage"
+          requireText={user.username}
+          onConfirm={resetUsage}
+        >
+          <Button size="sm" variant="outline" className="h-8 rounded-full px-3">
+            <RotateCcw className="size-3.5" strokeWidth={1.8} />
+            Reset usage
+          </Button>
+        </AdminConfirm>
+      </div>
+      {message && (
+        <p className="text-muted-foreground mt-2 text-[11px]">{message}</p>
+      )}
+      {action.isError && (
+        <p className="text-destructive mt-2 text-[11px]">
+          {action.error.message}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+export default function AccountPage() {
+  const { username } = useParams<{ username: string }>()
+  const { can } = useAdminPermissions()
+  const allowed = can("accounts.view")
+  const user = useAdminUser(username, allowed)
+
+  if (!allowed) {
+    return (
+      <SectionLocked
+        title="Account"
+        detail="Ask the owner to add Accounts to your admin access."
+      />
+    )
+  }
+  if (user.isPending) {
+    return <AdminSkeleton rows={4} />
+  }
+  if (user.isError || !user.data) {
+    return (
+      <div className="space-y-4">
+        <Link
+          href="/admin/users"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs"
+        >
+          <ArrowLeft className="size-3.5" strokeWidth={1.8} />
+          Accounts
+        </Link>
+        <AdminQueryError error={user.error} onRetry={() => user.refetch()} />
+      </div>
+    )
+  }
+
+  const account = user.data
+  const currentPlan = planOf(account)
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <UserAvatar user={account} size="lg" />
+          <div className="min-w-0">
+            <Link
+              href="/admin/users"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[10px]"
+            >
+              <ArrowLeft className="size-3" strokeWidth={1.8} />
+              Accounts
+            </Link>
+            <h1 className="truncate text-xl font-semibold tracking-tight">
+              {displayName(account)}
+            </h1>
+            <p className="text-muted-foreground truncate text-[11px]">
+              @{account.username}
+              {account.email ? ` · ${account.email}` : " · No email"}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="border-border/60 text-muted-foreground inline-flex h-6 items-center rounded-full border px-2.5 text-[11px]">
+            {PLAN_LABEL[currentPlan]}
+          </span>
+          <span
+            className={cn(
+              "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px]",
+              isSuspended(account)
+                ? "border-destructive/30 text-destructive"
+                : "border-border/60 text-muted-foreground"
+            )}
+          >
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                isSuspended(account) ? "bg-destructive" : "bg-success"
+              )}
+            />
+            {isSuspended(account) ? "Suspended" : "Active"}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {[
+          ["Requests", formatNumber(account.requests)],
+          ["Tokens", formatNumber((account.tin ?? 0) + (account.tout ?? 0))],
+          ["Spend all time", formatMoney(account.cost)],
+          ["Banked resets", formatNumber(account.banked_resets_count)],
+        ].map(([label, value]) => (
+          <div
+            key={label}
+            className="border-border/60 bg-card rounded-lg border p-3"
+          >
+            <p className="text-muted-foreground text-[10px] tracking-[0.06em] uppercase">
+              {label}
+            </p>
+            <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
+          </div>
+        ))}
+      </div>
+
+      <AdminAccessCard user={account} />
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <Card title="Account">
+          <Info label="Joined" value={formatDate(account.created)} />
+          <Info label="Last seen" value={formatAgo(account.lastSeen)} />
+          <Info
+            label="Last used"
+            value={
+              account.lastClient === "web"
+                ? "Website"
+                : account.lastClient === "app"
+                  ? "Android app"
+                  : "Unknown"
+            }
+          />
+          <Info label="Country" value={account.country || "Unknown"} />
+          <Info
+            label="Sign-in"
+            value={providerList(account.providers).join(", ") || "Password"}
+          />
+          <Info
+            label="Last model"
+            value={(account.model || "None").replace("cloudflare/@cf/", "")}
+          />
+          <Info
+            label="Requests"
+            value={`${formatNumber(account.requests)} · ${formatNumber(
+              account.chats
+            )} chats · ${formatNumber(account.voice)} voice`}
+          />
+          <Info
+            label="Spend"
+            value={`${formatMoney(account.spend?.day)} today · ${formatMoney(
+              account.spend?.week
+            )} this week`}
+          />
+        </Card>
+
+        <div className="space-y-4">
+          <PlanForm user={account} />
+          <AllowanceForm user={account} />
+        </div>
+      </div>
+
+      <AccessCard user={account} />
+
+      <p className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+        <ShieldCheck className="size-3.5" strokeWidth={1.8} />
+        Changes are written to the owner API and audit log.
+      </p>
+    </div>
+  )
+}

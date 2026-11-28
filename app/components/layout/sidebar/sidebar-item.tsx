@@ -1,4 +1,3 @@
-import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import useClickOutside from "@/app/hooks/use-click-outside"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { Chat } from "@/lib/chat-store/types"
@@ -6,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { Check, X } from "@phosphor-icons/react"
 import Link from "next/link"
 import { useCallback, useMemo, useRef, useState } from "react"
+import { NAV_TRANSITION } from "./nav-styles"
 import { SidebarItemMenu } from "./sidebar-item-menu"
 
 type SidebarItemProps = {
@@ -20,7 +20,6 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const lastChatTitleRef = useRef(chat.title)
   const { updateTitle } = useChats()
-  const isMobile = useBreakpoint(768)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
   if (!isEditing && lastChatTitleRef.current !== chat.title) {
@@ -127,8 +126,9 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "hover:bg-accent/80 hover:text-foreground group/chat relative w-full rounded-md transition-colors",
-        isActive && "bg-accent hover:bg-accent text-foreground"
+        "hover:bg-accent/50 focus-within:bg-accent/50 group/chat relative w-full rounded-lg max-md:rounded-xl",
+        NAV_TRANSITION,
+        isActive && "bg-selected hover:bg-selected focus-within:bg-selected"
       ),
     [isActive]
   )
@@ -136,10 +136,12 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
   const menuClassName = useMemo(
     () =>
       cn(
-        "absolute top-0 right-1 flex h-full items-center justify-center opacity-0 transition-opacity group-hover/chat:opacity-100",
-        isMobile && "opacity-100 group-hover/chat:opacity-100"
+        "absolute top-0 right-0 flex h-full w-10 items-center justify-center opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100",
+        // Touch has no hover: the open chat keeps its menu visible; other
+        // rows reveal theirs on focus, so the list stays a clean column.
+        isActive && "opacity-100"
       ),
-    [isMobile]
+    [isActive]
   )
 
   return (
@@ -149,27 +151,30 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
       ref={containerRef}
     >
       {isEditing ? (
-        <div className="bg-accent flex items-center rounded-md py-1 pr-1 pl-2">
+        <div className="bg-selected flex h-9 items-center rounded-lg pr-1 pl-3">
           <input
             ref={inputRef}
             value={editTitle}
             onChange={handleInputChange}
-            className="text-primary max-h-full w-full bg-transparent text-sm focus:outline-none"
+            aria-label="Chat title"
+            className="text-foreground max-h-full w-full min-w-0 bg-transparent text-sm focus:outline-none"
             onKeyDown={handleKeyDown}
             autoFocus
           />
           <div className="flex gap-0.5">
             <button
               onClick={handleSaveClick}
-              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-150"
+              className="text-muted-icon hover:text-foreground ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover)"
               type="button"
+              aria-label="Save title"
             >
               <Check size={16} weight="bold" />
             </button>
             <button
               onClick={handleCancelClick}
-              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-150"
+              className="text-muted-icon hover:text-foreground ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover)"
               type="button"
+              aria-label="Cancel rename"
             >
               <X size={16} weight="bold" />
             </button>
@@ -179,12 +184,18 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
         <>
           <Link
             href={`/c/${chat.id}`}
-            className="block w-full"
+            className="block w-full rounded-md outline-none"
             prefetch
             onClick={handleLinkClick}
+            aria-current={chat.id === currentChatId ? "page" : undefined}
           >
             <div
-              className="text-primary relative line-clamp-1 mask-r-from-80% mask-r-to-85% px-2 py-2 text-sm text-ellipsis whitespace-nowrap"
+              className={cn(
+                // A fixed gutter for the action button: titles end in a clean
+                // ellipsis before it and never shift when it appears.
+                "text-foreground/85 truncate py-2 pr-10 pl-3 text-sm leading-5 max-md:py-2.5 max-md:text-[15px] max-md:leading-6",
+                isActive && "text-foreground"
+              )}
               title={displayTitle}
             >
               {displayTitle}

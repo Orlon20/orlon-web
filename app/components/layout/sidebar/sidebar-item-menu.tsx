@@ -1,3 +1,4 @@
+import { MoveToProjectDialog } from "@/app/components/projects/move-to-project"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import {
   DropdownMenu,
@@ -9,8 +10,15 @@ import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
 import { Chat } from "@/lib/chat-store/types"
-import { DotsThree, PencilSimple, Trash } from "@phosphor-icons/react"
-import { Pin, PinOff } from "lucide-react"
+import { deleteOrlonCopy } from "@/lib/orlon/delete-conversation"
+import {
+  DotsThree,
+  FolderSimple,
+  PencilSimple,
+  PushPinIcon,
+  PushPinSlashIcon,
+  Trash,
+} from "@phosphor-icons/react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { DialogDeleteChat } from "./dialog-delete-chat"
@@ -27,6 +35,7 @@ export function SidebarItemMenu({
   onMenuOpenChange,
 }: SidebarItemMenuProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [isMoveOpen, setIsMoveOpen] = useState(false)
   const router = useRouter()
   const { deleteMessages } = useMessages()
   const { deleteChat, togglePinned } = useChats()
@@ -34,7 +43,8 @@ export function SidebarItemMenu({
   const isMobile = useBreakpoint(768)
 
   const handleConfirmDelete = async () => {
-    await deleteMessages()
+    await deleteOrlonCopy(chat.id)
+    await deleteMessages(chat.id)
     await deleteChat(chat.id, chatId!, () => router.push("/"))
   }
 
@@ -47,13 +57,15 @@ export function SidebarItemMenu({
       >
         <DropdownMenuTrigger asChild>
           <button
-            className="hover:bg-secondary flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-150"
+            type="button"
+            className="text-muted-icon hover:text-foreground focus-visible:text-foreground flex size-8 items-center justify-center rounded-md p-1 transition-colors duration-150 outline-none max-md:size-10"
             onClick={(e) => e.stopPropagation()}
+            aria-label="Chat options"
           >
-            <DotsThree size={18} className="text-primary" weight="bold" />
+            <DotsThree className="size-4" weight="bold" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-40">
+        <DropdownMenuContent align="end" collisionPadding={8} className="w-48">
           <DropdownMenuItem
             className="cursor-pointer"
             onClick={(e) => {
@@ -63,9 +75,9 @@ export function SidebarItemMenu({
             }}
           >
             {chat.pinned ? (
-              <PinOff size={16} className="mr-2" />
+              <PushPinSlashIcon className="size-4" />
             ) : (
-              <Pin size={16} className="mr-2" />
+              <PushPinIcon className="size-4" />
             )}
             {chat.pinned ? "Unpin" : "Pin"}
           </DropdownMenuItem>
@@ -77,8 +89,19 @@ export function SidebarItemMenu({
               onStartEditing()
             }}
           >
-            <PencilSimple size={16} className="mr-2" />
+            <PencilSimple className="size-4" />
             Rename
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="cursor-pointer"
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              setIsMoveOpen(true)
+            }}
+          >
+            <FolderSimple className="size-4" />
+            {chat.project_id ? "Move or remove…" : "Move to project"}
           </DropdownMenuItem>
           <DropdownMenuItem
             className="text-destructive"
@@ -89,12 +112,17 @@ export function SidebarItemMenu({
               setIsDeleteDialogOpen(true)
             }}
           >
-            <Trash size={16} className="mr-2" />
+            <Trash className="size-4" />
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <MoveToProjectDialog
+        chat={chat}
+        open={isMoveOpen}
+        onOpenChange={setIsMoveOpen}
+      />
       <DialogDeleteChat
         isOpen={isDeleteDialogOpen}
         setIsOpen={setIsDeleteDialogOpen}

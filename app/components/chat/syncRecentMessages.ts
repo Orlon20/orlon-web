@@ -1,5 +1,6 @@
 import { getLastMessagesFromDb } from "@/lib/chat-store/messages/api"
 import { writeToIndexedDB } from "@/lib/chat-store/persist"
+import { isSupabaseEnabled } from "@/lib/supabase/config"
 import type { Message as MessageAI } from "ai"
 
 export async function syncRecentMessages(
@@ -7,6 +8,10 @@ export async function syncRecentMessages(
   setMessages: (updater: (prev: MessageAI[]) => MessageAI[]) => void,
   count: number = 2
 ): Promise<void> {
+  // Without a server copy there is nothing to reconcile with: the local
+  // cache is this conversation's own, one turn behind, and pairing against
+  // it would stamp the previous reply's id onto the new one.
+  if (!isSupabaseEnabled) return
   const lastFromDb = await getLastMessagesFromDb(chatId, count)
   if (!lastFromDb || lastFromDb.length === 0) return
 

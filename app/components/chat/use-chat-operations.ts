@@ -2,6 +2,7 @@ import { toast } from "@/components/ui/toast"
 import { checkRateLimits } from "@/lib/api"
 import type { Chats } from "@/lib/chat-store/types"
 import { REMAINING_QUERY_ALERT_THRESHOLD } from "@/lib/config"
+import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { Message } from "@ai-sdk/react"
 import { useCallback } from "react"
 
@@ -16,13 +17,16 @@ type UseChatOperationsProps = {
     title?: string,
     model?: string,
     isAuthenticated?: boolean,
-    systemPrompt?: string
+    systemPrompt?: string,
+    projectId?: string
   ) => Promise<Chats | undefined>
   setHasDialogAuth: (value: boolean) => void
   setMessages: (
     messages: Message[] | ((messages: Message[]) => Message[])
   ) => void
   setInput: (input: string) => void
+  /** A new chat starts in this project (from a project's page). */
+  projectId?: string | null
 }
 
 export function useChatOperations({
@@ -34,9 +38,14 @@ export function useChatOperations({
   createNewChat,
   setHasDialogAuth,
   setMessages,
+  projectId,
 }: UseChatOperationsProps) {
   // Chat utilities
   const checkLimitsAndNotify = async (uid: string): Promise<boolean> => {
+    // Without the Supabase usage tables there is no client-side allowance to
+    // read. The Orlon chat route still enforces plan limits server-side, so a
+    // preflight round trip here only adds latency before every send.
+    if (!isSupabaseEnabled) return true
     try {
       const rateData = await checkRateLimits(uid, isAuthenticated)
 
@@ -64,9 +73,10 @@ export function useChatOperations({
       }
 
       return true
-    } catch (err) {
-      console.error("Rate limit check failed:", err)
-      return false
+    } catch {
+      // Let the composer show this in the conversation. Returning false
+      // made a failed check look like a silently dropped message.
+      throw new Error("Couldn't check your usage. Try again.")
     }
   }
 
@@ -84,19 +94,20 @@ export function useChatOperations({
         input,
         selectedModel,
         isAuthenticated,
-        systemPrompt
+        systemPrompt,
+        projectId ?? undefined
       )
 
-      if (!newChat) return null
-      if (isAuthenticated) {
-        window.history.pushState(null, "", `/c/${newChat.id}`)
-      } else {
+      if (!newChat) {
+        throw new Error("Couldn't create this chat. Try again.")
+      }
+      if (!isAuthenticated) {
         localStorage.setItem("guestChatId", newChat.id)
       }
 
       return newChat.id
     } catch (err: unknown) {
-      let errorMessage = "Something went wrong."
+      let errorMessage = "Couldn't create this chat. Try again."
       try {
         const errorObj = err as { message?: string }
         if (errorObj.message) {
@@ -107,11 +118,9 @@ export function useChatOperations({
         const errorObj = err as { message?: string }
         errorMessage = errorObj.message || errorMessage
       }
-      toast({
-        title: errorMessage,
-        status: "error",
-      })
-      return null
+      // The caller shows this in the conversation, where the person can
+      // retry, instead of leaving a toast and a console line.
+      throw new Error(errorMessage)
     }
   }
 

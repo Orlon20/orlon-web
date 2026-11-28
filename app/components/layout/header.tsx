@@ -1,45 +1,46 @@
 "use client"
 
-import { HistoryTrigger } from "@/app/components/history/history-trigger"
 import { AppInfoTrigger } from "@/app/components/layout/app-info/app-info-trigger"
 import { ButtonNewChat } from "@/app/components/layout/button-new-chat"
+import { HeaderSidebarTrigger } from "@/app/components/layout/header-sidebar-trigger"
 import { UserMenu } from "@/app/components/layout/user-menu"
-import { useBreakpoint } from "@/app/hooks/use-breakpoint"
-import { ZolaIcon } from "@/components/icons/zola"
+import { ProjectPill } from "@/app/components/projects/project-pill"
 import { Button } from "@/components/ui/button"
+import { useSidebar } from "@/components/ui/sidebar"
 import { APP_NAME } from "@/lib/config"
-import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { useUser } from "@/lib/user-store/provider"
+import { cn } from "@/lib/utils"
 import { Info } from "@phosphor-icons/react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { Suspense } from "react"
 import { DialogPublish } from "./dialog-publish"
-import { HeaderSidebarTrigger } from "./header-sidebar-trigger"
 
-export function Header({ hasSidebar }: { hasSidebar: boolean }) {
-  const isMobile = useBreakpoint(768)
+export function Header() {
   const { user } = useUser()
-  const { preferences } = useUserPreferences()
-  const isMultiModelEnabled = preferences.multiModelEnabled
+  const { open: isSidebarOpen } = useSidebar()
+  const pathname = usePathname()
+  const isCommunity = pathname.startsWith("/create/community")
 
   const isLoggedIn = !!user
 
+  // New chat and account live in the sidebar while it is open on desktop,
+  // so the header copies step aside. Mobile always keeps them.
+  const duplicateControls = cn(
+    "flex items-center gap-2 transition-[opacity,visibility] duration-200",
+    isSidebarOpen && "md:invisible md:opacity-0"
+  )
+
   return (
-    <header className="h-app-header pointer-events-none fixed top-0 right-0 left-0 z-50">
+    <header className="pointer-events-none fixed top-0 right-0 left-0 z-50 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] select-none">
       <div className="relative mx-auto flex h-full max-w-full items-center justify-between bg-transparent px-4 sm:px-6 lg:bg-transparent lg:px-8">
         <div className="flex flex-1 items-center justify-between">
-          <div className="-ml-0.5 flex flex-1 items-center gap-2 lg:-ml-2.5">
-            <div className="flex flex-1 items-center gap-2">
-              <Link
-                href="/"
-                className="pointer-events-auto inline-flex items-center text-xl font-medium tracking-tight"
-              >
-                <ZolaIcon className="mr-1 size-4" />
-                {APP_NAME}
-              </Link>
-              {hasSidebar && isMobile && <HeaderSidebarTrigger />}
-            </div>
+          <div className="flex flex-1 items-center gap-2">
+            <HeaderSidebarTrigger />
           </div>
-          <div />
+          <Suspense fallback={null}>
+            <ProjectPill />
+          </Suspense>
           {!isLoggedIn ? (
             <div className="pointer-events-auto flex flex-1 items-center justify-end gap-4">
               <AppInfoTrigger
@@ -47,26 +48,34 @@ export function Header({ hasSidebar }: { hasSidebar: boolean }) {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="bg-background hover:bg-muted text-muted-foreground h-8 w-8 rounded-full"
+                    className="bg-background hover:bg-muted text-muted-icon h-8 w-8 rounded-full"
                     aria-label={`About ${APP_NAME}`}
                   >
                     <Info className="size-4" />
                   </Button>
                 }
               />
-              <Link
-                href="/auth"
-                className="font-base text-muted-foreground hover:text-foreground text-base transition-colors"
-              >
-                Login
-              </Link>
+              <div className={duplicateControls}>
+                <Link
+                  href="/auth"
+                  className="font-base text-muted-foreground hover:text-foreground text-base transition-colors"
+                >
+                  Sign in
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="pointer-events-auto flex flex-1 items-center justify-end gap-2">
-              {!isMultiModelEnabled && <DialogPublish />}
-              <ButtonNewChat />
-              {!hasSidebar && <HistoryTrigger hasSidebar={hasSidebar} />}
-              <UserMenu />
+              <DialogPublish />
+              <div className={duplicateControls}>
+                {/* Desktop starts new chats from the sidebar or its rail. */}
+                {!isCommunity && (
+                  <div className="flex md:hidden">
+                    <ButtonNewChat />
+                  </div>
+                )}
+                <UserMenu />
+              </div>
             </div>
           )}
         </div>

@@ -7,7 +7,10 @@ export async function GET() {
   const cookieStore = await cookies()
   cookieStore.set("csrf_token", token, {
     httpOnly: false,
-    secure: true,
+    // Secure in production; in development a plain-HTTP address (another
+    // device on the network) would otherwise drop it and every write fails.
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
     path: "/",
   })
 

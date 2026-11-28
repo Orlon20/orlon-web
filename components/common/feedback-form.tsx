@@ -100,14 +100,14 @@ export function FeedbackForm({ authUserId, onClose }: FeedbackFormProps) {
             exit={{ opacity: 0, y: 10, filter: "blur(2px)" }}
             transition={TRANSITION_CONTENT}
           >
-            <div className="rounded-full bg-green-500/10 p-1">
-              <SealCheck className="size-6 text-green-500" />
+            <div className="bg-success/10 rounded-full p-1">
+              <SealCheck className="text-success size-6" />
             </div>
             <p className="text-foreground mt-3 mb-1 text-center text-sm font-medium">
               Thank you for your time!
             </p>
             <p className="text-muted-foreground text-sm">
-              Your feedback makes Zola better.
+              Your feedback makes Orlon better.
             </p>
           </motion.div>
         ) : (
@@ -133,7 +133,7 @@ export function FeedbackForm({ authUserId, onClose }: FeedbackFormProps) {
               }}
               className="text-muted-foreground pointer-events-none absolute top-3.5 left-4 text-sm leading-[1.4] select-none"
             >
-              What would make Zola better for you?
+              What would make Orlon better for you?
             </motion.span>
             <textarea
               className="text-foreground h-full w-full resize-none rounded-md bg-transparent px-4 py-3.5 text-sm outline-hidden"

@@ -1,9 +1,15 @@
 "use client"
 
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
+import { deleteOrlonCopy } from "@/lib/orlon/delete-conversation"
 import { cn } from "@/lib/utils"
 import { ListMagnifyingGlass } from "@phosphor-icons/react"
 import { useRouter } from "next/navigation"
@@ -16,7 +22,13 @@ type HistoryTriggerProps = {
   classNameTrigger?: string
   icon?: React.ReactNode
   label?: React.ReactNode | string
+  ariaLabel?: string
   hasPopover?: boolean
+  /** Only the trigger that is actually visible owns ⌘K. */
+  shortcut?: boolean
+  /** Hover label; it closes instead of floating over the open dialog. */
+  tooltip?: React.ReactNode
+  tooltipSide?: "top" | "right" | "bottom" | "left"
 }
 
 export function HistoryTrigger({
@@ -24,7 +36,11 @@ export function HistoryTrigger({
   classNameTrigger,
   icon,
   label,
+  ariaLabel,
   hasPopover = true,
+  shortcut = true,
+  tooltip,
+  tooltipSide,
 }: HistoryTriggerProps) {
   const isMobile = useBreakpoint(768)
   const router = useRouter()
@@ -41,26 +57,42 @@ export function HistoryTrigger({
     if (id === chatId) {
       setIsOpen(false)
     }
-    await deleteMessages()
+    await deleteOrlonCopy(id)
+    await deleteMessages(id)
     await deleteChat(id, chatId!, () => router.push("/"))
   }
 
   const defaultTrigger = (
     <button
       className={cn(
-        "text-muted-foreground hover:text-foreground hover:bg-muted bg-background pointer-events-auto rounded-full p-1.5 transition-colors",
+        "text-muted-icon hover:text-foreground hover:bg-muted bg-background focus-visible:ring-ring pointer-events-auto rounded-full p-1.5 transition-colors outline-none focus-visible:ring-[3px]",
         hasSidebar ? "hidden" : "block",
         classNameTrigger
       )}
       type="button"
       onClick={() => setIsOpen(true)}
-      aria-label="Search"
+      aria-label={ariaLabel ?? (label ? "Search chats" : "Chat history")}
       tabIndex={isMobile ? -1 : 0}
     >
-      {icon || <ListMagnifyingGlass size={24} />}
+      {icon || <ListMagnifyingGlass className="size-5" />}
       {label}
     </button>
   )
+
+  // DrawerHistory supplies its own tooltip on phones.
+  const trigger =
+    tooltip && !isMobile ? (
+      <Tooltip open={isOpen ? false : undefined}>
+        <TooltipTrigger asChild>
+          <span className="inline-flex">{defaultTrigger}</span>
+        </TooltipTrigger>
+        <TooltipContent side={tooltipSide} sideOffset={8}>
+          {tooltip}
+        </TooltipContent>
+      </Tooltip>
+    ) : (
+      defaultTrigger
+    )
 
   if (isMobile) {
     return (
@@ -68,7 +100,7 @@ export function HistoryTrigger({
         chatHistory={chats}
         onSaveEdit={handleSaveEdit}
         onConfirmDelete={handleConfirmDelete}
-        trigger={defaultTrigger}
+        trigger={trigger}
         isOpen={isOpen}
         setIsOpen={setIsOpen}
       />
@@ -80,11 +112,12 @@ export function HistoryTrigger({
       chatHistory={chats}
       onSaveEdit={handleSaveEdit}
       onConfirmDelete={handleConfirmDelete}
-      trigger={defaultTrigger}
+      trigger={trigger}
       isOpen={isOpen}
       setIsOpen={setIsOpen}
       onOpenChange={setIsOpen}
       hasPopover={hasPopover}
+      shortcut={shortcut}
     />
   )
 }

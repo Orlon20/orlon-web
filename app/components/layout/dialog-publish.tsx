@@ -58,7 +58,7 @@ export function DialogPublish() {
   const shareOnX = () => {
     setOpenDialog(false)
 
-    const X_TEXT = `Check out this public page I created with Zola! ${publicLink}`
+    const X_TEXT = `Check out this public page I created with Orlon! ${publicLink}`
     window.open(`https://x.com/intent/tweet?text=${X_TEXT}`, "_blank")
   }
 
@@ -104,7 +104,7 @@ export function DialogPublish() {
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground hover:text-foreground hover:bg-muted bg-background rounded-full p-1.5 transition-colors"
+            className="text-muted-icon hover:text-foreground hover:bg-muted active:bg-muted/70 bg-background rounded-full transition-colors"
             onClick={handlePublish}
             disabled={isLoading}
           >

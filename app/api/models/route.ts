@@ -1,105 +1,48 @@
-import {
-  getAllModels,
-  getModelsForUserProviders,
-  getModelsWithAccessFlags,
-  refreshModelsCache,
-} from "@/lib/models"
-import { createClient } from "@/lib/supabase/server"
+import { getOrlonModels, type CatalogViewer } from "@/lib/orlon/catalog"
+import { getSession } from "@/lib/orlon/session"
 import { NextResponse } from "next/server"
 
-export async function GET() {
-  try {
-    const supabase = await createClient()
+export const dynamic = "force-dynamic"
 
-    if (!supabase) {
-      const allModels = await getAllModels()
-      const models = allModels.map((model) => ({
-        ...model,
-        accessible: true,
-      }))
-      return new Response(JSON.stringify({ models }), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-        },
-      })
-    }
-
-    const { data: authData } = await supabase.auth.getUser()
-
-    if (!authData?.user?.id) {
-      const models = await getModelsWithAccessFlags()
-      return new Response(JSON.stringify({ models }), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-        },
-      })
-    }
-
-    const { data, error } = await supabase
-      .from("user_keys")
-      .select("provider")
-      .eq("user_id", authData.user.id)
-
-    if (error) {
-      console.error("Error fetching user keys:", error)
-      const models = await getModelsWithAccessFlags()
-      return new Response(JSON.stringify({ models }), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-        },
-      })
-    }
-
-    const userProviders = data?.map((k) => k.provider) || []
-
-    if (userProviders.length === 0) {
-      const models = await getModelsWithAccessFlags()
-      return new Response(JSON.stringify({ models }), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json",
-        },
-      })
-    }
-
-    const models = await getModelsForUserProviders(userProviders)
-
-    return new Response(JSON.stringify({ models }), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json",
-      },
-    })
-  } catch (error) {
-    console.error("Error fetching models:", error)
-    return new Response(JSON.stringify({ error: "Failed to fetch models" }), {
-      status: 500,
-      headers: {
-        "Content-Type": "application/json",
-      },
-    })
-  }
+async function viewerFor(request: Request): Promise<CatalogViewer> {
+  const session = await getSession(request)
+  return session.state === "signedIn"
+    ? {
+        token: session.token,
+        key: `${session.user.username}:${session.user.plan ?? "unconfirmed"}`,
+      }
+    : { token: null, key: "guest" }
 }
 
-export async function POST() {
-  try {
-    refreshModelsCache()
-    const models = await getAllModels()
+export async function GET(request: Request) {
+  const catalog = await getOrlonModels(false, await viewerFor(request))
 
-    return NextResponse.json({
-      message: "Models cache refreshed",
-      models,
-      timestamp: new Date().toISOString(),
-      count: models.length,
-    })
-  } catch (error) {
-    console.error("Failed to refresh models:", error)
-    return NextResponse.json(
-      { error: "Failed to refresh models" },
-      { status: 500 }
-    )
-  }
+  return NextResponse.json(
+    {
+      models: catalog.models,
+      error: catalog.error,
+      fetchedAt: catalog.fetchedAt,
+      stale: catalog.stale,
+      source: "orlon",
+    },
+    {
+      headers: {
+        // Varies by account, so browsers must not reuse it across sign-ins.
+        "Cache-Control": "private, no-store",
+      },
+    }
+  )
+}
+
+export async function POST(request: Request) {
+  const catalog = await getOrlonModels(true, await viewerFor(request))
+
+  return NextResponse.json({
+    models: catalog.models,
+    error: catalog.error,
+    fetchedAt: catalog.fetchedAt,
+    stale: catalog.stale,
+    source: "orlon",
+    refreshed: true,
+  })
 }

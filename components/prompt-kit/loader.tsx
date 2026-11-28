@@ -1,9 +1,9 @@
 "use client"
 
-import { motion } from "framer-motion"
+import { motion } from "motion/react"
 
 // Style constants
-const DOT_SIZE = "size-2"
+const DOT_SIZE = "size-1.5"
 const DOT_COLOR = "bg-primary/60"
 const DOT_SPACING = "gap-1"
 

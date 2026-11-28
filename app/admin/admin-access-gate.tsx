@@ -1,0 +1,869 @@
+"use client"
+
+import { OrlonIcon } from "@/components/icons/orlon"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import type { AdminDeniedReason } from "@/lib/admin/identity"
+import { csrfToken } from "@/lib/fetch"
+import { cn } from "@/lib/utils"
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CircleAlert,
+  Copy,
+  ExternalLink,
+  KeyRound,
+  Loader2,
+  LockKeyhole,
+  MailCheck,
+  ShieldCheck,
+  Smartphone,
+  TriangleAlert,
+} from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
+
+export type AdminGateView = {
+  state:
+    | "signedOut"
+    | "pending"
+    | "unsure"
+    | "denied"
+    | "mfa_setup"
+    | "mfa_required"
+  reason?: AdminDeniedReason
+  user: {
+    username: string
+    name: string | null
+    email: string | null
+    created: number
+  } | null
+  recoveryRemaining?: number
+}
+
+function Shell({
+  children,
+  wide = false,
+}: {
+  children: React.ReactNode
+  wide?: boolean
+}) {
+  return (
+    <main className="bg-background text-foreground relative flex min-h-svh w-full flex-col">
+      <a
+        href="https://orlon.org"
+        className="text-muted-foreground hover:text-foreground hover:bg-accent/60 focus-visible:ring-ring absolute top-0 left-0 z-10 inline-flex h-14 items-center gap-1.5 px-4 text-[11px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:px-6"
+      >
+        <ArrowLeft className="size-3.5" strokeWidth={1.8} />
+        Orlon
+      </a>
+      <div className="flex w-full flex-1 items-center justify-center px-5 py-16">
+        <div
+          className={cn(
+            "mx-auto w-full",
+            wide ? "max-w-[440px]" : "max-w-[380px]"
+          )}
+        >
+          {children}
+        </div>
+      </div>
+    </main>
+  )
+}
+
+function Brand() {
+  return (
+    <div className="mb-7 flex flex-col items-center text-center">
+      <span className="text-foreground grid size-11 place-items-center rounded-xl">
+        <OrlonIcon className="h-auto w-9" />
+      </span>
+      <p className="text-muted-foreground mt-3 text-[10px] font-medium tracking-[0.16em] uppercase">
+        Orlon Admin Console
+      </p>
+    </div>
+  )
+}
+
+function Notice({
+  tone = "muted",
+  children,
+}: {
+  tone?: "muted" | "danger" | "warning"
+  children: React.ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[11px] leading-4",
+        tone === "danger"
+          ? "border-destructive/25 bg-destructive/5 text-destructive"
+          : tone === "warning"
+            ? "border-warning/30 bg-warning/5 text-foreground"
+            : "border-border/60 bg-card text-muted-foreground"
+      )}
+    >
+      {tone === "danger" ? (
+        <CircleAlert className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.8} />
+      ) : tone === "warning" ? (
+        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.8} />
+      ) : (
+        <LockKeyhole className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.8} />
+      )}
+      <div className="min-w-0">{children}</div>
+    </div>
+  )
+}
+
+async function csrfHeaders() {
+  if (!document.cookie.includes("csrf_token=")) {
+    await fetch("/api/csrf").catch(() => undefined)
+  }
+  return {
+    "x-csrf-token": csrfToken(),
+    "Content-Type": "application/json",
+  }
+}
+
+function SignIn() {
+  const router = useRouter()
+  const [identifier, setIdentifier] = useState("")
+  const [password, setPassword] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [google, setGoogle] = useState<{
+    available: boolean
+    reason: string | null
+  } | null>(null)
+
+  useEffect(() => {
+    fetch("/api/orlon/account/google", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((value) =>
+        setGoogle({
+          available: value?.available === true,
+          reason: typeof value?.reason === "string" ? value.reason : null,
+        })
+      )
+      .catch(() => setGoogle({ available: false, reason: null }))
+  }, [])
+
+  const signIn = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const response = await fetch("/api/orlon/account/login", {
+        method: "POST",
+        headers: await csrfHeaders(),
+        body: JSON.stringify({
+          username: identifier.trim(),
+          password,
+        }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        setError(
+          typeof data?.error === "string"
+            ? data.error
+            : "That account and password didn’t match."
+        )
+        return
+      }
+      router.refresh()
+    } catch {
+      setError("Orlon can’t be reached right now. Try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const withGoogle = async () => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const response = await fetch("/api/orlon/account/google", {
+        method: "POST",
+        headers: await csrfHeaders(),
+        body: JSON.stringify({ returnTo: "/admin" }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok || typeof data?.url !== "string") {
+        setError(
+          typeof data?.error === "string"
+            ? data.error
+            : "Google sign-in couldn’t start. Try again."
+        )
+        return
+      }
+      window.location.href = data.url
+    } catch {
+      setError("Google sign-in couldn’t start. Try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Shell>
+      <Brand />
+      <div className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300">
+        <h1 className="text-center text-[21px] font-semibold tracking-tight">
+          Sign in to manage Orlon.
+        </h1>
+        <p className="text-muted-foreground mt-1.5 text-center text-[12px] leading-5">
+          Use your Orlon account. Access is checked here, on the server.
+        </p>
+
+        <form
+          onSubmit={signIn}
+          className="border-border/70 bg-card mt-6 rounded-lg border p-5"
+        >
+          <Label htmlFor="admin-account" className="text-[11px] font-medium">
+            Username or email
+          </Label>
+          <Input
+            id="admin-account"
+            autoComplete="username"
+            autoFocus
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
+            placeholder="you@example.com"
+            className="mt-1.5 h-9 text-[13px]"
+            disabled={busy}
+          />
+          <Label
+            htmlFor="admin-password"
+            className="mt-3 block text-[11px] font-medium"
+          >
+            Password
+          </Label>
+          <Input
+            id="admin-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Your Orlon password"
+            className="mt-1.5 h-9 text-[13px]"
+            disabled={busy}
+          />
+          <p
+            role={error ? "alert" : undefined}
+            className="text-destructive mt-1.5 min-h-4 text-[10px] leading-4"
+          >
+            {error}
+          </p>
+          <Button
+            type="submit"
+            className="mt-1 h-9 w-full rounded-full text-[12px]"
+            disabled={busy || !identifier.trim() || !password}
+          >
+            {busy ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" />
+                Signing in
+              </>
+            ) : (
+              <>
+                Sign in
+                <ArrowRight className="size-3.5" strokeWidth={1.8} />
+              </>
+            )}
+          </Button>
+        </form>
+
+        {google?.available && (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-2 h-9 w-full rounded-full text-[12px]"
+            onClick={withGoogle}
+            disabled={busy}
+          >
+            <span className="bg-foreground text-background grid size-4 place-items-center rounded-full text-[9px] font-semibold">
+              G
+            </span>
+            Continue with Google
+          </Button>
+        )}
+
+        <div className="mt-4 text-center">
+          <a
+            href="https://orlon.org"
+            className="text-muted-foreground hover:text-foreground text-[10px] underline-offset-4 hover:underline"
+          >
+            Open Orlon instead
+          </a>
+        </div>
+      </div>
+    </Shell>
+  )
+}
+
+function Pending({ email }: { email: string | null }) {
+  return (
+    <Shell>
+      <Brand />
+      <div className="border-border/70 bg-card rounded-lg border p-5 text-center">
+        <span className="bg-accent text-foreground mx-auto grid size-10 place-items-center rounded-full">
+          <MailCheck className="size-4" strokeWidth={1.8} />
+        </span>
+        <h1 className="mt-3 text-[17px] font-semibold tracking-tight">
+          Verify your email first
+        </h1>
+        <p className="text-muted-foreground mt-1.5 text-[11px] leading-5">
+          {email
+            ? `Orlon sent a verification link to ${email}. Verify it, then reload this page.`
+            : "Verify your Orlon email, then reload this page."}
+        </p>
+        <Button
+          className="mt-4 h-9 w-full rounded-full text-[12px]"
+          onClick={() => window.location.reload()}
+        >
+          Reload
+        </Button>
+      </div>
+    </Shell>
+  )
+}
+
+function Denied({ gate }: { gate: AdminGateView }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const accountId = gate.user?.created ? String(gate.user.created) : ""
+  const copyId = async () => {
+    if (!accountId) return
+    await navigator.clipboard?.writeText(accountId).catch(() => undefined)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1500)
+  }
+  const useAnother = async () => {
+    setBusy(true)
+    try {
+      await fetch("/api/orlon/account/logout", {
+        method: "POST",
+        headers: await csrfHeaders(),
+      })
+      router.refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const text =
+    gate.reason === "owner_not_configured"
+      ? "This console has no owner account configured yet. Add the immutable account ID below to ORLON_ADMIN_OWNER on the server, then restart."
+      : gate.reason === "unverified"
+        ? "Verify your Orlon email before opening the admin console."
+        : gate.reason === "no_permissions"
+          ? "Your access is granted, but no sections are selected yet. Ask the owner to choose what you can open."
+          : gate.reason === "identity_unavailable"
+            ? "Orlon didn’t return the immutable account ID needed to verify administrator access."
+            : "This Orlon account doesn’t have access to the admin console."
+
+  return (
+    <Shell>
+      <Brand />
+      <div className="border-border/70 bg-card rounded-lg border p-5">
+        <div className="flex items-start gap-2.5">
+          <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
+            <ShieldCheck className="size-4" strokeWidth={1.8} />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-[16px] font-semibold tracking-tight">
+              {gate.reason === "owner_not_configured"
+                ? "Finish setting up the console"
+                : "Access is limited"}
+            </h1>
+            <p className="text-muted-foreground mt-1 text-[11px] leading-5">
+              {text}
+            </p>
+          </div>
+        </div>
+
+        {gate.user && (
+          <div className="border-border/50 mt-4 rounded-md border px-3 py-2.5">
+            <p className="text-[11px] font-medium">
+              {gate.user.name || `@${gate.user.username}`}
+            </p>
+            <p className="text-muted-foreground text-[10px]">
+              @{gate.user.username}
+              {gate.user.email ? ` · ${gate.user.email}` : ""}
+            </p>
+            {accountId && (
+              <div className="mt-2 flex items-center gap-1.5">
+                <code className="bg-muted/60 text-muted-foreground rounded px-1.5 py-1 font-mono text-[9px]">
+                  {accountId}
+                </code>
+                <button
+                  type="button"
+                  onClick={copyId}
+                  aria-label="Copy account ID"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-6 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
+                >
+                  {copied ? (
+                    <Check className="size-3" strokeWidth={2} />
+                  ) : (
+                    <Copy className="size-3" strokeWidth={1.8} />
+                  )}
+                </button>
+                <span className="text-muted-foreground text-[9px]">
+                  Account ID
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="mt-4 flex gap-2">
+          <Button
+            variant="outline"
+            className="h-9 flex-1 rounded-full text-[11px]"
+            onClick={useAnother}
+            disabled={busy}
+          >
+            {busy && <Loader2 className="size-3.5 animate-spin" />}
+            Use another account
+          </Button>
+          <Button asChild className="h-9 flex-1 rounded-full text-[11px]">
+            <a href="https://orlon.org">
+              Open Orlon
+              <ExternalLink className="size-3.5" strokeWidth={1.8} />
+            </a>
+          </Button>
+        </div>
+      </div>
+    </Shell>
+  )
+}
+
+function MfaSetup({ username }: { username: string }) {
+  const router = useRouter()
+  const [setup, setSetup] = useState<{
+    secret: string
+    uri: string
+  } | null>(null)
+  const [code, setCode] = useState("")
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [recovery, setRecovery] = useState<string[] | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/admin/auth/mfa/setup", { method: "POST" })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null)
+        if (!response.ok) {
+          throw new Error(
+            typeof data?.error === "string"
+              ? data.error
+              : "The authenticator setup couldn’t start."
+          )
+        }
+        if (!cancelled) {
+          setSetup({ secret: data.secret, uri: data.uri })
+        }
+      })
+      .catch((caught) => {
+        if (!cancelled) {
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "The authenticator setup couldn’t start."
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setBusy(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const copy = async (value: string, key: string) => {
+    await navigator.clipboard?.writeText(value).catch(() => undefined)
+    setCopied(key)
+    window.setTimeout(() => setCopied(null), 1500)
+  }
+
+  const enable = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (busy || code.length !== 6) return
+    setBusy(true)
+    setError(null)
+    try {
+      const response = await fetch("/api/admin/auth/mfa/enable", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        setError(
+          typeof data?.error === "string"
+            ? data.error
+            : "That code didn’t match. Try again."
+        )
+        return
+      }
+      setRecovery(
+        Array.isArray(data?.recoveryCodes)
+          ? data.recoveryCodes.filter(
+              (value: unknown): value is string => typeof value === "string"
+            )
+          : []
+      )
+    } catch {
+      setError("The authenticator couldn’t be saved. Try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (recovery) {
+    return (
+      <Shell wide>
+        <Brand />
+        <div className="border-border/70 bg-card animate-in fade-in-0 rounded-lg border p-5">
+          <h1 className="text-[17px] font-semibold tracking-tight">
+            Save your recovery codes
+          </h1>
+          <p className="text-muted-foreground mt-1 text-[11px] leading-5">
+            Each code works once if you lose your authenticator. They are shown
+            only now.
+          </p>
+          <div className="bg-muted/40 border-border/50 mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border p-3 font-mono text-[10px]">
+            {recovery.map((value) => (
+              <span key={value}>{value}</span>
+            ))}
+          </div>
+          <div className="mt-3 flex gap-2">
+            <Button
+              variant="outline"
+              className="h-9 flex-1 rounded-full text-[11px]"
+              onClick={() => copy(recovery.join("\n"), "all")}
+            >
+              {copied === "all" ? (
+                <Check className="size-3.5" strokeWidth={2} />
+              ) : (
+                <Copy className="size-3.5" strokeWidth={1.8} />
+              )}
+              Copy all
+            </Button>
+            <Button
+              className="h-9 flex-1 rounded-full text-[11px]"
+              onClick={() => router.refresh()}
+            >
+              I saved them
+              <ArrowRight className="size-3.5" strokeWidth={1.8} />
+            </Button>
+          </div>
+        </div>
+      </Shell>
+    )
+  }
+
+  return (
+    <Shell wide>
+      <Brand />
+      <div className="border-border/70 bg-card rounded-lg border p-5">
+        <div className="flex items-start gap-2.5">
+          <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
+            <Smartphone className="size-4" strokeWidth={1.8} />
+          </span>
+          <div>
+            <h1 className="text-[16px] font-semibold tracking-tight">
+              Secure your admin account
+            </h1>
+            <p className="text-muted-foreground mt-1 text-[11px] leading-5">
+              Add @{username} to an authenticator app, then enter the six-digit
+              code. This is required before the console opens.
+            </p>
+          </div>
+        </div>
+
+        {busy && !setup && (
+          <div className="text-muted-foreground mt-4 flex items-center gap-2 text-[11px]">
+            <Loader2 className="size-3.5 animate-spin" />
+            Preparing your authenticator…
+          </div>
+        )}
+
+        {setup && (
+          <>
+            <div className="border-border/50 mt-4 rounded-md border p-3">
+              <p className="text-muted-foreground text-[10px]">Setup key</p>
+              <div className="mt-1 flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate font-mono text-[10px]">
+                  {setup.secret}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => copy(setup.secret, "secret")}
+                  aria-label="Copy setup key"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-6 shrink-0 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
+                >
+                  {copied === "secret" ? (
+                    <Check className="size-3" strokeWidth={2} />
+                  ) : (
+                    <Copy className="size-3" strokeWidth={1.8} />
+                  )}
+                </button>
+              </div>
+              <a
+                href={setup.uri}
+                className="text-muted-foreground hover:text-foreground mt-2 inline-flex items-center gap-1 text-[10px] font-medium underline-offset-4 hover:underline"
+              >
+                <Smartphone className="size-3" strokeWidth={1.8} />
+                Open in authenticator
+              </a>
+            </div>
+
+            <form onSubmit={enable} className="mt-3">
+              <Label htmlFor="mfa-setup-code" className="sr-only">
+                Authenticator code
+              </Label>
+              <Input
+                id="mfa-setup-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(event) =>
+                  setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                placeholder="000000"
+                className="h-11 text-center font-mono text-[18px] tracking-[0.35em]"
+                disabled={busy}
+              />
+              <p
+                role={error ? "alert" : undefined}
+                className="text-destructive mt-1.5 min-h-4 text-[10px] leading-4"
+              >
+                {error}
+              </p>
+              <Button
+                type="submit"
+                className="mt-1 h-9 w-full rounded-full text-[12px]"
+                disabled={busy || code.length !== 6}
+              >
+                {busy ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <KeyRound className="size-3.5" strokeWidth={1.8} />
+                )}
+                Enable authenticator
+              </Button>
+            </form>
+          </>
+        )}
+
+        {!busy && !setup && error && (
+          <Notice tone="danger">
+            {error}{" "}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="underline underline-offset-4"
+            >
+              Try again
+            </button>
+          </Notice>
+        )}
+      </div>
+    </Shell>
+  )
+}
+
+function MfaVerify({ recoveryRemaining = 0 }: { recoveryRemaining?: number }) {
+  const router = useRouter()
+  const [code, setCode] = useState("")
+  const [recovery, setRecovery] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const verify = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (busy) return
+    if (!recovery && code.length !== 6) return
+    if (recovery && code.replace(/[^A-Za-z0-9]/g, "").length < 8) return
+    setBusy(true)
+    setError(null)
+    try {
+      const response = await fetch("/api/admin/auth/mfa/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, recovery }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        setError(
+          typeof data?.error === "string"
+            ? data.error
+            : "That code didn’t match. Try again."
+        )
+        return
+      }
+      router.refresh()
+    } catch {
+      setError("The code couldn’t be checked. Try again.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const useAnother = async () => {
+    setBusy(true)
+    try {
+      await fetch("/api/admin/auth/sign-out", { method: "POST" })
+      await fetch("/api/orlon/account/logout", {
+        method: "POST",
+        headers: await csrfHeaders(),
+      })
+      router.refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Shell>
+      <Brand />
+      <div className="border-border/70 bg-card rounded-lg border p-5">
+        <div className="flex items-start gap-2.5">
+          <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
+            <ShieldCheck className="size-4" strokeWidth={1.8} />
+          </span>
+          <div>
+            <h1 className="text-[16px] font-semibold tracking-tight">
+              {recovery
+                ? "Use a recovery code"
+                : "Enter your authenticator code"}
+            </h1>
+            <p className="text-muted-foreground mt-1 text-[11px] leading-5">
+              {recovery
+                ? `One code works once. ${recoveryRemaining} remaining.`
+                : "The six-digit code changes every 30 seconds."}
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={verify} className="mt-4">
+          <Label htmlFor="mfa-code" className="sr-only">
+            {recovery ? "Recovery code" : "Authenticator code"}
+          </Label>
+          <Input
+            id="mfa-code"
+            inputMode={recovery ? "text" : "numeric"}
+            autoComplete="one-time-code"
+            autoFocus
+            value={code}
+            onChange={(event) =>
+              setCode(
+                recovery
+                  ? event.target.value
+                      .toUpperCase()
+                      .replace(/[^A-Z0-9-]/g, "")
+                      .slice(0, 11)
+                  : event.target.value.replace(/\D/g, "").slice(0, 6)
+              )
+            }
+            placeholder={recovery ? "XXXXX-XXXXX" : "000000"}
+            className={cn(
+              "h-11 text-center font-mono text-[18px]",
+              recovery ? "tracking-[0.12em]" : "tracking-[0.35em]"
+            )}
+            disabled={busy}
+          />
+          <p
+            role={error ? "alert" : undefined}
+            className="text-destructive mt-1.5 min-h-4 text-[10px] leading-4"
+          >
+            {error}
+          </p>
+          <Button
+            type="submit"
+            className="mt-1 h-9 w-full rounded-full text-[12px]"
+            disabled={
+              busy ||
+              (recovery
+                ? code.replace(/[^A-Za-z0-9]/g, "").length < 8
+                : code.length !== 6)
+            }
+          >
+            {busy ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <LockKeyhole className="size-3.5" strokeWidth={1.8} />
+            )}
+            Open console
+          </Button>
+        </form>
+
+        <div className="mt-2 flex items-center justify-between text-[10px]">
+          <button
+            type="button"
+            onClick={() => {
+              setRecovery((value) => !value)
+              setCode("")
+              setError(null)
+            }}
+            className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+          >
+            {recovery ? "Use authenticator instead" : "Use a recovery code"}
+          </button>
+          <button
+            type="button"
+            onClick={useAnother}
+            disabled={busy}
+            className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+          >
+            Use another account
+          </button>
+        </div>
+      </div>
+    </Shell>
+  )
+}
+
+function Unsure() {
+  return (
+    <Shell>
+      <Brand />
+      <div className="border-border/70 bg-card rounded-lg border p-5 text-center">
+        <span className="bg-accent text-foreground mx-auto grid size-10 place-items-center rounded-full">
+          <CircleAlert className="size-4" strokeWidth={1.8} />
+        </span>
+        <h1 className="mt-3 text-[17px] font-semibold tracking-tight">
+          Orlon didn’t answer
+        </h1>
+        <p className="text-muted-foreground mt-1.5 text-[11px] leading-5">
+          Your session couldn’t be confirmed. Nothing has been changed.
+        </p>
+        <Button
+          className="mt-4 h-9 w-full rounded-full text-[12px]"
+          onClick={() => window.location.reload()}
+        >
+          Try again
+        </Button>
+      </div>
+    </Shell>
+  )
+}
+
+export function AdminAccessGate({ gate }: { gate: AdminGateView }) {
+  if (gate.state === "signedOut") return <SignIn />
+  if (gate.state === "pending")
+    return <Pending email={gate.user?.email ?? null} />
+  if (gate.state === "unsure") return <Unsure />
+  if (gate.state === "denied") return <Denied gate={gate} />
+  if (gate.state === "mfa_setup")
+    return <MfaSetup username={gate.user?.username ?? "this account"} />
+  return <MfaVerify recoveryRemaining={gate.recoveryRemaining} />
+}

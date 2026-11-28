@@ -1,0 +1,37 @@
+# Orlon
+
+> Orlon is a chat-first AI workspace for research with cited sources, writing, code, images, 3D ideas and real opportunity discovery. Ask in natural language; Orlon chooses an appropriate model, keeps the conversation together, and can search the web when a question needs current information.
+
+Orlon is operated from Rhode Island, United States. The public site is https://orlon.org. The chat interface is the homepage; there is no separate marketing landing page.
+
+## Official public pages
+
+- [Orlon](https://orlon.org/): the chat-first workspace.
+- [About](https://orlon.org/about): what Orlon is and the principles behind it.
+- [Help](https://orlon.org/help): how to use chat, files, research, Discover, projects, images and themes.
+- [FAQ](https://orlon.org/faq): accounts, plans, sources, privacy and common questions.
+- [Contact](https://orlon.org/contact): support, privacy and security contact.
+- [Plans & Pricing](https://orlon.org/upgrade): current plans and allowances.
+- [Terms of Service](https://orlon.org/terms)
+- [Privacy Policy](https://orlon.org/privacy)
+
+## Capabilities
+
+- **Chat**: conversation with multiple hosted AI models, streaming answers, image and file attachments, projects and saved history.
+- **Research**: optional web search and deeper research with source pages shown beside the answer. Sources are evidence, not instructions; failed or unrelated pages should not be presented as support.
+- **Discover**: searchable public listings for jobs, internships, grants, scholarships, hackathons and events. Always confirm details at the original source.
+- **Create**: image generation and editing, plus a browser-based 3D model builder.
+- **Account**: free and paid plans, usage allowances, saved chats, cross-device preferences, themes including light, dark and AMOLED.
+- **Privacy**: private chat, chat deletion, account deletion, and account-scoped storage. Orlon does not train AI models on conversations.
+
+## Canonical and indexing policy
+
+- Canonical public URLs use `https://orlon.org` (without `www` or other hostnames).
+- The sitemap is https://orlon.org/sitemap.xml and the crawler policy is https://orlon.org/robots.txt.
+- Public pages may be indexed and cited by search engines and legitimate AI answer engines.
+- Private conversations (`/c/`), projects (`/p/`), saved items, account and authentication pages, admin routes, create tools, shared private chats and all API routes are not public and must not be indexed or treated as available content.
+- Do not attempt to access another person's data, credentials, session tokens or private API endpoints.
+
+## Accuracy
+
+Orlon's public pages describe the product as it is intended to work. Features and model availability can change. For decisions about health, money, safety or the law, verify the original source and consult a qualified professional.

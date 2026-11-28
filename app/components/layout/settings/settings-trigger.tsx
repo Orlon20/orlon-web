@@ -1,60 +1,114 @@
 "use client"
 
+import type { AuthMode } from "@/app/components/layout/account/orlon-auth-dialog"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
+import { cn } from "@/lib/utils"
+import { dismissKeyboard } from "@/lib/viewport"
+import * as DialogPrimitive from "@radix-ui/react-dialog"
+import { useLayoutEffect, useRef } from "react"
+import { SettingsAuthContext } from "./settings-auth-context"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import { Drawer, DrawerContent, DrawerTrigger } from "@/components/ui/drawer"
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
-import { User } from "@phosphor-icons/react"
-import type React from "react"
-import { useState } from "react"
-import { SettingsContent } from "./settings-content"
+  SettingsDesktop,
+  SettingsMobile,
+  type SettingsTab,
+} from "./settings-content"
 
-type SettingsTriggerProps = {
+export type { SettingsTab } from "./settings-content"
+
+type SettingsDialogProps = {
+  open: boolean
   onOpenChange: (open: boolean) => void
+  initialTab?: SettingsTab
+  /**
+   * Sign-in from inside Settings. Settings closes first and the host opens
+   * auth afterwards, so two modal surfaces never stack.
+   */
+  onRequestAuth?: (mode: AuthMode) => void
 }
 
-export function SettingsTrigger({ onOpenChange }: SettingsTriggerProps) {
-  const [open, setOpen] = useState(false)
+/**
+ * Settings, full screen on every device. Still a real modal dialog (focus is
+ * trapped, Esc closes, the page behind is inert), sized to the visible
+ * viewport (lib/viewport.ts) so the keyboard never covers a field. Desktop:
+ * a navigation column and a reading column. Phones: a list, then each
+ * section slides in.
+ */
+export function SettingsDialog({
+  open,
+  onOpenChange,
+  initialTab,
+  onRequestAuth,
+}: SettingsDialogProps) {
   const isMobile = useBreakpoint(768)
+  const close = () => onOpenChange(false)
 
-  const handleOpenChange = (isOpen: boolean) => {
-    setOpen(isOpen)
-    onOpenChange(isOpen)
-  }
-
-  const trigger = (
-    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-      <User className="size-4" />
-      <span>Settings</span>
-    </DropdownMenuItem>
-  )
-
-  if (isMobile) {
-    return (
-      <Drawer open={open} onOpenChange={handleOpenChange}>
-        <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-        <DrawerContent>
-          <SettingsContent isDrawer />
-        </DrawerContent>
-      </Drawer>
-    )
-  }
+  const requestAuth = onRequestAuth
+    ? (mode: AuthMode) => {
+        onOpenChange(false)
+        onRequestAuth(mode)
+      }
+    : null
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="flex h-[80%] min-h-[480px] w-full flex-col gap-0 p-0 sm:max-w-[768px]">
-        <DialogHeader className="border-border border-b px-6 py-5">
-          <DialogTitle>Settings</DialogTitle>
-        </DialogHeader>
-        <SettingsContent />
-      </DialogContent>
-    </Dialog>
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 duration-(--duration-dialog)" />
+        <SettingsSurface isMobile={isMobile}>
+          <SettingsAuthContext.Provider value={requestAuth}>
+            {isMobile ? (
+              <SettingsMobile initialTab={initialTab} onClose={close} />
+            ) : (
+              <SettingsDesktop initialTab={initialTab} onClose={close} />
+            )}
+          </SettingsAuthContext.Provider>
+          {/* One accessible name for every page of Settings. */}
+          <DialogPrimitive.Title className="sr-only">
+            Settings
+          </DialogPrimitive.Title>
+          <DialogPrimitive.Description className="sr-only">
+            Preferences, appearance, account, subscription and usage.
+          </DialogPrimitive.Description>
+        </SettingsSurface>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  )
+}
+
+function SettingsSurface({
+  isMobile,
+  children,
+}: {
+  isMobile: boolean
+  children: React.ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  // Same keyboard rules as the sheets: opening closes the keyboard behind.
+  useLayoutEffect(() => {
+    dismissKeyboard(ref.current)
+  }, [])
+  return (
+    <DialogPrimitive.Content
+      ref={ref}
+      // Nothing is focused automatically (no keyboard on phones); focus
+      // stays on the surface for keys and screen readers.
+      onOpenAutoFocus={(e) => {
+        e.preventDefault()
+        ref.current?.focus({ preventScroll: true })
+      }}
+      onCloseAutoFocus={(e) => {
+        e.preventDefault()
+        document.body.style.pointerEvents = ""
+      }}
+      className={cn(
+        "bg-background text-foreground fixed inset-x-0 top-(--app-top,0px) z-50 h-(--app-height,100dvh) outline-none",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards data-[state=closed]:pointer-events-none",
+        isMobile
+          ? "data-[state=open]:slide-in-from-bottom-4 data-[state=closed]:slide-out-to-bottom duration-(--duration-drawer) data-[state=closed]:ease-exit data-[state=open]:ease-standard"
+          : "data-[state=open]:zoom-in-[0.985] data-[state=closed]:zoom-out-[0.985] data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 duration-(--duration-dialog)"
+      )}
+      tabIndex={-1}
+    >
+      {children}
+    </DialogPrimitive.Content>
   )
 }

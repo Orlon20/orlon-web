@@ -1,0 +1,150 @@
+// System prompt assembly: the standing part is shared and stable, the turn
+// part carries only what the turn needs, and every Intelligent UI example in
+// the prompt is accepted by the real validator.
+import assert from "node:assert/strict"
+import { register } from "node:module"
+import { test } from "node:test"
+
+register("./ts-resolve-hook.mjs", import.meta.url)
+const { buildSystemPrompt, estimateTokens, STANDING } = await import(
+  "../lib/prompt/build.ts"
+)
+const { UI_SPECS } = await import("../lib/prompt/modules.ts")
+const { validateSpec } = await import("../lib/orlon-ui/schema.ts")
+
+const NOW = new Date("2026-11-25T12:00:00Z")
+const user = (content, extra = {}) => ({ role: "user", content, ...extra })
+const build = (messages, options = {}) =>
+  buildSystemPrompt({ messages, now: NOW, timeZone: "UTC", ...options })
+
+test("standing prompt is identical across turns and people", () => {
+  const a = build([user("hi")], { instructions: "Be brief." })
+  const b = build([user("plot my sales")], { search: true })
+  assert.equal(a.standing, b.standing)
+  assert.equal(a.standing, STANDING)
+  assert.ok(!a.standing.includes("2026"), "no date in the cacheable part")
+})
+
+test("small talk carries no specialised modules", () => {
+  const p = build([user("thanks, that helped")])
+  assert.deepEqual(p.modules, [])
+  assert.ok(!build([user("what is 2+2")]).modules.includes("ui:followups"))
+  assert.ok(build([user("Help me plan a three day trip to Lisbon in spring please")]).modules.includes("ui:followups"))
+  assert.ok(estimateTokens(p.turn) < 30)
+})
+
+test("relevant modules are added, and only those", () => {
+  assert.deepEqual(build([user("Plot our monthly growth as a chart")]).modules, ["ui:chart"])
+  assert.ok(build([user("How much would a $300k mortgage cost per month?")]).modules.includes("ui:calculator"))
+  assert.ok(build([user("Write an email to my landlord about the heating")]).modules.includes("ui:draft"))
+  assert.ok(build([user("Any hackathons for students this month?")]).modules.includes("discover"))
+  assert.ok(build([user("Draw a picture of a fox in the snow")]).modules.includes("images"))
+  assert.ok(build([user("read this", { experimental_attachments: [{}] })]).modules.includes("attachments"))
+})
+
+test("maths and code get no checklist or flow pieces", () => {
+  const m = build([user("Solve x^2 - 5x + 6 = 0 and show the steps briefly.")]).modules
+  assert.ok(!m.includes("ui:steps"))
+  const c = build([user("Write a function that shows the steps of bubble sort")]).modules
+  assert.ok(!c.includes("ui:steps") && !c.includes("ui:flow"))
+  assert.ok(build([user("Give me a 5-step plan to learn guitar")]).modules.includes("ui:steps"))
+})
+
+test("search instructions only when search is actually on", () => {
+  assert.ok(build([user("latest iPhone price")], { search: true }).modules.includes("research"))
+  const off = build([user("latest iPhone price")])
+  assert.ok(off.modules.includes("no-search"))
+  assert.ok(!off.turn.includes("Web search is on"))
+})
+
+test("a follow-up keeps the UI type the last answer used", () => {
+  const messages = [
+    user("show revenue"),
+    { role: "assistant", content: 'Here:\n```orlon-ui\n{"v":1,"type":"chart","labels":["a","b"],"series":[{"values":[1,2]}]}\n```' },
+    user("make it bars instead"),
+  ]
+  assert.ok(build(messages).modules.includes("ui:chart"))
+})
+
+test("custom instructions go in the turn part, never the standing part", () => {
+  const p = build([user("hi")], { instructions: "Answer in French." })
+  assert.ok(p.turn.includes("Answer in French."))
+  assert.ok(!p.standing.includes("French"))
+})
+
+test("every UI example in the prompt passes the real validator", () => {
+  for (const [kind, line] of Object.entries(UI_SPECS)) {
+    // The first balanced {...} on the line is the example.
+    const start = line.indexOf("{")
+    let depth = 0
+    let end = start
+    for (; end < line.length; end++) {
+      if (line[end] === "{") depth++
+      if (line[end] === "}" && --depth === 0) break
+    }
+    const json = line.slice(start, end + 1)
+    const spec = JSON.parse(json)
+    // Examples show shape; fill the minimums the validator asks for.
+    let n = 0
+    const filled = JSON.parse(
+      JSON.stringify(spec).replace(/""/g, () => `"x${n++}"`)
+    )
+    if (kind === "compare") filled.options[1] = { name: "B" }
+    if (kind === "steps" || kind === "stats") filled.items.push(filled.items[0])
+    if (kind === "timeline") filled.events.push(filled.events[0])
+    if (kind === "palette") filled.colors.push({ hex: "#ffffff" })
+    assert.ok(validateSpec(filled), `${kind} example should validate`)
+  }
+})
+
+test("bad time zones fall back to UTC", () => {
+  assert.ok(build([user("hi")], { timeZone: "Mars/Olympus" }).turn.includes("(UTC)"))
+})
+
+test("only messages looking for opportunities trigger a Discover search", async () => {
+  const { wantsListings } = await import("../lib/prompt/build.ts")
+  assert.ok(wantsListings("Find me remote internships for beginners"))
+  assert.ok(wantsListings("any hackathons this month?"))
+  assert.ok(wantsListings("Are there grants for student climate projects"))
+  assert.equal(wantsListings("How do I write a cover letter for a job I already found?"), false)
+  assert.equal(wantsListings("what is the capital of peru"), false)
+  assert.equal(wantsListings("write a python function"), false)
+})
+
+test("real listings replace the generic Discover note in the prompt", () => {
+  const withListings = build([user("find hackathons")], { listings: "[1] Kiroween 2026 by Kiro (hackathons)" })
+  assert.ok(withListings.modules.includes("discover-listings"))
+  assert.ok(withListings.turn.includes("[1] Kiroween 2026"))
+  assert.ok(!withListings.turn.includes("You cannot see its listings"))
+  const none = build([user("find hackathons")], { listings: "" })
+  assert.ok(none.modules.includes("discover-none"))
+})
+
+test("a named category is kept as a hard filter for the Discover search", async () => {
+  const { categoryOf } = await import("../lib/orlon/discover-category.ts")
+  assert.equal(categoryOf("Find me some beginner friendly hackathons I can join online"), "hackathons")
+  assert.equal(categoryOf("remote internships for designers"), "internships")
+  assert.equal(categoryOf("any grants for climate projects"), "grants")
+  assert.equal(categoryOf("find me something cool"), null)
+})
+
+test("chat messages become keyword searches for Discover", async () => {
+  const { searchTerms } = await import("../lib/orlon/discover-category.ts")
+  assert.equal(searchTerms("Find me some beginner friendly hackathons I can join online"), "beginner friendly hackathons online")
+  assert.equal(searchTerms("Are there any grants for student climate projects?"), "grants student climate projects")
+})
+
+test("a chat in a project carries the project and its instructions in the turn part", () => {
+  const p = build([user("draft the intro")], {
+    project: { name: "Thesis", instructions: "Use British spelling." },
+  })
+  assert.ok(p.modules.includes("project"))
+  assert.ok(p.turn.includes('project "Thesis"'))
+  assert.ok(p.turn.includes("Use British spelling."))
+  assert.equal(p.standing, STANDING, "the cacheable part never changes")
+  // A project with no instructions still names itself; no project, nothing.
+  const bare = build([user("hi")], { project: { name: "Thesis", instructions: "" } })
+  assert.ok(bare.turn.includes('project "Thesis".'))
+  assert.ok(!build([user("hi")]).modules.includes("project"))
+  assert.ok(!build([user("hi")], { project: { name: "  ", instructions: "x" } }).modules.includes("project"))
+})

@@ -2,9 +2,8 @@
 
 import { cn } from "@/lib/utils"
 import type { SourceUIPart } from "@ai-sdk/ui-utils"
-import { CaretDown, Link } from "@phosphor-icons/react"
+import { CaretDown, Globe, Link } from "@phosphor-icons/react"
 import { AnimatePresence, motion } from "motion/react"
-import Image from "next/image"
 import { useState } from "react"
 import { addUTM, formatUrl, getFavicon } from "./utils"
 
@@ -28,12 +27,12 @@ export function SourcesList({ sources, className }: SourcesListProps) {
   }
 
   return (
-    <div className={cn("my-4", className)}>
-      <div className="border-border flex flex-col gap-0 overflow-hidden rounded-md border">
+    <div className={cn("my-3", className)}>
+      <div className="border-border/50 flex flex-col gap-0 border-y">
         <button
           onClick={() => setIsExpanded(!isExpanded)}
           type="button"
-          className="hover:bg-accent flex w-full flex-row items-center rounded-t-md px-3 py-2 transition-colors"
+          className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-1 py-2 transition-colors"
         >
           <div className="flex flex-1 flex-row items-center gap-2 text-left text-sm">
             Sources
@@ -44,17 +43,21 @@ export function SourcesList({ sources, className }: SourcesListProps) {
                   !faviconUrl || failedFavicons.has(source.url)
 
                 return showFallback ? (
-                  <div
+                  <Globe
                     key={`${source.url}-${index}`}
-                    className="bg-muted border-background h-4 w-4 rounded-full border"
+                    className="text-muted-foreground mr-1 size-3.5"
+                    strokeWidth={1.8}
                   />
                 ) : (
-                  <Image
+                  // eslint-disable-next-line @next/next/no-img-element -- a 16px same-origin icon
+                  <img
                     key={`${source.url}-${index}`}
                     src={faviconUrl}
-                    alt={`Favicon for ${source.title}`}
+                    alt=""
                     width={16}
                     height={16}
+                    loading="lazy"
+                    decoding="async"
                     className="border-background h-4 w-4 rounded-sm border"
                     onError={() => handleFaviconError(source.url)}
                   />
@@ -84,7 +87,7 @@ export function SourcesList({ sources, className }: SourcesListProps) {
               transition={TRANSITION}
               className="overflow-hidden"
             >
-              <ul className="space-y-2 px-3 pt-3 pb-3">
+              <ul className="space-y-2 px-1 pt-1 pb-3">
                 {sources.map((source) => {
                   const faviconUrl = getFavicon(source.url)
                   const showFallback =
@@ -100,13 +103,16 @@ export function SourcesList({ sources, className }: SourcesListProps) {
                           className="text-primary group line-clamp-1 flex items-center gap-1 hover:underline"
                         >
                           {showFallback ? (
-                            <div className="bg-muted h-4 w-4 flex-shrink-0 rounded-full" />
+                            <Globe className="text-muted-foreground size-4 flex-shrink-0" />
                           ) : (
-                            <Image
+                            // eslint-disable-next-line @next/next/no-img-element -- a 16px same-origin icon
+                            <img
                               src={faviconUrl}
-                              alt={`Favicon for ${source.title}`}
+                              alt=""
                               width={16}
                               height={16}
+                              loading="lazy"
+                              decoding="async"
                               className="h-4 w-4 flex-shrink-0 rounded-sm"
                               onError={() => handleFaviconError(source.url)}
                             />

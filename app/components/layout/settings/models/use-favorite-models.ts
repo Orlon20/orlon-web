@@ -1,6 +1,7 @@
 import { toast } from "@/components/ui/toast"
 import { fetchClient } from "@/lib/fetch"
 import { useModel } from "@/lib/model-store/provider"
+import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { useUser } from "@/lib/user-store/provider"
 import { debounce } from "@/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -28,6 +29,7 @@ export function useFavoriteModels() {
     error,
   } = useQuery<string[]>({
     queryKey: ["favorite-models"],
+    enabled: isSupabaseEnabled,
     queryFn: async () => {
       const response = await fetchClient(
         "/api/user-preferences/favorite-models"

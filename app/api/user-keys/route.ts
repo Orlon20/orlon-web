@@ -3,13 +3,38 @@ import { getModelsForProvider } from "@/lib/models"
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
+// A provider id is a short slug; a key is a bounded opaque string. Both are
+// caller-supplied and end up in the database, so neither is left unbounded.
+const PROVIDER_ID = /^[a-z][a-z0-9_-]{1,31}$/
+const MIN_KEY_LENGTH = 8
+const MAX_KEY_LENGTH = 500
+
 export async function POST(request: Request) {
   try {
     const { provider, apiKey } = await request.json()
 
-    if (!provider || !apiKey) {
+    if (
+      typeof provider !== "string" ||
+      typeof apiKey !== "string" ||
+      !provider ||
+      !apiKey
+    ) {
       return NextResponse.json(
         { error: "Provider and API key are required" },
+        { status: 400 }
+      )
+    }
+
+    const trimmedKey = apiKey.trim()
+    if (!PROVIDER_ID.test(provider)) {
+      return NextResponse.json({ error: "Unknown provider" }, { status: 400 })
+    }
+    if (
+      trimmedKey.length < MIN_KEY_LENGTH ||
+      trimmedKey.length > MAX_KEY_LENGTH
+    ) {
+      return NextResponse.json(
+        { error: "That API key doesn't look right" },
         { status: 400 }
       )
     }
@@ -27,7 +52,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const { encrypted, iv } = encryptKey(apiKey)
+    const { encrypted, iv } = encryptKey(trimmedKey)
 
     // Check if this is a new API key (not an update)
     const { data: existingKey } = await supabase
@@ -49,7 +74,11 @@ export async function POST(request: Request) {
     })
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error("Error saving API key:", error)
+      return NextResponse.json(
+        { error: "Failed to save API key" },
+        { status: 500 }
+      )
     }
 
     // If this is a new API key, add provider models to favorites
@@ -121,7 +150,7 @@ export async function DELETE(request: Request) {
   try {
     const { provider } = await request.json()
 
-    if (!provider) {
+    if (typeof provider !== "string" || !PROVIDER_ID.test(provider)) {
       return NextResponse.json(
         { error: "Provider is required" },
         { status: 400 }
@@ -148,7 +177,11 @@ export async function DELETE(request: Request) {
       .eq("provider", provider)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error("Error deleting API key:", error)
+      return NextResponse.json(
+        { error: "Failed to delete API key" },
+        { status: 500 }
+      )
     }
 
     return NextResponse.json({ success: true })

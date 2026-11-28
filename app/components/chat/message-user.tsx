@@ -16,22 +16,20 @@ import {
 } from "@/components/prompt-kit/message"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
+import { textFromAttachmentUrl } from "@/lib/orlon/attachments"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { cn } from "@/lib/utils"
 import { Message as MessageType } from "@ai-sdk/react"
 import {
-  Check,
   Copy,
   PencilSimpleIcon,
   PencilSimpleSlashIcon,
 } from "@phosphor-icons/react"
 import Image from "next/image"
 import React, { useEffect, useRef, useState } from "react"
+import { SuccessCheck } from "./success-check"
 
-const getTextFromDataUrl = (dataUrl: string) => {
-  const base64 = dataUrl.split(",")[1]
-  return base64
-}
+const getTextFromDataUrl = (dataUrl: string) => textFromAttachmentUrl(dataUrl)
 
 export type MessageUserProps = {
   hasScrollAnchor?: boolean
@@ -57,7 +55,6 @@ export function MessageUser({
   className,
   onEdit,
   messageGroupId,
-  isUserAuthenticated,
 }: MessageUserProps) {
   const [editInput, setEditInput] = useState(children)
   const [isEditing, setIsEditing] = useState(false)
@@ -106,8 +103,10 @@ export function MessageUser({
 
   return (
     <MessageContainer
+      // Focusable by tap, so phones reveal this message's actions on demand.
+      tabIndex={-1}
       className={cn(
-        "group flex w-full max-w-3xl flex-col items-end gap-0.5 px-6 pb-2",
+        "group flex w-full max-w-[720px] flex-col items-end gap-0.5 px-3 pb-1.5 outline-none md:px-6 md:pb-2",
         hasScrollAnchor && "min-h-scroll-anchor",
         className
       )}
@@ -190,9 +189,9 @@ export function MessageUser({
             </Button>
           </div>
         </div>
-      ) : (
+      ) : children.trim() ? (
         <MessageContent
-          className="bg-accent prose dark:prose-invert relative max-w-[70%] rounded-3xl px-5 py-2.5"
+          className="bg-accent prose dark:prose-invert relative max-w-[84%] rounded-2xl px-3.5 py-2 text-[15px] sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
           markdown={true}
           ref={contentRef}
           components={{
@@ -212,32 +211,29 @@ export function MessageUser({
         >
           {children}
         </MessageContent>
-      )}
-      <MessageActions className="flex gap-0 opacity-0 transition-opacity duration-0 group-hover:opacity-100">
+      ) : null}
+      <MessageActions className="flex gap-0 transition-opacity duration-150 max-md:pointer-events-none max-md:opacity-0 max-md:group-focus-within:pointer-events-auto max-md:group-focus-within:opacity-100 md:opacity-0 md:duration-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
         <MessageAction tooltip={copied ? "Copied!" : "Copy text"} side="bottom">
           <button
-            className="hover:bg-accent/60 text-muted-foreground hover:text-foreground flex size-7.5 items-center justify-center rounded-full bg-transparent transition"
+            className="hover:bg-accent/60 text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
             aria-label="Copy text"
+            data-icon-motion="ph-copy"
             onClick={copyToClipboard}
             type="button"
           >
-            {copied ? (
-              <Check className="size-4" />
-            ) : (
-              <Copy className="size-4" />
-            )}
+            {copied ? <SuccessCheck /> : <Copy className="size-4" />}
           </button>
         </MessageAction>
-        {messageGroupId === null && isUserAuthenticated && (
-          // Enabled if NOT multi-model chat & user is Authenticated
+        {messageGroupId === null && (
           <MessageAction
             tooltip={isEditing ? "Cancel edit" : "Edit message"}
             side="bottom"
             delayDuration={0}
           >
             <button
-              className="hover:bg-accent/60 text-muted-foreground hover:text-foreground flex size-7.5 items-center justify-center rounded-full bg-transparent transition"
+              className="hover:bg-accent/60 text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
               aria-label={isEditing ? "Cancel edit" : "Edit message"}
+              data-icon-motion="pencil"
               onClick={isEditing ? handleEditCancel : handleEditStart}
               type="button"
             >

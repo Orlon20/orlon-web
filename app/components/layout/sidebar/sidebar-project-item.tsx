@@ -213,8 +213,9 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "hover:bg-accent/80 hover:text-foreground group/project relative w-full rounded-md transition-colors",
-        isActive && "bg-accent hover:bg-accent text-foreground"
+        "hover:bg-sidebar-accent hover:text-sidebar-foreground group/project relative w-full rounded-lg transition-colors",
+        isActive &&
+          "bg-sidebar-accent hover:bg-sidebar-accent text-sidebar-foreground"
       ),
     [isActive]
   )
@@ -235,13 +236,16 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
       ref={containerRef}
     >
       {isEditing ? (
-        <div className="bg-accent flex items-center rounded-md py-1 pr-1 pl-2">
-          <FolderIcon size={20} className="text-primary mr-2 flex-shrink-0" />
+        <div className="bg-sidebar-accent flex items-center rounded-md py-1 pr-1 pl-9">
+          <FolderIcon
+            size={16}
+            className="text-sidebar-foreground/60 mr-2 flex-shrink-0"
+          />
           <input
             ref={inputRef}
             value={editName}
             onChange={handleInputChange}
-            className="text-primary max-h-full w-full bg-transparent text-sm focus:outline-none"
+            className="text-sidebar-foreground max-h-full w-full bg-transparent text-sm focus:outline-none"
             onKeyDown={handleKeyDown}
             autoFocus
           />
@@ -271,10 +275,10 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
             onClick={handleLinkClick}
           >
             <div
-              className="text-primary relative line-clamp-1 flex w-full items-center gap-2 mask-r-from-80% mask-r-to-85% px-2 py-2 text-sm text-ellipsis whitespace-nowrap"
+              className="text-sidebar-foreground/75 relative line-clamp-1 flex w-full items-center gap-2 mask-r-from-80% mask-r-to-85% py-2 pr-2 pl-9 text-sm text-ellipsis whitespace-nowrap"
               title={displayName}
             >
-              <FolderIcon size={20} />
+              <FolderIcon size={16} className="shrink-0" />
               {displayName}
             </div>
           </Link>

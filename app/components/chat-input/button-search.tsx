@@ -1,3 +1,4 @@
+import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -27,9 +28,10 @@ export function ButtonSearch({
         <PopoverTrigger asChild>
           <Button
             variant="secondary"
-            className="border-border dark:bg-secondary rounded-full border bg-transparent"
+            className={cn(COMPOSER_CONTROL, "size-9 p-0")}
+            aria-label="Search"
           >
-            <GlobeIcon className="size-5" />
+            <GlobeIcon className="size-4" />
             Search
           </Button>
         </PopoverTrigger>
@@ -42,13 +44,14 @@ export function ButtonSearch({
     <Button
       variant="secondary"
       className={cn(
-        "border-border dark:bg-secondary rounded-full border bg-transparent transition-all duration-150 has-[>svg]:px-1.75 md:has-[>svg]:px-3",
-        isSelected &&
-          "border-[#0091FF]/20 bg-[#E5F3FE] text-[#0091FF] hover:bg-[#E5F3FE] hover:text-[#0091FF]"
+        COMPOSER_CONTROL,
+        "has-[>svg]:px-2.5 md:has-[>svg]:px-3",
+        isSelected && "border-ring/40 bg-accent dark:bg-accent"
       )}
       onClick={handleClick}
+      data-icon-motion="globe"
     >
-      <GlobeIcon className="size-5" />
+      <GlobeIcon className="size-4" />
       <span className="hidden md:block">Search</span>
     </Button>
   )

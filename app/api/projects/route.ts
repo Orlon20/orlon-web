@@ -24,22 +24,32 @@ export async function POST(request: Request) {
 
     const { name } = await request.json()
 
+    if (typeof name !== "string" || !name.trim() || name.length > 120) {
+      return NextResponse.json(
+        { error: "Use a project name of 1 to 120 characters" },
+        { status: 400 }
+      )
+    }
+
     const { data, error } = await supabase
       .from("projects")
-      .insert({ name, user_id: userId })
+      .insert({ name: name.trim(), user_id: userId })
       .select()
       .single()
 
-    if (error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) {
+      console.error("Error creating project:", error)
+      return NextResponse.json(
+        { error: "Failed to create project" },
+        { status: 500 }
+      )
+    }
     return NextResponse.json(data)
   } catch (err: unknown) {
     console.error("Error in projects endpoint:", err)
 
     return new Response(
-      JSON.stringify({
-        error: (err as Error).message || "Internal server error",
-      }),
+      JSON.stringify({ error: "Internal server error" }),
       { status: 500 }
     )
   }
@@ -67,6 +77,12 @@ export async function GET() {
     .eq("user_id", userId)
     .order("created_at", { ascending: true })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) {
+    console.error("Error listing projects:", error)
+    return NextResponse.json(
+      { error: "Failed to load projects" },
+      { status: 500 }
+    )
+  }
   return NextResponse.json(data)
 }

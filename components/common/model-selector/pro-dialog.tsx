@@ -1,7 +1,6 @@
 "use client"
 
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -16,9 +15,8 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer"
 import { APP_NAME } from "@/lib/config"
-import { createClient } from "@/lib/supabase/client"
-import { useUser } from "@/lib/user-store/provider"
-import { useMutation } from "@tanstack/react-query"
+import { useModel } from "@/lib/model-store/provider"
+import type { ModelConfig } from "@/lib/models/types"
 import Image from "next/image"
 
 type ProModelDialogProps = {
@@ -27,34 +25,35 @@ type ProModelDialogProps = {
   currentModel: string
 }
 
+function tierLabel(tier: ModelConfig["orlonTier"]) {
+  if (!tier || tier === "free") return ""
+  return `Orlon ${tier.charAt(0).toUpperCase()}${tier.slice(1)}`
+}
+
 export function ProModelDialog({
   isOpen,
   setIsOpen,
   currentModel,
 }: ProModelDialogProps) {
-  const { user } = useUser()
+  const { models } = useModel()
   const isMobile = useBreakpoint(768)
-  const mutation = useMutation({
-    mutationFn: async () => {
-      if (!user?.id) throw new Error("Missing user")
+  const model = models.find((entry) => entry.id === currentModel)
+  const plan = tierLabel(model?.orlonTier)
 
-      const supabase = await createClient()
-      if (!supabase) throw new Error("Missing supabase")
-      const { error } = await supabase.from("feedback").insert({
-        message: `I want access to ${currentModel}`,
-        user_id: user.id,
-      })
+  const requirement = plan
+    ? `${plan} is required to use this model.`
+    : "An Orlon account is required to use this model."
 
-      if (error) throw new Error(error.message)
-    },
-  })
+  const detail = plan
+    ? `This model is included with ${plan}. Sign in to an Orlon account with ${plan} access to use it.`
+    : "Sign in to Orlon to use this model. Guest access is limited to the models marked as available."
 
   const renderContent = () => (
     <div className="flex max-h-[70vh] flex-col" key={currentModel}>
       <div className="relative">
         <Image
           src="/banner_ocean.jpg"
-          alt={`calm paint generate by ${APP_NAME}`}
+          alt={`Orlon access`}
           width={400}
           height={128}
           className="h-32 w-full object-cover"
@@ -62,46 +61,27 @@ export function ProModelDialog({
       </div>
 
       <div className="px-6 pt-4 text-center text-lg leading-tight font-medium">
-        This model is locked
+        {requirement}
       </div>
 
       <div className="flex-grow overflow-y-auto">
         <div className="px-6 py-4">
-          <p className="text-muted-foreground">
-            To use it, connect your own API key. Zola supports BYOK via{" "}
-            <span className="text-primary inline-flex font-medium">
-              OpenRouter
-            </span>
-            .
+          <p className="text-muted-foreground">{detail}</p>
+          <p className="text-muted-foreground mt-3 text-sm">
+            Orlon checks plan access and usage limits on the server when you
+            send a message.
           </p>
-          <p className="text-muted-foreground mt-1">
-            Go to{" "}
-            <span className="text-primary inline-flex font-medium">
-              Settings → API Keys
-            </span>{" "}
-            to add your key securely.
-          </p>
-          <p className="text-muted-foreground mt-5">
-            We don&apos;t support this model yet?
-          </p>
-          {mutation.isSuccess ? (
-            <div className="mt-5 flex justify-center gap-3">
-              <Badge className="bg-green-600 text-white">
-                Thanks! We&apos;ll keep you updated
-              </Badge>
-            </div>
-          ) : (
-            <div className="mt-5 flex justify-center gap-3">
-              <Button
-                className="w-full"
-                onClick={() => mutation.mutate()}
-                size="sm"
-                disabled={mutation.isPending}
-              >
-                {mutation.isPending ? "Sending..." : "Ask for access"}
-              </Button>
-            </div>
-          )}
+
+          <div className="mt-5 flex justify-center gap-3">
+            <Button
+              className="w-full"
+              onClick={() => setIsOpen(false)}
+              size="sm"
+              type="button"
+            >
+              Got it
+            </Button>
+          </div>
         </div>
       </div>
     </div>
@@ -112,7 +92,7 @@ export function ProModelDialog({
       <Drawer open={isOpen} onOpenChange={setIsOpen}>
         <DrawerContent className="px-0">
           <DrawerHeader className="sr-only">
-            <DrawerTitle>Pro Model Access Required</DrawerTitle>
+            <DrawerTitle>{APP_NAME} model access</DrawerTitle>
           </DrawerHeader>
           {renderContent()}
         </DrawerContent>
@@ -124,7 +104,7 @@ export function ProModelDialog({
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogContent className="[&>button:last-child]:bg-background gap-0 overflow-hidden rounded-3xl p-0 shadow-xs sm:max-w-md [&>button:last-child]:rounded-full [&>button:last-child]:p-1">
         <DialogHeader className="sr-only">
-          <DialogTitle>Pro Model Access Required</DialogTitle>
+          <DialogTitle>{APP_NAME} model access</DialogTitle>
         </DialogHeader>
         {renderContent()}
       </DialogContent>

@@ -1,0 +1,583 @@
+"use client"
+
+import { useAdminPermissions } from "@/app/admin/admin-permissions"
+import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
+import {
+  Chip,
+  PageHead,
+  Panel,
+  RangePicker,
+  SectionLocked,
+  StatTile,
+} from "@/app/admin/admin-ui"
+import { TrendChart } from "@/app/admin/charts"
+import { useAdminAudit, useAdminStats } from "@/app/admin/use-admin"
+import { Button } from "@/components/ui/button"
+import {
+  percentChange,
+  providerName,
+  requestsIn,
+  splitRange,
+  summarize,
+  type AdminRange,
+} from "@/lib/admin/analytics"
+import {
+  formatAgo,
+  formatMoney,
+  formatMs,
+  formatNumber,
+  formatPercent,
+  PLAN_LABEL,
+} from "@/lib/admin/format"
+import type { AdminPlan } from "@/lib/admin/types"
+import { cn } from "@/lib/utils"
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  CircleDollarSign,
+  Cpu,
+  MessageSquare,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from "lucide-react"
+import Link from "next/link"
+import { useMemo, useState } from "react"
+
+function BudgetBar({
+  spend,
+  budget,
+}: {
+  spend: number | undefined
+  budget: number | null
+}) {
+  if (!budget || budget <= 0) {
+    return (
+      <p className="text-muted-foreground mt-3 text-[10px] leading-4">
+        Set a daily spend alert in the owner API to track a budget here.
+      </p>
+    )
+  }
+  const used = spend ?? 0
+  const ratio = Math.min(1, used / budget)
+  const over = used > budget
+  return (
+    <div className="border-border/50 mt-3 border-t pt-2.5">
+      <div className="flex items-baseline justify-between gap-2 text-[10px]">
+        <span className="text-muted-foreground">Today&apos;s budget</span>
+        <span
+          className={cn(
+            "font-medium tabular-nums",
+            over ? "text-destructive" : "text-foreground"
+          )}
+        >
+          {formatMoney(used)} / {formatMoney(budget)}
+        </span>
+      </div>
+      <div className="bg-muted mt-1 h-1.5 overflow-hidden rounded-full">
+        <div
+          className={cn(
+            "h-full rounded-full transition-[width] duration-(--duration-layout)",
+            over ? "bg-destructive" : "bg-foreground/70"
+          )}
+          style={{ width: `${Math.max(used > 0 ? 2 : 0, ratio * 100)}%` }}
+        />
+      </div>
+    </div>
+  )
+}
+
+export default function AdminOverviewPage() {
+  const [range, setRange] = useState<AdminRange>(30)
+  const { can } = useAdminPermissions()
+  const allowed = can("overview.view")
+  const stats = useAdminStats(range * 2, allowed)
+  const audit = useAdminAudit(can("audit.view"))
+
+  const view = useMemo(() => {
+    const data = stats.data
+    if (!data) return null
+    const days = data.days ?? []
+    const { current, previous } = splitRange(days, range)
+    const now = summarize(current)
+    const before = summarize(previous)
+    const compareLabel = `vs previous ${range} days`
+    const failureRate = now.requests ? now.errors / now.requests : 0
+    const previousFailureRate = before.requests
+      ? before.errors / before.requests
+      : 0
+    const totalPlan = (["free", "go", "plus", "pro"] as AdminPlan[]).reduce(
+      (sum, plan) => sum + (data.plans?.[plan] ?? 0),
+      0
+    )
+    const paid =
+      (data.plans?.go ?? 0) + (data.plans?.plus ?? 0) + (data.plans?.pro ?? 0)
+
+    const chart = current.map((day, index) => ({
+      label: day.day.slice(5),
+      current: requestsIn(day),
+      previous: requestsIn(previous[index]),
+    }))
+    const signupChart = current.map((day, index) => ({
+      label: day.day.slice(5),
+      current: day.signupsTotal ?? 0,
+      previous: previous[index]?.signupsTotal ?? 0,
+    }))
+    return {
+      data,
+      now,
+      before,
+      compareLabel,
+      failureRate,
+      previousFailureRate,
+      totalPlan,
+      paid,
+      chart,
+      signupChart,
+      models: Object.entries(now.models)
+        .sort(([, a], [, b]) => (b.n || 0) - (a.n || 0))
+        .slice(0, 6)
+        .map(([id, model]) => ({
+          id,
+          name: id.replace("cloudflare/@cf/", ""),
+          provider: providerName(id),
+          requests: model.n || 0,
+          errors: model.err || 0,
+          cost: model.cost || 0,
+          averageMs: model.c ? (model.ms || 0) / model.c : 0,
+        })),
+      activity: [...(audit.data?.log ?? [])]
+        .sort((a, b) => (b.t ?? 0) - (a.t ?? 0))
+        .slice(0, 6),
+    }
+  }, [stats.data, audit.data, range])
+
+  const refresh = () => {
+    void stats.refetch()
+    void audit.refetch()
+  }
+
+  if (!allowed) {
+    return (
+      <SectionLocked
+        title="Overview"
+        detail="Ask the owner to add Overview to your admin access. You can still use any section that is already assigned."
+      >
+        {can("analytics.view") && (
+          <Button asChild size="sm" className="h-8 rounded-full px-3">
+            <Link href="/admin/analytics">Open Analytics</Link>
+          </Button>
+        )}
+      </SectionLocked>
+    )
+  }
+
+  if (stats.isPending) {
+    return (
+      <div className="space-y-4">
+        <PageHead title="Overview" description="Loading live owner data." />
+        <AdminSkeleton rows={4} />
+      </div>
+    )
+  }
+
+  if (stats.isError || !view) {
+    return (
+      <div className="space-y-4">
+        <PageHead title="Overview" />
+        <AdminQueryError error={stats.error} onRetry={refresh} />
+      </div>
+    )
+  }
+
+  const {
+    data,
+    now,
+    compareLabel,
+    failureRate,
+    previousFailureRate,
+    totalPlan,
+    paid,
+    chart,
+    signupChart,
+    models,
+    activity,
+  } = view
+  const budget = Number(data.alertBudget) || null
+  const plans: AdminPlan[] = ["free", "go", "plus", "pro"]
+  const goAnalytics = (focus: string) =>
+    `/admin/analytics?range=${range}&focus=${focus}`
+
+  return (
+    <div className="space-y-4">
+      <PageHead
+        title="Overview"
+        description="Orlon health, spending, and the people using it."
+      >
+        <RangePicker value={range} onChange={setRange} />
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 rounded-full px-2.5"
+          onClick={refresh}
+          disabled={stats.isFetching || audit.isFetching}
+          aria-label="Refresh dashboard"
+        >
+          <RefreshCw
+            className={cn(
+              "size-3.5",
+              (stats.isFetching || audit.isFetching) && "animate-spin"
+            )}
+            strokeWidth={1.8}
+          />
+        </Button>
+      </PageHead>
+
+      {(data.alerts?.length ?? 0) > 0 && (
+        <div className="border-warning/25 bg-warning/5 rounded-lg border px-3 py-2">
+          <div className="flex items-start gap-2">
+            <AlertTriangle
+              className="text-warning mt-0.5 size-3.5 shrink-0"
+              strokeWidth={1.8}
+            />
+            <div className="min-w-0 space-y-1">
+              {(data.alerts ?? []).slice(0, 4).map((alert, index) => (
+                <p key={index} className="text-[11px] leading-4">
+                  {alert.text}
+                </p>
+              ))}
+              {(data.alerts?.length ?? 0) > 4 && (
+                <p className="text-muted-foreground text-[10px]">
+                  +{(data.alerts?.length ?? 0) - 4} more in the owner API
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
+        <StatTile
+          label="Active / day"
+          value={formatNumber(Math.round(now.dauAverage))}
+          hint={`${formatNumber(now.dauLast)} today · ${formatNumber(
+            data.wau
+          )} this week`}
+          icon={Activity}
+          href={goAnalytics("usage")}
+          delta={percentChange(now.dauAverage, view.before.dauAverage)}
+          compareLabel={compareLabel}
+        />
+        <StatTile
+          label="New accounts"
+          value={formatNumber(now.signups)}
+          hint={`${formatNumber(data.users)} total · ${formatNumber(
+            data.withEmail
+          )} with email`}
+          icon={UserPlus}
+          href="/admin/users"
+          delta={percentChange(now.signups, view.before.signups)}
+          compareLabel={compareLabel}
+        />
+        <StatTile
+          label="Requests"
+          value={formatNumber(now.requests)}
+          hint={`${formatNumber(data.totals?.req)} all time`}
+          icon={MessageSquare}
+          href={goAnalytics("usage")}
+          delta={percentChange(now.requests, view.before.requests)}
+          compareLabel={compareLabel}
+        />
+        <StatTile
+          label="Spend"
+          value={formatMoney(now.cost)}
+          hint={`${formatMoney(data.spend?.day)} today · ${formatMoney(
+            data.spend?.week
+          )} this week`}
+          icon={CircleDollarSign}
+          href={goAnalytics("cost")}
+          delta={percentChange(now.cost, view.before.cost)}
+          inverse
+          compareLabel={compareLabel}
+        />
+        <StatTile
+          label="Failure rate"
+          value={formatPercent(now.errors, now.requests)}
+          hint={`${formatNumber(now.errors)} of ${formatNumber(
+            now.requests
+          )} requests`}
+          icon={AlertTriangle}
+          href={goAnalytics("reliability")}
+          delta={percentChange(failureRate, previousFailureRate)}
+          inverse
+          compareLabel={compareLabel}
+        />
+        <StatTile
+          label="Paid accounts"
+          value={formatNumber(paid)}
+          hint={`${formatNumber(totalPlan)} total · ${formatPercent(
+            paid,
+            totalPlan
+          )} on a plan`}
+          icon={ShieldCheck}
+          href="/admin/users"
+        />
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <Panel
+          title="Requests"
+          hint={`Last ${range} days, with the previous ${range} days behind it`}
+          action={
+            <Link
+              href={goAnalytics("usage")}
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-[10px] font-medium"
+            >
+              Details
+              <ArrowRight className="size-3" strokeWidth={1.8} />
+            </Link>
+          }
+        >
+          <TrendChart
+            data={chart}
+            label={`Requests per day for the last ${range} days`}
+            format={formatNumber}
+          />
+          <div className="border-border/40 mt-3 grid grid-cols-3 gap-2 border-t pt-2.5">
+            {[
+              ["Today", chart.at(-1)?.current ?? 0],
+              ["Average", Math.round(now.requests / Math.max(1, now.days))],
+              ["Peak", Math.max(0, ...chart.map((point) => point.current))],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <p className="text-muted-foreground text-[10px]">{label}</p>
+                <p className="text-[13px] font-medium tabular-nums">
+                  {formatNumber(value as number)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel
+          title="Plan mix"
+          hint="Current accounts by subscription"
+          action={
+            <Chip tone={paid ? "default" : "warning"}>
+              {formatNumber(paid)} paid
+            </Chip>
+          }
+        >
+          <div className="space-y-2.5">
+            {plans.map((plan) => {
+              const count = data.plans?.[plan] ?? 0
+              const share = totalPlan ? (count / totalPlan) * 100 : 0
+              return (
+                <div key={plan}>
+                  <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                    <span className="font-medium">{PLAN_LABEL[plan]}</span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {formatNumber(count)}
+                      {totalPlan ? ` · ${Math.round(share)}%` : ""}
+                    </span>
+                  </div>
+                  <div className="bg-muted mt-1 h-1.5 overflow-hidden rounded-full">
+                    <div
+                      className="bg-foreground/70 h-full rounded-full"
+                      style={{
+                        width: `${count ? Math.max(1.5, share) : 0}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <BudgetBar spend={data.spend?.day} budget={budget} />
+        </Panel>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Panel
+          title="New accounts"
+          hint={`Sign-ups in the last ${range} days`}
+          action={
+            <Link
+              href="/admin/users"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-[10px] font-medium"
+            >
+              People
+              <ArrowRight className="size-3" strokeWidth={1.8} />
+            </Link>
+          }
+        >
+          <TrendChart
+            data={signupChart}
+            label={`New accounts per day for the last ${range} days`}
+            format={formatNumber}
+          />
+        </Panel>
+
+        <Panel
+          title="Model health"
+          hint={`Requests and reply speed over the last ${range} days`}
+          flush
+        >
+          {models.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[11px]">
+                <thead className="text-muted-foreground">
+                  <tr className="border-border/50 border-b">
+                    <th className="px-3.5 py-1.5 font-medium">Model</th>
+                    <th className="py-1.5 pr-2 text-right font-medium">
+                      Requests
+                    </th>
+                    <th className="py-1.5 pr-2 text-right font-medium">
+                      Errors
+                    </th>
+                    <th className="py-1.5 pr-3.5 text-right font-medium">
+                      Reply
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {models.map((model) => (
+                    <tr
+                      key={model.id}
+                      className="border-border/40 border-b last:border-0"
+                    >
+                      <td className="max-w-[13rem] px-3.5 py-2">
+                        <p className="truncate font-medium">{model.name}</p>
+                        <p className="text-muted-foreground text-[9px]">
+                          {model.provider}
+                        </p>
+                      </td>
+                      <td className="py-2 pr-2 text-right tabular-nums">
+                        {formatNumber(model.requests)}
+                      </td>
+                      <td
+                        className={cn(
+                          "py-2 pr-2 text-right tabular-nums",
+                          model.errors > 0 && "text-warning"
+                        )}
+                      >
+                        {formatNumber(model.errors)}
+                      </td>
+                      <td className="text-muted-foreground py-2 pr-3.5 text-right tabular-nums">
+                        {formatMs(model.averageMs)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-muted-foreground px-3.5 py-6 text-center text-[11px]">
+              No model traffic in this period.
+            </p>
+          )}
+        </Panel>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <Panel
+          title="Recent activity"
+          hint="The latest changes made from this console"
+          flush
+        >
+          {activity.length ? (
+            <div className="divide-border/40 divide-y">
+              {activity.map((entry, index) => (
+                <div
+                  key={`${entry.t}-${index}`}
+                  className="flex items-start justify-between gap-4 px-3.5 py-2"
+                >
+                  <p className="text-[11px] leading-4">{entry.what}</p>
+                  <span className="text-muted-foreground shrink-0 text-[10px]">
+                    {entry.t ? formatAgo(entry.t) : "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
+              Nothing has been changed from this console yet.
+            </p>
+          )}
+        </Panel>
+
+        <Panel title="Service" hint="Read-only deployment health">
+          <div className="divide-border/40 divide-y">
+            <div className="flex items-center justify-between gap-3 py-1.5 text-[11px] first:pt-0 last:pb-0">
+              <span className="text-muted-foreground">Chat reply speed</span>
+              <span className="tabular-nums">
+                {formatMs(now.latency.chat?.average)} avg ·{" "}
+                {formatMs(now.latency.chat?.p95)} p95
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-1.5 text-[11px]">
+              <span className="text-muted-foreground">Tokens used</span>
+              <span className="tabular-nums">
+                {formatNumber(now.tokensIn)} in · {formatNumber(now.tokensOut)}{" "}
+                out
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-1.5 text-[11px]">
+              <span className="text-muted-foreground">Suspended accounts</span>
+              <span className="tabular-nums">
+                {formatNumber(data.suspended)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-1.5 text-[11px] last:pb-0">
+              <span className="text-muted-foreground">Backups</span>
+              <Chip
+                tone={
+                  data.system?.backups?.done
+                    ? "default"
+                    : data.system?.backups
+                      ? "warning"
+                      : "default"
+                }
+              >
+                {data.system?.backups?.done
+                  ? "Current"
+                  : data.system?.backups
+                    ? "Check"
+                    : "Not reported"}
+              </Chip>
+            </div>
+          </div>
+          <div className="border-border/40 mt-2 flex items-center gap-1.5 border-t pt-2 text-[10px]">
+            <Server
+              className="text-muted-foreground size-3"
+              strokeWidth={1.8}
+            />
+            <span className="text-muted-foreground">
+              {data.system?.backups?.day
+                ? `Last backup ${data.system.backups.day} · ${formatNumber(
+                    data.system.backups.accounts
+                  )} accounts`
+                : "Backup state is not reported by this API."}
+            </span>
+          </div>
+        </Panel>
+      </div>
+
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px]">
+        <span className="inline-flex items-center gap-1">
+          <Cpu className="size-3" strokeWidth={1.8} />
+          Figures come from the live owner API.
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Users className="size-3" strokeWidth={1.8} />
+          Selected range: last {range} days.
+        </span>
+        <span>Failure rate now: {formatPercent(now.errors, now.requests)}</span>
+        <span className="ml-auto">Last day: {data.days?.at(-1)?.day}</span>
+      </div>
+    </div>
+  )
+}

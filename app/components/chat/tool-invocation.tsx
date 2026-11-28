@@ -8,10 +8,9 @@ import {
   Code,
   Link,
   Nut,
-  Spinner,
   Wrench,
 } from "@phosphor-icons/react"
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence, motion } from "motion/react"
 import { useMemo, useState } from "react"
 
 interface ToolInvocationProps {
@@ -64,14 +63,14 @@ export function ToolInvocation({
 
   return (
     <div className="mb-10">
-      <div className="border-border flex flex-col gap-0 overflow-hidden rounded-md border">
+      <div className="border-border/50 flex flex-col gap-0 border-y">
         <button
           onClick={(e) => {
             e.preventDefault()
             setIsExpanded(!isExpanded)
           }}
           type="button"
-          className="hover:bg-accent flex w-full flex-row items-center rounded-t-md px-3 py-2 transition-colors"
+          className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-1 py-2 transition-colors"
         >
           <div className="flex flex-1 flex-row items-center gap-2 text-left text-base">
             <Nut className="text-muted-foreground size-4" />
@@ -368,10 +367,7 @@ function SingleToolCard({
 
   return (
     <div
-      className={cn(
-        "border-border flex flex-col gap-0 overflow-hidden rounded-md border",
-        className
-      )}
+      className={cn("border-border/50 flex flex-col gap-0 border-y", className)}
     >
       <button
         onClick={(e) => {
@@ -379,7 +375,7 @@ function SingleToolCard({
           setIsExpanded(!isExpanded)
         }}
         type="button"
-        className="hover:bg-accent flex w-full flex-row items-center rounded-t-md px-3 py-2 transition-colors"
+        className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-1 py-2 transition-colors"
       >
         <div className="flex flex-1 flex-row items-center gap-2 text-left text-base">
           <Wrench className="text-muted-foreground size-4" />
@@ -393,9 +389,8 @@ function SingleToolCard({
                 transition={{ duration: 0.15 }}
                 key="loading"
               >
-                <div className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-xs text-blue-700 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-400">
-                  <Spinner className="mr-1 h-3 w-3 animate-spin" />
-                  Running
+                <div className="text-info inline-flex items-center text-xs">
+                  <span className="shimmer-text">Running</span>
                 </div>
               </motion.div>
             ) : (
@@ -406,7 +401,7 @@ function SingleToolCard({
                 transition={{ duration: 0.15 }}
                 key="completed"
               >
-                <div className="inline-flex items-center rounded-full border border-green-200 bg-green-50 px-1.5 py-0.5 text-xs text-green-700 dark:border-green-800 dark:bg-green-950/30 dark:text-green-400">
+                <div className="border-success/25 bg-success/10 text-success inline-flex items-center rounded-full border px-1.5 py-0.5 text-xs">
                   <CheckCircle className="mr-1 h-3 w-3" />
                   Completed
                 </div>
@@ -452,7 +447,7 @@ function SingleToolCard({
                   </div>
                   <div className="bg-background max-h-60 overflow-auto rounded border p-2 text-sm">
                     {parseError ? (
-                      <div className="text-red-500">{parseError}</div>
+                      <div className="text-destructive">{parseError}</div>
                     ) : (
                       renderResults()
                     )}

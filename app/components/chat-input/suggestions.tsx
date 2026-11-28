@@ -1,15 +1,32 @@
 "use client"
 
+import { edgeMask, useScrollEdges } from "@/app/hooks/use-scroll-edges"
 import { PromptSuggestion } from "@/components/prompt-kit/prompt-suggestion"
-import { TRANSITION_SUGGESTIONS } from "@/lib/motion"
+import { rememberGreetingMode } from "@/lib/greetings"
+import { TRANSITION_EXIT, TRANSITION_SUGGESTIONS } from "@/lib/motion"
+import { pickSuggestions } from "@/lib/suggestions"
+import { cn } from "@/lib/utils"
 import { AnimatePresence, motion } from "motion/react"
-import React, { memo, useCallback, useMemo, useState } from "react"
+import React, { memo, useCallback, useMemo, useRef, useState } from "react"
 import { SUGGESTIONS as SUGGESTIONS_CONFIG } from "../../../lib/config"
+
+/** One category: its pill, the words it fills in, and its prompt pool. */
+export type SuggestionGroup = {
+  label: string
+  highlight: string
+  prompt: string
+  items: readonly string[]
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
+}
 
 type SuggestionsProps = {
   onValueChange: (value: string) => void
   onSuggestion: (suggestion: string) => void
   value?: string
+  /** Defaults to chat's categories; Create 3D passes its own. */
+  config?: readonly SuggestionGroup[]
+  /** Extra classes for each pill, e.g. a page's own hover treatment. */
+  pillClassName?: string
 }
 
 const MotionPromptSuggestion = motion.create(PromptSuggestion)
@@ -18,19 +35,30 @@ export const Suggestions = memo(function Suggestions({
   onValueChange,
   onSuggestion,
   value,
+  config = SUGGESTIONS_CONFIG,
+  pillClassName,
 }: SuggestionsProps) {
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
+  // Picked once per opening and kept stable while the user types or moves
+  // through them with the keyboard.
+  const [selection, setSelection] = useState<{ id: number; items: string[] }>({
+    id: 0,
+    items: [],
+  })
 
   if (!value && activeCategory !== null) {
     setActiveCategory(null)
   }
 
-  const activeCategoryData = SUGGESTIONS_CONFIG.find(
+  const activeCategoryData = config.find(
     (group) => group.label === activeCategory
   )
 
   const showCategorySuggestions =
-    activeCategoryData && activeCategoryData.items.length > 0
+    activeCategoryData && selection.items.length > 0
+
+  const rowRef = useRef<HTMLDivElement>(null)
+  const edges = useScrollEdges(rowRef, [Boolean(showCategorySuggestions)])
 
   const handleSuggestionClick = useCallback(
     (suggestion: string) => {
@@ -42,8 +70,13 @@ export const Suggestions = memo(function Suggestions({
   )
 
   const handleCategoryClick = useCallback(
-    (suggestion: { label: string; prompt: string }) => {
+    (suggestion: SuggestionGroup) => {
+      // Picked here, not inside the updater: updaters may run twice in
+      // development, which would record the wrong "previously shown" set.
+      const items = pickSuggestions(suggestion.label, suggestion.items)
+      setSelection((previous) => ({ id: previous.id + 1, items }))
       setActiveCategory(suggestion.label)
+      rememberGreetingMode(suggestion.label)
       onValueChange(suggestion.prompt)
     },
     [onValueChange]
@@ -53,23 +86,34 @@ export const Suggestions = memo(function Suggestions({
     () => (
       <motion.div
         key="suggestions-grid"
-        className="flex w-full max-w-full flex-nowrap justify-start gap-2 overflow-x-auto px-2 md:mx-auto md:max-w-2xl md:flex-wrap md:justify-center md:pl-0"
+        // Mobile scrolls sideways: each edge fades only while more pills
+        // sit past it, so nothing reads as clipped at rest or at the end.
+        ref={rowRef}
+        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain px-3 max-md:[mask-image:var(--edge-mask)] md:mx-auto md:max-w-2xl md:flex-wrap md:justify-center md:gap-2 md:px-0"
         initial="initial"
         animate="animate"
+        exit="exit"
         variants={{
-          initial: { opacity: 0, y: 10, filter: "blur(4px)" },
-          animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+          initial: { opacity: 0, y: 4 },
+          animate: { opacity: 1, y: 0 },
+          exit: { opacity: 0, y: -4, transition: TRANSITION_EXIT },
         }}
         transition={TRANSITION_SUGGESTIONS}
-        style={{
-          scrollbarWidth: "none",
-        }}
+        style={
+          {
+            scrollbarWidth: "none",
+            "--edge-mask": edgeMask(edges, "1.75rem") ?? "none",
+          } as React.CSSProperties
+        }
       >
-        {SUGGESTIONS_CONFIG.map((suggestion, index) => (
+        {config.map((suggestion, index) => (
           <MotionPromptSuggestion
             key={suggestion.label}
             onClick={() => handleCategoryClick(suggestion)}
-            className="capitalize"
+            className={cn(
+              "border-border/60 bg-card hover:bg-accent active:bg-selected h-9 gap-1.5 px-3.5 text-[13px] shadow-none md:px-3.5 md:text-sm",
+              pillClassName
+            )}
             initial="initial"
             animate="animate"
             transition={{
@@ -77,53 +121,54 @@ export const Suggestions = memo(function Suggestions({
               delay: index * 0.02,
             }}
             variants={{
-              initial: { opacity: 0, scale: 0.8 },
+              initial: { opacity: 0, scale: 0.96 },
               animate: { opacity: 1, scale: 1 },
             }}
           >
-            <suggestion.icon className="size-4" />
+            <suggestion.icon
+              className="text-muted-icon size-4"
+              strokeWidth={1.8}
+            />
             {suggestion.label}
           </MotionPromptSuggestion>
         ))}
+        <span aria-hidden className="w-1.5 shrink-0 md:hidden" />
       </motion.div>
     ),
-    [handleCategoryClick]
+    [handleCategoryClick, edges, config, pillClassName]
   )
 
   const suggestionsList = useMemo(
     () => (
       <motion.div
         className="flex w-full flex-col space-y-1 px-2"
-        key={activeCategoryData?.label}
+        key={`${activeCategoryData?.label}-${selection.id}`}
         initial="initial"
         animate="animate"
+        exit="exit"
         variants={{
-          initial: { opacity: 0, y: 10, filter: "blur(4px)" },
-          animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-          exit: {
-            opacity: 0,
-            y: -10,
-            filter: "blur(4px)",
-          },
+          initial: { opacity: 0, y: 4 },
+          animate: { opacity: 1, y: 0 },
+          exit: { opacity: 0, y: -4, transition: TRANSITION_EXIT },
         }}
         transition={TRANSITION_SUGGESTIONS}
       >
-        {activeCategoryData?.items.map((suggestion: string, index: number) => (
+        {selection.items.map((suggestion: string, index: number) => (
           <MotionPromptSuggestion
-            key={`${activeCategoryData?.label}-${suggestion}-${index}`}
-            highlight={activeCategoryData.highlight}
+            key={`${selection.id}-${suggestion}`}
+            highlight={activeCategoryData?.highlight}
             type="button"
             onClick={() => handleSuggestionClick(suggestion)}
             className="block h-full text-left"
             initial="initial"
             animate="animate"
             variants={{
-              initial: { opacity: 0, y: -10 },
+              initial: { opacity: 0, y: 4 },
               animate: { opacity: 1, y: 0 },
             }}
             transition={{
               ...TRANSITION_SUGGESTIONS,
-              delay: index * 0.05,
+              delay: index * 0.035,
             }}
           >
             {suggestion}
@@ -134,8 +179,8 @@ export const Suggestions = memo(function Suggestions({
     [
       handleSuggestionClick,
       activeCategoryData?.highlight,
-      activeCategoryData?.items,
       activeCategoryData?.label,
+      selection,
     ]
   )
 

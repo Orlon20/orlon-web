@@ -3,10 +3,21 @@
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
 
-@custom-variant dark (&:is(.dark *));
+/* Every dark theme gets the same dark: utilities. Light themes (Porcelain
+   and Paper) deliberately do not. */
+@custom-variant dark (&:is(.dark *, .amoled *, .midnight *, .nord *, .forest *, .mocha *));
 
 @theme {
   --font-mono: var(--font-geist-mono);
+
+  /* Motion system. Entrances ease out and settle; exits are quicker and
+     accelerate away. Plain `transition-*` utilities default to hover timing. */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* Large layout moves (sidebar): a softer start so nothing lurches. */
+  --ease-layout: cubic-bezier(0.4, 0, 0.2, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   --spacing-app-header: 56px;
   --spacing-input-area: 134px;
 
@@ -42,6 +53,17 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-selected: var(--selected);
+  --color-muted-icon: var(--muted-icon);
+  --color-composer: var(--composer);
+  --color-overlay: var(--overlay);
+  --color-accent-brand: var(--accent-brand);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -54,12 +76,19 @@
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
+  /* Floating surfaces (menus, popovers): their own edge and highlight. */
+  --color-border-floating: var(--border-floating);
+  --color-menu-highlight: var(--menu-highlight);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  /* Elevation: only genuinely floating layers use these (theme-aware). */
+  --shadow-elevated: var(--elevation-menu);
+  --shadow-dialog: var(--elevation-dialog);
 
   --spacing-scroll-area: calc(
     -1 * (var(--spacing-input-area) + var(--spacing-app-header))
@@ -71,11 +100,28 @@
 }
 
 :root {
+  /* Motion durations (see @theme for easings). */
+  /* Motion scale. Touch feedback and buttons stay under 150ms; menus 140-180ms;
+     popovers/tooltips 120-160ms; dialogs 180-220ms; drawers and sheets 220-280ms;
+     page transitions 120-180ms. Opening uses --ease-standard (decelerates);
+     closing uses --ease-exit (accelerates). Reduced motion zeroes all of these. */
+  --duration-touch: 80ms;
+  --duration-press: 90ms;
+  --duration-hover: 120ms;
+  --duration-select: 150ms;
+  --duration-page: 160ms;
+  --duration-dropdown: 180ms;
+  --duration-dialog: 200ms;
+  --duration-sidebar: 220ms;
+  --duration-drawer: 260ms;
+
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.141 0.005 285.823);
   --popover: oklch(1 0 0);
+  --border-floating: oklch(0.9 0.004 286.32);
+  --menu-highlight: var(--accent);
   --popover-foreground: oklch(0.141 0.005 285.823);
   --primary: oklch(0.21 0.006 285.885);
   --primary-foreground: oklch(0.985 0 0);
@@ -89,56 +135,475 @@
   --destructive-foreground: oklch(0.577 0.245 27.325);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
+  --ring: #26262c;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.141 0.005 285.823);
   --sidebar-primary: oklch(0.21 0.006 285.885);
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.967 0.001 286.375);
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  --sidebar-ring: #26262c;
+  --selected: var(--accent);
+  --muted-icon: var(--muted-foreground);
+
+  /* Light: a slightly deeper sidebar so it separates from the white page. */
+  --sidebar: oklch(0.978 0 0);
+  --elevation-menu:
+    0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -6px rgb(0 0 0 / 0.12);
+  --elevation-dialog:
+    0 2px 6px rgb(0 0 0 / 0.04), 0 24px 48px -12px rgb(0 0 0 / 0.2);
+  --overlay: rgb(0 0 0 / 0.18);
+
+  color-scheme: light;
+  --composer: var(--card);
+  --accent-brand: var(--foreground);
+  --success: #2f7d4f;
+  --success-foreground: #f4fff7;
+  --warning: #96631d;
+  --warning-foreground: #fffaf0;
+  --info: #2f6f9f;
+  --info-foreground: #f4faff;
 }
 
 .dark {
-  --background: oklch(21.34% 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(21.34% 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(26.45% 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.32 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(100% 0 0 / 10.2%);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: #141414;
+  --foreground: #f5f5f5;
+  --card: #1e1e1e;
+  --card-foreground: #f5f5f5;
+  --popover-foreground: #f5f5f5;
+  --primary: #f5f5f5;
+  --primary-foreground: #141414;
+  --secondary: #262626;
+  --secondary-foreground: #f5f5f5;
+  --muted: #292929;
+  --muted-foreground: #a3a3a3;
+  --accent: #292929;
+  --accent-foreground: #f5f5f5;
   --destructive: oklch(0.6 0.18 15);
   --destructive-foreground: oklch(0.95 0.01 20);
-  --border: oklch(100% 0 0 / 8%);
-  --input: oklch(0.35 0.006 286.033);
-  --ring: oklch(0.442 0.017 285.786);
+  --border: #2c2c2c;
+  --input: #2c2c2c;
+  --ring: #b8b8b8;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(19% 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(26.45% 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(100% 0 0 / 8%);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.274 0.006 286.033);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  /* Same surface as the composer, so the two read as one system. */
+  --sidebar: var(--card);
+  --sidebar-foreground: #f5f5f5;
+  --sidebar-primary: #f5f5f5;
+  --sidebar-primary-foreground: #141414;
+  --sidebar-accent: #292929;
+  --sidebar-accent-foreground: #f5f5f5;
+  --sidebar-border: #2c2c2c;
+  --sidebar-ring: #b8b8b8;
+  --selected: #303030;
+  --muted-icon: #929292;
+
+  /* Menus sit a clear step above the sidebar and composer (#1e1e1e),
+     with a lighter hairline, so they never melt into what they cover. */
+  --popover: #252525;
+  --border-floating: #353535;
+  --menu-highlight: #313131;
+  --elevation-menu:
+    0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -6px rgb(0 0 0 / 0.55);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.7);
+  --overlay: rgb(0 0 0 / 0.5);
+
+  color-scheme: dark;
+  --composer: var(--card);
+  --accent-brand: var(--foreground);
+  --success: #83c99a;
+  --success-foreground: #0d1a12;
+  --warning: #e5bd77;
+  --warning-foreground: #1d1608;
+  --info: #8bbce8;
+  --info-foreground: #0a1520;
+}
+
+/* AMOLED: true-black canvas with a deliberate surface ladder
+   (page 000 < sidebar 080808 < composer 101010 < menus 171717 < hover 1c1c1c)
+   and a softened text hierarchy so nothing glares on OLED panels. */
+.amoled {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #f2f2f2;
+  --card: #101010;
+  --card-foreground: #f2f2f2;
+  --popover: #171717;
+  --popover-foreground: #f2f2f2;
+  --border-floating: #2a2a2a;
+  --menu-highlight: #242424;
+  --primary: #f2f2f2;
+  --primary-foreground: #000000;
+  --secondary: #141414;
+  --secondary-foreground: #f2f2f2;
+  --muted: #1c1c1c;
+  --muted-foreground: #a1a1a1;
+  --accent: #1c1c1c;
+  --accent-foreground: #f2f2f2;
+  --destructive: oklch(0.6 0.18 15);
+  --destructive-foreground: oklch(0.95 0.01 20);
+  --border: #242424;
+  --input: #242424;
+  --ring: #b3b3b3;
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  /* Same surface as the composer, so the two read as one system. */
+  --sidebar: var(--card);
+  --sidebar-foreground: #f2f2f2;
+  --sidebar-primary: #f2f2f2;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #1c1c1c;
+  --sidebar-accent-foreground: #f2f2f2;
+  --sidebar-border: #242424;
+  --sidebar-ring: #b3b3b3;
+  /* Selected sits one step above hover so the two never read the same. */
+  --selected: #262626;
+  --muted-icon: #858585;
+
+  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.9);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.95);
+  --overlay: rgb(0 0 0 / 0.65);
+
+  --composer: #101010;
+  --accent-brand: var(--foreground);
+  --success: #83c99a;
+  --success-foreground: #0d1a12;
+  --warning: #e5bd77;
+  --warning-foreground: #1d1608;
+  --info: #8bbce8;
+  --info-foreground: #0a1520;
+}
+
+/* ---------- Theme collection ----------
+   Each theme is a complete surface ladder, not a filter. Backgrounds stay
+   quiet, cards lift by one step, and floating menus lift again. Text and
+   borders are tuned per theme so muted copy remains readable. */
+
+.midnight {
+  color-scheme: dark;
+  --background: #0a0f1a;
+  --foreground: #e6edf8;
+  --card: #111a2a;
+  --card-foreground: #e6edf8;
+  --popover: #162136;
+  --popover-foreground: #e6edf8;
+  --border-floating: #2a3a55;
+  --menu-highlight: #22304a;
+  --primary: #e6edf8;
+  --primary-foreground: #0a0f1a;
+  --secondary: #17233a;
+  --secondary-foreground: #e6edf8;
+  --muted: #1a2740;
+  --muted-foreground: #9aabc6;
+  --accent: #1d2c47;
+  --accent-foreground: #e6edf8;
+  --destructive: #d17480;
+  --destructive-foreground: #f9e9ec;
+  --border: #24334d;
+  --input: #24334d;
+  --ring: #b9c9e2;
+  --chart-1: #6f9bd8;
+  --chart-2: #5fb8b0;
+  --chart-3: #d9b36c;
+  --chart-4: #9a86d8;
+  --chart-5: #d9848f;
+  --sidebar: #0c1424;
+  --sidebar-foreground: #e6edf8;
+  --sidebar-primary: #e6edf8;
+  --sidebar-primary-foreground: #0a0f1a;
+  --sidebar-accent: #16233a;
+  --sidebar-accent-foreground: #e6edf8;
+  --sidebar-border: #24334d;
+  --sidebar-ring: #b9c9e2;
+  --selected: #243657;
+  --muted-icon: #8396b3;
+  --composer: #111a2a;
+  --accent-brand: var(--foreground);
+  --success: #83c99a;
+  --success-foreground: #0d1a12;
+  --warning: #e5bd77;
+  --warning-foreground: #1d1608;
+  --info: #8bbce8;
+  --info-foreground: #0a1520;
+  --elevation-menu:
+    0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -6px rgb(0 0 0 / 0.55);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.7);
+  --overlay: rgb(0 0 0 / 0.55);
+}
+
+.nord {
+  color-scheme: dark;
+  --background: #242933;
+  --foreground: #e5e9f0;
+  --card: #2e3440;
+  --card-foreground: #e5e9f0;
+  --popover: #353c4a;
+  --popover-foreground: #e5e9f0;
+  --border-floating: #465064;
+  --menu-highlight: #3b4352;
+  --primary: #eceff4;
+  --primary-foreground: #242933;
+  --secondary: #343b48;
+  --secondary-foreground: #e5e9f0;
+  --muted: #3a4252;
+  --muted-foreground: #a7b3c6;
+  --accent: #3d4757;
+  --accent-foreground: #e5e9f0;
+  --destructive: #cf747c;
+  --destructive-foreground: #f8e9eb;
+  --border: #414b5c;
+  --input: #414b5c;
+  --ring: #d4dfed;
+  --chart-1: #88c0d0;
+  --chart-2: #a3be8c;
+  --chart-3: #ebcb8b;
+  --chart-4: #b48ead;
+  --chart-5: #bf616a;
+  --sidebar: #2a303b;
+  --sidebar-foreground: #e5e9f0;
+  --sidebar-primary: #eceff4;
+  --sidebar-primary-foreground: #242933;
+  --sidebar-accent: #3a4252;
+  --sidebar-accent-foreground: #e5e9f0;
+  --sidebar-border: #414b5c;
+  --sidebar-ring: #d4dfed;
+  --selected: #47536a;
+  --muted-icon: #93a0b4;
+  --composer: #2e3440;
+  --accent-brand: var(--foreground);
+  --success: #a3be8c;
+  --success-foreground: #151b22;
+  --warning: #ebcb8b;
+  --warning-foreground: #1c1a12;
+  --info: #88c0d0;
+  --info-foreground: #10181c;
+  --elevation-menu:
+    0 1px 2px rgb(0 0 0 / 0.24), 0 10px 28px -6px rgb(0 0 0 / 0.45);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.6);
+  --overlay: rgb(0 0 0 / 0.5);
+}
+
+.forest {
+  color-scheme: dark;
+  --background: #0c1310;
+  --foreground: #e8f0ea;
+  --card: #131d17;
+  --card-foreground: #e8f0ea;
+  --popover: #19251e;
+  --popover-foreground: #e8f0ea;
+  --border-floating: #2c4034;
+  --menu-highlight: #23342a;
+  --primary: #e8f0ea;
+  --primary-foreground: #0c1310;
+  --secondary: #1b2a21;
+  --secondary-foreground: #e8f0ea;
+  --muted: #1e3026;
+  --muted-foreground: #9baea1;
+  --accent: #22362a;
+  --accent-foreground: #e8f0ea;
+  --destructive: #c97a7a;
+  --destructive-foreground: #f8eaea;
+  --border: #293d31;
+  --input: #293d31;
+  --ring: #c2d5c7;
+  --chart-1: #7fb08c;
+  --chart-2: #8aacb8;
+  --chart-3: #d1b06a;
+  --chart-4: #a49ac7;
+  --chart-5: #c98282;
+  --sidebar: #0f1712;
+  --sidebar-foreground: #e8f0ea;
+  --sidebar-primary: #e8f0ea;
+  --sidebar-primary-foreground: #0c1310;
+  --sidebar-accent: #1e3026;
+  --sidebar-accent-foreground: #e8f0ea;
+  --sidebar-border: #293d31;
+  --sidebar-ring: #c2d5c7;
+  --selected: #2b4435;
+  --muted-icon: #84998b;
+  --composer: #131d17;
+  --accent-brand: var(--foreground);
+  --success: #8ec19a;
+  --success-foreground: #101a12;
+  --warning: #d5b274;
+  --warning-foreground: #1b160c;
+  --info: #8fb6bd;
+  --info-foreground: #10191b;
+  --elevation-menu:
+    0 1px 2px rgb(0 0 0 / 0.28), 0 10px 28px -6px rgb(0 0 0 / 0.5);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.65);
+  --overlay: rgb(0 0 0 / 0.55);
+}
+
+.mocha {
+  color-scheme: dark;
+  --background: #17110e;
+  --foreground: #f0e7df;
+  --card: #211913;
+  --card-foreground: #f0e7df;
+  --popover: #2a2019;
+  --popover-foreground: #f0e7df;
+  --border-floating: #45362b;
+  --menu-highlight: #35281f;
+  --primary: #f0e7df;
+  --primary-foreground: #17110e;
+  --secondary: #2a211a;
+  --secondary-foreground: #f0e7df;
+  --muted: #30251e;
+  --muted-foreground: #bda99a;
+  --accent: #372a21;
+  --accent-foreground: #f0e7df;
+  --destructive: #cb7474;
+  --destructive-foreground: #f8eaea;
+  --border: #3e3026;
+  --input: #3e3026;
+  --ring: #ddc9b6;
+  --chart-1: #c99a7a;
+  --chart-2: #9bb39b;
+  --chart-3: #d5b86e;
+  --chart-4: #b291c4;
+  --chart-5: #cc8a8a;
+  --sidebar: #1b1410;
+  --sidebar-foreground: #f0e7df;
+  --sidebar-primary: #f0e7df;
+  --sidebar-primary-foreground: #17110e;
+  --sidebar-accent: #30251e;
+  --sidebar-accent-foreground: #f0e7df;
+  --sidebar-border: #3e3026;
+  --sidebar-ring: #ddc9b6;
+  --selected: #46352a;
+  --muted-icon: #a38f80;
+  --composer: #211913;
+  --accent-brand: var(--foreground);
+  --success: #b7c59a;
+  --success-foreground: #18150f;
+  --warning: #d9b678;
+  --warning-foreground: #1c160c;
+  --info: #a8b8c4;
+  --info-foreground: #12171a;
+  --elevation-menu:
+    0 1px 2px rgb(0 0 0 / 0.28), 0 10px 28px -6px rgb(0 0 0 / 0.5);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.65);
+  --overlay: rgb(0 0 0 / 0.55);
+}
+
+.paper {
+  color-scheme: light;
+  --background: #faf7f1;
+  --foreground: #26211c;
+  --card: #fffdf9;
+  --card-foreground: #26211c;
+  --popover: #fffdf9;
+  --popover-foreground: #26211c;
+  --border-floating: #ded3c4;
+  --menu-highlight: #f4ece0;
+  --primary: #26211c;
+  --primary-foreground: #faf7f1;
+  --secondary: #f4eee4;
+  --secondary-foreground: #26211c;
+  --muted: #f1e9dd;
+  --muted-foreground: #6c6154;
+  --accent: #f0e6d8;
+  --accent-foreground: #26211c;
+  --destructive: #b23b3b;
+  --destructive-foreground: #fff6f6;
+  --border: #e2d8ca;
+  --input: #e2d8ca;
+  --ring: #2a2018;
+  --chart-1: #b96f4a;
+  --chart-2: #4f7d68;
+  --chart-3: #3f6688;
+  --chart-4: #a9842f;
+  --chart-5: #9c5a5a;
+  --sidebar: #f4efe7;
+  --sidebar-foreground: #26211c;
+  --sidebar-primary: #26211c;
+  --sidebar-primary-foreground: #faf7f1;
+  --sidebar-accent: #ece4d8;
+  --sidebar-accent-foreground: #26211c;
+  --sidebar-border: #e2d8ca;
+  --sidebar-ring: #2a2018;
+  --selected: #e9dfd2;
+  --muted-icon: #7b6d5e;
+  --composer: #fffdf9;
+  --accent-brand: var(--foreground);
+  --success: #3f7a54;
+  --success-foreground: #f5fff7;
+  --warning: #8d611f;
+  --warning-foreground: #fffaf1;
+  --info: #346b8e;
+  --info-foreground: #f4faff;
+  --elevation-menu:
+    0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -6px rgb(0 0 0 / 0.12);
+  --elevation-dialog:
+    0 2px 6px rgb(0 0 0 / 0.04), 0 24px 48px -12px rgb(0 0 0 / 0.2);
+  --overlay: rgb(0 0 0 / 0.18);
+}
+
+/* Accents change the selection surface and the focus ring, not every hover.
+   Mixing with the theme text keeps the ring visible on both light and dark
+   backgrounds while --accent-brand stays the vivid swatch colour. */
+html[data-accent="blue"] {
+  --accent-brand: #5b7fc7;
+  --ring: color-mix(in oklab, #5b7fc7 50%, var(--foreground));
+  --selected: color-mix(in oklab, #5b7fc7 18%, var(--background));
+}
+html[data-accent="purple"] {
+  --accent-brand: #8a6cc9;
+  --ring: color-mix(in oklab, #8a6cc9 50%, var(--foreground));
+  --selected: color-mix(in oklab, #8a6cc9 18%, var(--background));
+}
+html[data-accent="green"] {
+  --accent-brand: #4e9a6b;
+  --ring: color-mix(in oklab, #4e9a6b 50%, var(--foreground));
+  --selected: color-mix(in oklab, #4e9a6b 18%, var(--background));
+}
+html[data-accent="cyan"] {
+  --accent-brand: #4a9aa8;
+  --ring: color-mix(in oklab, #4a9aa8 50%, var(--foreground));
+  --selected: color-mix(in oklab, #4a9aa8 18%, var(--background));
+}
+html[data-accent="amber"] {
+  --accent-brand: #b8862e;
+  --ring: color-mix(in oklab, #b8862e 50%, var(--foreground));
+  --selected: color-mix(in oklab, #b8862e 18%, var(--background));
+}
+html[data-accent="rose"] {
+  --accent-brand: #b85c78;
+  --ring: color-mix(in oklab, #b85c78 50%, var(--foreground));
+  --selected: color-mix(in oklab, #b85c78 18%, var(--background));
+}
+
+/* Only while a theme or accent is changing, and only on the large surfaces
+   that carry the change. Text and hairlines switch instantly: animating every
+   foreground and border repaints the whole page and makes a phone stutter. */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-changing body,
+  html.theme-changing .bg-background,
+  html.theme-changing .bg-card,
+  html.theme-changing .bg-popover,
+  html.theme-changing .bg-sidebar,
+  html.theme-changing .bg-composer {
+    transition: background-color 120ms var(--ease-standard);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-changing * {
+    transition: none !important;
+  }
 }
 
 @layer base {
@@ -148,6 +613,164 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  /* Thin, rounded, theme-aware scrollbars everywhere. Firefox gets the
+     standard properties; Chromium and Safari get the WebKit pseudo-elements,
+     which remove the native arrow buttons. Scrolling
+     and keyboard access are unchanged. Surfaces that hide their bar on
+     purpose (`[scrollbar-width:none]`, `.chat-scrollbar-hidden`) keep doing
+     so, because those rules sit in higher-priority layers. The thumb fades
+     slightly darker on hover, and the transition only runs where the engine
+     supports it. */
+  /* Chromium ignores ::-webkit-scrollbar once a standard scrollbar property
+     is set, so the standard form is used only where WebKit pseudo-elements
+     are unsupported (Firefox). */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent)
+        transparent;
+    }
+    *:hover {
+      scrollbar-color: color-mix(in oklab, var(--foreground) 32%, transparent)
+        transparent;
+    }
+  }
+  @supports selector(::-webkit-scrollbar) {
+    *::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+      background: transparent;
+    }
+    *::-webkit-scrollbar-track,
+    *::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    *::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    *::-webkit-scrollbar-thumb {
+      background-color: color-mix(in oklab, var(--foreground) 18%, transparent);
+      border: 2px solid transparent;
+      border-radius: 999px;
+      background-clip: padding-box;
+    }
+    *:hover::-webkit-scrollbar-thumb {
+      background-color: color-mix(in oklab, var(--foreground) 32%, transparent);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      *::-webkit-scrollbar-thumb {
+        transition: background-color 200ms ease;
+      }
+    }
+  }
+
+  /* Interactive chrome should not be highlighted like readable content. */
+  button,
+  [role="button"],
+  [role="menu"],
+  [role="menubar"],
+  [role="menuitem"],
+  [role="listbox"],
+  [role="option"],
+  [role="tab"],
+  [role="tooltip"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+/* Floating surfaces share one entrance/exit rhythm. Utilities that set an
+   explicit duration on a component still win (this lives in a lower layer). */
+@layer components {
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"],
+  [data-slot="hover-card-content"],
+  [data-slot="select-content"] {
+    --tw-duration: var(--duration-dropdown);
+    --tw-ease: var(--ease-standard);
+  }
+
+  [data-slot="tooltip-content"] {
+    --tw-duration: var(--duration-hover);
+    --tw-ease: var(--ease-standard);
+  }
+
+  [data-slot="dialog-content"],
+  [data-slot="dialog-overlay"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="alert-dialog-overlay"] {
+    --tw-duration: var(--duration-dialog);
+    --tw-ease: var(--ease-standard);
+  }
+
+  :is(
+      [data-slot="dropdown-menu-content"],
+      [data-slot="dropdown-menu-sub-content"],
+      [data-slot="popover-content"],
+      [data-slot="hover-card-content"],
+      [data-slot="select-content"],
+      [data-slot="tooltip-content"],
+      [data-slot="dialog-content"],
+      [data-slot="dialog-overlay"],
+      [data-slot="alert-dialog-content"],
+      [data-slot="alert-dialog-overlay"]
+    )[data-state="closed"] {
+    --tw-duration: var(--duration-hover);
+    --tw-ease: var(--ease-exit);
+  }
+}
+
+/* One backdrop for every modal layer: same dim, same light blur. Unlayered
+   so it wins over the primitives' individual utilities. */
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"],
+[data-slot="sheet-overlay"],
+[data-slot="drawer-overlay"] {
+  background-color: var(--overlay);
+  backdrop-filter: blur(2px);
+}
+
+/* The navigation drawer keeps the dim and its sidebar edge for separation;
+   blurring the page behind a sliding panel adds cost without clarity. */
+[data-slot="sheet-overlay"] {
+  backdrop-filter: none;
+}
+
+/* Reduced motion: keep state changes, drop travel and long fades. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Conversation scrolling keeps its native behaviour but the scrollbar stays hidden.
+   use-stick-to-bottom renders the actual scroll container as an inline-styled child. */
+.chat-scrollbar-hidden > div {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.chat-scrollbar-hidden > div::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 code {
@@ -159,4 +782,305 @@ code {
 /* sonner toast */
 [data-sonner-toaster] > li {
   width: 100%;
+}
+
+/*
+ * One timing for every floating surface. Opening decelerates on the standard
+ * curve, closing is shorter and accelerates out, so nothing lingers behind a
+ * closing menu. Set as the animation library's variables in the base layer,
+ * so a component that sets its own duration still wins.
+ */
+@layer base {
+  :is(
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="popover-content"],
+    [data-slot="select-content"],
+    [data-slot="hover-card-content"]
+  ) {
+    --tw-duration: var(--duration-dropdown);
+    --tw-ease: var(--ease-standard);
+    &[data-state="closed"] {
+      --tw-duration: 140ms;
+      --tw-ease: var(--ease-exit);
+    }
+  }
+  [data-slot="tooltip-content"] {
+    --tw-duration: 120ms;
+    --tw-ease: var(--ease-standard);
+    &[data-state="closed"] {
+      --tw-duration: 90ms;
+      --tw-ease: var(--ease-exit);
+    }
+  }
+  :is([data-slot="dialog-content"], [data-slot="dialog-overlay"]) {
+    --tw-ease: var(--ease-standard);
+    &[data-state="closed"] {
+      --tw-ease: var(--ease-exit);
+    }
+  }
+  [data-slot="switch-thumb"] {
+    transition-duration: var(--duration-select);
+    transition-timing-function: var(--ease-standard);
+  }
+}
+
+/* Live activity: one quiet sweep across the label. No spinner, dot or icon:
+   the words themselves carry the change of state. */
+.shimmer-text {
+  background: linear-gradient(
+      90deg,
+      var(--muted-foreground) 0%,
+      var(--muted-foreground) 44%,
+      color-mix(in oklab, var(--foreground) 48%, var(--muted-foreground)) 50%,
+      var(--muted-foreground) 56%,
+      var(--muted-foreground) 100%
+    )
+    0 0 / 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer-sweep 2.8s linear infinite;
+}
+@keyframes shimmer-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-text {
+    animation: none;
+    background: none;
+    color: var(--muted-foreground);
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* In-app range slider (Smart UI calculator): a filled track up to the
+   value, set through --fill, and a soft thumb that grows on use. */
+.orlon-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.orlon-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--foreground) var(--fill, 0%),
+    color-mix(in oklch, var(--foreground) 12%, transparent) var(--fill, 0%)
+  );
+}
+.orlon-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+.orlon-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--foreground);
+}
+.orlon-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 999px;
+  background: var(--background);
+  border: 2px solid var(--foreground);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 150ms ease;
+}
+.orlon-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--background);
+  border: 2px solid var(--foreground);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+.orlon-range:hover::-webkit-slider-thumb,
+.orlon-range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+/* Touch: a thumb you can actually grab. */
+@media (pointer: coarse) {
+  .orlon-range {
+    height: 32px;
+  }
+  .orlon-range::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    margin-top: -10px;
+  }
+  .orlon-range::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* AI replies: one clear hierarchy. Headings step down in size and weight,
+   lists sit close to their text, quotes read as asides (no italics or
+   curly quotes), and whatever comes first starts flush with the reply. */
+.orlon-answer {
+  font-size: 0.9375rem;
+  line-height: 1.68;
+}
+.orlon-answer > :first-child {
+  margin-top: 0 !important;
+}
+.orlon-answer > :last-child {
+  margin-bottom: 0 !important;
+}
+.orlon-answer :where(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 5rem;
+  color: var(--foreground);
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+.orlon-answer h1 {
+  font-size: 1.4rem;
+  line-height: 1.3;
+  margin: 1.75rem 0 0.65rem;
+}
+.orlon-answer h2 {
+  font-size: 1.12rem;
+  line-height: 1.4;
+  margin: 1.5rem 0 0.5rem;
+}
+.orlon-answer h3 {
+  font-size: 1rem;
+  line-height: 1.45;
+  margin: 1.25rem 0 0.35rem;
+}
+.orlon-answer :where(h4, h5, h6) {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin: 1.2rem 0 0.3rem;
+  color: color-mix(in oklch, var(--foreground) 80%, transparent);
+}
+.orlon-answer :where(h1, h2, h3, h4) + :where(p, ul, ol) {
+  margin-top: 0;
+}
+.orlon-answer strong {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.orlon-answer p {
+  margin: 0.72em 0;
+}
+.orlon-answer :where(ul, ol) {
+  margin: 0.55em 0;
+  padding-left: 1.35em;
+}
+.orlon-answer li {
+  margin: 0.22em 0;
+  padding-left: 0.15em;
+}
+/* Inline code should read as a distinct token, not a filled button. */
+.orlon-answer :not(pre) > code {
+  border-radius: 0.35em;
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  padding: 0.1em 0.32em;
+  font-size: 0.9em;
+  font-weight: 500;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.orlon-answer :not(pre) > code::before,
+.orlon-answer :not(pre) > code::after {
+  content: none;
+}
+/* Two-column tables read best with the value side aligned, like a receipt. */
+.orlon-answer .orlon-table table:has(thead th:nth-child(2):last-child) th + th,
+.orlon-answer .orlon-table table:has(thead th:nth-child(2):last-child) td + td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.orlon-answer li > :where(ul, ol) {
+  margin: 0.25em 0;
+}
+.orlon-answer li > p {
+  margin: 0.3em 0;
+}
+.orlon-answer :where(ul, ol) > li::marker {
+  color: color-mix(in oklch, var(--foreground) 45%, transparent);
+}
+.orlon-answer ol > li::marker {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.orlon-answer blockquote {
+  font-style: normal;
+  font-weight: 400;
+  margin: 1em 0;
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 2px solid color-mix(in oklch, var(--foreground) 22%, transparent);
+  color: color-mix(in oklch, var(--foreground) 78%, transparent);
+  quotes: none;
+}
+.orlon-answer blockquote p::before,
+.orlon-answer blockquote p::after {
+  content: none;
+}
+.orlon-answer hr {
+  margin: 1.75em 0;
+  border-color: color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+
+/* A turning globe for "Searching the web": meridians sweep across the face
+   one after another, so it reads as rotation, not a spinning icon. */
+@keyframes orlon-globe-turn {
+  0% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(-1);
+    opacity: 0;
+  }
+}
+.orlon-globe-meridian {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: orlon-globe-turn 2.4s linear infinite;
+}
+.orlon-globe-meridian:nth-of-type(2) {
+  animation-delay: -0.8s;
+}
+.orlon-globe-meridian:nth-of-type(3) {
+  animation-delay: -1.6s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orlon-globe-meridian {
+    animation: none;
+    opacity: 1;
+  }
+  .orlon-globe-meridian:nth-of-type(n + 2) {
+    display: none;
+  }
+}
+.orlon-answer blockquote > p {
+  margin: 0.35em 0;
+}
+.orlon-answer blockquote > :first-child {
+  margin-top: 0;
+}
+.orlon-answer blockquote > :last-child {
+  margin-bottom: 0;
 }

@@ -32,6 +32,16 @@ type ModelConfig = {
   releasedAt?: string // "2024-12-01" (optional, for tracking changes)
 
   icon?: string // e.g. "gpt-4", "claude", "mistral", or custom string
+  iconUrl?: string // Orlon catalog logo proxy
+
+  // Orlon catalog metadata. Zola's selector reads `accessible`; the rest is
+  // kept for future plan and capability UI without guessing values.
+  orlonTier?: "free" | "go" | "plus" | "pro"
+  automatic?: boolean
+  free?: boolean
+  guestAllowed?: boolean
+  requiresAccount?: boolean
+  relativeCost?: number
 
   // apiSdk?: () => LanguageModelV1 // "openai("gpt-4.1-nano")"
   apiSdk?: (

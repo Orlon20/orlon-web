@@ -1,7 +1,7 @@
 import { Markdown } from "@/components/prompt-kit/markdown"
 import { cn } from "@/lib/utils"
 import { CaretDownIcon } from "@phosphor-icons/react"
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence, motion } from "motion/react"
 import { useState } from "react"
 
 type ReasoningProps = {
@@ -16,31 +16,33 @@ const TRANSITION = {
 }
 
 export function Reasoning({ reasoning, isStreaming }: ReasoningProps) {
-  const [wasStreaming, setWasStreaming] = useState(isStreaming ?? false)
-  const [isExpanded, setIsExpanded] = useState(() => isStreaming ?? true)
-
-  if (wasStreaming && isStreaming === false) {
-    setWasStreaming(false)
-    setIsExpanded(false)
-  }
+  // Stays closed while thinking and after; it opens only when tapped.
+  const [isExpanded, setIsExpanded] = useState(false)
 
   return (
     <div>
       <button
-        className="text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
-        onClick={() => setIsExpanded(!isExpanded)}
+        className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-[13px] transition-colors"
+        onClick={() => setIsExpanded((expanded) => !expanded)}
         type="button"
+        aria-expanded={isExpanded}
       >
-        <span>Reasoning</span>
-        <CaretDownIcon
-          className={cn(
-            "size-3 transition-transform",
-            isExpanded ? "rotate-180" : ""
-          )}
-        />
+        {isStreaming ? (
+          <span className="shimmer-text">Thinking</span>
+        ) : (
+          <span>Thought it through</span>
+        )}
+        {!isStreaming && (
+          <CaretDownIcon
+            className={cn(
+              "size-3 transition-transform",
+              isExpanded ? "rotate-180" : ""
+            )}
+          />
+        )}
       </button>
 
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {isExpanded && (
           <motion.div
             className="mt-2 overflow-hidden"

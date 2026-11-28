@@ -1,33 +1,45 @@
+"use client"
+
 import { LinkMarkdown } from "@/app/components/chat/link-markdown"
+import { CitationChip } from "@/app/components/chat/search-activity"
+import { MessageSource, prepareMarkdown } from "@/lib/message-format"
 import { cn } from "@/lib/utils"
 import { marked } from "marked"
-import { memo, useId, useMemo } from "react"
+import { ComponentProps, memo, useId, useMemo } from "react"
 import ReactMarkdown, { Components } from "react-markdown"
+import rehypeKatex from "rehype-katex"
 import remarkBreaks from "remark-breaks"
 import remarkGfm from "remark-gfm"
-import { ButtonCopy } from "../common/button-copy"
-import {
-  CodeBlock,
-  CodeBlockCode,
-  CodeBlockGroup,
-} from "../prompt-kit/code-block"
+import remarkMath from "remark-math"
+import "katex/dist/katex.min.css"
+import { OrlonUiBlock } from "@/app/components/orlon-ui/orlon-ui-block"
+import { isUiBlock } from "@/lib/orlon-ui/schema"
+import { createContext, useContext } from "react"
+import { CodeBlockView, codeText } from "../prompt-kit/code-block"
+
+const BlockComplete = createContext(true)
+function OrlonUiFromContext({ source }: { source: string }) {
+  return <OrlonUiBlock source={source} complete={useContext(BlockComplete)} />
+}
 
 export type MarkdownProps = {
   children: string
   id?: string
   className?: string
   components?: Partial<Components>
+  sources?: MessageSource[]
+  streaming?: boolean
 }
+
+const remarkPlugins = [remarkGfm, remarkBreaks, remarkMath]
+// Malformed TeX shows as its source text instead of throwing and blanking the whole message.
+const rehypePlugins: NonNullable<
+  ComponentProps<typeof ReactMarkdown>["rehypePlugins"]
+> = [[rehypeKatex, { throwOnError: false, strict: "ignore" }]]
 
 function parseMarkdownIntoBlocks(markdown: string): string[] {
   const tokens = marked.lexer(markdown)
   return tokens.map((token) => token.raw)
-}
-
-function extractLanguage(className?: string): string {
-  if (!className) return "plaintext"
-  const match = className.match(/language-(\w+)/)
-  return match ? match[1] : "plaintext"
 }
 
 const INITIAL_COMPONENTS: Partial<Components> = {
@@ -50,26 +62,30 @@ const INITIAL_COMPONENTS: Partial<Components> = {
       )
     }
 
-    const language = extractLanguage(className)
-
-    return (
-      <CodeBlock className={className}>
-        <CodeBlockGroup className="flex h-9 items-center justify-between px-4">
-          <div className="text-muted-foreground py-1 pr-2 font-mono text-xs">
-            {language}
-          </div>
-        </CodeBlockGroup>
-        <div className="sticky top-16 lg:top-0">
-          <div className="absolute right-0 bottom-0 flex h-9 items-center pr-1.5">
-            <ButtonCopy code={children as string} />
-          </div>
-        </div>
-        <CodeBlockCode code={children as string} language={language} />
-      </CodeBlock>
-    )
+    const language = className?.match(/language-([\w+#-]+)/)?.[1]
+    // Intelligent UI: validated, native components instead of raw JSON,
+    // also when the model fenced the spec as plain json.
+    if (isUiBlock(language, codeText(children))) {
+      return <OrlonUiFromContext source={codeText(children)} />
+    }
+    // Streaming-safe: the block mounts once its fence opens and grows in
+    // place; code text is always a string, whatever markdown hands over.
+    return <CodeBlockView code={codeText(children)} language={language} />
   },
   a: function AComponent({ href, children, ...props }) {
     if (!href) return <span {...props}>{children}</span>
+    // A citation the reply wrote as [n], linked to its source.
+    const label =
+      typeof children === "string"
+        ? children
+        : Array.isArray(children) &&
+            children.length === 1 &&
+            typeof children[0] === "string"
+          ? children[0]
+          : null
+    if (label && /^\d{1,2}$/.test(label) && /^https?:\/\//.test(href)) {
+      return <CitationChip n={Number(label)} href={href} />
+    }
 
     return (
       <LinkMarkdown href={href} {...props}>
@@ -80,27 +96,57 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   pre: function PreComponent({ children }) {
     return <>{children}</>
   },
+  // Tables read as part of the answer: no outer card, just a header rule and
+  // row separators. They scroll inside their own width on a narrow phone.
+  // `node` is react-markdown's syntax tree, not a DOM attribute.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  table: function TableComponent({ children, node, ...props }) {
+    return (
+      <div className="orlon-table not-prose my-4 overflow-x-auto overscroll-x-contain">
+        <table
+          {...props}
+          style={{ display: "table" }}
+          className="[&_thead]:border-border/60 [&_thead]:text-muted-foreground [&_tr+tr]:border-border/40 w-full border-collapse text-left text-[13.5px] leading-5 [&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th]:px-2 [&_th]:py-2 [&_th]:align-bottom [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_thead]:border-b [&_tr+tr]:border-t"
+        >
+          {children}
+        </table>
+      </div>
+    )
+  },
 }
 
 const MemoizedMarkdownBlock = memo(
   function MarkdownBlock({
     content,
     components = INITIAL_COMPONENTS,
+    streaming = false,
   }: {
     content: string
     components?: Partial<Components>
+    streaming?: boolean
   }) {
+    // Whether this block's code fence has closed (or the reply is done).
+    const complete =
+      !streaming ||
+      !/^ {0,3}(`{3,}|~{3,})/m.test(content) ||
+      (content.match(/^ {0,3}(`{3,}|~{3,})/gm) || []).length % 2 === 0
     return (
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkBreaks]}
-        components={components}
-      >
-        {content}
-      </ReactMarkdown>
+      <BlockComplete.Provider value={complete}>
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={rehypePlugins}
+          components={components}
+        >
+          {content}
+        </ReactMarkdown>
+      </BlockComplete.Provider>
     )
   },
   function propsAreEqual(prevProps, nextProps) {
-    return prevProps.content === nextProps.content
+    return (
+      prevProps.content === nextProps.content &&
+      prevProps.streaming === nextProps.streaming
+    )
   }
 )
 
@@ -111,10 +157,16 @@ function MarkdownComponent({
   id,
   className,
   components = INITIAL_COMPONENTS,
+  sources,
+  streaming,
 }: MarkdownProps) {
   const generatedId = useId()
   const blockId = id ?? generatedId
-  const blocks = useMemo(() => parseMarkdownIntoBlocks(children), [children])
+  const blocks = useMemo(
+    () =>
+      parseMarkdownIntoBlocks(prepareMarkdown(children, sources, streaming)),
+    [children, sources, streaming]
+  )
 
   return (
     <div className={className}>
@@ -123,6 +175,7 @@ function MarkdownComponent({
           key={`${blockId}-block-${index}`}
           content={block}
           components={components}
+          streaming={streaming && index === blocks.length - 1}
         />
       ))}
     </div>

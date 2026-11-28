@@ -4,10 +4,27 @@ import { createClient } from "@/lib/supabase/server"
 import { createGuestServerClient } from "@/lib/supabase/server-guest"
 import { NextResponse } from "next/server"
 
+/**
+ * Only a path on this site is a valid `next`.
+ *
+ * `//evil.example` and `https://evil.example` both leave the site when appended
+ * to an origin, so anything that is not a plain absolute path becomes "/".
+ */
+function safeNext(value: string | null): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/"
+  try {
+    const parsed = new URL(value, "http://x")
+    if (parsed.host !== "x") return "/"
+    return parsed.pathname + parsed.search
+  } catch {
+    return "/"
+  }
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get("code")
-  const next = searchParams.get("next") ?? "/"
+  const next = safeNext(searchParams.get("next"))
 
   if (!isSupabaseEnabled) {
     return NextResponse.redirect(
@@ -64,10 +81,7 @@ export async function GET(request: Request) {
     console.error("Unexpected user insert error:", err)
   }
 
-  const host = request.headers.get("host")
-  const protocol = host?.includes("localhost") ? "http" : "https"
-
-  const redirectUrl = `${protocol}://${host}${next}`
-
-  return NextResponse.redirect(redirectUrl)
+  // Redirect on the origin this request arrived on: never a host header the
+  // caller supplied, which would otherwise choose where the browser goes.
+  return NextResponse.redirect(`${origin}${next}`)
 }

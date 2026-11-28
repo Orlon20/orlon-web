@@ -1,231 +1,432 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
-import { DrawerClose } from "@/components/ui/drawer"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { EASE_STANDARD } from "@/lib/motion"
+import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
-import { cn, isDev } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import {
-  CubeIcon,
-  GearSixIcon,
-  KeyIcon,
-  PaintBrushIcon,
-  PlugsConnectedIcon,
-  XIcon,
-} from "@phosphor-icons/react"
-import { useState } from "react"
-import { ByokSection } from "./apikeys/byok-section"
+  Boxes,
+  ChartNoAxesColumn,
+  ChevronLeft,
+  ChevronRight,
+  CircleUserRound,
+  CreditCard,
+  Palette,
+  Settings2,
+  X,
+  type LucideIcon,
+} from "lucide-react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { useState, type ComponentType } from "react"
+import { AccountSettings } from "./account/account-settings"
+import { SubscriptionSettings } from "./account/subscription-settings"
+import { UsageSettings } from "./account/usage-settings"
 import { InteractionPreferences } from "./appearance/interaction-preferences"
-import { LayoutSettings } from "./appearance/layout-settings"
 import { ThemeSelection } from "./appearance/theme-selection"
-import { ConnectionsPlaceholder } from "./connections/connections-placeholder"
-import { DeveloperTools } from "./connections/developer-tools"
-import { OllamaSection } from "./connections/ollama-section"
-import { AccountManagement } from "./general/account-management"
-import { UserProfile } from "./general/user-profile"
 import { ModelsSettings } from "./models/models-settings"
 
-type SettingsContentProps = {
-  isDrawer?: boolean
+export type SettingsTab =
+  | "general"
+  | "appearance"
+  | "models"
+  | "account"
+  | "subscription"
+  | "usage"
+
+type Section = {
+  id: SettingsTab
+  label: string
+  description: string
+  Icon: LucideIcon
+  Panel: ComponentType
+  group: "Preferences" | "Account"
 }
 
-type TabType = "general" | "appearance" | "models" | "connections"
+// One definition drives the desktop navigation and the mobile list.
+const SECTIONS: Section[] = [
+  {
+    id: "general",
+    label: "General",
+    description: "How Orlon behaves while you chat.",
+    Icon: Settings2,
+    Panel: InteractionPreferences,
+    group: "Preferences",
+  },
+  {
+    id: "appearance",
+    label: "Appearance",
+    description: "Theme, accent and how Orlon looks on this device.",
+    Icon: Palette,
+    Panel: ThemeSelection,
+    group: "Preferences",
+  },
+  // Model favourites are stored per Supabase user; hidden when that backend
+  // isn't configured, where saving them could only fail.
+  ...(isSupabaseEnabled
+    ? [
+        {
+          id: "models",
+          label: "Models",
+          description: "The models you keep close at hand.",
+          Icon: Boxes,
+          Panel: ModelsSettings,
+          group: "Preferences",
+        } satisfies Section,
+      ]
+    : []),
+  {
+    id: "account",
+    label: "Account",
+    description: "Your profile, security and this device's session.",
+    Icon: CircleUserRound,
+    Panel: AccountSettings,
+    group: "Account",
+  },
+  {
+    id: "subscription",
+    label: "Subscription",
+    description: "Your plan and what it includes.",
+    Icon: CreditCard,
+    Panel: SubscriptionSettings,
+    group: "Account",
+  },
+  {
+    id: "usage",
+    label: "Usage",
+    description: "What you've used and what's left.",
+    Icon: ChartNoAxesColumn,
+    Panel: UsageSettings,
+    group: "Account",
+  },
+]
 
-export function SettingsContent({
-  isDrawer = false,
-}: SettingsContentProps) {
-  const [activeTab, setActiveTab] = useState<TabType>("general")
+const GROUPS = ["Preferences", "Account"] as const
 
+function initials(name: string) {
   return (
-    <div
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]!.toUpperCase())
+      .join("") || "?"
+  )
+}
+
+/** Sections available right now: plan details need an account. */
+function useSections() {
+  const signedIn = useOrlonAccount().account.state === "signedIn"
+  return SECTIONS.filter((s) => signedIn || s.id !== "subscription")
+}
+
+/** The person at the top of Settings: avatar, name, plan or sign-in hint. */
+function AccountCard({
+  onOpen,
+  className,
+}: {
+  onOpen: () => void
+  className?: string
+}) {
+  const { account, profile } = useOrlonAccount()
+  const signedIn = account.state === "signedIn"
+  const user = signedIn ? account.user : null
+  const name = profile?.name?.trim() || user?.username || "Guest"
+  const detail = user
+    ? user.plan
+      ? `${PLAN_LABELS[user.plan]} plan`
+      : `@${user.username}`
+    : "Sign in to sync your account"
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
       className={cn(
-        "flex w-full flex-col overflow-y-auto",
-        isDrawer ? "p-0 pb-16" : "py-0"
+        "group/acct hover:bg-accent/60 active:bg-accent focus-visible:ring-ring ease-standard flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+        className
       )}
     >
-      {isDrawer && (
-        <div className="border-border mb-2 flex items-center justify-between border-b px-4 pb-2">
-          <h2 className="text-lg font-medium">Settings</h2>
-          <DrawerClose asChild>
-            <Button variant="ghost" size="icon">
-              <XIcon className="size-4" />
-            </Button>
-          </DrawerClose>
-        </div>
-      )}
+      <Avatar className="ease-standard size-11 transition-transform duration-(--duration-hover) group-hover/acct:scale-105">
+        {profile?.image && <AvatarImage src={profile.image} alt="" />}
+        <AvatarFallback className="bg-accent text-foreground text-sm font-medium">
+          {signedIn ? (
+            initials(name)
+          ) : (
+            <CircleUserRound className="size-5" strokeWidth={1.8} />
+          )}
+        </AvatarFallback>
+      </Avatar>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-medium">{name}</span>
+        <span className="text-muted-foreground block truncate text-xs">
+          {detail}
+        </span>
+      </span>
+      <ChevronRight
+        className="text-muted-icon size-4 shrink-0 transition-transform group-hover/acct:translate-x-0.5"
+        strokeWidth={1.8}
+      />
+    </button>
+  )
+}
 
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => setActiveTab(value as TabType)}
-        className={cn(
-          "flex w-full flex-row",
-          isDrawer ? "" : "flex min-h-[400px]"
-        )}
+/** A section's title, description and panel; only this part animates. */
+function SectionPage({ section }: { section: Section }) {
+  const reduce = useReducedMotion()
+  const { Panel } = section
+  return (
+    <motion.div
+      key={section.id}
+      initial={reduce ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: EASE_STANDARD }}
+    >
+      <Panel />
+    </motion.div>
+  )
+}
+
+/* ---------------- Desktop: navigation column + reading column ------------ */
+
+export function SettingsDesktop({
+  initialTab,
+  onClose,
+}: {
+  initialTab?: SettingsTab
+  onClose: () => void
+}) {
+  const sections = useSections()
+  const [chosen, setChosen] = useState<SettingsTab>(initialTab ?? "general")
+  // A section can disappear while open (signing out); fall back.
+  const active = sections.find((s) => s.id === chosen) ?? sections[0]
+
+  return (
+    <div className="flex h-full min-h-0">
+      <nav
+        aria-label="Settings sections"
+        className="bg-sidebar flex w-72 shrink-0 flex-col overflow-hidden rounded-r-2xl shadow-[inset_-1px_0_0_var(--sidebar-border)]"
       >
-        {isDrawer ? (
-          // Mobile version - tabs on top
-          <div className="w-full items-start justify-start overflow-hidden py-4">
-            <div>
-              <TabsList className="mb-4 flex w-full min-w-0 flex-nowrap items-center justify-start overflow-x-auto bg-transparent px-0">
-                <TabsTrigger
-                  value="general"
-                  className="ml-6 flex shrink-0 items-center gap-2"
-                >
-                  <GearSixIcon className="size-4" />
-                  <span>General</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="appearance"
-                  className="flex shrink-0 items-center gap-2"
-                >
-                  <PaintBrushIcon className="size-4" />
-                  <span>Appearance</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="apikeys"
-                  className="flex shrink-0 items-center gap-2"
-                >
-                  <KeyIcon className="size-4" />
-                  <span>API Keys</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="models"
-                  className="flex shrink-0 items-center gap-2"
-                >
-                  <CubeIcon className="size-4" />
-                  <span>Models</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="connections"
-                  className="flex shrink-0 items-center gap-2"
-                >
-                  <PlugsConnectedIcon className="size-4" />
-                  <span>Connections</span>
-                </TabsTrigger>
-              </TabsList>
-            </div>
-
-            {/* Mobile tabs content */}
-            <TabsContent value="general" className="space-y-6 px-6">
-              <UserProfile />
-              {isSupabaseEnabled && (
-                <>
-                  <AccountManagement />
-                </>
-              )}
-            </TabsContent>
-
-            <TabsContent value="appearance" className="space-y-6 px-6">
-              <ThemeSelection />
-              <LayoutSettings />
-              <InteractionPreferences />
-            </TabsContent>
-
-            <TabsContent value="apikeys" className="px-6">
-              <ByokSection />
-            </TabsContent>
-
-            <TabsContent value="models" className="px-6">
-              <ModelsSettings />
-              {/* <ModelVisibilitySettings /> */}
-            </TabsContent>
-
-            <TabsContent value="connections" className="space-y-6 px-6">
-              {!isDev && <ConnectionsPlaceholder />}
-              {isDev && <OllamaSection />}
-              {isDev && <DeveloperTools />}
-            </TabsContent>
-          </div>
-        ) : (
-          // Desktop version - tabs on left
-          <>
-            <TabsList className="block w-48 rounded-none bg-transparent px-3 pt-4">
-              <div className="flex w-full flex-col gap-1">
-                <TabsTrigger
-                  value="general"
-                  className="w-full justify-start rounded-md px-3 py-2 text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <GearSixIcon className="size-4" />
-                    <span>General</span>
-                  </div>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="appearance"
-                  className="w-full justify-start rounded-md px-3 py-2 text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <PaintBrushIcon className="size-4" />
-                    <span>Appearance</span>
-                  </div>
-                </TabsTrigger>
-
-                <TabsTrigger
-                  value="apikeys"
-                  className="w-full justify-start rounded-md px-3 py-2 text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <KeyIcon className="size-4" />
-                    <span>API Keys</span>
-                  </div>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="models"
-                  className="w-full justify-start rounded-md px-3 py-2 text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <CubeIcon className="size-4" />
-                    <span>Models</span>
-                  </div>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="connections"
-                  className="w-full justify-start rounded-md px-3 py-2 text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <PlugsConnectedIcon className="size-4" />
-                    <span>Connections</span>
-                  </div>
-                </TabsTrigger>
+        <div className="flex h-16 shrink-0 items-center gap-2 px-5">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Back to Orlon"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent/60 focus-visible:ring-ring ease-standard -ml-2 grid size-9 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+          >
+            <ChevronLeft className="size-5" strokeWidth={1.8} />
+          </button>
+          <p className="text-lg font-semibold tracking-tight">Settings</p>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
+          <AccountCard onOpen={() => setChosen("account")} className="mb-4" />
+          {GROUPS.map((group) => {
+            const items = sections.filter((s) => s.group === group)
+            if (!items.length) return null
+            return (
+              <div key={group} className="mb-4">
+                <p className="text-muted-foreground px-3 pb-1.5 text-xs font-medium">
+                  {group}
+                </p>
+                <ul className="flex flex-col gap-0.5">
+                  {items.map((s) => {
+                    const on = s.id === active.id
+                    return (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          onClick={() => setChosen(s.id)}
+                          aria-current={on ? "page" : undefined}
+                          className={cn(
+                            "focus-visible:ring-ring ease-standard relative isolate flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+                            on
+                              ? "text-foreground"
+                              : "text-foreground/80 hover:text-foreground hover:bg-accent/50"
+                          )}
+                        >
+                          {on && (
+                            <motion.span
+                              layoutId="settings-nav"
+                              aria-hidden
+                              className="bg-selected absolute inset-0 -z-10 rounded-xl"
+                              transition={{
+                                type: "spring",
+                                stiffness: 520,
+                                damping: 42,
+                              }}
+                            />
+                          )}
+                          <s.Icon
+                            className="size-[18px] shrink-0"
+                            strokeWidth={1.8}
+                          />
+                          {s.label}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
               </div>
-            </TabsList>
+            )
+          })}
+        </div>
+      </nav>
 
-            {/* Desktop tabs content */}
-            <div className="flex-1 overflow-auto px-6 pt-4">
-              <TabsContent value="general" className="mt-0 space-y-6">
-                <UserProfile />
-                {isSupabaseEnabled && (
-                  <>
-                    <AccountManagement />
-                  </>
-                )}
-              </TabsContent>
+      <div className="relative min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-2xl px-10 pt-14 pb-24">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.header
+              key={active.id}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16, ease: EASE_STANDARD }}
+              className="mb-8"
+            >
+              <h2 className="text-[28px] leading-9 font-semibold tracking-tight">
+                {active.label}
+              </h2>
+              <p className="text-muted-foreground mt-1 text-[15px]">
+                {active.description}
+              </p>
+            </motion.header>
+          </AnimatePresence>
+          <SectionPage section={active} />
+        </div>
+      </div>
+    </div>
+  )
+}
 
-              <TabsContent value="appearance" className="mt-0 space-y-6">
-                <ThemeSelection />
-                <LayoutSettings />
-                <InteractionPreferences />
-              </TabsContent>
+/* ---------------- Mobile: list, then a pushed section page ---------------- */
 
-              <TabsContent value="apikeys" className="mt-0 space-y-6">
-                <ByokSection />
-              </TabsContent>
+export function SettingsMobile({
+  initialTab,
+  onClose,
+}: {
+  initialTab?: SettingsTab
+  onClose: () => void
+}) {
+  const sections = useSections()
+  const reduce = useReducedMotion()
+  // Opened for a specific section (e.g. "Usage" from the menu): start there.
+  // Direction is stored with the route so a fast second tap cannot make the
+  // page that is already leaving reverse underneath the new one.
+  const [route, setRoute] = useState<{ tab: SettingsTab | null; dir: 1 | -1 }>({
+    tab: initialTab ?? null,
+    dir: 1,
+  })
+  const page = route.tab
+    ? (sections.find((s) => s.id === route.tab) ?? null)
+    : null
+  const push = (id: SettingsTab) => setRoute({ tab: id, dir: 1 })
+  const pop = () => setRoute({ tab: null, dir: -1 })
+  const slide = reduce
+    ? {}
+    : {
+        initial: { x: route.dir * 36 },
+        animate: { x: 0 },
+        exit: { x: route.dir * -24 },
+      }
 
-              <TabsContent value="models" className="mt-0 space-y-6">
-                <ModelsSettings />
-                {/* <ModelVisibilitySettings /> */}
-              </TabsContent>
+  const header = (
+    <div className="flex h-14 shrink-0 items-center gap-1 px-2">
+      {page ? (
+        <button
+          type="button"
+          onClick={pop}
+          className="text-foreground/85 hover:bg-accent/60 active:bg-accent ease-standard flex h-10 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none"
+        >
+          <ChevronLeft className="size-5" strokeWidth={1.8} />
+          Settings
+        </button>
+      ) : (
+        <span className="w-2" />
+      )}
+      <span className="flex-1" />
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close settings"
+        className="bg-accent/60 hover:bg-accent active:bg-accent text-foreground/80 ease-standard grid size-10 place-items-center rounded-full transition-[background-color,scale] duration-(--duration-hover) outline-none active:scale-95"
+      >
+        <X className="size-[18px]" strokeWidth={2} />
+      </button>
+    </div>
+  )
 
-              <TabsContent value="connections" className="mt-0 space-y-6">
-                {!isDev && <ConnectionsPlaceholder />}
-                {isDev && <OllamaSection />}
-                {isDev && <DeveloperTools />}
-              </TabsContent>
-            </div>
-          </>
-        )}
-      </Tabs>
+  return (
+    <div className="flex h-full min-h-0 flex-col pt-[env(safe-area-inset-top)]">
+      {header}
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-background">
+        <AnimatePresence initial={false}>
+          {page ? (
+            <motion.div
+              key={page.id}
+              {...slide}
+              transition={{ duration: 0.24, ease: EASE_STANDARD }}
+              className="absolute inset-0 z-20 overflow-y-auto bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
+            >
+              <h2 className="px-1 text-[28px] leading-9 font-semibold tracking-tight">
+                {page.label}
+              </h2>
+              <p className="text-muted-foreground mt-1 mb-6 px-1 text-[15px]">
+                {page.description}
+              </p>
+              <page.Panel />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="list"
+              {...slide}
+              transition={{ duration: 0.24, ease: EASE_STANDARD }}
+              className="absolute inset-0 z-20 overflow-y-auto bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
+            >
+              <p className="mb-4 px-1 text-[30px] leading-9 font-semibold tracking-tight">
+                Settings
+              </p>
+              <div className="bg-card mb-6 rounded-2xl p-1">
+                <AccountCard onOpen={() => push("account")} />
+              </div>
+              {GROUPS.map((group) => {
+                const items = sections.filter(
+                  (s) => s.group === group && s.id !== "account"
+                )
+                if (!items.length) return null
+                return (
+                  <section key={group} className="mb-6" aria-label={group}>
+                    <p className="text-muted-foreground px-1 pb-2 text-[13px] font-medium">
+                      {group}
+                    </p>
+                    <ul className="bg-card divide-border/60 divide-y overflow-hidden rounded-2xl">
+                      {items.map((s) => (
+                        <li key={s.id}>
+                          <button
+                            type="button"
+                            onClick={() => push(s.id)}
+                            className="active:bg-accent hover:bg-accent/50 flex min-h-14 w-full items-center gap-3 px-3.5 text-left transition-colors duration-(--duration-hover) outline-none"
+                          >
+                            <span className="bg-muted text-foreground/85 grid size-8 shrink-0 place-items-center rounded-lg">
+                              <s.Icon
+                                className="size-[18px]"
+                                strokeWidth={1.8}
+                              />
+                            </span>
+                            <span className="flex-1 text-base">{s.label}</span>
+                            <ChevronRight
+                              className="text-muted-icon size-4 shrink-0"
+                              strokeWidth={1.8}
+                            />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )
+              })}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }

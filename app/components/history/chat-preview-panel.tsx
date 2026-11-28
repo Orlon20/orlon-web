@@ -1,7 +1,11 @@
 import { MessageContent } from "@/components/prompt-kit/message"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { AlertCircle, Loader2, RefreshCw } from "lucide-react"
+import {
+  ArrowClockwiseIcon,
+  SpinnerGapIcon,
+  WarningCircleIcon,
+} from "@phosphor-icons/react"
 import { useLayoutEffect, useRef, useState } from "react"
 
 type ChatPreviewPanelProps = {
@@ -108,7 +112,7 @@ function LoadingState() {
   return (
     <div className="flex h-full items-center justify-center">
       <div className="text-muted-foreground flex items-center gap-2">
-        <Loader2 className="h-4 w-4 animate-spin" />
+        <SpinnerGapIcon className="size-4 animate-spin" />
         <span className="text-sm">Loading messages...</span>
       </div>
     </div>
@@ -132,7 +136,7 @@ function ErrorState({
     <div className="flex h-full items-center justify-center p-4">
       <div className="text-muted-foreground max-w-[300px] space-y-3 text-center">
         <div className="flex justify-center">
-          <AlertCircle className="text-muted-foreground/50 h-8 w-8" />
+          <WarningCircleIcon className="text-muted-icon size-6" />
         </div>
         <div className="space-y-1">
           <p className="text-sm font-medium">Failed to load preview</p>
@@ -145,7 +149,7 @@ function ErrorState({
             onClick={onRetry}
             className="h-8 text-xs"
           >
-            <RefreshCw className="mr-1 h-3 w-3" />
+            <ArrowClockwiseIcon className="size-3.5" />
             Try again
           </Button>
         )}

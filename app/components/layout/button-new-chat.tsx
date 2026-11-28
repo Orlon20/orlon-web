@@ -6,33 +6,37 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { NotePencilIcon } from "@phosphor-icons/react/dist/ssr"
+import { shortcutLabel } from "@/lib/shortcuts"
+import { SquarePen } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 
 export function ButtonNewChat() {
-  const pathname = usePathname()
   const router = useRouter()
 
   useKeyShortcut(
-    (e) => (e.key === "u" || e.key === "U") && e.metaKey && e.shiftKey,
+    (e) =>
+      (e.key === "u" || e.key === "U") &&
+      (e.metaKey || e.ctrlKey) &&
+      e.shiftKey,
     () => router.push("/")
   )
 
-  if (pathname === "/") return null
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Link
           href="/"
-          className="text-muted-foreground hover:text-foreground hover:bg-muted bg-background rounded-full p-1.5 transition-colors"
+          className="text-foreground/90 hover:text-foreground hover:bg-muted active:bg-muted/70 bg-card border-input focus-visible:ring-ring inline-flex size-10 items-center justify-center rounded-full border p-0 shadow-xs transition-[color,background-color,transform] outline-none focus-visible:ring-[3px] active:scale-[0.96]"
           prefetch
           aria-label="New Chat"
         >
-          <NotePencilIcon size={24} />
+          <SquarePen className="size-5" strokeWidth={2} />
         </Link>
       </TooltipTrigger>
-      <TooltipContent>New Chat ⌘⇧U</TooltipContent>
+      <TooltipContent>
+        New chat {shortcutLabel(["mod", "shift", "U"])}
+      </TooltipContent>
     </Tooltip>
   )
 }

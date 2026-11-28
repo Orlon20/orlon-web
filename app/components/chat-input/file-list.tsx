@@ -1,3 +1,4 @@
+import { EASE_STANDARD } from "@/lib/motion"
 import { AnimatePresence, motion } from "motion/react"
 import { FileItem } from "./file-items"
 
@@ -6,11 +7,10 @@ type FileListProps = {
   onFileRemove: (file: File) => void
 }
 
-const TRANSITION = {
-  type: "spring",
-  duration: 0.2,
-  bounce: 0,
-}
+const TRANSITION = { duration: 0.22, ease: EASE_STANDARD }
+
+// Same file picked twice still gets its own card.
+const fileKey = (f: File) => `${f.name}-${f.size}-${f.lastModified}`
 
 export function FileList({ files, onFileRemove }: FileListProps) {
   return (
@@ -18,28 +18,25 @@ export function FileList({ files, onFileRemove }: FileListProps) {
       {files.length > 0 && (
         <motion.div
           key="files-list"
-          initial={{ height: 0 }}
-          animate={{ height: "auto" }}
-          exit={{ height: 0 }}
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
           transition={TRANSITION}
-          className="overflow-hidden"
+          className="w-full min-w-0 overflow-hidden"
         >
-          <div className="flex flex-row overflow-x-auto pl-3">
-            <AnimatePresence initial={false}>
+          <div className="flex w-full min-w-0 [scrollbar-width:none] flex-row items-center gap-2 overflow-x-auto overscroll-x-contain px-3 pt-3 pb-1 [&::-webkit-scrollbar]:hidden">
+            <AnimatePresence initial={false} mode="popLayout">
               {files.map((file) => (
                 <motion.div
-                  key={file.name}
-                  initial={{ width: 0 }}
-                  animate={{ width: 180 }}
-                  exit={{ width: 0 }}
+                  key={fileKey(file)}
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
                   transition={TRANSITION}
-                  className="relative shrink-0 overflow-hidden pt-2"
+                  className="shrink-0"
                 >
-                  <FileItem
-                    key={file.name}
-                    file={file}
-                    onRemove={onFileRemove}
-                  />
+                  <FileItem file={file} onRemove={onFileRemove} />
                 </motion.div>
               ))}
             </AnimatePresence>

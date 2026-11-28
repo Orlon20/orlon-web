@@ -1,49 +1,338 @@
 "use client"
 
+import { fetchClient } from "@/lib/fetch"
+import { EASE_STANDARD } from "@/lib/motion"
+import {
+  ACCENTS,
+  applyAccent,
+  beginThemeTransition,
+  getStoredAccent,
+  isAccentId,
+  THEMES,
+  type AccentId,
+  type ThemeId,
+  type ThemeOption,
+} from "@/lib/theme"
+import { useUserPreferences } from "@/lib/user-preference-store/provider"
+import { cn } from "@/lib/utils"
+import { Check } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
 import { useTheme } from "next-themes"
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
+import { Group } from "../account/shared"
+
+const noop = () => () => {}
+
+/** Save the choice to the account so another device opens the same way. */
+function saveAccountAppearance(patch: { theme?: ThemeId; accent?: AccentId }) {
+  void fetchClient("/api/orlon/preferences/theme", {
+    method: "PUT",
+    body: JSON.stringify(patch),
+    keepalive: true,
+  }).catch(() => {
+    // The local choice still applies. A later change retries the sync.
+  })
+}
+
+const PORCELAIN = THEMES.find((theme) => theme.id === "light")!.palette
+const GRAPHITE = THEMES.find((theme) => theme.id === "dark")!.palette
+
+/** A tiny Orlon window: sidebar, a message pair and the composer. */
+function Mini({ p }: { p: ThemeOption["palette"] }) {
+  return (
+    <svg viewBox="0 0 120 76" className="block size-full" aria-hidden>
+      <rect width="120" height="76" fill={p.bg} />
+      <rect width="30" height="76" fill={p.side} />
+      <rect x="6" y="8" width="16" height="3" rx="1.5" fill={p.line} />
+      <rect
+        x="6"
+        y="16"
+        width="18"
+        height="3"
+        rx="1.5"
+        fill={p.line}
+        opacity="0.7"
+      />
+      <rect
+        x="6"
+        y="23"
+        width="14"
+        height="3"
+        rx="1.5"
+        fill={p.line}
+        opacity="0.7"
+      />
+      <rect x="78" y="10" width="34" height="9" rx="4.5" fill={p.bubble} />
+      <rect x="38" y="26" width="56" height="3" rx="1.5" fill={p.line} />
+      <rect x="38" y="32" width="46" height="3" rx="1.5" fill={p.line} />
+      <rect
+        x="38"
+        y="38"
+        width="52"
+        height="3"
+        rx="1.5"
+        fill={p.line}
+        opacity="0.7"
+      />
+      <rect
+        x="38"
+        y="56"
+        width="74"
+        height="13"
+        rx="6.5"
+        fill={p.composer}
+        stroke={p.line}
+        strokeWidth="0.75"
+      />
+    </svg>
+  )
+}
+
+function ThemeCard({
+  theme,
+  active,
+  index,
+  onChoose,
+  horizontal = false,
+}: {
+  theme: ThemeOption
+  active: boolean
+  index: number
+  onChoose: (id: ThemeId) => void
+  horizontal?: boolean
+}) {
+  return (
+    <motion.button
+      type="button"
+      onClick={() => onChoose(theme.id)}
+      aria-pressed={active}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.28,
+        ease: EASE_STANDARD,
+        delay: 0.04 + index * 0.035,
+      }}
+      whileTap={{ scale: 0.97 }}
+      className={cn(
+        "group/theme focus-visible:ring-ring flex rounded-2xl text-left outline-none focus-visible:ring-[3px]",
+        horizontal
+          ? "border-border/60 bg-card items-center gap-3 border p-2.5"
+          : "flex-col gap-2"
+      )}
+    >
+      <span
+        className={cn(
+          "border-border/70 ease-standard relative block aspect-[120/76] overflow-hidden rounded-xl border transition-[translate,box-shadow] duration-(--duration-hover) group-hover/theme:-translate-y-0.5",
+          horizontal ? "w-24 shrink-0" : "w-full",
+          active && "border-transparent"
+        )}
+      >
+        {theme.kind === "system" ? (
+          <>
+            <Mini p={PORCELAIN} />
+            <span className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]">
+              <Mini p={GRAPHITE} />
+            </span>
+          </>
+        ) : (
+          <Mini p={theme.palette} />
+        )}
+        {active && (
+          <motion.span
+            layoutId="theme-ring"
+            aria-hidden
+            className="ring-accent-brand pointer-events-none absolute inset-0 rounded-xl ring-2 ring-inset"
+            transition={{ type: "spring", stiffness: 500, damping: 38 }}
+          />
+        )}
+        <AnimatePresence>
+          {active && !horizontal && (
+            <motion.span
+              key="check"
+              initial={{ scale: 0.4, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.4, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 520, damping: 26 }}
+              className="bg-foreground text-background absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full shadow-sm"
+            >
+              <Check className="size-3" strokeWidth={3} />
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </span>
+      <span className={cn("px-0.5", horizontal && "min-w-0 flex-1")}>
+        <span className="block text-sm font-medium">{theme.name}</span>
+        <span className="text-muted-foreground block text-xs">
+          {theme.hint}
+        </span>
+      </span>
+      {horizontal && (
+        <span
+          aria-hidden
+          className={cn(
+            "grid size-6 shrink-0 place-items-center rounded-full border transition-colors",
+            active
+              ? "bg-foreground text-background border-transparent"
+              : "border-border/70 text-transparent"
+          )}
+        >
+          <Check className="size-3.5" strokeWidth={3} />
+        </span>
+      )}
+    </motion.button>
+  )
+}
+
+function ThemeGroup({
+  label,
+  themes,
+  current,
+  onChoose,
+  index,
+}: {
+  label: string
+  themes: ThemeOption[]
+  current: string | null
+  onChoose: (id: ThemeId) => void
+  index: number
+}) {
+  // A single System option reads as a full-width row instead of a lonely
+  // half-empty grid cell.
+  const horizontal = themes.length === 1
+  return (
+    <Group
+      label={label}
+      index={index}
+      className="divide-y-0 overflow-visible border-0 bg-transparent"
+    >
+      <div
+        className={cn(
+          "grid gap-3",
+          horizontal ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"
+        )}
+      >
+        {themes.map((theme, i) => (
+          <ThemeCard
+            key={theme.id}
+            theme={theme}
+            active={current === theme.id}
+            index={i}
+            onChoose={onChoose}
+            horizontal={horizontal}
+          />
+        ))}
+      </div>
+    </Group>
+  )
+}
 
 export function ThemeSelection() {
   const { theme, setTheme } = useTheme()
-  const [selectedTheme, setSelectedTheme] = useState(theme || "system")
+  const { preferences, setThemePreference, setAccentPreference } =
+    useUserPreferences()
+  // The stored values are only known in the browser.
+  const mounted = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false
+  )
+  const current = mounted ? theme || "system" : null
+  const [accent, setAccent] = useState<AccentId | null>(null)
+  const savedAccent: AccentId = isAccentId(preferences.accent)
+    ? preferences.accent
+    : getStoredAccent()
 
-  const themes = [
-    { id: "system", name: "System", colors: ["#ffffff", "#1a1a1a"] },
-    { id: "light", name: "Light", colors: ["#ffffff"] },
-    { id: "dark", name: "Dark", colors: ["#1a1a1a"] },
-  ]
+  const chooseTheme = (id: ThemeId) => {
+    beginThemeTransition()
+    setTheme(id)
+    setThemePreference(id)
+    saveAccountAppearance({ theme: id })
+  }
+
+  const chooseAccent = (id: AccentId) => {
+    beginThemeTransition()
+    applyAccent(id)
+    setAccent(id)
+    setAccentPreference(id)
+    saveAccountAppearance({ accent: id })
+  }
+
+  const currentAccent = accent ?? (mounted ? savedAccent : "neutral")
+  const systemThemes = THEMES.filter((item) => item.kind === "system")
+  const lightThemes = THEMES.filter((item) => item.kind === "light")
+  const darkThemes = THEMES.filter((item) => item.kind === "dark")
 
   return (
-    <div>
-      <h4 className="mb-3 text-sm font-medium">Theme</h4>
-      <div className="grid grid-cols-3 gap-3">
-        {themes.map((theme) => (
-          <button
-            key={theme.id}
-            type="button"
-            onClick={() => {
-              setSelectedTheme(theme.id)
-              setTheme(theme.id)
-            }}
-            className={`rounded-lg border p-3 ${
-              selectedTheme === theme.id
-                ? "border-primary ring-primary/30 ring-2"
-                : "border-border"
-            }`}
-          >
-            <div className="mb-2 flex space-x-1">
-              {theme.colors.map((color, i) => (
-                <div
-                  key={i}
-                  className="border-border h-4 w-4 rounded-full border"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-            </div>
-            <p className="text-left text-sm font-medium">{theme.name}</p>
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-col gap-7 pb-12">
+      <ThemeGroup
+        label="System"
+        themes={systemThemes}
+        current={current}
+        onChoose={chooseTheme}
+        index={0}
+      />
+      <ThemeGroup
+        label="Light"
+        themes={lightThemes}
+        current={current}
+        onChoose={chooseTheme}
+        index={1}
+      />
+      <ThemeGroup
+        label="Dark"
+        themes={darkThemes}
+        current={current}
+        onChoose={chooseTheme}
+        index={2}
+      />
+
+      <Group label="Accent" index={3}>
+        <div className="flex flex-col gap-3 px-4 py-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {ACCENTS.map((item) => {
+              const on = mounted && currentAccent === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => chooseAccent(item.id)}
+                  className={cn(
+                    "focus-visible:ring-ring ease-standard flex h-9 w-full items-center gap-2 rounded-full border px-3 text-xs transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
+                    on
+                      ? "bg-selected text-foreground border-transparent"
+                      : "border-border/60 text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                  )}
+                >
+                  <span
+                    className="size-3.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+                    style={{ background: item.color }}
+                    aria-hidden
+                  />
+                  {item.name}
+                  {on && <Check className="size-3" strokeWidth={2.4} />}
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-muted-foreground max-w-md text-xs leading-5">
+              Accent is used for selected states and focus rings. Surfaces stay
+              neutral.
+            </p>
+            {currentAccent !== "neutral" && (
+              <button
+                type="button"
+                onClick={() => chooseAccent("neutral")}
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ease-standard h-7 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+      </Group>
     </div>
   )
 }

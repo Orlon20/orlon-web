@@ -1,0 +1,567 @@
+import { randomBytes } from "crypto"
+import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import {
+  findListings,
+  listingsForModel,
+  type DiscoverListingsAnnotation,
+} from "@/lib/orlon/discover-server"
+import { getSession } from "@/lib/orlon/session"
+import { buildSystemPrompt, wantsListings } from "@/lib/prompt/build"
+import {
+  orlonThinkingFields,
+  type ThinkingEffort,
+} from "@/lib/thinking-effort/config"
+import {
+  createDataStreamResponse,
+  formatDataStreamPart,
+  type FinishReason,
+  type JSONValue,
+} from "ai"
+
+const DEVICE_COOKIE = "orlon_device"
+const DEVICE_PATTERN = /^[a-f0-9]{32}$/
+const GUEST_TIMEOUT_MS = 10_000
+const GUEST_CACHE_MS = 120_000
+const guestCache = new Map<
+  string,
+  { token: string; left?: number; until: number }
+>()
+
+type OrlonMessageContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } }
+
+type OrlonMessage = {
+  role: "system" | "user" | "assistant"
+  content: string | OrlonMessageContentPart[]
+}
+
+type IncomingAttachment = {
+  name?: string
+  url?: string
+  contentType?: string
+}
+
+type IncomingMessage = {
+  role?: string
+  content?: string
+  experimental_attachments?: IncomingAttachment[]
+}
+
+export type OrlonChatResult =
+  | { type: "response"; response: Response }
+  | { type: "error"; message: string; status: number; code?: string }
+
+type OrlonChatOptions = {
+  model: string
+  messages: IncomingMessage[]
+  /** The person's own instructions, when they set any. */
+  instructions?: string
+  /** The chat's project, with its shared instructions. */
+  project?: { name: string; instructions: string }
+  timeZone?: string
+  /** A complete system prompt for single-purpose callers (the prompt
+   *  improver); replaces the chat prompt entirely. */
+  rawSystem?: string
+  thinkingEffort?: ThinkingEffort | null
+  request: Request
+}
+
+function readCookie(request: Request, name: string): string | undefined {
+  const header = request.headers.get("cookie")
+  if (!header) return undefined
+
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=")
+    if (key === name) return rest.join("=")
+  }
+
+  return undefined
+}
+
+function deviceCookie(device: string) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : ""
+  return `${DEVICE_COOKIE}=${device}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`
+}
+
+function messageText(message: IncomingMessage): string {
+  return typeof message.content === "string" ? message.content.trim() : ""
+}
+
+function textFromDataUrl(url: string): string | null {
+  const comma = url.indexOf(",")
+  if (comma === -1) return null
+
+  const metadata = url.slice(0, comma)
+  const payload = url.slice(comma + 1)
+
+  try {
+    if (metadata.includes(";base64")) {
+      return Buffer.from(payload, "base64").toString("utf8")
+    }
+
+    return decodeURIComponent(payload)
+  } catch {
+    return null
+  }
+}
+
+function attachmentText(attachments: IncomingAttachment[] | undefined): string {
+  let text = ""
+
+  for (const attachment of attachments || []) {
+    if (
+      typeof attachment.url !== "string" ||
+      !attachment.url.startsWith("data:") ||
+      (attachment.contentType && !attachment.contentType.startsWith("text/"))
+    ) {
+      continue
+    }
+
+    const content = textFromDataUrl(attachment.url)
+    if (!content?.trim()) continue
+
+    const name =
+      typeof attachment.name === "string" && attachment.name
+        ? attachment.name.replace(/[\r\n]+/g, " ").slice(0, 200)
+        : "attachment"
+    text += `\n\nAttached file: ${name}\n${content.slice(0, 200_000)}`
+  }
+
+  return text
+}
+
+function attachmentImages(
+  attachments: IncomingAttachment[] | undefined
+): string[] {
+  const images: string[] = []
+
+  for (const attachment of attachments || []) {
+    if (
+      typeof attachment.url !== "string" ||
+      typeof attachment.contentType !== "string" ||
+      !attachment.contentType.startsWith("image/")
+    ) {
+      continue
+    }
+
+    if (
+      attachment.url.startsWith("data:image/") ||
+      /^https?:\/\//.test(attachment.url)
+    ) {
+      images.push(attachment.url)
+    }
+  }
+
+  return images.slice(0, 4)
+}
+
+function toOrlonMessages(
+  messages: IncomingMessage[],
+  options: {
+    instructions?: string
+    project?: { name: string; instructions: string }
+    timeZone?: string
+    rawSystem?: string
+    listings?: string
+  }
+): OrlonMessage[] {
+  const result: OrlonMessage[] = []
+  // Two system turns, like Orlon's own web app: the standing prompt is the
+  // same for everyone (so it caches), the turn part carries only what this
+  // turn needs. This route never adds web search, so none is promised.
+  const prompt = buildSystemPrompt({
+    messages,
+    instructions: options.instructions,
+    project: options.project,
+    timeZone: options.timeZone,
+    search: false,
+    listings: options.listings,
+  })
+  const lastUserIndex = messages.reduce(
+    (last, message, index) => (message.role === "user" ? index : last),
+    -1
+  )
+
+  if (options.rawSystem) {
+    result.push({ role: "system", content: options.rawSystem })
+  } else {
+    result.push({ role: "system", content: prompt.standing })
+    if (prompt.turn) result.push({ role: "system", content: prompt.turn })
+  }
+
+  for (const [index, message] of messages.entries()) {
+    if (message.role !== "user" && message.role !== "assistant") continue
+
+    let text = messageText(message)
+    const isCurrentTurn = index === lastUserIndex
+    let images: string[] = []
+
+    if (isCurrentTurn) {
+      text = `${text}${attachmentText(message.experimental_attachments)}`
+      images = attachmentImages(message.experimental_attachments)
+    }
+
+    if (message.role === "user" && images.length > 0) {
+      const content: OrlonMessageContentPart[] = []
+      if (text) content.push({ type: "text", text })
+      for (const image of images) {
+        content.push({
+          type: "image_url",
+          image_url: { url: image },
+        })
+      }
+      result.push({ role: "user", content })
+      continue
+    }
+
+    if (text) {
+      result.push({ role: message.role, content: text })
+    }
+  }
+
+  return result
+}
+
+async function readError(
+  response: Response,
+  fallback: string
+): Promise<{ message: string; code?: string }> {
+  try {
+    const data = await response.json()
+    const error = data?.error
+    const code = typeof data?.code === "string" ? data.code : undefined
+
+    if (typeof error === "string" && error) {
+      return { message: error, code }
+    }
+
+    if (error && typeof error === "object") {
+      return {
+        message:
+          typeof error.message === "string" && error.message
+            ? error.message
+            : fallback,
+        code: typeof error.code === "string" ? error.code : code,
+      }
+    }
+  } catch {
+    // Use the fallback below.
+  }
+
+  return { message: fallback }
+}
+
+async function guestToken(
+  device: string
+): Promise<
+  | { token: string; left?: number }
+  | { error: string; status: number; code?: string }
+> {
+  const cached = guestCache.get(device)
+  if (cached && cached.until > Date.now()) {
+    return { token: cached.token, left: cached.left }
+  }
+  try {
+    const response = await fetch(`${ORLON_API_BASE_URL}/v1/auth/guest`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "X-Quark-Device": device,
+        "X-Orlon-Client": "web",
+      },
+      body: JSON.stringify({ device }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(GUEST_TIMEOUT_MS),
+    })
+
+    if (!response.ok) {
+      const error = await readError(
+        response,
+        "Orlon could not start a guest session."
+      )
+      return {
+        error: error.message,
+        status: response.status,
+        code: error.code,
+      }
+    }
+
+    const data = await response.json()
+    if (!data || typeof data.token !== "string") {
+      return {
+        error: "Orlon could not start a guest session.",
+        status: 502,
+      }
+    }
+
+    return {
+      token: data.token,
+      left: typeof data.left === "number" ? data.left : undefined,
+    }
+  } catch (error) {
+    console.error("Orlon guest session:", error)
+    return {
+      error: "Orlon could not start a guest session. Try again.",
+      status: 503,
+    }
+  }
+}
+
+export async function orlonChatStream({
+  model,
+  messages,
+  instructions,
+  project,
+  timeZone,
+  rawSystem,
+  thinkingEffort,
+  request,
+}: OrlonChatOptions): Promise<OrlonChatResult> {
+  // Looking for opportunities: real listings from Discover, for the model
+  // (as numbered facts) and for the app (as cards, via an annotation).
+  const latestUser = [...messages].reverse().find((m) => m.role === "user")
+  const latestText = latestUser ? messageText(latestUser) : ""
+  const listings =
+    !rawSystem && wantsListings(latestText)
+      ? await findListings(request, latestText)
+      : null
+  const orlonMessages = toOrlonMessages(messages, {
+    instructions,
+    project,
+    timeZone,
+    rawSystem,
+    listings: listings ? listingsForModel(listings) : undefined,
+  })
+
+  if (!orlonMessages.some((message) => message.role === "user")) {
+    return {
+      type: "error",
+      message: "Add a message before sending.",
+      status: 400,
+    }
+  }
+
+  const existingDevice = readCookie(request, DEVICE_COOKIE)
+  const device =
+    existingDevice && DEVICE_PATTERN.test(existingDevice)
+      ? existingDevice
+      : randomBytes(16).toString("hex")
+  const setCookie = deviceCookie(device)
+
+  // Signed-in people chat on their own plan; everyone else gets a guest pass.
+  const session = await getSession(request)
+  if (session.state === "unsure") {
+    return {
+      type: "error",
+      message: "Orlon couldn't confirm your account. Try again.",
+      status: 503,
+    }
+  }
+  const guest:
+    | { token: string; left?: number }
+    | { error: string; status: number; code?: string } =
+    session.state === "signedIn"
+      ? { token: session.token }
+      : await guestToken(device)
+  if ("error" in guest) {
+    return {
+      type: "error",
+      message: guest.error,
+      status: guest.status,
+      code: guest.code,
+    }
+  }
+
+  let upstream: Response
+  try {
+    upstream = await fetch(`${ORLON_API_BASE_URL}/v1/chat`, {
+      method: "POST",
+      headers: {
+        Accept: "text/event-stream",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${guest.token}`,
+        "X-Quark-Device": device,
+        "X-Orlon-Client": "web",
+      },
+      body: JSON.stringify({
+        model,
+        messages: orlonMessages,
+        max_tokens: 8192,
+        // Only set for models that reason; the proxy meters and forwards it.
+        ...(thinkingEffort ? orlonThinkingFields(thinkingEffort) : {}),
+      }),
+      cache: "no-store",
+      signal: request.signal,
+    })
+  } catch (error) {
+    console.error("Orlon chat request:", error)
+    return {
+      type: "error",
+      message: "Orlon could not be reached. Try again.",
+      status: 503,
+    }
+  }
+
+  if (!upstream.ok) {
+    const error = await readError(
+      upstream,
+      "The selected model is not available right now."
+    )
+    return {
+      type: "error",
+      message: error.message,
+      status: upstream.status,
+      code: error.code,
+    }
+  }
+
+  if (!upstream.body) {
+    return {
+      type: "error",
+      message: "Orlon returned an empty response.",
+      status: 502,
+    }
+  }
+
+  const response = createDataStreamResponse({
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Accel-Buffering": "no",
+      ...(setCookie ? { "Set-Cookie": setCookie } : {}),
+      ...(guest.left !== undefined
+        ? { "X-Orlon-Guest-Left": String(guest.left) }
+        : {}),
+    },
+    execute: async (writer) => {
+      if (listings?.length) {
+        const annotation: DiscoverListingsAnnotation = {
+          type: "discover-listings",
+          query: latestText.slice(0, 200),
+          items: listings,
+        }
+        writer.writeMessageAnnotation(annotation as unknown as JSONValue)
+      }
+      const reader = upstream.body!.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ""
+      let finishReason: FinishReason = "stop"
+      let promptTokens = 0
+      let completionTokens = 0
+      let finished = false
+
+      const writeFinish = () => {
+        if (finished) return
+        finished = true
+        const usage =
+          promptTokens > 0 || completionTokens > 0
+            ? { promptTokens, completionTokens }
+            : undefined
+        writer.write(
+          formatDataStreamPart("finish_message", {
+            finishReason,
+            ...(usage ? { usage } : {}),
+          })
+        )
+      }
+
+      try {
+        for (;;) {
+          if (request.signal.aborted) break
+
+          const { done, value } = await reader.read()
+          if (done) break
+
+          buffer += decoder.decode(value, { stream: true })
+          let newline = buffer.indexOf("\n")
+
+          while (newline >= 0) {
+            const line = buffer.slice(0, newline).trim()
+            buffer = buffer.slice(newline + 1)
+
+            if (line.startsWith("data:")) {
+              const payload = line.slice(5).trim()
+
+              if (payload === "[DONE]") {
+                writeFinish()
+                return
+              }
+
+              if (payload) {
+                try {
+                  const chunk = JSON.parse(payload)
+
+                  if (chunk?.error) {
+                    const errorMessage =
+                      typeof chunk.error === "string"
+                        ? chunk.error
+                        : typeof chunk.error?.message === "string"
+                          ? chunk.error.message
+                          : "The model stopped answering."
+                    throw new Error(errorMessage)
+                  }
+
+                  if (chunk?.usage) {
+                    if (typeof chunk.usage.prompt_tokens === "number") {
+                      promptTokens = chunk.usage.prompt_tokens
+                    }
+                    if (typeof chunk.usage.completion_tokens === "number") {
+                      completionTokens = chunk.usage.completion_tokens
+                    }
+                  }
+
+                  for (const choice of chunk?.choices || []) {
+                    const delta = choice?.delta || {}
+
+                    if (typeof delta.reasoning_content === "string") {
+                      writer.write(
+                        formatDataStreamPart(
+                          "reasoning",
+                          delta.reasoning_content
+                        )
+                      )
+                    }
+
+                    if (typeof delta.content === "string" && delta.content) {
+                      writer.write(formatDataStreamPart("text", delta.content))
+                    }
+
+                    if (typeof choice?.finish_reason === "string") {
+                      finishReason = choice.finish_reason as FinishReason
+                    }
+                  }
+                } catch (error) {
+                  if (error instanceof SyntaxError) {
+                    // Ignore malformed keepalive or partial chunks.
+                  } else {
+                    throw error
+                  }
+                }
+              }
+            }
+
+            newline = buffer.indexOf("\n")
+          }
+        }
+
+        if (!request.signal.aborted) {
+          writeFinish()
+        }
+      } catch (error) {
+        if (!request.signal.aborted) throw error
+      } finally {
+        reader.releaseLock()
+      }
+    },
+    onError: (error) => {
+      if (request.signal.aborted) return ""
+      console.error("Orlon stream error:", error)
+      return error instanceof Error
+        ? error.message
+        : "The model could not answer right now."
+    },
+  })
+
+  return { type: "response", response }
+}

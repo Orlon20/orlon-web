@@ -1,3 +1,5 @@
+import { toast } from "@/components/ui/toast"
+import { copyText } from "@/lib/clipboard"
 import { Message as MessageType } from "@ai-sdk/react"
 import React, { useState } from "react"
 import { MessageAssistant } from "./message-assistant"
@@ -9,11 +11,15 @@ type MessageProps = {
   id: string
   attachments?: MessageType["experimental_attachments"]
   isLast?: boolean
+  /** The person's next message, for Smart UI selections. */
+  reply?: string | null
   onDelete: (id: string) => void
   onEdit: (id: string, newText: string) => Promise<void> | void
   onReload: () => void
   hasScrollAnchor?: boolean
   parts?: MessageType["parts"]
+  /** Structured data streamed with a reply (e.g. Discover listings). */
+  annotations?: MessageType["annotations"]
   status?: "streaming" | "ready" | "submitted" | "error"
   className?: string
   onQuote?: (text: string, messageId: string) => void
@@ -27,10 +33,12 @@ export function Message({
   id,
   attachments,
   isLast,
+  reply,
   onEdit,
   onReload,
   hasScrollAnchor,
   parts,
+  annotations,
   status,
   className,
   onQuote,
@@ -39,10 +47,16 @@ export function Message({
 }: MessageProps) {
   const [copied, setCopied] = useState(false)
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(children)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 500)
+  const copyToClipboard = async () => {
+    if (await copyText(children)) {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1600)
+    } else {
+      toast({
+        title: "Couldn't copy the response.",
+        status: "error",
+      })
+    }
   }
 
   if (variant === "user") {
@@ -71,8 +85,10 @@ export function Message({
         copyToClipboard={copyToClipboard}
         onReload={onReload}
         isLast={isLast}
+        reply={reply ?? null}
         hasScrollAnchor={hasScrollAnchor}
         parts={parts}
+        annotations={annotations}
         status={status}
         className={className}
         messageId={id}

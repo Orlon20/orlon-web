@@ -1,41 +1,34 @@
 "use client"
 
-import { useSidebar } from "@/components/ui/sidebar"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+import { MenuTwoLineIcon } from "@/app/components/layout/sidebar/sidebar-toggle-icon"
+import { useSidebarToggle } from "@/app/components/layout/sidebar/use-sidebar-toggle"
 import { cn } from "@/lib/utils"
-import { SidebarSimpleIcon } from "@phosphor-icons/react"
 
-type HeaderSidebarTriggerProps = React.HTMLAttributes<HTMLButtonElement>
+const HEADER_ICON_BUTTON =
+  "text-foreground/90 hover:text-foreground hover:bg-muted active:bg-muted/70 bg-card border-input pointer-events-auto rounded-full border p-2.5 shadow-xs transition-colors focus-visible:ring-ring outline-none focus-visible:ring-[3px]"
 
-export function HeaderSidebarTrigger({
-  className,
-  ...props
-}: HeaderSidebarTriggerProps) {
-  const { toggleSidebar, open } = useSidebar()
+/**
+ * Mobile drawer trigger. On desktop the sidebar rail owns the toggle; this
+ * button is hidden with CSS so it never flashes during hydration.
+ */
+export function HeaderSidebarTrigger() {
+  const { openMobile, setOpenMobile } = useSidebarToggle()
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          className={cn(
-            "pointer-events-auto",
-            "text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors",
-            "inline-flex size-9 items-center justify-center focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
-            className
-          )}
-          {...props}
-        >
-          <SidebarSimpleIcon size={20} />
-          <span className="sr-only">Toggle sidebar</span>
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>{open ? "Close sidebar" : "Open sidebar"}</TooltipContent>
-    </Tooltip>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpenMobile(true)}
+        className={cn(
+          HEADER_ICON_BUTTON,
+          "group/menu size-10 items-center justify-center p-0 active:scale-[0.96] md:hidden",
+          "inline-flex transition-[color,background-color,transform]"
+        )}
+        aria-label="Open navigation"
+        aria-expanded={openMobile}
+      >
+        <MenuTwoLineIcon size={20} strokeWidth={2} />
+      </button>
+    </>
   )
 }

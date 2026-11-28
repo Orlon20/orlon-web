@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
+import { isAccentId, isThemeId } from "@/lib/theme"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function GET() {
@@ -49,6 +50,11 @@ export async function GET() {
       )
     }
 
+    const appearance = data as typeof data & {
+      theme?: string | null
+      accent?: string | null
+    }
+
     return NextResponse.json({
       layout: data.layout,
       prompt_suggestions: data.prompt_suggestions,
@@ -56,6 +62,8 @@ export async function GET() {
       show_conversation_previews: data.show_conversation_previews,
       multi_model_enabled: data.multi_model_enabled,
       hidden_models: data.hidden_models || [],
+      theme: appearance.theme ?? null,
+      accent: appearance.accent ?? null,
     })
   } catch (error) {
     console.error("Error in user-preferences GET API:", error)
@@ -96,21 +104,63 @@ export async function PUT(request: NextRequest) {
       show_conversation_previews,
       multi_model_enabled,
       hidden_models,
+      theme,
+      accent,
     } = body
 
     // Validate the data types
-    if (layout && typeof layout !== "string") {
+    if (
+      layout !== undefined &&
+      layout !== "sidebar" &&
+      layout !== "fullscreen"
+    ) {
       return NextResponse.json(
-        { error: "layout must be a string" },
+        { error: "layout must be sidebar or fullscreen" },
         { status: 400 }
       )
     }
 
-    if (hidden_models && !Array.isArray(hidden_models)) {
+    for (const flag of [
+      prompt_suggestions,
+      show_tool_invocations,
+      show_conversation_previews,
+      multi_model_enabled,
+    ]) {
+      if (flag !== undefined && typeof flag !== "boolean") {
+        return NextResponse.json(
+          { error: "Preferences must be true or false" },
+          { status: 400 }
+        )
+      }
+    }
+
+    if (theme !== undefined && theme !== null && !isThemeId(theme)) {
       return NextResponse.json(
-        { error: "hidden_models must be an array" },
+        { error: "theme is not recognised" },
         { status: 400 }
       )
+    }
+
+    if (accent !== undefined && accent !== null && !isAccentId(accent)) {
+      return NextResponse.json(
+        { error: "accent is not recognised" },
+        { status: 400 }
+      )
+    }
+
+    if (hidden_models !== undefined) {
+      if (
+        !Array.isArray(hidden_models) ||
+        hidden_models.length > 500 ||
+        !hidden_models.every(
+          (model: unknown) => typeof model === "string" && model.length <= 160
+        )
+      ) {
+        return NextResponse.json(
+          { error: "hidden_models must be an array of model ids" },
+          { status: 400 }
+        )
+      }
     }
 
     // Prepare update object with only provided fields
@@ -125,6 +175,8 @@ export async function PUT(request: NextRequest) {
     if (multi_model_enabled !== undefined)
       updateData.multi_model_enabled = multi_model_enabled
     if (hidden_models !== undefined) updateData.hidden_models = hidden_models
+    if (theme !== undefined) updateData.theme = theme
+    if (accent !== undefined) updateData.accent = accent
 
     // Try to update first, then insert if doesn't exist
     const { data, error } = await supabase
@@ -149,6 +201,11 @@ export async function PUT(request: NextRequest) {
       )
     }
 
+    const appearance = data as typeof data & {
+      theme?: string | null
+      accent?: string | null
+    }
+
     return NextResponse.json({
       success: true,
       layout: data.layout,
@@ -157,6 +214,8 @@ export async function PUT(request: NextRequest) {
       show_conversation_previews: data.show_conversation_previews,
       multi_model_enabled: data.multi_model_enabled,
       hidden_models: data.hidden_models || [],
+      theme: appearance.theme ?? null,
+      accent: appearance.accent ?? null,
     })
   } catch (error) {
     console.error("Error in user-preferences PUT API:", error)

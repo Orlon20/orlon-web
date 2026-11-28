@@ -1,0 +1,124 @@
+/**
+ * What Orlon's chat pipeline attaches to a reply (as AI SDK message
+ * annotations), with validators, so the app never trusts the shape blindly.
+ */
+export const ORLON_ANNOTATION = {
+  turn: "orlon-turn",
+  activity: "orlon-activity",
+  sources: "orlon-sources",
+  done: "orlon-done",
+  /** The first answer was thin and is being redone more thoroughly. */
+  escalate: "orlon-escalate",
+} as const
+
+export type OrlonSource = {
+  url: string
+  title: string
+  site?: string
+  snippet?: string
+  published?: string
+  type?: string
+}
+
+export type OrlonActivityStep = {
+  id: string
+  phase: string
+  label: string
+  state: "active" | "completed" | "failed"
+  queries: string[]
+  sources: OrlonSource[]
+}
+
+export type OrlonTurn = {
+  conversationId?: string
+  messageId?: string
+  searched: boolean
+  research: boolean
+  sources: OrlonSource[]
+  steps: OrlonActivityStep[]
+  /** Orlon's corrected final reply, when it differs from what streamed. */
+  content?: string
+  /** The reply was redone: the text before this offset is the thin first try. */
+  cutAt?: number
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === "object" && !Array.isArray(v)
+
+function cleanSource(v: unknown): OrlonSource | null {
+  if (!isObject(v) || typeof v.url !== "string") return null
+  try {
+    const u = new URL(v.url)
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null
+  } catch {
+    return null
+  }
+  const s = (x: unknown) => (typeof x === "string" && x ? x : undefined)
+  return {
+    url: v.url,
+    title: s(v.title) || new URL(v.url).hostname.replace(/^www\./, ""),
+    site: s(v.site),
+    snippet: s(v.snippet),
+    published: s(v.published),
+    type: s(v.type),
+  }
+}
+
+const sourcesOf = (v: unknown) =>
+  (Array.isArray(v) ? v : []).map(cleanSource).filter(Boolean) as OrlonSource[]
+
+/** Everything Orlon said about this reply, folded from its annotations. */
+export function orlonTurnOf(annotations: unknown): OrlonTurn | null {
+  if (!Array.isArray(annotations)) return null
+  let found = false
+  const turn: OrlonTurn = { searched: false, research: false, sources: [], steps: [] }
+  for (const a of annotations) {
+    if (!isObject(a) || typeof a.type !== "string") continue
+    if (a.type === ORLON_ANNOTATION.turn) {
+      found = true
+      if (typeof a.conversationId === "string") turn.conversationId = a.conversationId
+      turn.research = a.research === true
+    } else if (a.type === ORLON_ANNOTATION.activity && Array.isArray(a.steps)) {
+      found = true
+      turn.steps = a.steps
+        .filter(isObject)
+        .map((s) => ({
+          id: String(s.id || ""),
+          phase: String(s.phase || ""),
+          label: String(s.label || ""),
+          state: (s.state === "completed" || s.state === "failed" ? s.state : "active") as OrlonActivityStep["state"],
+          queries: Array.isArray(s.queries) ? s.queries.map(String) : [],
+          sources: sourcesOf(s.sources),
+        }))
+        .filter((s) => s.id && s.label)
+    } else if (a.type === ORLON_ANNOTATION.sources) {
+      found = true
+      turn.sources = sourcesOf(a.sources)
+    } else if (a.type === ORLON_ANNOTATION.escalate) {
+      found = true
+      if (typeof a.at === "number" && a.at >= 0) turn.cutAt = a.at
+      // The redo brings its own sources.
+      turn.sources = []
+      turn.content = undefined
+    } else if (a.type === ORLON_ANNOTATION.done) {
+      found = true
+      if (typeof a.conversationId === "string" && a.conversationId)
+        turn.conversationId = a.conversationId
+      if (typeof a.messageId === "string") turn.messageId = a.messageId
+      turn.searched = a.searched === true
+      const final = sourcesOf(a.sources)
+      if (final.length) turn.sources = final
+      if (typeof a.content === "string") turn.content = a.content
+    }
+  }
+  return found ? turn : null
+}
+
+/** The Orlon conversation a chat's messages belong to (newest wins). */
+export function conversationOf(messages: { annotations?: unknown }[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const turn = orlonTurnOf(messages[i].annotations)
+    if (turn?.conversationId) return turn.conversationId
+  }
+  return null
+}

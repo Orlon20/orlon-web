@@ -1,11 +1,20 @@
 "use client"
 
+import { isSupabaseEnabled } from "@/lib/supabase/config"
+import {
+  getThemeStorageKey,
+  THEME_STORAGE_KEY,
+  type AccentId,
+  type ThemeId,
+} from "@/lib/theme"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, ReactNode, useContext } from "react"
 import {
   convertFromApiFormat,
   convertToApiFormat,
   defaultPreferences,
+  PREFERENCES_COOKIE,
+  withStoredAppearance,
   type LayoutType,
   type UserPreferences,
 } from "./utils"
@@ -26,7 +35,8 @@ interface UserPreferencesContextType {
   setPromptSuggestions: (enabled: boolean) => void
   setShowToolInvocations: (enabled: boolean) => void
   setShowConversationPreviews: (enabled: boolean) => void
-  setMultiModelEnabled: (enabled: boolean) => void
+  setThemePreference: (theme: ThemeId) => void
+  setAccentPreference: (accent: AccentId) => void
   toggleModelVisibility: (modelId: string) => void
   isModelHidden: (modelId: string) => boolean
   isLoading: boolean
@@ -64,23 +74,31 @@ async function updateUserPreferences(
   return convertFromApiFormat(data)
 }
 
-function getLocalStoragePreferences(): UserPreferences {
-  if (typeof window === "undefined") return defaultPreferences
+function getLocalStoragePreferences(
+  fallback: UserPreferences = defaultPreferences,
+  themeKey: string = THEME_STORAGE_KEY
+): UserPreferences {
+  if (typeof window === "undefined") return fallback
 
+  let preferences = fallback
   const stored = localStorage.getItem(PREFERENCES_STORAGE_KEY)
   if (stored) {
     try {
-      return JSON.parse(stored)
+      const parsed = JSON.parse(stored)
+      if (parsed && typeof parsed === "object") {
+        preferences = { ...fallback, ...parsed }
+      }
     } catch {
       // fallback to legacy layout storage if JSON parsing fails
     }
+  } else {
+    const layout = localStorage.getItem(LAYOUT_STORAGE_KEY) as LayoutType | null
+    if (layout) preferences = { ...fallback, layout }
   }
 
-  const layout = localStorage.getItem(LAYOUT_STORAGE_KEY) as LayoutType | null
-  return {
-    ...defaultPreferences,
-    ...(layout ? { layout } : {}),
-  }
+  // Theme and accent have their own keys, and next-themes reads them before
+  // this provider mounts. They win so state never disagrees with the paint.
+  return withStoredAppearance(preferences, themeKey)
 }
 
 function saveToLocalStorage(preferences: UserPreferences) {
@@ -88,6 +106,11 @@ function saveToLocalStorage(preferences: UserPreferences) {
 
   localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(preferences))
   localStorage.setItem(LAYOUT_STORAGE_KEY, preferences.layout)
+  // Mirrored to a cookie so the server renders the same preferences the
+  // browser has, avoiding hydration mismatches for guests.
+  document.cookie = `${PREFERENCES_COOKIE}=${encodeURIComponent(
+    JSON.stringify(preferences)
+  )}; Path=/; Max-Age=31536000; SameSite=Lax`
 }
 
 export function UserPreferencesProvider({
@@ -99,7 +122,15 @@ export function UserPreferencesProvider({
   userId?: string
   initialPreferences?: UserPreferences
 }) {
-  const isAuthenticated = !!userId
+  // Without an auth backend the "guest" profile is local-only, so its
+  // preferences must never hit the database routes.
+  const isAuthenticated = !!userId && isSupabaseEnabled
+  // Match the key next-themes uses on the server: per account once a synced
+  // theme exists, otherwise the shared key that preserves older local choices.
+  const themeStorageKey =
+    isAuthenticated && initialPreferences?.theme
+      ? getThemeStorageKey(userId)
+      : THEME_STORAGE_KEY
   const queryClient = useQueryClient()
 
   // Merge initial preferences with defaults
@@ -109,7 +140,9 @@ export function UserPreferencesProvider({
     }
 
     if (!isAuthenticated) {
-      return getLocalStoragePreferences()
+      // The server rendered with the cookie copy (or defaults); start from
+      // the same value so hydration matches, then sync from localStorage.
+      return initialPreferences ?? defaultPreferences
     }
 
     return defaultPreferences
@@ -121,7 +154,12 @@ export function UserPreferencesProvider({
       queryKey: ["user-preferences", userId],
       queryFn: async () => {
         if (!isAuthenticated) {
-          return getLocalStoragePreferences()
+          const stored = getLocalStoragePreferences(
+            initialPreferences ?? defaultPreferences,
+            themeStorageKey
+          )
+          saveToLocalStorage(stored)
+          return stored
         }
 
         try {
@@ -131,12 +169,15 @@ export function UserPreferencesProvider({
             "Failed to fetch user preferences, falling back to localStorage:",
             error
           )
-          return getLocalStoragePreferences()
+          return getLocalStoragePreferences(
+            initialPreferences ?? defaultPreferences,
+            themeStorageKey
+          )
         }
       },
       enabled: typeof window !== "undefined",
       staleTime: 1000 * 60 * 5, // 5 minutes
-      retry: (failureCount, error) => {
+      retry: (failureCount) => {
         // Only retry for authenticated users and network errors
         return isAuthenticated && failureCount < 2
       },
@@ -189,9 +230,7 @@ export function UserPreferencesProvider({
   const updatePreferences = mutation.mutate
 
   const setLayout = (layout: LayoutType) => {
-    if (isAuthenticated || layout === "fullscreen") {
-      updatePreferences({ layout })
-    }
+    updatePreferences({ layout })
   }
 
   const setPromptSuggestions = (enabled: boolean) => {
@@ -206,8 +245,12 @@ export function UserPreferencesProvider({
     updatePreferences({ showConversationPreviews: enabled })
   }
 
-  const setMultiModelEnabled = (enabled: boolean) => {
-    updatePreferences({ multiModelEnabled: enabled })
+  const setThemePreference = (theme: ThemeId) => {
+    updatePreferences({ theme })
+  }
+
+  const setAccentPreference = (accent: AccentId) => {
+    updatePreferences({ accent })
   }
 
   const toggleModelVisibility = (modelId: string) => {
@@ -232,7 +275,8 @@ export function UserPreferencesProvider({
         setPromptSuggestions,
         setShowToolInvocations,
         setShowConversationPreviews,
-        setMultiModelEnabled,
+        setThemePreference,
+        setAccentPreference,
         toggleModelVisibility,
         isModelHidden,
         isLoading,

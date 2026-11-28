@@ -1,0 +1,239 @@
+import type { ModelConfig } from "@/lib/models/types"
+
+const ORLON_API_BASE_URL = (
+  process.env.ORLON_API_BASE_URL || "https://api.orlon.org"
+).replace(/\/$/, "")
+
+const CACHE_DURATION_MS = 5 * 60 * 1000
+const REQUEST_TIMEOUT_MS = 8000
+
+type OrlonTier = "free" | "go" | "plus" | "pro"
+
+type OrlonModel = {
+  id?: unknown
+  name?: unknown
+  description?: unknown
+  automatic?: unknown
+  free?: unknown
+  tier?: unknown
+  locked?: unknown
+  vision?: unknown
+  reasoning?: unknown
+  nativeTools?: unknown
+  guestAllowed?: unknown
+  requiresAccount?: unknown
+  context?: unknown
+  relativeCost?: unknown
+  logo?: unknown
+}
+
+type CatalogCache = {
+  models: ModelConfig[]
+  fetchedAt: number
+}
+
+type CatalogResult = {
+  models: ModelConfig[]
+  fetchedAt: number | null
+  stale: boolean
+  error?: string
+}
+
+/** Whose view of the catalog: a guest, or a signed-in person on a plan. */
+export type CatalogViewer = { token: string | null; key: string }
+
+const GUEST: CatalogViewer = { token: null, key: "guest" }
+
+// Per viewer (guest, or username + plan): plans change which models unlock.
+const caches = new Map<string, CatalogCache>()
+const inFlight = new Map<string, Promise<CatalogResult>>()
+
+const PROVIDER_LABELS: Record<string, string> = {
+  anthropic: "Anthropic",
+  baidu: "Baidu",
+  cloudflare: "Cloudflare",
+  "deepseek-ai": "DeepSeek",
+  google: "Google",
+  inclusionai: "InclusionAI",
+  minimaxai: "MiniMax",
+  mistralai: "Mistral",
+  moonshotai: "Moonshot AI",
+  nvidia: "NVIDIA",
+  openai: "OpenAI",
+  orlon: "Orlon",
+  qwen: "Qwen",
+  "stepfun-ai": "StepFun",
+  tencent: "Tencent",
+  thinkingmachines: "Thinking Machines",
+  "x-ai": "xAI",
+  "zai-org": "Z.ai",
+}
+
+const KNOWN_TIERS = new Set<OrlonTier>(["free", "go", "plus", "pro"])
+
+function cleanText(value: unknown, max = 240): string {
+  if (typeof value !== "string") return ""
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max)
+}
+
+function cleanLogo(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const logo = value.trim().toLowerCase()
+  return /^[a-z0-9][a-z0-9-]{1,39}$/.test(logo) ? logo : null
+}
+
+function providerLabel(logo: string | null, id: string): string {
+  if (logo && PROVIDER_LABELS[logo]) return PROVIDER_LABELS[logo]
+
+  const prefix = id.split("/")[0]
+  if (prefix && PROVIDER_LABELS[prefix]) return PROVIDER_LABELS[prefix]
+
+  if (prefix) {
+    return prefix
+      .split("-")
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ")
+  }
+
+  return "Orlon"
+}
+
+function mapOrlonModel(model: OrlonModel): ModelConfig | null {
+  const id = cleanText(model.id, 160)
+  const name = cleanText(model.name, 120)
+
+  if (!id || !name) return null
+
+  const logo = cleanLogo(model.logo)
+  const tier = KNOWN_TIERS.has(model.tier as OrlonTier)
+    ? (model.tier as OrlonTier)
+    : undefined
+  const context =
+    typeof model.context === "number" &&
+    Number.isFinite(model.context) &&
+    model.context > 0
+      ? Math.floor(model.context)
+      : undefined
+
+  return {
+    id,
+    name,
+    provider: providerLabel(logo, id),
+    providerId: logo || id.split("/")[0] || "orlon",
+    baseProviderId: logo || id.split("/")[0] || "orlon",
+    description: cleanText(model.description, 240) || undefined,
+    contextWindow: context,
+    vision: model.vision === true,
+    tools: model.nativeTools === true,
+    reasoning: model.reasoning === true,
+    // Orlon's chat pipeline decides when to search by itself, so there's
+    // no separate search switch for these models.
+    webSearch: false,
+    icon: logo || "orlon",
+    iconUrl: logo && logo !== "orlon" ? `/api/orlon/logo/${logo}` : undefined,
+    // Access always mirrors the backend catalog; the server enforces it again.
+    accessible: model.locked !== true,
+    automatic: model.automatic === true,
+    free: model.free === true,
+    guestAllowed: model.guestAllowed === true,
+    requiresAccount: model.requiresAccount === true,
+    orlonTier: tier,
+    relativeCost:
+      typeof model.relativeCost === "number" &&
+      Number.isFinite(model.relativeCost)
+        ? model.relativeCost
+        : undefined,
+  }
+}
+
+function isFresh(entry: CatalogCache) {
+  return Date.now() - entry.fetchedAt < CACHE_DURATION_MS
+}
+
+async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
+  const cache = caches.get(viewer.key) ?? null
+  try {
+    const response = await fetch(`${ORLON_API_BASE_URL}/v1/models`, {
+      headers: {
+        Accept: "application/json",
+        "X-Orlon-Client": "web",
+        ...(viewer.token ? { Authorization: `Bearer ${viewer.token}` } : {}),
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+
+    if (!response.ok) {
+      throw new Error(`Orlon models request failed (${response.status})`)
+    }
+
+    const data = await response.json()
+    const rawModels: OrlonModel[] = Array.isArray(data?.models)
+      ? (data.models as OrlonModel[])
+      : []
+    const models = rawModels
+      .slice(0, 200)
+      .map(mapOrlonModel)
+      .filter((model): model is ModelConfig => Boolean(model))
+
+    // Guests may only use Orlon Auto and models the server marks guest-allowed
+    // (the same rule orlon.org applies). The server enforces it again.
+    if (!viewer.token) {
+      for (const model of models) {
+        if (!model.automatic && !model.guestAllowed) {
+          model.accessible = false
+          model.requiresAccount = true
+        }
+      }
+    }
+
+    if (models.length === 0) {
+      throw new Error("Orlon returned an empty model catalog")
+    }
+
+    const fetchedAt = Date.now()
+    if (caches.size > 200) caches.clear()
+    caches.set(viewer.key, { models, fetchedAt })
+    return { models, fetchedAt, stale: false }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to load Orlon models"
+    console.error("Orlon model catalog:", message)
+
+    if (cache) {
+      return {
+        models: cache.models,
+        fetchedAt: cache.fetchedAt,
+        stale: true,
+        error: message,
+      }
+    }
+
+    return { models: [], fetchedAt: null, stale: false, error: message }
+  }
+}
+
+export async function getOrlonModels(
+  force = false,
+  viewer: CatalogViewer = GUEST
+): Promise<CatalogResult> {
+  const cache = caches.get(viewer.key)
+  if (!force && cache && isFresh(cache)) {
+    return { models: cache.models, fetchedAt: cache.fetchedAt, stale: false }
+  }
+
+  const running = inFlight.get(viewer.key)
+  if (!force && running) return running
+
+  const promise = fetchCatalog(viewer).finally(() => {
+    inFlight.delete(viewer.key)
+  })
+  inFlight.set(viewer.key, promise)
+  return promise
+}
+
+export { ORLON_API_BASE_URL }

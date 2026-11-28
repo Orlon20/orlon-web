@@ -37,18 +37,16 @@ function ScrollBar({
       data-slot="scroll-area-scrollbar"
       orientation={orientation}
       className={cn(
-        "flex touch-none p-px transition-colors select-none",
-        orientation === "vertical" &&
-          "h-full w-2.5 border-l border-l-transparent",
-        orientation === "horizontal" &&
-          "h-2.5 flex-col border-t border-t-transparent",
+        "group/sb flex touch-none p-[2px] transition-opacity duration-200 select-none data-[state=hidden]:opacity-0",
+        orientation === "vertical" && "h-full w-2",
+        orientation === "horizontal" && "h-2 flex-col",
         className
       )}
       {...props}
     >
       <ScrollAreaPrimitive.ScrollAreaThumb
         data-slot="scroll-area-thumb"
-        className="bg-border relative flex-1 rounded-full"
+        className="bg-foreground/15 group-hover/sb:bg-foreground/30 active:bg-foreground/40 relative flex-1 rounded-full transition-colors duration-(--duration-hover)"
       />
     </ScrollAreaPrimitive.ScrollAreaScrollbar>
   )

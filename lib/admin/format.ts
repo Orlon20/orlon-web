@@ -1,0 +1,139 @@
+import type { AdminDay, AdminPlan, AdminUser } from "./types"
+
+export function formatNumber(value: number | null | undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—"
+  }
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(
+    value
+  )
+}
+
+export function formatMoney(value: number | null | undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—"
+  }
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: value < 1 ? 3 : 2,
+    maximumFractionDigits: value < 1 ? 3 : 2,
+  }).format(value)
+}
+
+export function formatPercent(value: number | null | undefined, of?: number) {
+  if (!of || value === null || value === undefined) return "—"
+  return `${Math.round((value / of) * 100)}%`
+}
+
+export function formatDate(value: number | null | undefined) {
+  if (!value) return "—"
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(value))
+}
+
+export function formatDateTime(value: number | null | undefined) {
+  if (!value) return "—"
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(value))
+}
+
+export function formatMs(value: number | null | undefined) {
+  if (!value) return "—"
+  if (value >= 8000) return "8s+"
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}s`
+  return `${Math.round(value)} ms`
+}
+
+export function formatAgo(value: number | null | undefined) {
+  if (!value) return "Never"
+  const seconds = Math.max(0, Math.round((Date.now() - value) / 1000))
+  if (seconds < 60) return "Just now"
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.round(hours / 24)
+  if (days < 30) return `${days}d ago`
+  return formatDate(value)
+}
+
+export function requestsIn(day: AdminDay | undefined) {
+  if (!day?.req) return 0
+  return Object.values(day.req).reduce((sum, count) => sum + (count || 0), 0)
+}
+
+export function planOf(user: AdminUser): AdminPlan {
+  const active =
+    user.plan === "go" || user.plan === "plus" || user.plan === "pro"
+  if (!active) return "free"
+  if (user.planUntil && user.planUntil <= Date.now()) return "free"
+  return user.plan as AdminPlan
+}
+
+export function isSuspended(user: AdminUser) {
+  return Boolean(
+    user.suspended && (!user.suspendedUntil || user.suspendedUntil > Date.now())
+  )
+}
+
+/** The name a person chose, then their provider name, then their username. */
+export function displayName(user: AdminUser) {
+  return (
+    user.profile?.name?.trim() ||
+    user.googleProfile?.name?.trim() ||
+    user.name?.trim() ||
+    user.username
+  )
+}
+
+/** Their uploaded photo, then their Google photo. */
+export function avatarOf(user: AdminUser) {
+  return {
+    image: user.profile?.image || user.googleProfile?.image || null,
+    color: /^#[0-9a-f]{6}$/i.test(user.profile?.color || "")
+      ? (user.profile?.color as string)
+      : null,
+    name: displayName(user),
+  }
+}
+
+export function initialsOf(value: string) {
+  const parts = value.trim().split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts.at(-1)?.[0] ?? ""}`.toUpperCase()
+  }
+  return (parts[0]?.slice(0, 2) || "?").toUpperCase()
+}
+
+export function providerList(value: AdminUser["providers"]) {
+  if (Array.isArray(value)) return value
+  if (value && typeof value === "object") return Object.keys(value)
+  return []
+}
+
+export const PLAN_LABEL: Record<AdminPlan, string> = {
+  free: "Free",
+  go: "Go",
+  plus: "Plus",
+  pro: "Pro",
+}
+
+export function modelRows(day: AdminDay | undefined) {
+  if (!day?.models) return []
+  return Object.entries(day.models)
+    .map(([id, value]) => ({
+      id,
+      name: id.replace("cloudflare/@cf/", ""),
+      requests: value.n || 0,
+      errors: value.err || 0,
+    }))
+    .sort((a, b) => b.requests - a.requests)
+}

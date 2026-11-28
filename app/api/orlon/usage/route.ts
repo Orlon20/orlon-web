@@ -1,0 +1,80 @@
+import { json, orlonFetch } from "@/lib/orlon/route-utils"
+import { getSession } from "@/lib/orlon/session"
+
+export const dynamic = "force-dynamic"
+
+type Period = {
+  percent: number | null
+  resetsAt: number | null
+  known: boolean
+  /** Raw counts; only surfaced for count-based quotas (pictures). */
+  spent: number | null
+  limit: number | null
+}
+
+// Same arithmetic as orlon.org: a sliver of use never reads 0%, and 100%
+// only appears once the limit is actually reached.
+function period(raw: unknown): Period {
+  const value =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+  const num = (x: unknown) =>
+    typeof x === "number" && Number.isFinite(x) ? x : null
+  const limit = num(value.limit)
+  const spent = num(value.spent)
+  if (limit === null || spent === null || limit < 0 || spent < 0) {
+    return {
+      percent: null,
+      resetsAt: null,
+      known: false,
+      spent: null,
+      limit: null,
+    }
+  }
+  const full = limit > 0 && spent >= limit
+  const percent = full
+    ? 100
+    : limit > 0 && spent > 0
+      ? Math.max(1, Math.min(99, Math.round((spent / limit) * 100)))
+      : 0
+  const at =
+    num(value.resetsAt) ??
+    (typeof value.resetsAt === "string" ? Date.parse(value.resetsAt) : NaN)
+  return {
+    percent,
+    resetsAt: Number.isFinite(at) ? at : null,
+    known: value.known !== false,
+    spent,
+    limit,
+  }
+}
+
+/** How much of this person's (or guest's) allowance is used. */
+export async function GET(request: Request) {
+  const session = await getSession(request)
+  const token = session.state === "signedIn" ? session.token : null
+  const { reply, data, cookies } = await orlonFetch(request, "/v1/usage", {
+    token,
+  })
+  if (!reply?.ok) return json({ available: false }, 200, cookies)
+  const images =
+    data.images && typeof data.images === "object"
+      ? (data.images as Record<string, unknown>)
+      : {}
+  const banked = data.banked_resets_count
+  return json(
+    {
+      available: true,
+      signedIn: Boolean(token),
+      day: period(data.day),
+      week: period(data.week),
+      month: period(data.month),
+      images: { day: period(images.day), week: period(images.week) },
+      bankedResets:
+        Number.isInteger(banked) && (banked as number) >= 0
+          ? (banked as number)
+          : 0,
+    },
+    200,
+    cookies
+  )
+}
