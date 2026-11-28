@@ -1,5 +1,6 @@
 "use client"
 
+import SpotlightCard from "@/components/ui/spotlight-card"
 import {
   dateLabel,
   initialsOf,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/orlon/discover"
 import { cn } from "@/lib/utils"
 import { CalendarClock, Landmark, MapPin, Trophy, Wallet } from "lucide-react"
+import { useTheme } from "next-themes"
 import { useState } from "react"
 
 const META_ICON = { className: "size-3.5 shrink-0", strokeWidth: 1.8 } as const
@@ -64,6 +66,7 @@ export function OpportunityCard({
   /** Set on wide (featured) cards, which show the listing's summary. */
   summaryClassName?: string
 }) {
+  const { resolvedTheme } = useTheme()
   const place = placeLabel(item)
   const money = moneyInfo(item)
   const when = dateLabel(item)
@@ -71,11 +74,21 @@ export function OpportunityCard({
   const MoneyIcon = money ? MONEY_ICON[money.kind] : null
 
   return (
-    <button
+    <SpotlightCard
+      as="button"
       type="button"
       data-opportunity-id={item.id}
       onClick={() => onOpen(item)}
-      className="bg-card border-border/60 group/card hover:bg-accent/60 hover:border-border focus-visible:ring-ring ease-standard flex h-full w-full min-w-0 flex-col gap-2.5 rounded-xl border p-3.5 text-left shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[background-color,border-color,translate,scale] duration-(--duration-hover) outline-none hover:-translate-y-0.5 focus-visible:ring-[3px] active:translate-y-0 active:scale-[0.99] active:duration-(--duration-press) motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 dark:shadow-none"
+      theme={resolvedTheme === "light" ? "light" : "dark"}
+      spotlightColor="var(--foreground)"
+      intensity={0.1}
+      spotlightSize={200}
+      softness={0.8}
+      borderGlow={0.35}
+      proximity={50}
+      smoothing={0.3}
+      grain={0.03}
+      className="group/card hover:bg-accent/60 focus-visible:ring-ring ease-standard flex h-full w-full min-w-0 flex-col gap-2.5 !rounded-xl !p-3.5 text-left !shadow-none transition-[background-color,translate,scale] duration-(--duration-hover) outline-none hover:-translate-y-0.5 focus-visible:ring-[3px] active:translate-y-0 active:scale-[0.99] active:duration-(--duration-press) motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
     >
       <div className="flex min-w-0 items-start gap-2.5">
         <OrgLogo item={item} />
@@ -141,7 +154,7 @@ export function OpportunityCard({
           {reason}
         </p>
       )}
-    </button>
+    </SpotlightCard>
   )
 }
 
