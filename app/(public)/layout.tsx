@@ -1,9 +1,5 @@
 import Link from "next/link"
 
-const NAV = [
-  { href: "/contact", label: "Contact" },
-] as const
-
 export default function PublicLayout({
   children,
 }: {
@@ -30,15 +26,6 @@ export default function PublicLayout({
           aria-label="Public pages"
           className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"
         >
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="hover:text-foreground focus-visible:ring-ring rounded-md transition-colors outline-none focus-visible:ring-[3px]"
-            >
-              {item.label}
-            </Link>
-          ))}
           <Link
             href="/"
             className="text-foreground hover:bg-accent focus-visible:ring-ring border-border/60 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
@@ -73,12 +60,6 @@ export default function PublicLayout({
               href="/privacy"
             >
               Privacy
-            </Link>
-            <Link
-              className="hover:text-foreground transition-colors"
-              href="/contact"
-            >
-              Contact
             </Link>
             <Link className="hover:text-foreground transition-colors" href="/">
               Open Orlon

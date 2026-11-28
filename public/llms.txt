@@ -7,7 +7,6 @@ Orlon is operated from Rhode Island, United States. The public site is https://o
 ## Official public pages
 
 - [Orlon](https://orlon.org/): the chat-first workspace.
-- [Contact](https://orlon.org/contact): support, privacy and security contact.
 - [Plans & Pricing](https://orlon.org/upgrade): current plans and allowances.
 - [Terms of Service](https://orlon.org/terms)
 - [Privacy Policy](https://orlon.org/privacy)

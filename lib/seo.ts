@@ -27,14 +27,6 @@ export const PUBLIC_PAGES: PublicPage[] = [
     changeFrequency: "daily",
   },
   {
-    path: "/contact",
-    title: "Contact",
-    description:
-      "Contact Orlon about an account, a purchase, privacy, security or a problem with the service.",
-    priority: 0.5,
-    changeFrequency: "yearly",
-  },
-  {
     path: "/upgrade",
     title: "Plans & Pricing",
     description:
