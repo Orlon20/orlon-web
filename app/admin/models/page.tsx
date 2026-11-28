@@ -428,12 +428,7 @@ function PendingModels({
   )
 }
 
-export default function ModelsPage({
-  mode = "chat",
-}: {
-  mode?: "chat" | "code"
-} = {}) {
-  const codeView = mode === "code"
+export default function ModelsPage() {
   const { can } = useAdminPermissions()
   const canView = can("models.view")
   const canManage = can("models.manage")
@@ -452,9 +447,6 @@ export default function ModelsPage({
     const raw = config.data
     if (!raw) return false
     const removed = isRemoved(model, raw.config)
-    // Orlon Code never offers Cloudflare-hosted models; they stay manageable
-    // on the main Models tab.
-    if (codeView && model.provider === "cloudflare") return false
     if (filter === "removed" && !removed) return false
     if (filter !== "removed" && removed) return false
     if (
@@ -586,7 +578,7 @@ export default function ModelsPage({
   if (!canView) {
     return (
       <SectionLocked
-        title={codeView ? "Orlon Code models" : "Models"}
+        title="Models"
         detail="Ask the owner to add Models to your admin access. Viewing is enough to see the catalogue; managing is needed to change it."
       />
     )
@@ -595,12 +587,8 @@ export default function ModelsPage({
   return (
     <div className="space-y-4">
       <PageHead
-        title={codeView ? "Orlon Code models" : "Models"}
-        description={
-          codeView
-            ? "The same catalogue and plan tiers, filtered to what Orlon Code can offer. Off or removed models disappear from Code."
-            : "What people can use, which plan it belongs to, and what it costs."
-        }
+        title="Models"
+        description="What people can use, which plan it belongs to, and what it costs."
       >
         <div className="flex items-center gap-1.5 text-[10px]">
           <Chip>{counts.live} live</Chip>

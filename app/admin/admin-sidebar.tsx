@@ -32,7 +32,6 @@ import {
   Boxes,
   ChartNoAxesCombined,
   ChevronUp,
-  Code2,
   ExternalLink,
   Flag,
   History,
@@ -95,12 +94,6 @@ const GROUPS: Array<{
         title: "Models",
         href: "/admin/models",
         icon: Boxes,
-        section: "models",
-      },
-      {
-        title: "Code models",
-        href: "/admin/code-models",
-        icon: Code2,
         section: "models",
       },
       {
