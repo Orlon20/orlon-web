@@ -80,10 +80,10 @@ export function OpportunityCard({
       <div className="flex min-w-0 items-start gap-2.5">
         <OrgLogo item={item} />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-sm leading-5 font-medium text-pretty [overflow-wrap:anywhere]">
+          <p className="line-clamp-2 text-[0.9375rem] leading-5 font-medium text-pretty [overflow-wrap:anywhere]">
             {item.title}
           </p>
-          <p className="text-muted-foreground mt-0.5 truncate text-xs leading-4">
+          <p className="text-muted-foreground mt-0.5 truncate text-[0.8125rem] leading-4">
             {[item.organization, categoryLabel].filter(Boolean).join(" · ")}
           </p>
         </div>
@@ -94,7 +94,7 @@ export function OpportunityCard({
         // so the text keeps its line clamp and the tags keep their flex row.
         <div className={cn("pl-[42px]", summaryClassName)}>
           {item.summary ? (
-            <p className="text-muted-foreground line-clamp-2 text-[13px] leading-5">
+            <p className="text-muted-foreground line-clamp-2 text-[0.875rem] leading-5">
               {item.summary}
             </p>
           ) : (
@@ -103,7 +103,7 @@ export function OpportunityCard({
               {item.tags.slice(0, 3).map((tag) => (
                 <li
                   key={tag}
-                  className="bg-muted text-foreground/75 inline-flex h-6 items-center rounded-md px-2 text-xs"
+                  className="bg-muted text-foreground/75 inline-flex h-6 items-center rounded-md px-2 text-[0.8125rem]"
                 >
                   {tag}
                 </li>
@@ -114,7 +114,7 @@ export function OpportunityCard({
       )}
 
       {(place || money || when) && (
-        <div className="text-muted-foreground mt-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 pl-[42px] text-xs leading-4 tabular-nums">
+        <div className="text-muted-foreground mt-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 pl-[42px] text-[0.8125rem] leading-4 tabular-nums">
           {place && (
             <span className="flex min-w-0 items-center gap-1">
               <MapPin {...META_ICON} />
@@ -137,7 +137,7 @@ export function OpportunityCard({
       )}
 
       {reason && (
-        <p className="text-foreground/80 pl-[42px] text-xs leading-4">
+        <p className="text-foreground/80 pl-[42px] text-[0.8125rem] leading-4">
           {reason}
         </p>
       )}

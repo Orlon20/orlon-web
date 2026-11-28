@@ -29,7 +29,10 @@ function ChatContainerRoot({
         "chat-scrollbar-hidden flex [scrollbar-width:none] overflow-y-auto [&::-webkit-scrollbar]:hidden",
         className
       )}
-      resize={{ damping: 0.9, stiffness: 0.1, mass: 0.8 }}
+      // Content that grows after a send (an optimistic bubble or a streaming
+      // reply) must keep the view pinned to the bottom immediately. Animating
+      // the resize makes the conversation drift up and then chase down again.
+      resize="instant"
       damping={0.9}
       stiffness={0.1}
       mass={0.8}

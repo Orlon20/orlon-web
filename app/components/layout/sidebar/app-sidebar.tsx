@@ -64,10 +64,10 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // and selected surfaces match the composer's quiet controls: a flat fill, a
 // small radius, no outline. Rows are 40px on desktop (the same vertical
 // rhythm as the collapsed rail) and stay 44px on touch.
-const SIDEBAR_ROW = `text-foreground/85 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[15px] max-md:leading-6 ${NAV_TRANSITION}`
+const SIDEBAR_ROW = `text-foreground/90 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
-  "text-muted-foreground px-3 pt-2 pb-1 text-[11.5px] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[12px]"
+  "text-muted-foreground px-3 pt-2 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.78125rem]"
 
 const ICON = NAV_ICON
 
@@ -341,7 +341,7 @@ function ProjectsSection() {
               href={`/p/${p.id}`}
               aria-current={pathname === `/p/${p.id}` ? "page" : undefined}
               className={cn(
-                "text-foreground/85 hover:bg-accent/45 hover:text-foreground focus-visible:bg-accent/45 focus-visible:ring-ring/35 flex h-8 items-center gap-3 rounded-[10px] pr-3 pl-3 text-[13.5px] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[15px] max-md:leading-6",
+                "text-foreground/90 hover:bg-accent/45 hover:text-foreground focus-visible:bg-accent/45 focus-visible:ring-ring/35 flex h-8 items-center gap-3 rounded-[10px] pr-3 pl-3 text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6",
                 NAV_TRANSITION,
                 active && "bg-selected hover:bg-selected text-foreground"
               )}
@@ -358,7 +358,7 @@ function ProjectsSection() {
           <Link
             href="/projects"
             className={cn(
-              "text-muted-foreground hover:text-foreground hover:bg-accent/45 focus-visible:bg-accent/45 focus-visible:ring-ring/35 flex h-8 items-center rounded-[10px] pr-3 pl-[42px] text-[12.5px] outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-10 max-md:rounded-xl",
+              "text-muted-foreground hover:text-foreground hover:bg-accent/45 focus-visible:bg-accent/45 focus-visible:ring-ring/35 flex h-8 items-center rounded-[10px] pr-3 pl-[42px] text-[0.8125rem] outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-10 max-md:rounded-xl",
               NAV_TRANSITION
             )}
           >
@@ -423,10 +423,10 @@ function ChatHistory({
         {/* Desktop keeps the compact, left-aligned note. Phones get the
             quiet centered empty state from the native drawer language. */}
         <div className="hidden px-3 pt-0.5 pb-2 md:block">
-          <p className="text-muted-foreground text-[13px] leading-5">
+          <p className="text-muted-foreground text-[0.875rem] leading-5">
             No chats yet
           </p>
-          <p className="text-muted-foreground mt-0.5 text-[12px] leading-5">
+          <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
             Your chats will appear here.
           </p>
         </div>
@@ -436,10 +436,10 @@ function ChatHistory({
             strokeWidth={1.5}
             aria-hidden="true"
           />
-          <p className="text-foreground mt-4 text-[15px] font-medium">
+          <p className="text-foreground mt-4 text-[1rem] font-medium">
             No chats yet
           </p>
-          <p className="text-muted-foreground mt-1 text-[13px] leading-5">
+          <p className="text-muted-foreground mt-1 text-[0.875rem] leading-5">
             Your chats will appear here.
           </p>
         </div>
@@ -612,7 +612,7 @@ export function AppSidebar() {
                   aria-label="Search chats"
                   enterKeyHint="search"
                   autoComplete="off"
-                  className="placeholder:text-muted-foreground h-full w-full min-w-0 bg-transparent pr-10 pl-[44px] text-[15px] outline-none [&::-webkit-search-cancel-button]:hidden"
+                  className="placeholder:text-muted-foreground h-full w-full min-w-0 bg-transparent pr-10 pl-[44px] text-[1rem] outline-none [&::-webkit-search-cancel-button]:hidden"
                 />
                 {query && (
                   <button

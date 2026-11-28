@@ -87,10 +87,10 @@ function ProjectCard({
             <FolderOpen {...ICON} data-icon-motion="folder-open" />
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-[15px] font-medium">
+            <span className="block truncate text-[0.9375rem] font-medium">
               {project.name}
             </span>
-            <span className="text-muted-foreground block text-xs tabular-nums">
+            <span className="text-muted-foreground block text-[0.8125rem] tabular-nums">
               {count} {count === 1 ? "chat" : "chats"} ·{" "}
               {whenOf(project.updated_at)}
             </span>
@@ -98,7 +98,7 @@ function ProjectCard({
         </span>
         <span
           className={cn(
-            "line-clamp-2 min-h-10 text-[13px] leading-5",
+            "line-clamp-2 min-h-10 text-[0.875rem] leading-5",
             project.instructions
               ? "text-foreground/70"
               : "text-muted-foreground/70"
@@ -208,10 +208,10 @@ export function ProjectsView() {
       />
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl leading-7 font-medium tracking-tight">
+          <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
             Projects
           </h1>
-          <p className="text-muted-foreground text-[13px] leading-5">
+          <p className="text-muted-foreground text-[0.875rem] leading-5">
             Related chats and their instructions, kept together on this device.
           </p>
         </div>

@@ -1,5 +1,5 @@
-import type { Metadata } from "next"
 import { noIndexMetadata } from "@/lib/seo"
+import type { Metadata } from "next"
 import { DiscoverView } from "./discover-view"
 
 // Discover is a useful product surface, but its results are client-fetched

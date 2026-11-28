@@ -49,7 +49,7 @@ export function ProjectSurface({
       </Title>
       <Description
         className={cn(
-          "text-muted-foreground text-[13px] leading-5",
+          "text-muted-foreground text-[0.875rem] leading-5",
           !description && "sr-only"
         )}
       >

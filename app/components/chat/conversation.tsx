@@ -181,7 +181,7 @@ export function Conversation({
                 )}
                 aria-live="polite"
               >
-                <span className="text-muted-foreground shimmer-text text-[13px]">
+                <span className="text-muted-foreground shimmer-text text-[0.875rem]">
                   Thinking
                 </span>
               </div>

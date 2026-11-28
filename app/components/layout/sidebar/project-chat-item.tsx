@@ -154,7 +154,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
             ref={inputRef}
             value={editTitle}
             onChange={handleInputChange}
-            className="text-primary flex-1 bg-transparent text-sm font-medium focus:outline-none"
+            className="text-primary flex-1 bg-transparent text-[0.9375rem] font-medium focus:outline-none"
             onKeyDown={handleKeyDown}
             autoFocus
           />
@@ -195,10 +195,10 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
           <ChatCircleIcon size={16} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">
+          <span className="block truncate text-[0.9375rem] font-medium">
             {displayTitle}
           </span>
-          <span className="text-muted-foreground block text-xs">
+          <span className="text-muted-foreground block text-[0.8125rem]">
             {chat.updated_at
               ? formatDate(chat.updated_at)
               : chat.created_at

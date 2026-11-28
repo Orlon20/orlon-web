@@ -282,7 +282,7 @@ function Section({
   return (
     <section className="flex flex-col gap-2.5">
       <div className="flex h-9 items-center justify-between gap-3 md:h-7">
-        <h2 className="flex items-center gap-2 text-sm font-medium">
+        <h2 className="flex items-center gap-2 text-[0.9375rem] font-medium">
           {title}
           {badge}
         </h2>
@@ -293,7 +293,7 @@ function Section({
             size="sm"
             onClick={onViewAll}
             aria-label={`View all ${title}`}
-            className="text-muted-foreground hover:text-foreground -mr-2 h-9 gap-0.5 px-2 text-xs font-normal md:h-7"
+            className="text-muted-foreground hover:text-foreground -mr-2 h-9 gap-0.5 px-2 text-[0.8125rem] font-normal md:h-7"
           >
             View all
             <ChevronRight className="size-3.5" strokeWidth={1.8} />
@@ -771,7 +771,7 @@ export function DiscoverView() {
       variant="ghost"
       size="sm"
       onClick={() => setTuneOpen(true)}
-      className="text-muted-foreground hover:text-foreground -mr-2 h-9 gap-1 rounded-full px-2.5 text-xs font-normal md:h-7"
+      className="text-muted-foreground hover:text-foreground -mr-2 h-9 gap-1 rounded-full px-2.5 text-[0.8125rem] font-normal md:h-7"
     >
       <SlidersHorizontal className="size-3.5" strokeWidth={1.8} />
       Tune
@@ -834,8 +834,10 @@ export function DiscoverView() {
         className="bg-background pointer-events-none sticky top-0 z-30 -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
       />
 
-      <h1 className="text-xl leading-7 font-medium tracking-tight">Discover</h1>
-      <p className="text-muted-foreground text-[13px] leading-5">
+      <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
+        Discover
+      </h1>
+      <p className="text-muted-foreground text-[0.875rem] leading-5">
         Real jobs, internships, grants, hackathons and events from public
         sources.
       </p>
@@ -1096,7 +1098,7 @@ export function DiscoverView() {
                   (first?.softened && first.unmet?.length) ||
                   first?.uncovered?.length
               ) && (
-                <div className="text-muted-foreground flex flex-col gap-1 text-[13px]">
+                <div className="text-muted-foreground flex flex-col gap-1 text-[0.875rem]">
                   {first?.readAs && <p>Showing results for: {first.readAs}</p>}
                   {first?.softened && first.unmet?.length ? (
                     <p>
@@ -1116,7 +1118,7 @@ export function DiscoverView() {
                 />
               ) : (
                 <>
-                  <p className="text-muted-foreground text-[13px] tabular-nums">
+                  <p className="text-muted-foreground text-[0.875rem] tabular-nums">
                     {first?.total ?? items.length}{" "}
                     {(first?.total ?? items.length) === 1
                       ? "result"

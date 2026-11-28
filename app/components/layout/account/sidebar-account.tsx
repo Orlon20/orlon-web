@@ -54,7 +54,7 @@ export type AccountSurfaces = {
   openAuth: (mode: AuthMode) => void
 }
 
-const ROW = `text-foreground/85 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[15px] max-md:leading-6 ${NAV_TRANSITION}`
+const ROW = `text-foreground/90 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[0.96875rem] max-md:leading-6 ${NAV_TRANSITION}`
 // The avatar's 30px box + 6px inset puts the account name on the same 50px
 // column as every nav label.
 const ACCOUNT_ROW = `text-foreground/85 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 focus-visible:ring-inset flex h-11 w-full items-center gap-1.5 rounded-[10px] pr-3 pl-1.5 text-left outline-none focus-visible:ring-[3px] max-md:h-12 max-md:rounded-xl ${NAV_TRANSITION}`
@@ -156,11 +156,11 @@ function AccountMenu({
             >
               {avatar("size-[30px]")}
               <span className="min-w-0 flex-1">
-                <span className="text-foreground block truncate text-sm leading-5 max-md:text-[15px]">
+                <span className="text-foreground block truncate text-[0.9375rem] leading-5 max-md:text-[1rem]">
                   {name}
                 </span>
                 {planLine && (
-                  <span className="text-muted-foreground block truncate text-[11.5px] leading-4">
+                  <span className="text-muted-foreground block truncate text-[0.75rem] leading-4 max-md:text-[0.8125rem]">
                     {planLine}
                   </span>
                 )}

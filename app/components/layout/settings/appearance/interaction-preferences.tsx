@@ -25,7 +25,7 @@ function ToggleRow({
     >
       <span className="min-w-0">
         <span className="block text-[15px]">{title}</span>
-        <span className="text-muted-foreground block text-[13px] leading-5">
+        <span className="text-muted-foreground block text-[0.875rem] leading-5">
           {description}
         </span>
       </span>

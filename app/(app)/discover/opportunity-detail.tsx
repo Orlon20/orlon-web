@@ -189,10 +189,10 @@ function Body({
       <motion.div {...reveal(0)} className="flex items-start gap-4 pr-8">
         <OrgLogo item={d} className="size-14 rounded-2xl text-sm" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl leading-7 font-semibold tracking-tight text-pretty">
+          <h2 className="text-[1.375rem] leading-7 font-semibold tracking-tight text-pretty">
             {d.title}
           </h2>
-          <p className="text-muted-foreground mt-0.5 text-sm">
+          <p className="text-muted-foreground mt-0.5 text-[0.9375rem]">
             {[d.organization, categoryLabel].filter(Boolean).join(" · ")}
           </p>
           {when && (
@@ -318,11 +318,14 @@ function Body({
           )}
 
           <motion.section {...reveal(4)} className="flex flex-col gap-1.5">
-            <h3 className="text-sm font-medium">Requirements</h3>
+            <h3 className="text-[0.9375rem] font-medium">Requirements</h3>
             {d.eligibility?.length ? (
               <ul className="flex flex-col gap-1.5">
                 {d.eligibility.map((e) => (
-                  <li key={e} className="flex items-start gap-2.5 text-sm">
+                  <li
+                    key={e}
+                    className="flex items-start gap-2.5 text-[0.9375rem] leading-6"
+                  >
                     <span className="bg-foreground/[0.07] mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full">
                       <Check className="size-3" strokeWidth={2.6} />
                     </span>
@@ -331,7 +334,7 @@ function Body({
                 ))}
               </ul>
             ) : (
-              <p className="text-muted-foreground text-sm">
+              <p className="text-muted-foreground text-[0.9375rem] leading-6">
                 Not stated in the listing. Check with the source before
                 applying.
               </p>
@@ -340,8 +343,8 @@ function Body({
 
           {(d.description || d.summary) && (
             <motion.section {...reveal(5)} className="flex flex-col gap-1.5">
-              <h3 className="text-sm font-medium">Overview</h3>
-              <p className="text-muted-foreground text-sm leading-6 whitespace-pre-line">
+              <h3 className="text-[0.9375rem] font-medium">Overview</h3>
+              <p className="text-muted-foreground text-[0.9375rem] leading-6 whitespace-pre-line">
                 {isLoading && !d.description
                   ? d.summary
                   : d.description || d.summary}
@@ -363,7 +366,7 @@ function Body({
           ) : null}
 
           {(d.source?.name || d.sourceName) && (
-            <p className="text-muted-foreground border-border/60 border-t pt-4 text-xs">
+            <p className="text-muted-foreground border-border/60 border-t pt-4 text-[0.8125rem] leading-5">
               Listed by{" "}
               {d.source?.homepage ? (
                 <a

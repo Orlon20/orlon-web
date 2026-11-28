@@ -157,7 +157,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
             value={editTitle}
             onChange={handleInputChange}
             aria-label="Chat title"
-            className="text-foreground max-h-full w-full min-w-0 bg-transparent text-[13.5px] focus:outline-none max-md:text-[15px]"
+            className="text-foreground max-h-full w-full min-w-0 bg-transparent text-[0.9375rem] focus:outline-none max-md:text-[1rem]"
             onKeyDown={handleKeyDown}
             autoFocus
           />
@@ -193,7 +193,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
               className={cn(
                 // A fixed gutter for the action button: titles end in a clean
                 // ellipsis before it and never shift when it appears.
-                "text-foreground/85 truncate py-1.5 pr-10 pl-3 text-[13.5px] leading-5 max-md:py-2.5 max-md:pr-12 max-md:text-[15px] max-md:leading-6",
+                "text-foreground/90 truncate py-1.5 pr-10 pl-3 text-[0.9375rem] leading-5 max-md:py-2.5 max-md:pr-12 max-md:text-[1rem] max-md:leading-6",
                 isActive && "text-foreground"
               )}
               title={displayTitle}

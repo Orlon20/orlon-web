@@ -32,7 +32,7 @@ import { useMemo, useState } from "react"
 type Sort = "recent" | "deadline"
 
 const CHIP =
-  "ease-standard inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+  "ease-standard inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[0.875rem] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
 
 function byDeadline(a: Opportunity, b: Opportunity) {
   const t = (o: Opportunity) =>
@@ -86,7 +86,7 @@ function Pills<T extends string>({
             )}
             <span className="relative">{o.label}</span>
             {o.count !== undefined && (
-              <span className="text-muted-foreground relative text-xs tabular-nums">
+              <span className="text-muted-foreground relative text-[0.8125rem] tabular-nums">
                 {o.count}
               </span>
             )}
@@ -243,10 +243,10 @@ export function SavedView() {
 
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl leading-7 font-medium tracking-tight">
+          <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
             Saved
           </h1>
-          <p className="text-muted-foreground text-[13px] leading-5">
+          <p className="text-muted-foreground text-[0.875rem] leading-5">
             {savedQuery.isSuccess
               ? `${all.length} ${all.length === 1 ? "opportunity" : "opportunities"} you've kept from Discover.`
               : "Opportunities you've kept from Discover."}

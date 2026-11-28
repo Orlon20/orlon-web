@@ -162,8 +162,8 @@ function ThemeCard({
         </AnimatePresence>
       </span>
       <span className={cn("px-0.5", horizontal && "min-w-0 flex-1")}>
-        <span className="block text-sm font-medium">{theme.name}</span>
-        <span className="text-muted-foreground block text-xs">
+        <span className="block text-[0.9375rem] font-medium">{theme.name}</span>
+        <span className="text-muted-foreground block text-[0.8125rem]">
           {theme.hint}
         </span>
       </span>

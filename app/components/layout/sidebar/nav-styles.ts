@@ -9,7 +9,7 @@ export const NAV_ICON = {
 
 // The row or button sets the glyph colour, so hover and focus only change the
 // surface. Glyphs never brighten or dim on hover.
-export const NAV_ICON_COLOR = "[&>svg]:text-foreground/80"
+export const NAV_ICON_COLOR = "[&>svg]:text-foreground/85"
 export const NAV_ICON_ACTIVE = "[&>svg]:text-foreground"
 
 // One surface timing for every nav row, header button and conversation item.

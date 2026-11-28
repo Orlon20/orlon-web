@@ -1,5 +1,6 @@
 "use client"
 
+import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import {
   MorphingDialog,
   MorphingDialogClose,
@@ -19,7 +20,6 @@ import { toast } from "@/components/ui/toast"
 import { textFromAttachmentUrl } from "@/lib/orlon/attachments"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { cn } from "@/lib/utils"
-import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import { Message as MessageType } from "@ai-sdk/react"
 import {
   Copy,
@@ -193,7 +193,7 @@ export function MessageUser({
         </div>
       ) : children.trim() ? (
         <MessageContent
-          className="bg-accent prose dark:prose-invert relative max-w-[84%] rounded-2xl px-3.5 py-2 text-[15px] sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
+          className="bg-accent prose dark:prose-invert text-foreground relative max-w-[84%] rounded-2xl px-3.5 py-2 text-[1.0625rem] leading-[1.5] sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
           markdown={true}
           ref={contentRef}
           components={{

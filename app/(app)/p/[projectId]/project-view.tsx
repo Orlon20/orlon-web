@@ -96,7 +96,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
       >
         <Link
           href="/projects"
-          className="text-muted-foreground hover:text-foreground -ml-1 inline-flex w-fit items-center gap-0.5 rounded-md text-[13px] transition-colors"
+          className="text-muted-foreground hover:text-foreground -ml-1 inline-flex w-fit items-center gap-0.5 rounded-md text-[0.875rem] transition-colors"
         >
           <ChevronLeft className="size-4" strokeWidth={1.8} />
           Projects
@@ -113,7 +113,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
             <h1 className="truncate text-2xl leading-8 font-semibold tracking-tight">
               {project.name}
             </h1>
-            <p className="text-muted-foreground text-[13px] tabular-nums">
+            <p className="text-muted-foreground text-[0.875rem] tabular-nums">
               {chats.length} {chats.length === 1 ? "chat" : "chats"} · Updated{" "}
               {whenOf(project.updated_at).toLowerCase()}
             </p>
@@ -192,11 +192,11 @@ export function ProjectView({ projectId }: { projectId: string }) {
           </button>
         </div>
         {project.instructions ? (
-          <p className="text-foreground/80 mt-2 line-clamp-4 text-[13px] leading-5 whitespace-pre-line">
+          <p className="text-foreground/80 mt-2 line-clamp-4 text-[0.875rem] leading-5 whitespace-pre-line">
             {project.instructions}
           </p>
         ) : (
-          <p className="text-muted-foreground mt-1.5 text-[13px] leading-5">
+          <p className="text-muted-foreground mt-1.5 text-[0.875rem] leading-5">
             Tell Orlon how to answer in this project: who it&apos;s for, the
             tone, what to keep in mind. Every chat here follows it.
           </p>
@@ -204,7 +204,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
       </motion.section>
 
       <section aria-label="Chats in this project" className="mt-8">
-        <h2 className="text-muted-foreground mb-2 px-1 text-[13px] font-medium">
+        <h2 className="text-muted-foreground mb-2 px-1 text-[0.8125rem] font-medium">
           Chats
         </h2>
         {chats.length ? (
@@ -235,7 +235,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
               strokeWidth={1.8}
             />
             <p className="text-sm font-medium">No chats here yet</p>
-            <p className="text-muted-foreground max-w-sm text-[13px] leading-5">
+            <p className="text-muted-foreground max-w-sm text-[0.875rem] leading-5">
               Start one above, or open any chat&apos;s menu and choose Move to
               project.
             </p>
