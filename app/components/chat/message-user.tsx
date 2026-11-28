@@ -19,6 +19,7 @@ import { toast } from "@/components/ui/toast"
 import { textFromAttachmentUrl } from "@/lib/orlon/attachments"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { cn } from "@/lib/utils"
+import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import { Message as MessageType } from "@ai-sdk/react"
 import {
   Copy,
@@ -106,7 +107,8 @@ export function MessageUser({
       // Focusable by tap, so phones reveal this message's actions on demand.
       tabIndex={-1}
       className={cn(
-        "group flex w-full max-w-[720px] flex-col items-end gap-0.5 px-3 pb-1.5 outline-none md:px-6 md:pb-2",
+        "group flex w-full flex-col items-end gap-0.5 px-3 pb-1.5 outline-none md:px-6 md:pb-2",
+        COMPOSER_MAX_WIDTH,
         hasScrollAnchor && "min-h-scroll-anchor",
         className
       )}

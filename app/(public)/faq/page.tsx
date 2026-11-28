@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import { JsonLd } from "@/components/seo/json-ld"
 import { faqJsonLd, pageMetadata } from "@/lib/seo"
 import { PublicArticle } from "../public-article"
@@ -77,8 +79,8 @@ export default function FaqPage() {
           </section>
         ))}
         <p>
-          Still need help? Read the <a href="/help">Help page</a> or{" "}
-          <a href="/contact">contact us</a>.
+          Still need help? Read the <Link href="/help">Help page</Link> or{" "}
+          <Link href="/contact">contact us</Link>.
         </p>
       </PublicArticle>
     </>

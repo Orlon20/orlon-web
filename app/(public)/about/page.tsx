@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import { JsonLd } from "@/components/seo/json-ld"
 import { pageMetadata, organizationJsonLd, softwareJsonLd } from "@/lib/seo"
 import { PublicArticle } from "../public-article"
@@ -68,7 +70,7 @@ export default function AboutPage() {
         <p>
           Your chats are yours. Private chat keeps a conversation out of saved
           history, and account controls let you delete chats or your account.
-          Read the <a href="/privacy">Privacy Policy</a> for the full picture,
+          Read the <Link href="/privacy">Privacy Policy</Link> for the full picture,
           including which service providers process a request.
         </p>
 
@@ -80,8 +82,8 @@ export default function AboutPage() {
         </p>
 
         <p>
-          Questions about the product? Read the <a href="/help">Help page</a> or{" "}
-          <a href="/contact">contact us</a>.
+          Questions about the product? Read the <Link href="/help">Help page</Link> or{" "}
+          <Link href="/contact">contact us</Link>.
         </p>
       </PublicArticle>
     </>

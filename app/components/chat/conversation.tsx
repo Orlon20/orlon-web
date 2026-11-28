@@ -9,9 +9,11 @@ import {
 } from "@/components/prompt-kit/scroll-button"
 import { ExtendedMessageAISDK } from "@/lib/chat-store/messages/api"
 import type { NormalizedError } from "@/lib/errors"
+import { cn } from "@/lib/utils"
 import { Message as MessageType } from "@ai-sdk/react"
 import { useRef, type ReactNode } from "react"
 import { Message } from "./message"
+import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 
 type ConversationProps = {
   messages: MessageType[]
@@ -121,7 +123,10 @@ export function Conversation({
             shown.length > 0 &&
             shown[shown.length - 1].role === "user" && (
               <div
-                className="group flex w-full max-w-[720px] flex-col items-start px-3 pb-2 md:px-6"
+                className={cn(
+                  "group flex w-full flex-col items-start px-3 pb-2 md:px-6",
+                  COMPOSER_MAX_WIDTH
+                )}
                 aria-live="polite"
               >
                 <span className="text-muted-foreground shimmer-text text-[13px]">
@@ -130,7 +135,7 @@ export function Conversation({
               </div>
             )}
           {error && (
-            <div className="w-full max-w-[720px] px-3 pb-2 md:px-6">
+            <div className={cn("w-full px-3 pb-2 md:px-6", COMPOSER_MAX_WIDTH)}>
               <ErrorNotice
                 error={error}
                 onRetry={onRetryError}

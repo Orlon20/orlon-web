@@ -1,6 +1,7 @@
 "use client"
 
 import { ChatInput } from "@/app/components/chat-input/chat-input"
+import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
 import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
@@ -486,7 +487,7 @@ export function Chat({
                       }
                       onDismiss={clearChatError}
                       action={errorAction}
-                      className="mx-auto max-w-[720px]"
+                      className={cn("mx-auto", COMPOSER_MAX_WIDTH)}
                     />
                   </motion.div>
                 )}

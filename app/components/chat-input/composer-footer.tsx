@@ -6,6 +6,8 @@ import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 
+import { COMPOSER_MAX_WIDTH } from "./composer-styles"
+
 /**
  * The small line under every composer.
  *
@@ -41,7 +43,12 @@ export function ComposerFooter({
         className
       )}
     >
-      <div className="relative mx-auto flex min-h-8 w-full max-w-[720px] items-center justify-center sm:min-h-5">
+      <div
+        className={cn(
+          "relative mx-auto flex min-h-8 w-full items-center justify-center sm:min-h-5",
+          COMPOSER_MAX_WIDTH
+        )}
+      >
         <p
           className={cn(
             "text-muted-foreground absolute inset-x-0 top-1/2 mx-auto max-w-[34rem] -translate-y-1/2 px-1 text-center text-[11px] leading-4 font-normal tracking-[-0.005em] text-balance transition-opacity duration-200 motion-reduce:transition-none",

@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import {
   LEGAL_UPDATED,
   LEGAL_VERSION,
@@ -51,7 +53,7 @@ export default function PrivacyPage() {
         <a href={`mailto:${SUPPORT_EMAIL}?subject=Privacy%20request`}>
           {SUPPORT_EMAIL}
         </a>
-        . See also the <a href="/terms">Terms of Service</a>.
+        . See also the <Link href="/terms">Terms of Service</Link>.
       </p>
     </PublicArticle>
   )

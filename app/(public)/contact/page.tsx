@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import { pageMetadata, SUPPORT_EMAIL } from "@/lib/seo"
 import { PublicArticle } from "../public-article"
 
@@ -41,9 +43,9 @@ export default function ContactPage() {
 
       <h2>Before you write</h2>
       <p>
-        The <a href="/help">Help page</a> covers attachments, research,
+        The <Link href="/help">Help page</Link> covers attachments, research,
         Discover, projects, themes and account controls. The{" "}
-        <a href="/faq">FAQ</a> answers common questions about plans, privacy
+        <Link href="/faq">FAQ</Link> answers common questions about plans, privacy
         and sources. For a listing, confirm the deadline and eligibility on the
         original source; Orlon cannot change a third-party listing.
       </p>
@@ -51,8 +53,8 @@ export default function ContactPage() {
       <h2>Operator</h2>
       <p>
         Orlon is operated from Rhode Island, United States. The{" "}
-        <a href="/privacy">Privacy Policy</a> and{" "}
-        <a href="/terms">Terms of Service</a> describe the service in full.
+        <Link href="/privacy">Privacy Policy</Link> and{" "}
+        <Link href="/terms">Terms of Service</Link> describe the service in full.
       </p>
     </PublicArticle>
   )

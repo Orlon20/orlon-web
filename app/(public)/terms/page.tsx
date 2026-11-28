@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import {
   LEGAL_UPDATED,
   LEGAL_VERSION,
@@ -51,7 +53,7 @@ export default function TermsPage() {
         <a href={`mailto:${SUPPORT_EMAIL}?subject=Orlon%20terms`}>
           {SUPPORT_EMAIL}
         </a>
-        . See also the <a href="/privacy">Privacy Policy</a>.
+        . See also the <Link href="/privacy">Privacy Policy</Link>.
       </p>
     </PublicArticle>
   )

@@ -26,6 +26,7 @@ import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
 import { browserSpeechAvailable, speechChunks, speechText } from "@/lib/speech"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
+import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import type { Message as MessageAISDK } from "@ai-sdk/react"
 import {
   Check,
@@ -376,7 +377,8 @@ export function MessageAssistant({
   return (
     <Message
       className={cn(
-        "group flex w-full max-w-[720px] flex-1 items-start gap-4 px-3 pb-1.5 md:px-6 md:pb-2",
+        "group flex w-full flex-1 items-start gap-4 px-3 pb-1.5 md:px-6 md:pb-2",
+        COMPOSER_MAX_WIDTH,
         hasScrollAnchor && "min-h-scroll-anchor",
         className
       )}

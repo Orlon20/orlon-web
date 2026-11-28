@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 const NAV = [
   { href: "/about", label: "About" },
   { href: "/help", label: "Help" },
@@ -20,32 +22,32 @@ export default function PublicLayout({
       </a>
 
       <header className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-5 md:px-6">
-        <a
+        <Link
           href="/"
           className="focus-visible:ring-ring rounded-md text-[15px] font-semibold tracking-tight outline-none focus-visible:ring-[3px]"
           aria-label="Orlon home"
         >
           Orlon
-        </a>
+        </Link>
         <nav
           aria-label="Public pages"
           className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"
         >
           {NAV.map((item) => (
-            <a
+            <Link
               key={item.href}
               href={item.href}
               className="hover:text-foreground focus-visible:ring-ring rounded-md transition-colors outline-none focus-visible:ring-[3px]"
             >
               {item.label}
-            </a>
+            </Link>
           ))}
-          <a
+          <Link
             href="/"
             className="text-foreground hover:bg-accent focus-visible:ring-ring border-border/60 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
           >
             Open Orlon
-          </a>
+          </Link>
         </nav>
       </header>
 
@@ -63,27 +65,27 @@ export default function PublicLayout({
             aria-label="Legal and site links"
             className="flex flex-wrap gap-4"
           >
-            <a
+            <Link
               className="hover:text-foreground transition-colors"
               href="/terms"
             >
               Terms
-            </a>
-            <a
+            </Link>
+            <Link
               className="hover:text-foreground transition-colors"
               href="/privacy"
             >
               Privacy
-            </a>
-            <a
+            </Link>
+            <Link
               className="hover:text-foreground transition-colors"
               href="/contact"
             >
               Contact
-            </a>
-            <a className="hover:text-foreground transition-colors" href="/">
+            </Link>
+            <Link className="hover:text-foreground transition-colors" href="/">
               Open Orlon
-            </a>
+            </Link>
           </nav>
         </div>
       </footer>
