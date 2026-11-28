@@ -714,13 +714,15 @@ export function DiscoverView() {
     }
   }
 
+  // Only a slow answer earns placeholders. Showing them at once made a
+  // quick load flash grey blocks for a frame.
   const showHomeSkeleton = useDelayedLoading(
     homeQuery.isLoading && !homeQuery.data,
-    400
+    600
   )
   const showResultsSkeleton = useDelayedLoading(
     results.isLoading && !results.data,
-    400
+    600
   )
 
   const homeMoreAvailable =
