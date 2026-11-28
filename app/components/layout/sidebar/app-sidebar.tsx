@@ -66,7 +66,7 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 const SIDEBAR_ROW = `text-foreground/85 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[15px] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
-  "text-muted-foreground px-3 pt-2.5 pb-1 text-[11.5px] leading-4 font-medium tracking-[-0.005em] max-md:pt-3.5 max-md:text-[12px]"
+  "text-muted-foreground px-3 pt-2 pb-1 text-[11.5px] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[12px]"
 
 const ICON = NAV_ICON
 
@@ -75,7 +75,7 @@ const ICON = NAV_ICON
 const MOBILE_LAYER = "bg-card border border-input shadow-xs"
 
 // Sidebar and rail icon buttons share the nav rows' shape and surfaces.
-const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent/45 active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:text-foreground focus-visible:ring-ring/35 inline-flex size-10 items-center justify-center rounded-[10px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
+const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent/45 active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:text-foreground focus-visible:ring-ring/35 inline-flex size-9 items-center justify-center rounded-[9px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
 
 function NavLink({
   href,
@@ -698,7 +698,7 @@ export function AppSidebar() {
             href="/"
             icon={<SquarePenIcon {...ICON} />}
             label="New chat"
-            className="text-foreground [&>svg]:text-foreground max-md:border-input max-md:bg-card max-md:border"
+            className="bg-accent/30 text-foreground hover:bg-accent/50 [&>svg]:text-foreground max-md:border-input max-md:bg-card font-medium max-md:border"
             active={false}
             onNavigate={closeMobile}
           />
@@ -744,7 +744,7 @@ export function AppSidebar() {
 
         <SidebarContent className="relative min-h-0 gap-0 overflow-hidden">
           <ScrollArea className="h-full [&_[data-slot=scroll-area-viewport]>div]:!block">
-            <div className="px-2 pb-2">
+            <div className="px-2 pb-3">
               {/* Inset to the rows' text so it separates without boxing. */}
               <div aria-hidden="true" className="bg-border/45 mx-3 h-px" />
               <ChatHistory

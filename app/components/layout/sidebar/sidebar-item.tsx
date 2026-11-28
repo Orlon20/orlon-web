@@ -126,7 +126,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "hover:bg-accent/45 focus-within:bg-accent/45 group/chat relative w-full rounded-[10px] max-md:rounded-xl",
+        "hover:bg-accent/45 focus-within:bg-accent/45 focus-within:ring-ring/35 group/chat relative w-full rounded-[10px] outline-none focus-within:ring-[3px] focus-within:ring-inset max-md:rounded-xl",
         NAV_TRANSITION,
         isActive && "bg-selected hover:bg-selected focus-within:bg-selected"
       ),
