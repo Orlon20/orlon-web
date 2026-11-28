@@ -229,52 +229,54 @@
 }
 
 /* AMOLED: true-black canvas with a deliberate surface ladder
-   (page 000 < sidebar 080808 < composer 101010 < menus 171717 < hover 1c1c1c)
-   and a softened text hierarchy so nothing glares on OLED panels. */
+   (page 000 < sidebar 070707 < card 0b0b0b < composer 0d0d0d < menus 151515
+   < hover 1a1a1a) and a softened text hierarchy so nothing glares on OLED
+   panels. Every step stays a real step, never a gray wash. */
 .amoled {
   color-scheme: dark;
   --background: #000000;
-  --foreground: #f2f2f2;
-  --card: #101010;
-  --card-foreground: #f2f2f2;
-  --popover: #171717;
-  --popover-foreground: #f2f2f2;
+  --foreground: #f4f4f4;
+  --card: #0c0c0c;
+  --card-foreground: #f4f4f4;
+  --popover: #151515;
+  --popover-foreground: #f4f4f4;
   --border-floating: #2a2a2a;
-  --menu-highlight: #242424;
-  --primary: #f2f2f2;
+  --menu-highlight: #222222;
+  --primary: #f4f4f4;
   --primary-foreground: #000000;
   --secondary: #141414;
-  --secondary-foreground: #f2f2f2;
-  --muted: #1c1c1c;
-  --muted-foreground: #a1a1a1;
+  --secondary-foreground: #f4f4f4;
+  --muted: #1a1a1a;
+  --muted-foreground: #a8a8a8;
   --accent: #1c1c1c;
-  --accent-foreground: #f2f2f2;
+  --accent-foreground: #f4f4f4;
   --destructive: oklch(0.6 0.18 15);
   --destructive-foreground: oklch(0.95 0.01 20);
-  --border: #242424;
+  --border: #202020;
   --input: #242424;
-  --ring: #b3b3b3;
+  --ring: #c4c4c4;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  /* Same surface as the composer, so the two read as one system. */
-  --sidebar: var(--composer);
-  --sidebar-foreground: #f2f2f2;
-  --sidebar-primary: #f2f2f2;
+  /* The sidebar keeps its own step below the composer, so the panel reads
+     as a layer instead of a second gray slab. */
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #f4f4f4;
+  --sidebar-primary: #f4f4f4;
   --sidebar-primary-foreground: #000000;
   --sidebar-accent: #1c1c1c;
-  --sidebar-accent-foreground: #f2f2f2;
-  --sidebar-border: #242424;
-  --sidebar-ring: #b3b3b3;
+  --sidebar-accent-foreground: #f4f4f4;
+  --sidebar-border: #222222;
+  --sidebar-ring: #c4c4c4;
   /* Selected sits one step above hover so the two never read the same. */
-  --selected: #262626;
-  --muted-icon: #858585;
+  --selected: #232323;
+  --muted-icon: #888888;
 
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.9);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.95);
-  --overlay: rgb(0 0 0 / 0.65);
+  --overlay: rgb(0 0 0 / 0.72);
 
   --composer: #101010;
   --accent-brand: var(--foreground);
@@ -285,11 +287,6 @@
   --info: #8bbce8;
   --info-foreground: #0a1520;
 }
-
-/* ---------- Theme collection ----------
-   Each theme is a complete surface ladder, not a filter. Backgrounds stay
-   quiet, cards lift by one step, and floating menus lift again. Text and
-   borders are tuned per theme so muted copy remains readable. */
 
 .midnight {
   color-scheme: dark;

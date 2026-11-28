@@ -34,7 +34,14 @@ import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useProjects } from "@/lib/projects/provider"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
-import { Bookmark, ChevronDown, FolderOpen, Search, X } from "lucide-react"
+import {
+  Bookmark,
+  ChevronDown,
+  FolderOpen,
+  MessageCircle,
+  Search,
+  X,
+} from "lucide-react"
 import Link from "next/link"
 import { useParams, usePathname } from "next/navigation"
 import { useEffect, useId, useMemo, useState } from "react"
@@ -195,7 +202,7 @@ function MobileShortcuts({
   // Quiet, borderless shortcuts: the same flat row language as desktop, with
   // a two-line shape that stays easy to hit on a phone.
   const tile =
-    "ease-standard flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[12.5px] leading-4 text-foreground/80 outline-none transition-colors duration-(--duration-hover) hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:text-foreground/80"
+    "ease-standard flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-input bg-card px-1 py-2 text-[12.5px] leading-4 text-foreground/80 outline-none transition-colors duration-(--duration-hover) hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-[3px] focus-visible:ring-ring/35 focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:text-foreground/80"
   const on =
     "bg-selected hover:bg-selected text-foreground active:bg-accent/75 [&>svg]:text-foreground"
   const onOpen =
@@ -412,11 +419,26 @@ function ChatHistory({
     return (
       <section aria-label="Chats">
         <h3 className={SIDEBAR_LABEL}>Chats</h3>
-        <div className="px-3 pt-0.5 pb-2">
+        {/* Desktop keeps the compact, left-aligned note. Phones get the
+            quiet centered empty state from the native drawer language. */}
+        <div className="hidden px-3 pt-0.5 pb-2 md:block">
           <p className="text-muted-foreground text-[13px] leading-5">
             No chats yet
           </p>
           <p className="text-muted-foreground mt-0.5 text-[12px] leading-5">
+            Your chats will appear here.
+          </p>
+        </div>
+        <div className="flex flex-col items-center px-4 pt-9 pb-12 text-center md:hidden">
+          <MessageCircle
+            className="text-muted-icon size-8"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <p className="text-foreground mt-4 text-[15px] font-medium">
+            No chats yet
+          </p>
+          <p className="text-muted-foreground mt-1 text-[13px] leading-5">
             Your chats will appear here.
           </p>
         </div>
@@ -559,7 +581,7 @@ export function AppSidebar() {
         // A flat panel: the surface and the rail do the separating, so no
         // outer border, rounding or shadow is needed. Phones get the same
         // surface as desktop (the mobile sheet's own defaults are overridden).
-        className="bg-sidebar rounded-none border-0 shadow-none select-none md:overflow-hidden"
+        className="bg-sidebar border-0 shadow-[inset_-1px_0_0_var(--sidebar-border)] select-none md:overflow-hidden md:rounded-r-2xl"
       >
         <SidebarHeader className="gap-0 p-2 pb-0.5">
           {isMobile ? (
@@ -676,7 +698,7 @@ export function AppSidebar() {
             href="/"
             icon={<SquarePenIcon {...ICON} />}
             label="New chat"
-            className="text-foreground [&>svg]:text-foreground"
+            className="text-foreground [&>svg]:text-foreground max-md:border-input max-md:bg-card max-md:border"
             active={false}
             onNavigate={closeMobile}
           />
