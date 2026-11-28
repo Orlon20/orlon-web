@@ -55,7 +55,7 @@
     "ORLON_PUBLIC_ORIGIN": "https://orlon.org",
     "ORLON_WEB_ORIGIN": "https://legacy.orlon.org",
     "ORLON_GOOGLE_WEB_ORIGIN": "https://staging.orlon.org",
-    "ORLON_GOOGLE_STAGING_READY": "0",
+    "ORLON_GOOGLE_STAGING_READY": "1",
     "ORLON_READ_ONLY": "1",
   },
   // Custom domain is added after the DNS/Workers Routes permission from

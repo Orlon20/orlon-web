@@ -63,7 +63,7 @@ export const viewport: Viewport = {
 }
 
 const siteUrl = new URL(SITE_URL)
-const SOCIAL_IMAGE = "/og-orlon.png?v=brand-20261127"
+const SOCIAL_IMAGE = "/og-orlon.png?v=brand-20261128"
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,

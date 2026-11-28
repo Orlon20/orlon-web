@@ -70,7 +70,7 @@ function StatusPill({ enabled }: { enabled: boolean }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium",
+        "inline-flex h-5 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-[11px] leading-none font-medium",
         enabled
           ? "bg-success/12 text-success"
           : "bg-muted text-muted-foreground"

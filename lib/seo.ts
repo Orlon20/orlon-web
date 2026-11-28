@@ -4,7 +4,7 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://orlon.org"
 ).replace(/\/$/, "")
 export const SITE_NAME = "Orlon"
-export const SOCIAL_IMAGE = "/og-orlon.png?v=brand-20261127"
+export const SOCIAL_IMAGE = "/og-orlon.png?v=brand-20261128"
 export const IS_STAGING = SITE_URL.includes("staging.")
 export const SUPPORT_EMAIL = "sorlon.contusion395@passinbox.com"
 

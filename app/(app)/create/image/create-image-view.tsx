@@ -667,11 +667,6 @@ export function CreateImageView() {
                             onShare={() => setSharing(turn.image!)}
                             onOpen={() => setViewing(turn.image!)}
                           />
-                          {turn.image.fallback && (
-                            <p className="text-muted-foreground text-[11px] leading-4">
-                              Generated with {turn.image.model || "a fallback image model"} on Cloudflare while the primary image service was unavailable.
-                            </p>
-                          )}
                         </div>
                       )}
                       {turn.state === "error" && turn.error && (

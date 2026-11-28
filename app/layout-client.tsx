@@ -18,7 +18,7 @@ const GOOGLE_RESULT: Record<
   },
   "verify-existing": {
     title:
-      "That email already has an Orlon account. Sign in with your password to link Google.",
+      "That email already has an Orlon account. Sign in with your existing method; Google is not linked automatically.",
     status: "info",
   },
   denied: {

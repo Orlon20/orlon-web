@@ -40,13 +40,13 @@ export async function generateMetadata({
       description,
       type: "article",
       url: `${APP_DOMAIN}/share/${chatId}`,
-      images: ["/og-orlon.png"],
+      images: ["/og-orlon.png?v=brand-20261128"],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: ["/og-orlon.png"],
+      images: ["/og-orlon.png?v=brand-20261128"],
     },
     robots: { index: false, follow: false, nocache: true },
   }
