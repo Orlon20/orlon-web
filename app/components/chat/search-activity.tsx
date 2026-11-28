@@ -261,7 +261,7 @@ export function SearchActivity({
         : "Thinking"
     return (
       <div className="not-prose -ml-2 w-full" aria-live="polite">
-        <span className="text-muted-foreground inline-flex h-7 max-w-full items-center px-2 text-[0.9375rem]">
+        <span className="text-muted-foreground orlon-reply-type inline-flex min-h-7 max-w-full items-center px-2">
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={label}
@@ -285,7 +285,7 @@ export function SearchActivity({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="text-muted-foreground hover:text-foreground ease-standard animate-in fade-in-0 inline-flex h-7 items-center gap-1.5 px-2 text-[13px] transition-colors duration-200 motion-reduce:animate-none"
+        className="text-muted-foreground hover:text-foreground ease-standard animate-in fade-in-0 orlon-reply-type inline-flex min-h-7 items-center gap-1.5 px-2 transition-colors duration-200 motion-reduce:animate-none"
       >
         <Globe className="size-3.5" strokeWidth={1.9} />
         {summary}

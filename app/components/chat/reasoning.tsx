@@ -46,7 +46,7 @@ export function Reasoning({ reasoning, isStreaming }: ReasoningProps) {
   return (
     <div>
       <button
-        className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-[0.9375rem] transition-colors"
+        className="text-muted-foreground hover:text-foreground orlon-reply-type flex items-center gap-1.5 transition-colors"
         onClick={() => setIsExpanded((expanded) => !expanded)}
         type="button"
         aria-expanded={isExpanded}

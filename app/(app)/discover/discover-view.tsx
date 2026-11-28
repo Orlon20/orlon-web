@@ -381,10 +381,13 @@ function CategoryRow({
   categories,
   active,
   onSelect,
+  loading = false,
 }: {
   categories: Category[]
   active: string
   onSelect: (id: string) => void
+  /** While the counts are on their way, show quiet placeholders instead of a lone "All". */
+  loading?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const edges = useScrollEdges(ref, [categories.length])
@@ -410,6 +413,16 @@ function CategoryRow({
       )}
       style={{ maskImage: edgeMask(edges) }}
     >
+      {loading &&
+        categories.length === 0 &&
+        [0, 1, 2, 3].map((i) => (
+          <span
+            key={`placeholder-${i}`}
+            aria-hidden
+            className="bg-muted/60 h-9 shrink-0 animate-pulse rounded-full"
+            style={{ width: `${52 + i * 12}px` }}
+          />
+        ))}
       {[{ id: "all", label: "All", count: 0, note: null }, ...categories].map(
         (c) => {
           const selected = active === c.id
@@ -917,6 +930,7 @@ export function DiscoverView() {
         <CategoryRow
           categories={categories}
           active={filters.category}
+          loading={categoriesQuery.isLoading}
           onSelect={(id) => setFilters((f) => ({ ...f, category: id }))}
         />
       </div>
