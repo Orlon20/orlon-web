@@ -7,6 +7,7 @@ test("console paths stay inside the fixed API", () => {
   assert.equal(adminPath(["users"]), "/users")
   assert.equal(adminPath(["user", "alice", "plan"]), "/user/alice/plan")
   assert.equal(adminPath(["usage", "reset-user"]), "/usage/reset-user")
+  assert.equal(adminPath(["code", "models"]), "/code/models")
 })
 
 test("path traversal and empty paths are rejected", () => {

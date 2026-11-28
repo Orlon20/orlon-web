@@ -59,12 +59,12 @@ export const PERMISSION_GROUPS: Array<{
       {
         key: "models.view",
         label: "View models",
-        hint: "See availability, plans and pricing.",
+        hint: "See availability, plans and pricing across Orlon and Orlon Code.",
       },
       {
         key: "models.manage",
         label: "Manage models",
-        hint: "Change access, pricing and the catalogue.",
+        hint: "Change access, pricing, the catalogue and Orlon Code models.",
       },
     ],
   },

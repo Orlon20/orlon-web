@@ -3,6 +3,7 @@
 import { adminFetch } from "@/lib/admin/client"
 import type {
   AdminAudit,
+  AdminCodeModels,
   AdminConfig,
   AdminControls,
   AdminNewModels,
@@ -65,6 +66,18 @@ export function useAdminConfig(enabled = true) {
   return useQuery({
     queryKey: ["admin", "config"],
     queryFn: () => adminFetch<AdminConfig>("/config"),
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled,
+  })
+}
+
+/** Which catalogue models are available in Orlon Code. */
+export function useAdminCodeModels(enabled = true) {
+  return useQuery({
+    queryKey: ["admin", "code-models"],
+    queryFn: () => adminFetch<AdminCodeModels>("/code/models"),
     staleTime: 60_000,
     retry: false,
     refetchOnWindowFocus: false,

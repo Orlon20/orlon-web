@@ -31,6 +31,7 @@ import {
   ArrowLeft,
   Boxes,
   ChartNoAxesCombined,
+  Code2,
   ChevronUp,
   ExternalLink,
   Flag,
@@ -94,6 +95,12 @@ const GROUPS: Array<{
         title: "Models",
         href: "/admin/models",
         icon: Boxes,
+        section: "models",
+      },
+      {
+        title: "Code models",
+        href: "/admin/code-models",
+        icon: Code2,
         section: "models",
       },
       {
