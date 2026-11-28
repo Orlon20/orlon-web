@@ -62,7 +62,8 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // Sidebar grid: 8px panel inset + 12px row padding puts every 18px icon's
 // centre 29px from the edge and every label at 50px (12px icon gap). Hover
 // and selected surfaces match the composer's quiet controls: a flat fill, a
-// small radius, no outline. Rows are 40px on desktop and stay 44px on touch.
+// small radius, no outline. Rows are 40px on desktop (the same vertical
+// rhythm as the collapsed rail) and stay 44px on touch.
 const SIDEBAR_ROW = `text-foreground/85 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[15px] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
@@ -698,7 +699,7 @@ export function AppSidebar() {
             href="/"
             icon={<SquarePenIcon {...ICON} />}
             label="New chat"
-            className="bg-accent/30 text-foreground hover:bg-accent/50 [&>svg]:text-foreground max-md:border-input max-md:bg-card font-medium max-md:border"
+            className="bg-accent/25 text-foreground hover:bg-accent/50 [&>svg]:text-foreground max-md:border-input max-md:bg-card font-medium max-md:border"
             active={false}
             onNavigate={closeMobile}
           />
