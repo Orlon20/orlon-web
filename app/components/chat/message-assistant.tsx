@@ -439,7 +439,7 @@ export function MessageAssistant({
             <SmartUiScopeProvider value={smartUiScope}>
               <MessageContent
                 className={cn(
-                  "prose dark:prose-invert orlon-answer relative min-w-full bg-transparent p-0"
+                  "prose dark:prose-invert orlon-answer orlon-reply-type relative min-w-full bg-transparent p-0"
                 )}
                 markdown={true}
                 sources={sources}

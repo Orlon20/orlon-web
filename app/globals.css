@@ -931,20 +931,24 @@ code {
 /* AI replies: one clear hierarchy. Headings step down in size and weight,
    lists sit close to their text, quotes read as asides (no italics or
    curly quotes), and whatever comes first starts flush with the reply. */
-.orlon-answer {
+/* One reading size for a reply, including the waiting state before its first
+   token. Loading must not look like the conversation shrank. */
+.orlon-reply-type {
   font-size: 1.0625rem;
   line-height: 1.65;
-  color: var(--foreground);
 }
 @media (min-width: 1280px) {
-  .orlon-answer {
+  .orlon-reply-type {
     font-size: 1.09375rem;
   }
 }
 @media (min-width: 1600px) {
-  .orlon-answer {
+  .orlon-reply-type {
     font-size: 1.125rem;
   }
+}
+.orlon-answer {
+  color: var(--foreground);
 }
 .orlon-answer > :first-child {
   margin-top: 0 !important;
