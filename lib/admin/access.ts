@@ -25,6 +25,9 @@ export function requiredPermissions(
   if (path === "/models/new") {
     return ["models.view", "analytics.view"]
   }
+  if (path === "/code/models" || path.startsWith("/code/models/")) {
+    return read ? ["models.view"] : ["models.manage"]
+  }
   if (path.startsWith("/models/")) {
     return read ? ["models.view"] : ["models.manage"]
   }

@@ -233,6 +233,37 @@ export type AdminModel = {
   protected?: boolean
 }
 
+export type AdminCodeModel = {
+  id: string
+  name: string
+  usualName?: string
+  provider?: string
+  /** The tier in Orlon Code. */
+  tier: string
+  /** The tier in chat, shown only as context. */
+  chatTier?: string
+  free?: boolean
+  vision?: boolean
+  reasoning?: boolean
+  uncensored?: boolean
+  context?: number
+  in?: number
+  out?: number
+  eligible: boolean
+  enabled: boolean
+  plans?: { free: boolean; plus: boolean; pro: boolean }
+  reason?: string
+}
+
+export type AdminCodeModels = {
+  models: AdminCodeModel[]
+  codeTiers: Record<string, string>
+  /** False until the first Code save pins the list. */
+  configured: boolean
+  enabled: number
+  total: number
+}
+
 export type AdminNewModel = {
   id: string
   name: string

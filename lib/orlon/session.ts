@@ -27,6 +27,8 @@ export type OrlonUser = {
   created: number | null
   name: string | null
   email: string | null
+  /** Google profile photo, when the account has one. */
+  image: string | null
   /** null when the server could not confirm the plan; never a guessed "free". */
   plan: OrlonPlan | null
   planStatus: "active" | "expired" | "free" | null
@@ -65,6 +67,12 @@ export function publicUser(user: RawUser): OrlonUser {
         : null,
     name: typeof user.name === "string" && user.name.trim() ? user.name : null,
     email: typeof user.email === "string" ? user.email : null,
+    image:
+      typeof user.googleImage === "string" && user.googleImage
+        ? user.googleImage
+        : typeof user.image === "string" && user.image
+          ? user.image
+          : null,
     plan: known ? plan : legacy ? "free" : null,
     planStatus: known
       ? status === "active" || status === "expired" || status === "free"

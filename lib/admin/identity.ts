@@ -26,6 +26,7 @@ export type AdminAccount = {
   username: string
   name: string | null
   email: string | null
+  image: string | null
   /** Immutable Orlon account creation timestamp, used in the owner list. */
   created: number
 }
@@ -87,6 +88,7 @@ function accountOf(user: OrlonUser): AdminAccount | null {
     username: user.username,
     name: user.name && user.name.trim() ? user.name.trim() : null,
     email: user.email,
+    image: user.image ?? null,
     created: user.created,
   }
 }
@@ -156,6 +158,7 @@ export async function getAdminGate(request?: Request): Promise<AdminGate> {
         username: orlon.user.username,
         name: orlon.user.name,
         email: orlon.user.email,
+        image: orlon.user.image ?? null,
         created: 0,
       },
       state: "denied",

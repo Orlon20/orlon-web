@@ -1,6 +1,7 @@
 "use client"
 
 import { OrlonIcon } from "@/components/icons/orlon"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,6 +33,7 @@ import {
   Boxes,
   ChartNoAxesCombined,
   ChevronUp,
+  Code2,
   ExternalLink,
   Flag,
   History,
@@ -97,6 +99,12 @@ const GROUPS: Array<{
         section: "models",
       },
       {
+        title: "Code models",
+        href: "/admin/code-models",
+        icon: Code2,
+        section: "models",
+      },
+      {
         title: "Reports",
         href: "/admin/reports",
         icon: Flag,
@@ -133,6 +141,7 @@ export function AdminSidebar({
     username: string
     name: string | null
     email: string | null
+    image: string | null
     isOwner: boolean
   }
   permissions: AdminPermission[]
@@ -256,16 +265,21 @@ export function AdminSidebar({
               type="button"
               className="border-border/60 bg-background/60 hover:bg-accent/30 focus-visible:ring-ring flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
             >
-              <span
-                className={cn(
-                  "grid size-7 shrink-0 place-items-center rounded-full text-[10px] font-semibold",
-                  admin.isOwner
-                    ? "bg-foreground text-background"
-                    : "bg-accent text-foreground"
-                )}
-              >
-                {initialsOf(admin.name || admin.username)}
-              </span>
+              <Avatar className="size-7 shrink-0">
+                {admin.image ? (
+                  <AvatarImage src={admin.image} alt={displayName} />
+                ) : null}
+                <AvatarFallback
+                  className={cn(
+                    "text-[10px] font-semibold",
+                    admin.isOwner
+                      ? "bg-foreground text-background"
+                      : "bg-accent text-foreground"
+                  )}
+                >
+                  {initialsOf(admin.name || admin.username)}
+                </AvatarFallback>
+              </Avatar>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[11px] leading-4 font-medium">
                   {displayName}

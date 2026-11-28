@@ -8,6 +8,7 @@ const SECTIONS: Array<[string, string]> = [
   ["/admin/analytics", "Analytics"],
   ["/admin/users", "Accounts"],
   ["/admin/models", "Models"],
+  ["/admin/code-models", "Code models"],
   ["/admin/reports", "Reports"],
   ["/admin/settings", "Controls"],
   ["/admin/audit", "Audit log"],

@@ -65,6 +65,7 @@ export default async function AdminLayout({
               username: gate.user.username,
               name: gate.user.name,
               email: gate.user.email,
+              image: gate.user.image,
               isOwner: gate.isOwner,
             }}
             permissions={gate.permissions}
