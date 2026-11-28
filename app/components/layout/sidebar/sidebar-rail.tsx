@@ -152,7 +152,7 @@ export function SidebarRail({
         inert={open}
         data-nav-icons=""
         className={cn(
-          "bg-sidebar fixed inset-y-0 left-0 z-[5] hidden w-(--sidebar-rail-width) flex-col items-center rounded-r-2xl px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
+          "bg-sidebar fixed inset-y-0 left-0 z-(--z-nav) hidden w-(--sidebar-rail-width) flex-col items-center rounded-r-2xl px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
           "ease-layout transition-opacity duration-(--duration-sidebar)",
           open ? "pointer-events-none opacity-0" : "opacity-100"
         )}

@@ -36,7 +36,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 data-[state=closed]:pointer-events-none",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-(--z-overlay) data-[state=closed]:pointer-events-none",
         className
       )}
       {...props}
@@ -77,7 +77,7 @@ function SheetContent({
         }}
         data-slot="sheet-content"
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards shadow-dialog data-[state=open]:ease-standard data-[state=closed]:ease-exit fixed z-50 flex flex-col gap-4 transition data-[state=closed]:pointer-events-none data-[state=closed]:duration-(--duration-dialog) data-[state=open]:duration-(--duration-drawer)",
+          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards shadow-dialog data-[state=open]:ease-standard data-[state=closed]:ease-exit fixed z-(--z-dialog) flex flex-col gap-4 transition data-[state=closed]:pointer-events-none data-[state=closed]:duration-(--duration-dialog) data-[state=open]:duration-(--duration-drawer)",
           side === "right" &&
             "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
           side === "left" &&

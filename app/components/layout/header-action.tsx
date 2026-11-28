@@ -14,7 +14,7 @@ import type { LucideIcon } from "lucide-react"
  * the app header's controls on both sides of the phone breakpoint.
  */
 export const HEADER_ACTIONS_POSITION =
-  "fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-16 z-50 flex items-center gap-1 md:top-[calc(env(safe-area-inset-top)+0.625rem)] md:right-2"
+  "fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-16 z-(--z-nav) flex items-center gap-1 md:top-[calc(env(safe-area-inset-top)+0.625rem)] md:right-2"
 
 /**
  * A page action in the app header (Your images, Your models, New). On phones

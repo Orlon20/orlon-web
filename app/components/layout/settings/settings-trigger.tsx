@@ -52,7 +52,7 @@ export function SettingsDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 duration-(--duration-dialog)" />
+        <DialogPrimitive.Overlay className="bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-(--z-overlay) duration-(--duration-dialog)" />
         <SettingsSurface isMobile={isMobile}>
           <SettingsAuthContext.Provider value={requestAuth}>
             {isMobile ? (
@@ -100,7 +100,7 @@ function SettingsSurface({
         document.body.style.pointerEvents = ""
       }}
       className={cn(
-        "bg-background text-foreground fixed inset-x-0 top-(--app-top,0px) z-50 h-(--app-height,100dvh) outline-none",
+        "bg-background text-foreground fixed inset-x-0 top-(--app-top,0px) z-(--z-dialog) h-(--app-height,100dvh) outline-none",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards data-[state=closed]:pointer-events-none",
         isMobile
           ? "data-[state=open]:slide-in-from-bottom-4 data-[state=closed]:slide-out-to-bottom duration-(--duration-drawer) data-[state=closed]:ease-exit data-[state=open]:ease-standard"

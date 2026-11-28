@@ -213,15 +213,11 @@ function Body({
         </div>
       </motion.div>
 
-      <motion.div
-        {...reveal(1)}
-        className="flex flex-col gap-2 sm:flex-row sm:items-center"
-      >
+      {/* One primary action on its own line, then the two helpers. Cramming
+          all of it into a single row left the labels truncated on a phone. */}
+      <motion.div {...reveal(1)} className="flex flex-col gap-2">
         {link && !closed && (
-          <Button
-            className="group/apply h-10 rounded-full px-5 sm:order-none"
-            asChild
-          >
+          <Button className="group/apply h-10 rounded-full px-5" asChild>
             <a href={link} target="_blank" rel="noopener noreferrer">
               {d.applicationUrl ? "Apply" : "Visit website"}
               <ArrowUpRight
@@ -231,24 +227,24 @@ function Body({
             </a>
           </Button>
         )}
-        <div className="flex flex-1 items-center gap-2">
+        <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            className="h-10 flex-1 rounded-full sm:flex-none"
+            className="h-10 min-w-0 flex-1 rounded-full sm:flex-none"
             onClick={() =>
               ask("Tell me about this opportunity and whether it's a good fit.")
             }
           >
             <MessageSquareText {...ICON} />
-            Ask Orlon
+            <span className="truncate">Ask Orlon</span>
           </Button>
           <Button
             variant="outline"
-            className="h-10 flex-1 rounded-full sm:flex-none"
+            className="h-10 min-w-0 flex-1 rounded-full sm:flex-none"
             onClick={() => ask("Help me apply for this opportunity.")}
           >
             <PenLine {...ICON} />
-            Help me apply
+            <span className="truncate">Help me apply</span>
           </Button>
           {signedIn && (
             <motion.button
@@ -256,7 +252,8 @@ function Body({
               onClick={toggleSave}
               disabled={saving}
               aria-pressed={saved}
-              aria-label={saved ? "Saved" : "Save"}
+              aria-label={saved ? "Remove from Saved" : "Save this opportunity"}
+              title={saved ? "Saved" : "Save"}
               whileTap={{ scale: 0.9 }}
               className={cn(
                 "border-input hover:bg-accent focus-visible:ring-ring grid size-10 shrink-0 place-items-center rounded-full border transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] sm:ml-auto",
@@ -289,25 +286,29 @@ function Body({
       ) : (
         <>
           {facts.length > 0 && (
-            <motion.div {...reveal(2)} className="grid grid-cols-2 gap-2">
-              {facts.map(({ icon: Icon, label, value }) => (
-                <div
-                  key={label}
-                  className="bg-card border-border/60 flex min-w-0 items-center gap-3 rounded-2xl border px-3 py-2.5"
-                >
-                  <span className="bg-muted text-foreground/75 grid size-8 shrink-0 place-items-center rounded-lg">
-                    <Icon className="size-4" strokeWidth={1.8} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="text-muted-foreground block text-[11px]">
+            <motion.div {...reveal(2)}>
+              <h3 className="mb-1.5 text-[0.9375rem] font-medium">
+                The details
+              </h3>
+              <dl className="border-border/60 bg-card divide-border/50 divide-y overflow-hidden rounded-xl border">
+                {facts.map(({ icon: Icon, label, value }) => (
+                  <div
+                    key={label}
+                    className="flex min-w-0 items-baseline gap-3 px-3 py-2"
+                  >
+                    <dt className="text-muted-foreground flex w-24 shrink-0 items-center gap-2 text-[0.8125rem]">
+                      <Icon
+                        className="size-3.5 shrink-0"
+                        strokeWidth={1.8}
+                      />
                       {label}
-                    </span>
-                    <span className="block truncate text-sm font-medium">
+                    </dt>
+                    <dd className="min-w-0 flex-1 text-[0.875rem] leading-5 font-medium">
                       {value}
-                    </span>
-                  </span>
-                </div>
-              ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </motion.div>
           )}
 
@@ -317,8 +318,8 @@ function Body({
             </motion.div>
           )}
 
-          <motion.section {...reveal(4)} className="flex flex-col gap-1.5">
-            <h3 className="text-[0.9375rem] font-medium">Requirements</h3>
+          <motion.section {...reveal(4)}>
+            <h3 className="mb-1.5 text-[0.9375rem] font-medium">Requirements</h3>
             {d.eligibility?.length ? (
               <ul className="flex flex-col gap-1.5">
                 {d.eligibility.map((e) => (
@@ -326,7 +327,7 @@ function Body({
                     key={e}
                     className="flex items-start gap-2.5 text-[0.9375rem] leading-6"
                   >
-                    <span className="bg-foreground/[0.07] mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full">
+                    <span className="bg-foreground/[0.07] mt-1 grid size-4 shrink-0 place-items-center rounded-full">
                       <Check className="size-3" strokeWidth={2.6} />
                     </span>
                     {e}
@@ -342,8 +343,8 @@ function Body({
           </motion.section>
 
           {(d.description || d.summary) && (
-            <motion.section {...reveal(5)} className="flex flex-col gap-1.5">
-              <h3 className="text-[0.9375rem] font-medium">Overview</h3>
+            <motion.section {...reveal(5)}>
+              <h3 className="mb-1.5 text-[0.9375rem] font-medium">Overview</h3>
               <p className="text-muted-foreground text-[0.9375rem] leading-6 whitespace-pre-line">
                 {isLoading && !d.description
                   ? d.summary
@@ -357,7 +358,7 @@ function Body({
               {d.tags.map((t) => (
                 <span
                   key={t}
-                  className="bg-muted text-foreground/75 inline-flex h-7 items-center rounded-full px-2.5 text-xs"
+                  className="bg-muted text-foreground/75 inline-flex h-6 items-center rounded-md px-2 text-[0.8125rem]"
                 >
                   {t}
                 </span>

@@ -24,7 +24,7 @@ export function LayoutApp({ children }: { children: React.ReactNode }) {
     <div className="bg-background fixed inset-x-0 top-(--app-top,0px) flex h-(--app-height,100dvh) w-full overflow-hidden">
       <a
         href="#main-content"
-        className="bg-foreground text-background focus-visible:ring-ring sr-only z-[60] rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:outline-none focus-visible:ring-[3px]"
+        className="bg-foreground text-background focus-visible:ring-ring sr-only z-(--z-skip) rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:outline-none focus-visible:ring-[3px]"
       >
         Skip to chat
       </a>

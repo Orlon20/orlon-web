@@ -130,38 +130,25 @@ export function OrlonMfaChallenge() {
           codeRef.current?.focus()
         }}
       >
-        <DialogHeader className="mb-5 text-left">
+        <DialogHeader className="mb-4 text-left">
           <span className="bg-accent text-foreground mb-3 grid size-9 place-items-center rounded-full">
             <ShieldCheck className="size-[18px]" strokeWidth={1.8} />
           </span>
           <DialogTitle className="text-lg font-medium tracking-tight">
-            Two-factor authentication
+            Enter your code
           </DialogTitle>
           <DialogDescription>
-            {pending
-              ? `Enter the code from your authenticator app for @${pending.username}.`
-              : "Enter the code from your authenticator app to finish signing in."}
+            From your authenticator app.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <Label htmlFor={`${id}-code`}>
-                {recovery ? "Recovery code" : "Authenticator code"}
+            {recovery ? (
+              <Label htmlFor={`${id}-code`} className="text-xs">
+                Recovery code
               </Label>
-              <button
-                type="button"
-                onClick={() => {
-                  setRecovery((value) => !value)
-                  setCode("")
-                  setError(null)
-                }}
-                className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 transition-colors hover:underline"
-              >
-                {recovery ? "Use authenticator" : "Use a recovery code"}
-              </button>
-            </div>
+            ) : null}
             {recovery ? (
               <Input
                 id={`${id}-code`}
@@ -200,20 +187,27 @@ export function OrlonMfaChallenge() {
             )}
           </div>
 
-          <label className="text-muted-foreground flex cursor-pointer items-start gap-2.5 text-xs leading-5">
-            <Checkbox
-              checked={remember}
-              onCheckedChange={(value) => setRemember(value === true)}
-              disabled={busy}
-              className="mt-0.5"
-            />
-            <span>
-              Remember this browser for 30 days
-              <span className="block text-[11px] leading-4 opacity-80">
-                Skip this step next time on this device.
-              </span>
-            </span>
-          </label>
+          <div className="flex items-center justify-between gap-3">
+            <label className="text-muted-foreground flex cursor-pointer items-center gap-2.5 text-xs">
+              <Checkbox
+                checked={remember}
+                onCheckedChange={(value) => setRemember(value === true)}
+                disabled={busy}
+              />
+              Trust this browser
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setRecovery((value) => !value)
+                setCode("")
+                setError(null)
+              }}
+              className="text-muted-foreground hover:text-foreground shrink-0 text-xs underline-offset-4 transition-colors hover:underline"
+            >
+              {recovery ? "Use authenticator" : "Use a recovery code"}
+            </button>
+          </div>
 
           {error && (
             <p role="alert" className="text-destructive text-sm leading-5">
@@ -231,14 +225,9 @@ export function OrlonMfaChallenge() {
             ) : (
               <KeyRound className="size-3.5" strokeWidth={1.8} />
             )}
-            Verify and sign in
+            Sign in
           </Button>
         </form>
-
-        <p className="text-muted-foreground mt-3 text-center text-xs leading-5">
-          Lost your authenticator? Use one of the recovery codes you saved when
-          you turned it on.
-        </p>
       </DialogContent>
     </Dialog>
   )

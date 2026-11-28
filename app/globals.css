@@ -36,6 +36,21 @@
   --text-title: 1.375rem; /* 22px */
   --text-title--line-height: 1.75rem;
 
+  /* Layer ladder. Each layer may open from the one below it, so a dropdown
+     inside a dialog is never hidden and a toast is never covered. Before
+     this, dialogs, drawers, sheets, dropdowns and tooltips all sat at z-50
+     and their order depended on portal order, which is why a dialog opened
+     from the mobile sidebar could appear beneath it. */
+  --z-raised: 10; /* in-flow sticky elements: page headers, sticky toolbars */
+  --z-nav: 20; /* app header, sidebar rail, edge swipe strip */
+  --z-overlay: 40; /* scrims behind drawers and dialogs */
+  --z-sheet: 41; /* the mobile sidebar drawer, above its own scrim */
+  --z-dialog: 50; /* modal dialogs, sheets and drawers */
+  --z-popover: 60; /* dropdowns, popovers, selects, menus */
+  --z-tooltip: 65; /* tooltips, above popovers */
+  --z-toast: 70; /* notifications, above everything */
+  --z-skip: 80; /* skip links, always reachable */
+
   /* Icon strokes. A 16-20px icon reads at 1.8; a small glyph inside a chip or
      checkmark needs 2.4 to hold its weight; a large empty-state glyph at 24px+
      needs 1.6 so it does not look inked on. */

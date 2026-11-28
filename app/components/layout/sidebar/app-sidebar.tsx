@@ -233,6 +233,7 @@ function MobileShortcuts({
 
   return (
     <div className="flex flex-col gap-1.5 pt-1.5">
+      {/* Destinations first, as a row of equal tiles. */}
       <div className="grid grid-cols-2 gap-1.5">
         <Link
           href="/discover"
@@ -247,32 +248,51 @@ function MobileShortcuts({
           <CompassIcon {...ICON} />
           <span className="truncate">Discover</span>
         </Link>
-        <button
-          type="button"
-          aria-expanded={createOpen}
-          aria-controls={panelId}
-          onClick={() => setCreateOpen((o) => !o)}
-          className={cn(
-            control,
-            "justify-center px-2 font-normal",
-            inCreate ? on : createOpen && open
-          )}
-        >
-          <ShapesIcon {...ICON} />
-          <span className="truncate">Create</span>
-          <span className="grid shrink-0 place-items-center">
-            <ChevronDown
-              className={cn(
-                "text-muted-icon ease-standard size-3.5 transition-transform duration-(--duration-dropdown)",
-                createOpen && "rotate-180"
-              )}
-              strokeWidth={1.8}
-            />
-          </span>
-        </button>
+        {secondary.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            onClick={onNavigate}
+            aria-current={l.active ? "page" : undefined}
+            className={cn(
+              control,
+              "justify-center px-2 font-normal",
+              l.active && on
+            )}
+          >
+            {l.icon}
+            <span className="truncate">{l.label}</span>
+          </Link>
+        ))}
       </div>
 
-      {/* Inline, not a menu: the rows push the chat list down as they open. */}
+      {/* Create closes the group as a full-width row, with its tools opening
+          inline beneath it: the chat list moves down instead of a menu
+          covering it. */}
+      <button
+        type="button"
+        aria-expanded={createOpen}
+        aria-controls={panelId}
+        onClick={() => setCreateOpen((o) => !o)}
+        className={cn(
+          control,
+          "w-full",
+          inCreate ? on : createOpen && open
+        )}
+      >
+        <ShapesIcon {...ICON} />
+        <span className="flex-1 truncate text-left">Create</span>
+        <span className="grid shrink-0 place-items-center">
+          <ChevronDown
+            className={cn(
+              "text-muted-icon ease-standard size-3.5 transition-transform duration-(--duration-dropdown)",
+              createOpen && "rotate-180"
+            )}
+            strokeWidth={1.8}
+          />
+        </span>
+      </button>
+
       <div
         id={panelId}
         className={cn(
@@ -309,27 +329,6 @@ function MobileShortcuts({
           </div>
         </div>
       </div>
-
-      {secondary.length > 0 && (
-        <div className="grid grid-cols-2 gap-1.5">
-          {secondary.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              onClick={onNavigate}
-              aria-current={l.active ? "page" : undefined}
-              className={cn(
-                control,
-                "justify-center px-2 font-normal",
-                l.active && on
-              )}
-            >
-              {l.icon}
-              <span className="truncate">{l.label}</span>
-            </Link>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
@@ -577,7 +576,7 @@ export function AppSidebar() {
         // Thin strip on the left edge; a rightward swipe opens the drawer.
         <div
           aria-hidden
-          className="fixed inset-y-0 left-0 z-40 w-5 touch-pan-y"
+          className="fixed inset-y-0 left-0 z-(--z-nav) w-5 touch-pan-y"
           {...edgeSwipe}
         />
       )}
