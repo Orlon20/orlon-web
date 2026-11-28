@@ -57,6 +57,7 @@ const USAGE = new Set([
   "quota_exceeded",
   "guest_chat_limit",
   "guest_image_limit",
+  "image_limit",
   "guest_limit",
   "free_today",
   "request_cost",
@@ -200,12 +201,16 @@ export function normalizeError({
   }
 
   if (USAGE.has(normalizedCode)) {
+    const pictures = surface === "image" || normalizedCode.includes("image")
     return {
       ...base,
       category: "usage",
-      title: "You've reached your usage limit",
-      message:
-        "Your plan's allowance is used for now. It resets automatically, or you can review the plans.",
+      title: pictures
+        ? "You've hit your image usage limit"
+        : "You've reached your usage limit",
+      message: pictures
+        ? "Your picture allowance is used for now. It resets automatically, or you can review the plans."
+        : "Your plan's allowance is used for now. It resets automatically, or you can review the plans.",
       retry: false,
       retryAfterMs: 0,
       action: "plans",

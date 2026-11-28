@@ -28,3 +28,18 @@ test("Chat provider failures keep the model language", () => {
   assert.equal(error.title, "This model is temporarily unavailable")
   assert.match(error.message, /choose another model/i)
 })
+
+test("an exhausted picture allowance is shown as image usage, not rate limiting", () => {
+  const error = normalizeError({
+    surface: "image",
+    requestId: "image-usage-1",
+    code: "image_limit",
+    status: 429,
+    raw: "You've used today's pictures. They come back tomorrow.",
+  })
+  assert.equal(error.category, "usage")
+  assert.match(error.title, /image usage limit/i)
+  assert.match(error.message, /picture allowance/i)
+  assert.equal(error.action, "plans")
+  assert.equal(error.retry, false)
+})
