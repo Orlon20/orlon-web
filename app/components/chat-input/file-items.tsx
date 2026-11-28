@@ -168,7 +168,8 @@ type ReferenceItemProps = {
   src: string
   title: string
   source: string
-  onRemove: () => void
+  onRemove?: () => void
+  className?: string
 }
 
 /** A picture used as the reference for an image edit, shown as a file card with its source underneath. */
@@ -177,10 +178,16 @@ export function ReferenceItem({
   title,
   source,
   onRemove,
+  className,
 }: ReferenceItemProps) {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
   return (
-    <div className="group/file border-border/60 bg-muted/40 hover:bg-muted/70 ease-standard relative flex h-14 w-[220px] max-w-full items-center gap-2.5 rounded-xl border py-2 pr-3 pl-2 transition-colors duration-(--duration-hover)">
+    <div
+      className={cn(
+        "group/file border-border/60 bg-muted/40 hover:bg-muted/70 ease-standard relative flex h-14 w-[220px] max-w-full items-center gap-2.5 rounded-xl border py-2 pr-3 pl-2 transition-colors duration-(--duration-hover)",
+        className
+      )}
+    >
       <button
         type="button"
         onClick={() => setIsPreviewOpen(true)}
@@ -202,7 +209,9 @@ export function ReferenceItem({
           {source}
         </span>
       </span>
-      <RemoveButton label="Remove reference image" onClick={onRemove} />
+      {onRemove && (
+        <RemoveButton label="Remove reference image" onClick={onRemove} />
+      )}
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
         <DialogContent className="max-w-[calc(100vw-2rem)] gap-0 p-2 sm:max-w-3xl">
           <DialogTitle className="sr-only">{title}</DialogTitle>

@@ -44,6 +44,20 @@ test("an exhausted picture allowance is shown as image usage, not rate limiting"
   assert.equal(error.retry, false)
 })
 
+test("image capacity names the real problem instead of a generic failure", () => {
+  const error = normalizeError({
+    surface: "image",
+    requestId: "image-capacity-1",
+    code: "image_capacity",
+    status: 503,
+    raw: "Pictures are temporarily at capacity.",
+  })
+  assert.equal(error.category, "image")
+  assert.match(error.title, /capacity/i)
+  assert.match(error.message, /few minutes/i)
+  assert.equal(error.retry, true)
+})
+
 test("a model missing from the plan is not offered as a retry", () => {
   const error = normalizeError({
     surface: "chat",

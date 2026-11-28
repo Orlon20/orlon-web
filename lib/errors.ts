@@ -285,6 +285,18 @@ export function normalizeError({
     }
   }
 
+  if (surface === "image" && normalizedCode === "image_capacity") {
+    return {
+      ...base,
+      category: "image",
+      title: "Pictures are temporarily at capacity",
+      message:
+        "The image service is full right now. Try again in a few minutes.",
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    }
+  }
+
   if (surface === "image" && IMAGE.has(normalizedCode)) {
     return {
       ...base,

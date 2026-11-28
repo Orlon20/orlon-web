@@ -79,17 +79,35 @@ import {
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useRef, useState, type ClipboardEvent } from "react"
 
+type TurnMedia = {
+  /** What the message shows: the uploaded data URL or the library image. */
+  src: string
+  /** Your upload, Community Images or Your images. */
+  source: string
+  /** Kept for retry, so the composer can clear as soon as the message sends. */
+  picture?: string
+  referenceId?: string
+}
+
 type Turn = {
   key: number
   prompt: string
   editing: boolean
   state: "running" | "done" | "error" | "stopped" | "signup"
   image?: MadeImage
+  /** The picture that was used as the edit reference for this turn. */
+  media?: TurnMedia
   message?: string
   /** Orlon's reason code, e.g. image_capacity. */
   code?: string
   /** The one normalized error rendered for this turn. */
   error?: NormalizedError
+}
+
+type SendMedia = {
+  picture?: string | null
+  referenceId?: string | null
+  pictureSource?: string
 }
 
 const ICON = { className: "size-4", strokeWidth: 1.8 } as const
@@ -424,22 +442,47 @@ export function CreateImageView() {
   const update = (key: number, change: Partial<Turn>) =>
     setTurns((all) => all.map((t) => (t.key === key ? { ...t, ...change } : t)))
 
-  const create = async (text: string) => {
+  const create = async (text: string, media?: SendMedia) => {
     const clean = text.trim()
     if (!clean || busy) return
     acceptTerms()
     const key = ++keyRef.current
-    const editing = Boolean(picture || reference)
+    // A retry carries its own reference; a fresh send takes it from the
+    // composer. Either way the picture belongs to the message, not the box.
+    const sent = media ?? {
+      picture,
+      referenceId: reference?.id ?? null,
+      pictureSource,
+    }
+    const sentPicture = sent.picture ?? null
+    const sentReferenceId = sent.referenceId ?? null
+    const sentMedia: TurnMedia | undefined = sentPicture
+      ? {
+          src: sentPicture,
+          source: sent.pictureSource || "Your upload",
+          picture: sentPicture,
+        }
+      : sentReferenceId
+        ? {
+            src: imageSrc(sentReferenceId),
+            source: "Your images",
+            referenceId: sentReferenceId,
+          }
+        : undefined
     setTurns((all) => [
       ...all,
-      { key, prompt: clean, editing, state: "running" },
+      {
+        key,
+        prompt: clean,
+        editing: Boolean(sentMedia),
+        state: "running",
+        ...(sentMedia ? { media: sentMedia } : {}),
+      },
     ])
     setPrompt("")
     const controller = new AbortController()
     const job = generateUUID()
     setBusy({ controller, job })
-    const sentPicture = picture
-    const sentReference = reference
     setPicture(null)
     setReference(null)
     try {
@@ -449,7 +492,7 @@ export function CreateImageView() {
           job,
           conversation_id: conversation,
           ...(sentPicture ? { image: sentPicture } : {}),
-          ...(sentReference ? { reference_id: sentReference.id } : {}),
+          ...(sentReferenceId ? { reference_id: sentReferenceId } : {}),
         },
         controller.signal
       )
@@ -504,12 +547,23 @@ export function CreateImageView() {
         message: normalized.message,
         error: normalized,
       })
-      // Put the picture back so "try again" keeps editing the same image.
-      if (sentPicture) setPicture(sentPicture)
-      if (sentReference) setReference(sentReference)
     } finally {
       setBusy((b) => (b?.job === job ? null : b))
     }
+  }
+
+  const retry = (turn: Turn) => {
+    setTurns((all) => all.filter((t) => t.key !== turn.key))
+    void create(
+      turn.prompt,
+      turn.media
+        ? {
+            picture: turn.media.picture,
+            referenceId: turn.media.referenceId,
+            pictureSource: turn.media.source,
+          }
+        : { picture: null, referenceId: null }
+    )
   }
 
   const stop = () => {
@@ -641,6 +695,15 @@ export function CreateImageView() {
                     transition={{ duration: 0.25, ease: EASE_STANDARD }}
                     className="flex flex-col gap-3"
                   >
+                    {turn.media && (
+                      <div className="ml-auto max-w-full">
+                        <ReferenceItem
+                          src={turn.media.src}
+                          title="Reference image"
+                          source={turn.media.source}
+                        />
+                      </div>
+                    )}
                     <p className="bg-accent ml-auto max-w-[85%] rounded-3xl px-4 py-2.5 text-[15px] break-words">
                       {turn.prompt}
                     </p>
@@ -674,12 +737,7 @@ export function CreateImageView() {
                           error={turn.error}
                           onRetry={
                             turn.error.retry && i === turns.length - 1 && !busy
-                              ? () => {
-                                  setTurns((all) =>
-                                    all.filter((t) => t.key !== turn.key)
-                                  )
-                                  void create(turn.prompt)
-                                }
+                              ? () => retry(turn)
                               : undefined
                           }
                           retrying={busy !== null}
