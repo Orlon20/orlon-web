@@ -468,12 +468,22 @@ export async function orlonPipelineStream(
             if (!holdDone) annotate(turn.done)
           } else if (event === "error") {
             turn.failed = true
+            const message =
+              typeof data.message === "string" && data.message
+                ? data.message.slice(0, 300)
+                : "Orlon couldn't finish that answer."
+            const code = typeof data.code === "string" ? data.code : ""
+            const status = Number.isFinite(Number(data.status))
+              ? Number(data.status)
+              : 0
+            // Keep the backend code so the page can say "you've hit your
+            // usage limit" or "sign in" instead of a generic error.
             writer.write(
               formatDataStreamPart(
                 "error",
-                typeof data.message === "string" && data.message
-                  ? data.message.slice(0, 300)
-                  : "Orlon couldn't finish that answer."
+                code || status
+                  ? JSON.stringify({ error: message, code, status })
+                  : message
               )
             )
           }
