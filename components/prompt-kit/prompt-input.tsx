@@ -86,7 +86,12 @@ function PromptInput({
           "border-input bg-background cursor-text rounded-3xl border p-2 shadow-xs",
           className
         )}
-        onClick={() => {
+        onClick={(event) => {
+          // The surface focuses the textarea when tapped, but a menu,
+          // attachment or send control must keep its own focus behavior.
+          const target = event.target as HTMLElement
+          if (target.closest("button, a, input, textarea, [role='menu']"))
+            return
           textareaRef.current?.focus()
         }}
       >

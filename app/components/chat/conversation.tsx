@@ -1,3 +1,4 @@
+import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import { ErrorNotice } from "@/components/errors/error-notice"
 import {
   ChatContainerContent,
@@ -11,9 +12,46 @@ import { ExtendedMessageAISDK } from "@/lib/chat-store/messages/api"
 import type { NormalizedError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 import { Message as MessageType } from "@ai-sdk/react"
-import { useRef, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useStickToBottomContext } from "use-stick-to-bottom"
 import { Message } from "./message"
-import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
+
+/**
+ * Keep the newest message pinned to the bottom while the visual viewport
+ * changes for the on-screen keyboard. If the person has scrolled up, their
+ * place is left alone.
+ */
+function KeyboardViewportPin() {
+  const { escapedFromLock, scrollToBottom } = useStickToBottomContext()
+  const pinned = useRef(!escapedFromLock)
+
+  useEffect(() => {
+    pinned.current = !escapedFromLock
+  }, [escapedFromLock])
+
+  useEffect(() => {
+    let frame = 0
+    const onResize = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const vv = window.visualViewport
+        if (!pinned.current || (vv && vv.scale > 1.01)) return
+        void scrollToBottom("instant")
+      })
+    }
+    const vv = window.visualViewport
+    vv?.addEventListener("resize", onResize)
+    window.addEventListener("resize", onResize)
+    return () => {
+      cancelAnimationFrame(frame)
+      vv?.removeEventListener("resize", onResize)
+      window.removeEventListener("resize", onResize)
+    }
+  }, [scrollToBottom])
+
+  return null
+}
 
 type ConversationProps = {
   messages: MessageType[]
@@ -30,6 +68,8 @@ type ConversationProps = {
   onRetryError?: () => void
   onDismissError?: () => void
   retryingError?: boolean
+  /** Fade in when opening an existing chat, but not after a fresh send. */
+  animateIn?: boolean
 }
 
 export function Conversation({
@@ -46,7 +86,11 @@ export function Conversation({
   onRetryError,
   onDismissError,
   retryingError = false,
+  animateIn = true,
 }: ConversationProps) {
+  // Captured once: removing or adding the animation class later would replay
+  // it, and a fresh send must show its message immediately.
+  const [animateOnMount] = useState(animateIn)
   const initialMessageCount = useRef(messages.length)
   const last = messages[messages.length - 1]
   // A failed reply with no words is replaced by the inline error, not shown
@@ -66,11 +110,19 @@ export function Conversation({
         <div className="h-app-header bg-background flex w-full lg:hidden lg:h-0" />
         <div className="h-app-header bg-background flex w-full mask-b-from-4% mask-b-to-100% lg:hidden" />
       </div>
-      {/* A short fade on open covers the frame before the view settles at
-          the newest message. This is the only scroll container; the wrapper
-          above must stay clipped so mobile scrolling cannot bounce between
-          two nested scrollers. */}
-      <ChatContainerRoot className="animate-in fade-in-0 relative min-h-0 w-full flex-1 duration-200 motion-reduce:animate-none">
+      {/* A short fade on open covers the frame before a saved chat settles at
+          the newest message. It is skipped for a fresh send so the composer
+          never lands on an empty, still-transparent conversation. This is the
+          only scroll container; the wrapper above must stay clipped so mobile
+          scrolling cannot bounce between two nested scrollers. */}
+      <ChatContainerRoot
+        className={cn(
+          "relative min-h-0 w-full flex-1",
+          animateOnMount &&
+            "animate-in fade-in-0 duration-200 motion-reduce:animate-none"
+        )}
+      >
+        <KeyboardViewportPin />
         {onScrollStateChange && (
           <ScrollStateReporter onChange={onScrollStateChange} />
         )}

@@ -1,12 +1,11 @@
 "use client"
 
 import { COMPOSER_SEND_BUTTON } from "@/app/components/chat-input/composer-styles"
-import {
-  PromptInputAction,
-} from "@/components/prompt-kit/prompt-input"
+import { PromptInputAction } from "@/components/prompt-kit/prompt-input"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { ArrowUp, Square } from "lucide-react"
+import { useCallback, useRef } from "react"
 
 /**
  * One send/stop control for Chat, Image and 3D. The quiet resting surface,
@@ -29,21 +28,54 @@ export function ComposerSendButton({
   onStop: () => void
 }) {
   const ready = canSend && !generating
+  const touchPending = useRef(false)
+  // A touch tap acts on pointerup. The browser may or may not still dispatch
+  // the compatibility click afterwards, so clicks are ignored for a moment
+  // instead of using a flag that could swallow the next mouse click.
+  const ignoreClickUntil = useRef(0)
+
+  const act = useCallback(() => {
+    if (generating) onStop()
+    else if (canSend) onSend()
+  }, [canSend, generating, onSend, onStop])
 
   return (
     <PromptInputAction tooltip={generating ? stopLabel : sendLabel}>
       <Button
         size="sm"
         type="button"
-        className={COMPOSER_SEND_BUTTON}
+        className={cn(COMPOSER_SEND_BUTTON, "touch-manipulation")}
         disabled={!generating && !canSend}
-        // Keep the composer's text field focused on a tap. Moving focus to
-        // the button used to close the keyboard, shift the composer, and
-        // swallow the first click, so Send needed a second tap.
+        // The text field keeps focus while the press starts, so a touch
+        // keyboard does not close before submission and a mouse press does
+        // not strand focus on a button that disables itself. Acting on
+        // pointerup also makes the first tap reliable on engines that
+        // suppress the compatibility click after a cancelled pointerdown.
         onPointerDown={(event) => {
-          if (event.pointerType !== "mouse") event.preventDefault()
+          event.preventDefault()
+          if (event.pointerType === "touch") touchPending.current = true
         }}
-        onClick={generating ? onStop : onSend}
+        onPointerUp={(event) => {
+          if (event.pointerType !== "touch" || !touchPending.current) return
+          touchPending.current = false
+          ignoreClickUntil.current = Date.now() + 700
+          // Releasing away from the button cancels the action, matching a
+          // normal button, even though touch pointerup is retargeted here.
+          const rect = event.currentTarget.getBoundingClientRect()
+          const inside =
+            event.clientX >= rect.left &&
+            event.clientX <= rect.right &&
+            event.clientY >= rect.top &&
+            event.clientY <= rect.bottom
+          if (inside) act()
+        }}
+        onPointerCancel={() => {
+          touchPending.current = false
+        }}
+        onClick={() => {
+          if (Date.now() < ignoreClickUntil.current) return
+          act()
+        }}
         data-icon-motion={generating ? "stop" : "send"}
         data-ready={ready ? "true" : "false"}
         data-generating={generating ? "true" : "false"}

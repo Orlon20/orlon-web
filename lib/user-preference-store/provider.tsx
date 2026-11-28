@@ -35,6 +35,7 @@ interface UserPreferencesContextType {
   setPromptSuggestions: (enabled: boolean) => void
   setShowToolInvocations: (enabled: boolean) => void
   setShowConversationPreviews: (enabled: boolean) => void
+  setDismissKeyboardAfterSend: (enabled: boolean) => void
   setThemePreference: (theme: ThemeId) => void
   setAccentPreference: (accent: AccentId) => void
   toggleModelVisibility: (modelId: string) => void
@@ -101,6 +102,40 @@ function getLocalStoragePreferences(
   return withStoredAppearance(preferences, themeKey)
 }
 
+/**
+ * The keyboard preference belongs to this device, not the account. A phone
+ * and a desktop should not overwrite each other's choice, and it must keep
+ * working when an older server has no column for it.
+ */
+function localKeyboardPreference(fallback: boolean): boolean {
+  if (typeof window === "undefined") return fallback
+  try {
+    const parsed = JSON.parse(
+      localStorage.getItem(PREFERENCES_STORAGE_KEY) || "null"
+    )
+    return typeof parsed?.dismissKeyboardAfterSend === "boolean"
+      ? parsed.dismissKeyboardAfterSend
+      : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function saveLocalKeyboardPreference(enabled: boolean) {
+  if (typeof window === "undefined") return
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(PREFERENCES_STORAGE_KEY) || "{}"
+    )
+    localStorage.setItem(
+      PREFERENCES_STORAGE_KEY,
+      JSON.stringify({ ...stored, dismissKeyboardAfterSend: enabled })
+    )
+  } catch {
+    // Storage unavailable: the setting still applies for this session.
+  }
+}
+
 function saveToLocalStorage(preferences: UserPreferences) {
   if (typeof window === "undefined") return
 
@@ -136,7 +171,12 @@ export function UserPreferencesProvider({
   // Merge initial preferences with defaults
   const getInitialData = (): UserPreferences => {
     if (initialPreferences && isAuthenticated) {
-      return initialPreferences
+      return {
+        ...initialPreferences,
+        dismissKeyboardAfterSend: localKeyboardPreference(
+          initialPreferences.dismissKeyboardAfterSend
+        ),
+      }
     }
 
     if (!isAuthenticated) {
@@ -163,7 +203,13 @@ export function UserPreferencesProvider({
         }
 
         try {
-          return await fetchUserPreferences()
+          const saved = await fetchUserPreferences()
+          return {
+            ...saved,
+            dismissKeyboardAfterSend: localKeyboardPreference(
+              saved.dismissKeyboardAfterSend
+            ),
+          }
         } catch (error) {
           console.error(
             "Failed to fetch user preferences, falling back to localStorage:",
@@ -196,8 +242,25 @@ export function UserPreferencesProvider({
         return updated
       }
 
+      // The keyboard choice is this device's, so it is written separately
+      // instead of replacing the rest of the local copy with server data.
+      if (typeof update.dismissKeyboardAfterSend === "boolean")
+        saveLocalKeyboardPreference(update.dismissKeyboardAfterSend)
+
+      // The API does not know about `dismissKeyboardAfterSend`; sending an
+      // unknown column would fail on a server that has not been migrated.
+      const remote = { ...update }
+      delete remote.dismissKeyboardAfterSend
+      if (!Object.keys(remote).length) return updated
+
       try {
-        return await updateUserPreferences(update)
+        const saved = await updateUserPreferences(remote)
+        return {
+          ...saved,
+          dismissKeyboardAfterSend: localKeyboardPreference(
+            updated.dismissKeyboardAfterSend
+          ),
+        }
       } catch (error) {
         console.error(
           "Failed to update user preferences in database, falling back to localStorage:",
@@ -245,6 +308,10 @@ export function UserPreferencesProvider({
     updatePreferences({ showConversationPreviews: enabled })
   }
 
+  const setDismissKeyboardAfterSend = (enabled: boolean) => {
+    updatePreferences({ dismissKeyboardAfterSend: enabled })
+  }
+
   const setThemePreference = (theme: ThemeId) => {
     updatePreferences({ theme })
   }
@@ -275,6 +342,7 @@ export function UserPreferencesProvider({
         setPromptSuggestions,
         setShowToolInvocations,
         setShowConversationPreviews,
+        setDismissKeyboardAfterSend,
         setThemePreference,
         setAccentPreference,
         toggleModelVisibility,

@@ -17,6 +17,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import { dismissKeyboard } from "@/lib/viewport"
 import {
   Camera,
   FileArrowUp,
@@ -58,6 +59,7 @@ export function ButtonPlusMenu({
   const cameraInputRef = useRef<HTMLInputElement>(null)
 
   const pick = (input: React.RefObject<HTMLInputElement | null>) => {
+    dismissKeyboard()
     input.current?.click()
   }
 
@@ -99,7 +101,7 @@ export function ButtonPlusMenu({
       />
 
       <Tooltip>
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={(open) => open && dismissKeyboard()}>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild {...triggerProps}>
               <Button

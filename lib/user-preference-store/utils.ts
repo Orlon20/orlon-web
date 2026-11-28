@@ -14,6 +14,12 @@ export type UserPreferences = {
   promptSuggestions: boolean
   showToolInvocations: boolean
   showConversationPreviews: boolean
+  /**
+   * Touch only: close the iOS/Android keyboard after a sent message.
+   * Off by default, because keeping the keyboard up lets the next message be
+   * typed immediately and avoids moving the composer after every send.
+   */
+  dismissKeyboardAfterSend: boolean
   multiModelEnabled: boolean
   hiddenModels: string[]
   /** Absent until the person picks one; next-themes owns the local default. */
@@ -28,6 +34,7 @@ export const defaultPreferences: UserPreferences = {
   promptSuggestions: true,
   showToolInvocations: true,
   showConversationPreviews: true,
+  dismissKeyboardAfterSend: false,
   multiModelEnabled: false,
   hiddenModels: [],
 }
@@ -41,6 +48,7 @@ export function convertFromApiFormat(apiData: any): UserPreferences {
     promptSuggestions: apiData.prompt_suggestions ?? true,
     showToolInvocations: apiData.show_tool_invocations ?? true,
     showConversationPreviews: apiData.show_conversation_previews ?? true,
+    dismissKeyboardAfterSend: apiData.dismiss_keyboard_after_send === true,
     multiModelEnabled: apiData.multi_model_enabled ?? false,
     hiddenModels: apiData.hidden_models || [],
     ...(theme ? { theme } : {}),
@@ -57,6 +65,8 @@ export function convertToApiFormat(preferences: Partial<UserPreferences>) {
     apiData.show_tool_invocations = preferences.showToolInvocations
   if (preferences.showConversationPreviews !== undefined)
     apiData.show_conversation_previews = preferences.showConversationPreviews
+  // `dismissKeyboardAfterSend` is a property of this device's keyboard, not
+  // of the account, so it is kept in local storage and never sent here.
   if (preferences.multiModelEnabled !== undefined)
     apiData.multi_model_enabled = preferences.multiModelEnabled
   if (preferences.hiddenModels !== undefined)

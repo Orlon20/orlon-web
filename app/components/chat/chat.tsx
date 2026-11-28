@@ -1,9 +1,9 @@
 "use client"
 
 import { ChatInput } from "@/app/components/chat-input/chat-input"
-import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
 import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
+import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
 import { Conversation } from "@/app/components/chat/conversation"
 import { useModel } from "@/app/components/chat/use-model"
@@ -116,6 +116,9 @@ export function Chat({
 
   // State to pass between hooks
   const [hasDialogAuth, setHasDialogAuth] = useState(false)
+  // Latches once the first message is on screen, so the greeting does not
+  // flash back while the placeholder is swapped for the saved message.
+  const [startedHere, setStartedHere] = useState(false)
   const [scrollState, setScrollState] = useState<ScrollToBottomState | null>(
     null
   )
@@ -256,13 +259,17 @@ export function Chat({
     ]
   )
 
-  // A send in flight counts as a conversation, so the greeting can't
-  // reappear between the placeholder leaving and the real message landing.
-  const showOnboarding = !chatId && messages.length === 0 && !isSubmitting
+  const sending =
+    isSubmitting || status === "submitted" || status === "streaming"
+  // Keep the greeting and the composer where they are until the first
+  // message is actually on screen. Using `isSubmitting` alone moved the
+  // composer onto an empty conversation before the message landed. The
+  // latch keeps it from flashing back during the placeholder swap.
+  const showOnboarding =
+    !chatId && messages.length === 0 && !(startedHere && sending)
   // A saved chat is already a conversation; on the home screen the footer
   // switches as soon as the first send starts.
-  const conversationStarted =
-    Boolean(chatId) || messages.length > 0 || isSubmitting
+  const conversationStarted = Boolean(chatId) || messages.length > 0 || sending
   const emptyChat =
     !!chatId && messages.length === 0 && !isSubmitting && status === "ready"
   // Still loading, or loaded but not yet handed to the conversation (one
@@ -382,6 +389,13 @@ export function Chat({
     if (showOnboarding) rememberGreeting(greeting, greetingName)
   }, [showOnboarding, greeting, greetingName])
 
+  // Once a message has been on screen, the greeting stays gone for the rest
+  // of that turn. Back at an idle home screen it is a new visit again.
+  useEffect(() => {
+    if (messages.length > 0) setStartedHere(true)
+    else if (!chatId && !sending) setStartedHere(false)
+  }, [chatId, messages.length, sending])
+
   // Handle redirect for invalid chatId - only redirect if we're certain the chat doesn't exist
   // and we're not in a transient state during chat creation
   if (
@@ -396,6 +410,8 @@ export function Chat({
     return redirect("/")
   }
 
+  // The pills leave together with the greeting, so the composer makes one
+  // move instead of two.
   const hasSuggestions =
     preferences.promptSuggestions && !chatId && messages.length === 0
 
@@ -411,10 +427,6 @@ export function Chat({
               className="pt-app-header flex min-h-0 w-full flex-1 items-center justify-center px-6 pb-[min(8vh,4rem)] md:flex-none md:px-0 md:pt-0 md:pb-0"
               initial={false}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0, transition: { duration: 0.12 } }}
-              layout="position"
-              layoutId="onboarding"
-              transition={{ layout: { duration: 0 } }}
             >
               <h1 className="animate-in fade-in-0 slide-in-from-bottom-1 max-w-[22rem] text-center text-[22px] leading-8 font-medium tracking-tight text-balance duration-300 motion-reduce:animate-none max-md:transition-opacity max-md:duration-200 max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:text-2xl min-[400px]:leading-9 md:mb-6 md:max-w-none md:text-2xl md:leading-8">
                 {greeting}
@@ -446,7 +458,7 @@ export function Chat({
                   </EmptyState>
                 </div>
               ) : (
-                <Conversation {...conversationProps} />
+                <Conversation {...conversationProps} animateIn={!sending} />
               )}
             </motion.div>
           )}
@@ -455,20 +467,10 @@ export function Chat({
         <ComposerDock
           fade={!showOnboarding}
           composer={
-            <motion.div
-              className="relative z-50 w-full"
-              layout="position"
-              layoutId="chat-input-container"
-              transition={{
-                layout: {
-                  duration:
-                    messages.length <= 1 &&
-                    (isSubmitting || messages.length === 1)
-                      ? 0.3
-                      : 0,
-                },
-              }}
-            >
+            // The composer changes place when the greeting gives way to the
+            // conversation. That move is instant: animating it with a layout
+            // projection made the whole composer visibly stutter.
+            <div className="relative z-50 w-full">
               <AnimatePresence initial={false}>
                 {sendError && (
                   <motion.div
@@ -497,7 +499,7 @@ export function Chat({
                 onClick={() => scrollState?.scrollToBottom()}
               />
               <ChatInput {...chatInputProps} />
-            </motion.div>
+            </div>
           }
           suggestions={
             hasSuggestions ? (

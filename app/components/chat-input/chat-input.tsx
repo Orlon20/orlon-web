@@ -29,7 +29,9 @@ import {
   validateOrlonFiles,
 } from "@/lib/orlon/attachments"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
+import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
+import { dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
 import { Check, Loader2, Mic } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ButtonPlusMenu } from "./button-plus-menu"
@@ -42,7 +44,7 @@ import { VoiceWave } from "./voice-wave"
 type ChatInputProps = {
   value: string
   onValueChange: (value: string) => void
-  onSend: () => void
+  onSend: () => Promise<boolean>
   isSubmitting?: boolean
   hasMessages?: boolean
   files: File[]
@@ -90,6 +92,8 @@ export function ChatInput({
   const dragDepthRef = useRef(0)
 
   const { account } = useOrlonAccount()
+  const { preferences } = useUserPreferences()
+  const dismissAfterSend = preferences.dismissKeyboardAfterSend === true
   const dictation = useDictation({
     value,
     onValueChange,
@@ -146,8 +150,30 @@ export function ChatInput({
       return
     }
 
-    onSend()
-  }, [canSend, isGenerating, isSubmitting, onSend, stop])
+    // The composer keeps focus while the request starts. Only after the
+    // page has accepted the message do we close the keyboard, so a failed
+    // send leaves the text and keyboard exactly where they were.
+    void onSend()
+      .then((sent) => {
+        if (sent) {
+          // Desktop keeps the caret where it is so the next message can be
+          // typed immediately. Only a touch keyboard is dismissed.
+          if (dismissAfterSend && isTouchUI()) {
+            const composer =
+              textareaRef.current ??
+              document.querySelector<HTMLTextAreaElement>(
+                'textarea[placeholder="Ask anything"]'
+              )
+            if (composer) dismissKeyboardWithin(composer)
+          }
+          return
+        }
+        if (isTouchUI()) textareaRef.current?.focus({ preventScroll: true })
+      })
+      .catch(() => {
+        if (isTouchUI()) textareaRef.current?.focus({ preventScroll: true })
+      })
+  }, [canSend, dismissAfterSend, isGenerating, isSubmitting, onSend, stop])
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -162,10 +188,10 @@ export function ChatInput({
         }
 
         e.preventDefault()
-        onSend()
+        handleSend()
       }
     },
-    [canSend, isGenerating, isSubmitting, onSend]
+    [canSend, handleSend, isGenerating, isSubmitting]
   )
 
   const handleFilesAdded = useCallback(
@@ -281,9 +307,11 @@ export function ChatInput({
         .join("\n")
       onValueChange(value ? `${value}\n\n${quoted}\n\n` : `${quoted}\n\n`)
 
-      requestAnimationFrame(() => {
-        textareaRef.current?.focus()
-      })
+      if (canFocusUnprompted()) {
+        requestAnimationFrame(() => {
+          textareaRef.current?.focus()
+        })
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quotedText, onValueChange])
@@ -323,7 +351,12 @@ export function ChatInput({
   return (
     <div
       className="relative w-full min-w-0"
-      onClick={() => textareaRef.current?.focus()}
+      onClick={(event) => {
+        // Do not steal focus back from a menu, file picker or model button.
+        const target = event.target as HTMLElement
+        if (target.closest("button, a, input, textarea, [role='menu']")) return
+        textareaRef.current?.focus()
+      }}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}

@@ -27,7 +27,9 @@ export const KEYBOARD_MIN_PX = 120
 
 export function isEditable(el: Element | null): el is HTMLElement {
   if (!(el instanceof HTMLElement) || !el.matches(EDITABLE)) return false
-  return !(el as HTMLInputElement).readOnly && !(el as HTMLInputElement).disabled
+  return (
+    !(el as HTMLInputElement).readOnly && !(el as HTMLInputElement).disabled
+  )
 }
 
 export const isTouchUI = () =>
@@ -40,7 +42,15 @@ export function dismissKeyboard(except?: Element | null) {
   if (isEditable(active) && !(except && except.contains(active))) active.blur()
 }
 
-export type KeyboardState = "closed" | "opening" | "open"
+/** Blurs only the composer (or another explicit field), never a menu search. */
+export function dismissKeyboardWithin(target?: Element | null) {
+  const active = document.activeElement
+  if (!isEditable(active)) return
+  if (target && target !== active && !target.contains(active)) return
+  active.blur()
+}
+
+export type KeyboardState = "closed" | "opening" | "open" | "closing"
 
 /**
  * The pure part of the state machine, so it can be tested without a browser.
@@ -51,20 +61,43 @@ export function nextKeyboardState(
   event:
     | { type: "focus"; editable: boolean; touch: boolean }
     | { type: "tap-focused"; touch: boolean }
+    | { type: "blur"; shrunk: boolean; editableFocused: boolean }
     | { type: "resize"; shrunk: boolean; editableFocused: boolean }
 ): KeyboardState {
   switch (event.type) {
     case "focus":
       if (!event.editable) return "closed"
-      return event.touch ? (state === "open" ? "open" : "opening") : "closed"
+      if (!event.touch) return "closed"
+      return state === "open" ? "open" : "opening"
     case "tap-focused":
-      return event.touch && state === "closed" ? "opening" : state
+      if (!event.touch) return state
+      if (state === "closed" || state === "closing") return "opening"
+      return state
+    case "blur":
+      if (event.editableFocused) return state
+      // Wait until the visual viewport has actually grown back so menus and
+      // composer chrome cannot flash while the native keyboard is leaving.
+      return (state === "open" || state === "opening") && event.shrunk
+        ? "closing"
+        : "closed"
     case "resize":
-      if (!event.editableFocused) return "closed"
-      if (event.shrunk) return "open"
+      if (event.shrunk) {
+        if (event.editableFocused) return "open"
+        // A closing keyboard still occupies space for a few frames. Keep
+        // the open phase until it has actually gone.
+        return state === "closing"
+          ? "closing"
+          : state === "opening"
+            ? "open"
+            : state === "open"
+              ? "open"
+              : "closed"
+      }
       // Growing back while still focused: the keyboard was dismissed
       // (Android back gesture). While still "opening" the keyboard simply
       // hasn't arrived yet, so wait for it.
+      if (state === "closing") return "closed"
+      if (!event.editableFocused) return "closed"
       return state === "open" ? "closed" : state
   }
 }
@@ -80,8 +113,13 @@ export function installViewport() {
 
   const apply = (next: KeyboardState) => {
     state = next
+    root.dataset.keyboardPhase = next
     if (next === "closed") delete root.dataset.keyboard
     else root.dataset.keyboard = "open"
+  }
+  const shrunkNow = () => {
+    const height = vv ? vv.height : window.innerHeight
+    return full > 0 && full - height > KEYBOARD_MIN_PX
   }
 
   const measure = () => {
@@ -121,14 +159,24 @@ export function installViewport() {
       })
     )
   const onFocusOut = (e: FocusEvent) => {
-    if (!isEditable(e.relatedTarget as Element | null)) apply("closed")
+    if (isEditable(e.relatedTarget as Element | null)) return
+    apply(
+      nextKeyboardState(state, {
+        type: "blur",
+        shrunk: shrunkNow(),
+        editableFocused: false,
+      })
+    )
   }
   // Tapping a field that is still focused re-opens a dismissed keyboard,
   // and no focus event fires for it.
   const onPointerDown = (e: PointerEvent) => {
     if (e.pointerType !== "touch") return
     const target = e.target as Element
-    if (isEditable(document.activeElement) && document.activeElement.contains(target))
+    if (
+      isEditable(document.activeElement) &&
+      document.activeElement.contains(target)
+    )
       apply(nextKeyboardState(state, { type: "tap-focused", touch: true }))
   }
 
@@ -146,9 +194,12 @@ export function installViewport() {
     window.removeEventListener("resize", schedule)
     document.removeEventListener("focusin", onFocusIn)
     document.removeEventListener("focusout", onFocusOut)
-    document.removeEventListener("pointerdown", onPointerDown, { capture: true })
+    document.removeEventListener("pointerdown", onPointerDown, {
+      capture: true,
+    })
     root.style.removeProperty("--app-height")
     root.style.removeProperty("--app-top")
     delete root.dataset.keyboard
+    delete root.dataset.keyboardPhase
   }
 }

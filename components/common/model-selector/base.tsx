@@ -33,6 +33,7 @@ import { ModelConfig } from "@/lib/models/types"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
+import { dismissKeyboard } from "@/lib/viewport"
 import {
   CaretDownIcon,
   Check,
@@ -308,7 +309,13 @@ export function ModelSelector({
           setIsOpen={setIsProDialogOpen}
           currentModel={selectedProModel || ""}
         />
-        <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
+        <Drawer
+          open={isDrawerOpen}
+          onOpenChange={(open) => {
+            if (open) dismissKeyboard()
+            setIsDrawerOpen(open)
+          }}
+        >
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
           <DrawerContent>
             <DrawerHeader className="px-4 pt-2 pb-3 text-left">
@@ -374,6 +381,7 @@ export function ModelSelector({
         <DropdownMenu
           open={isDropdownOpen}
           onOpenChange={(open) => {
+            if (open) dismissKeyboard()
             setIsDropdownOpen(open)
             if (!open) {
               setHoveredModel(null)

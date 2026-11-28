@@ -38,15 +38,85 @@ test("tapping the still-focused field after the back gesture re-opens it", () =>
 })
 
 test("blurring, desktop focus and non-text focus keep it closed", () => {
-  assert.equal(run([focus, shrink, { type: "resize", shrunk: false, editableFocused: false }]), "closed")
+  assert.equal(
+    run([
+      focus,
+      shrink,
+      { type: "resize", shrunk: false, editableFocused: false },
+    ]),
+    "closed"
+  )
   assert.equal(run([{ type: "focus", editable: true, touch: false }]), "closed")
-  assert.equal(run([focus, shrink, { type: "focus", editable: false, touch: true }]), "closed")
+  assert.equal(
+    run([focus, shrink, { type: "focus", editable: false, touch: true }]),
+    "closed"
+  )
 })
 
 test("browser toolbar resizes without a focused field never count as a keyboard", () => {
-  assert.equal(run([{ type: "resize", shrunk: true, editableFocused: false }]), "closed")
+  assert.equal(
+    run([{ type: "resize", shrunk: true, editableFocused: false }]),
+    "closed"
+  )
 })
 
 test("moving focus between two fields keeps the keyboard open", () => {
   assert.equal(run([focus, shrink, focus]), "open")
+})
+
+test("blur keeps the keyboard phase until the viewport actually grows back", () => {
+  const open = run([focus, shrink])
+  const closing = nextKeyboardState(open, {
+    type: "blur",
+    shrunk: true,
+    editableFocused: false,
+  })
+  assert.equal(closing, "closing")
+  assert.equal(
+    nextKeyboardState(closing, {
+      type: "resize",
+      shrunk: true,
+      editableFocused: false,
+    }),
+    "closing"
+  )
+  assert.equal(
+    nextKeyboardState(closing, {
+      type: "resize",
+      shrunk: false,
+      editableFocused: false,
+    }),
+    "closed"
+  )
+})
+
+test("blur before a keyboard arrives closes immediately", () => {
+  const opening = run([focus])
+  assert.equal(
+    nextKeyboardState(opening, {
+      type: "blur",
+      shrunk: false,
+      editableFocused: false,
+    }),
+    "closed"
+  )
+})
+
+test("blur while the keyboard is already shrinking finishes the close", () => {
+  const opening = run([focus])
+  assert.equal(
+    nextKeyboardState(opening, {
+      type: "blur",
+      shrunk: true,
+      editableFocused: false,
+    }),
+    "closing"
+  )
+})
+
+test("tapping a closing field opens it again", () => {
+  assert.equal(
+    nextKeyboardState("closing", { type: "tap-focused", touch: true }),
+    "opening"
+  )
 })

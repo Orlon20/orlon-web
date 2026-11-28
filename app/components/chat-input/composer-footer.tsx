@@ -5,7 +5,6 @@ import { PRIVACY_URL, TERMS_URL } from "@/lib/orlon/terms"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
-
 import { COMPOSER_MAX_WIDTH } from "./composer-styles"
 
 /**
@@ -39,7 +38,7 @@ export function ComposerFooter({
   return (
     <div
       className={cn(
-        "relative w-full px-3 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:hidden md:px-6",
+        "relative w-full px-3 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))] md:px-6",
         className
       )}
     >
@@ -51,7 +50,7 @@ export function ComposerFooter({
       >
         <p
           className={cn(
-            "text-muted-foreground absolute inset-x-0 top-1/2 mx-auto max-w-[34rem] -translate-y-1/2 px-1 text-center text-[11px] leading-4 font-normal tracking-[-0.005em] text-balance transition-opacity duration-200 motion-reduce:transition-none",
+            "text-muted-foreground absolute inset-x-0 top-1/2 mx-auto max-w-[34rem] -translate-y-1/2 px-1 text-center text-[11px] leading-4 font-normal tracking-[-0.005em] text-balance",
             showAccuracy ? "pointer-events-none opacity-0" : "opacity-100"
           )}
           aria-hidden={showAccuracy}
@@ -79,7 +78,7 @@ export function ComposerFooter({
         </p>
         <p
           className={cn(
-            "text-muted-foreground absolute inset-x-0 top-1/2 mx-auto max-w-[34rem] -translate-y-1/2 px-1 text-center text-[11px] leading-4 font-normal tracking-[-0.005em] text-balance transition-opacity duration-200 motion-reduce:transition-none",
+            "text-muted-foreground absolute inset-x-0 top-1/2 mx-auto max-w-[34rem] -translate-y-1/2 px-1 text-center text-[11px] leading-4 font-normal tracking-[-0.005em] text-balance",
             showAccuracy ? "opacity-100" : "pointer-events-none opacity-0"
           )}
           aria-hidden={!showAccuracy}

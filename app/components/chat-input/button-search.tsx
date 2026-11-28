@@ -2,6 +2,7 @@ import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { dismissKeyboard } from "@/lib/viewport"
 import { GlobeIcon } from "@phosphor-icons/react"
 import React from "react"
 import { PopoverContentAuth } from "./popover-content-auth"
@@ -24,7 +25,7 @@ export function ButtonSearch({
 
   if (!isAuthenticated) {
     return (
-      <Popover>
+      <Popover onOpenChange={(open) => open && dismissKeyboard()}>
         <PopoverTrigger asChild>
           <Button
             variant="secondary"

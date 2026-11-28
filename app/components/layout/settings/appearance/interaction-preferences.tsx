@@ -40,6 +40,7 @@ export function InteractionPreferences() {
     setPromptSuggestions,
     setShowToolInvocations,
     setShowConversationPreviews,
+    setDismissKeyboardAfterSend,
   } = useUserPreferences()
 
   return (
@@ -56,6 +57,12 @@ export function InteractionPreferences() {
           description="What tools did while answering, shown in the conversation."
           checked={preferences.showToolInvocations}
           onChange={setShowToolInvocations}
+        />
+        <ToggleRow
+          title="Dismiss keyboard after sending"
+          description="Close the on-screen keyboard when a message is sent."
+          checked={preferences.dismissKeyboardAfterSend}
+          onChange={setDismissKeyboardAfterSend}
         />
       </Group>
       <Group label="History" index={1}>

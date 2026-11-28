@@ -365,9 +365,9 @@ export function useChatCore({
   }, [chatId, messages.length, setMessages])
 
   // Submit action
-  const submit = useCallback(async () => {
+  const submit = useCallback(async (): Promise<boolean> => {
     if (isSubmitting || status === "submitted" || status === "streaming") {
-      return
+      return false
     }
 
     clearAutoRetry()
@@ -386,7 +386,7 @@ export function useChatCore({
         }),
         message: `That message is too long. Keep it under ${MESSAGE_MAX_LENGTH.toLocaleString()} characters, or split it into two.`,
       })
-      return
+      return false
     }
 
     abortSubmitRef.current = false
@@ -394,24 +394,9 @@ export function useChatCore({
     acceptTerms()
     setIsSubmitting(true)
 
-    const uid = await getOrCreateGuestUserId(user)
-    if (abortSubmitRef.current) {
-      setIsSubmitting(false)
-      return
-    }
-
-    if (!uid) {
-      setIsSubmitting(false)
-      setChatError(
-        describeChatError({
-          phase: "send",
-          raw: "sign in required",
-          requestId: attemptId,
-        })
-      )
-      return
-    }
-
+    // The message appears before the guest/usage checks. The composer can
+    // then move with the new message already on screen instead of dropping
+    // onto an empty conversation for the length of a network round trip.
     const optimisticId = `optimistic-${Date.now().toString()}`
     const optimisticAttachments =
       files.length > 0 ? createOptimisticAttachments(files) : []
@@ -425,21 +410,48 @@ export function useChatCore({
         optimisticAttachments.length > 0 ? optimisticAttachments : undefined,
     }
 
+    const submittedFiles = [...files]
     setMessages((prev) => [...prev, optimisticMessage])
     setInput("")
-
-    const submittedFiles = [...files]
     setFiles([])
+    hasSentFirstMessageRef.current = true
+
     // Distinguishes a failure before the request went out (safe to restore
     // the draft and retry) from one after it started (the reply card owns it).
     let reachedSend = false
 
     try {
+      const uid = await getOrCreateGuestUserId(user)
+      if (abortSubmitRef.current) {
+        setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
+        cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
+        setInput(input)
+        if (submittedFiles.length) setFiles(submittedFiles)
+        return false
+      }
+
+      if (!uid) {
+        setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
+        cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
+        setInput(input)
+        if (submittedFiles.length) setFiles(submittedFiles)
+        setChatError(
+          describeChatError({
+            phase: "send",
+            raw: "sign in required",
+            requestId: attemptId,
+          })
+        )
+        return false
+      }
+
       const allowed = await checkLimitsAndNotify(uid)
       if (!allowed || abortSubmitRef.current) {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
-        return
+        setInput(input)
+        if (submittedFiles.length) setFiles(submittedFiles)
+        return false
       }
 
       const currentChatId = await ensureChatExists(
@@ -460,7 +472,7 @@ export function useChatCore({
             })
           )
         }
-        return
+        return false
       }
 
       prevChatIdRef.current = currentChatId
@@ -484,14 +496,14 @@ export function useChatCore({
               })
             )
           }
-          return
+          return false
         }
       }
 
       if (abortSubmitRef.current) {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
-        return
+        return false
       }
 
       activeChatIdRef.current = currentChatId
@@ -528,10 +540,11 @@ export function useChatCore({
       if (messages.length > 0) {
         bumpChat(currentChatId)
       }
+      return true
     } catch (error) {
       setMessages((prev) => prev.filter((msg) => msg.id !== optimisticId))
       cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
-      if (abortSubmitRef.current) return
+      if (abortSubmitRef.current) return false
 
       let message =
         error instanceof Error
@@ -590,6 +603,7 @@ export function useChatCore({
         // first, specific message if it did.
         applyError(described)
       }
+      return false
     } finally {
       setIsSubmitting(false)
     }
