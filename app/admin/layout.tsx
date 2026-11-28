@@ -24,6 +24,7 @@ function gateView(
     user: gate.user,
     recoveryRemaining:
       gate.state === "mfa_required" ? gate.recoveryRemaining : undefined,
+    home: gate.home,
   }
 }
 

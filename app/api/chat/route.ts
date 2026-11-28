@@ -19,6 +19,7 @@ import {
   storeAssistantMessage,
   validateAndTrackUsage,
 } from "./api"
+import { shouldUseDirectChat } from "./direct-fallback"
 import { orlonChatStream } from "./orlon"
 import { orlonPipelineStream, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
@@ -293,12 +294,7 @@ export async function POST(req: Request) {
         // reached, answer through the public chat API instead of leaving the
         // composer broken. Plan, limit and permission failures are not
         // connectivity problems and are never bypassed this way.
-        const connectivityFailure =
-          [404, 503].includes(result.status) &&
-          (!result.code ||
-            result.code === "unreachable" ||
-            result.code === "fetch_failed")
-        if (connectivityFailure) {
+        if (shouldUseDirectChat(result)) {
           logChatFailure("orlon-pipeline-fallback", result.code, result.status)
           const direct = await orlonChatStream({
             request: req,

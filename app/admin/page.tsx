@@ -92,7 +92,7 @@ function BudgetBar({
 
 export default function AdminOverviewPage() {
   const [range, setRange] = useState<AdminRange>(30)
-  const { can } = useAdminPermissions()
+  const { can, isOwner } = useAdminPermissions()
   const allowed = can("overview.view")
   const stats = useAdminStats(range * 2, allowed)
   const audit = useAdminAudit(can("audit.view"))
@@ -254,14 +254,15 @@ export default function AdminOverviewPage() {
                   +{(data.alerts?.length ?? 0) - 4} more in the owner API
                 </p>
               )}
-              {data.alerts?.some((alert) => /report/i.test(alert.text)) && (
-                <Link
-                  href="/admin/reports"
-                  className="text-foreground text-[10px] font-medium underline underline-offset-4"
-                >
-                  Open reports
-                </Link>
-              )}
+              {isOwner &&
+                data.alerts?.some((alert) => /report/i.test(alert.text)) && (
+                  <Link
+                    href="/admin/reports"
+                    className="text-foreground text-[10px] font-medium underline underline-offset-4"
+                  >
+                    Open reports
+                  </Link>
+                )}
             </div>
           </div>
         </div>

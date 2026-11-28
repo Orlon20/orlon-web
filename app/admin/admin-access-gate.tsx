@@ -1,5 +1,6 @@
 "use client"
 
+import { GoogleMark } from "@/components/icons/google-mark"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -41,6 +42,8 @@ export type AdminGateView = {
     created: number
   } | null
   recoveryRemaining?: number
+  /** Where a successful sign-in opens; may be a section, not the overview. */
+  home: string
 }
 
 function Shell({
@@ -113,7 +116,7 @@ async function csrfHeaders() {
   }
 }
 
-function SignIn() {
+function SignIn({ home }: { home: string }) {
   const router = useRouter()
   const [identifier, setIdentifier] = useState("")
   const [password, setPassword] = useState("")
@@ -165,7 +168,9 @@ function SignIn() {
         window.dispatchEvent(new Event("orlon:mfa-required"))
         return
       }
-      router.refresh()
+      // A full navigation makes the new session cookie visible to the server
+      // gate; a client refresh can reuse the pre-sign-in layout.
+      window.location.assign(home)
     } catch {
       setError("Orlon can’t be reached right now. Try again.")
     } finally {
@@ -203,20 +208,33 @@ function SignIn() {
   return (
     <Shell>
       <div className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300">
-        <h1 className="text-[17px] font-semibold tracking-tight">
-          Orlon Console
-        </h1>
-        <p className="text-muted-foreground mt-1 text-[11px] leading-4">
+        <h1 className="text-lg font-medium tracking-tight">Orlon Console</h1>
+        <p className="text-muted-foreground mt-1 text-[12px] leading-5">
           Sign in with your Orlon account.
         </p>
 
+        {google?.available && (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4 h-10 w-full gap-2.5 rounded-lg shadow-none"
+            onClick={withGoogle}
+            disabled={busy}
+          >
+            {busy ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <GoogleMark />
+            )}
+            Continue with Google
+          </Button>
+        )}
+
         <form
           onSubmit={signIn}
-          className="border-border/70 bg-card mt-4 rounded-lg border p-4"
+          className="border-border/70 bg-card mt-3 rounded-lg border p-4"
         >
-          <Label htmlFor="admin-account" className="text-[11px] font-medium">
-            Username or email
-          </Label>
+          <Label htmlFor="admin-account">Username or email</Label>
           <Input
             id="admin-account"
             autoComplete="username"
@@ -224,13 +242,10 @@ function SignIn() {
             value={identifier}
             onChange={(event) => setIdentifier(event.target.value)}
             placeholder="you@example.com"
-            className="mt-1.5 h-9 text-[13px]"
+            className="mt-1.5 h-11 rounded-xl md:h-10"
             disabled={busy}
           />
-          <Label
-            htmlFor="admin-password"
-            className="mt-3 block text-[11px] font-medium"
-          >
+          <Label htmlFor="admin-password" className="mt-3 block">
             Password
           </Label>
           <Input
@@ -240,18 +255,18 @@ function SignIn() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Your Orlon password"
-            className="mt-1.5 h-9 text-[13px]"
+            className="mt-1.5 h-11 rounded-xl md:h-10"
             disabled={busy}
           />
           <p
             role={error ? "alert" : undefined}
-            className="text-destructive mt-1.5 min-h-4 text-[10px] leading-4"
+            className="text-destructive mt-1.5 min-h-5 text-[12px] leading-5"
           >
             {error}
           </p>
           <Button
             type="submit"
-            className="mt-1 h-9 w-full rounded-full text-[12px]"
+            className="mt-1 h-11 w-full rounded-xl md:h-10"
             disabled={busy || !identifier.trim() || !password}
           >
             {busy ? (
@@ -267,21 +282,6 @@ function SignIn() {
             )}
           </Button>
         </form>
-
-        {google?.available && (
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-2 h-9 w-full rounded-full text-[12px]"
-            onClick={withGoogle}
-            disabled={busy}
-          >
-            <span className="bg-foreground text-background grid size-4 place-items-center rounded-full text-[9px] font-semibold">
-              G
-            </span>
-            Continue with Google
-          </Button>
-        )}
       </div>
     </Shell>
   )
@@ -423,7 +423,7 @@ function Denied({ gate }: { gate: AdminGateView }) {
   )
 }
 
-function MfaSetup({ username }: { username: string }) {
+function MfaSetup({ username, home }: { username: string; home: string }) {
   const router = useRouter()
   const [setup, setSetup] = useState<{
     secret: string
@@ -551,7 +551,7 @@ function MfaSetup({ username }: { username: string }) {
             </Button>
             <Button
               className="h-9 flex-1 rounded-full text-[11px]"
-              onClick={() => router.refresh()}
+              onClick={() => window.location.assign(home)}
             >
               I saved them
               <ArrowRight className="size-3.5" strokeWidth={1.8} />
@@ -672,7 +672,13 @@ function MfaSetup({ username }: { username: string }) {
   )
 }
 
-function MfaVerify({ recoveryRemaining = 0 }: { recoveryRemaining?: number }) {
+function MfaVerify({
+  recoveryRemaining = 0,
+  home,
+}: {
+  recoveryRemaining?: number
+  home: string
+}) {
   const router = useRouter()
   const [code, setCode] = useState("")
   const [recovery, setRecovery] = useState(false)
@@ -708,7 +714,9 @@ function MfaVerify({ recoveryRemaining = 0 }: { recoveryRemaining?: number }) {
         )
         return
       }
-      router.refresh()
+      // Do not rely on a client refresh: the server gate reads the new
+      // session cookie, and a full load is what makes it visible everywhere.
+      window.location.assign(home)
     } catch {
       setError("The code couldn’t be checked. Try again.")
     } finally {
@@ -854,12 +862,19 @@ function Unsure() {
 }
 
 export function AdminAccessGate({ gate }: { gate: AdminGateView }) {
-  if (gate.state === "signedOut") return <SignIn />
+  if (gate.state === "signedOut") return <SignIn home={gate.home} />
   if (gate.state === "pending")
     return <Pending email={gate.user?.email ?? null} />
   if (gate.state === "unsure") return <Unsure />
   if (gate.state === "denied") return <Denied gate={gate} />
   if (gate.state === "mfa_setup")
-    return <MfaSetup username={gate.user?.username ?? "this account"} />
-  return <MfaVerify recoveryRemaining={gate.recoveryRemaining} />
+    return (
+      <MfaSetup
+        username={gate.user?.username ?? "this account"}
+        home={gate.home}
+      />
+    )
+  return (
+    <MfaVerify recoveryRemaining={gate.recoveryRemaining} home={gate.home} />
+  )
 }

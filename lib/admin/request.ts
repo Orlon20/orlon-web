@@ -21,14 +21,24 @@ export function readCookie(request: Request, name: string) {
  * fetch; rejecting a missing header stops a non-browser form post too.
  */
 export function sameOrigin(request: Request) {
+  // Browsers set this and pages cannot forge it. When a proxy rewrites the
+  // Host header (the admin subdomain is rewritten to /admin), the origin and
+  // host can legitimately differ; the browser's own same-origin signal is the
+  // reliable check.
   const site = request.headers.get("sec-fetch-site")
-  if (site && site !== "same-origin" && site !== "none") return false
+  if (site === "same-origin") return true
+  if (site && site !== "none") return false
   const origin = request.headers.get("origin")
   if (!origin) return false
-  const host =
-    request.headers.get("x-forwarded-host") || request.headers.get("host") || ""
+  const hosts = [
+    request.headers.get("x-forwarded-host"),
+    request.headers.get("host"),
+  ]
+    .flatMap((value) => (value || "").split(","))
+    .map((value) => value.trim())
+    .filter(Boolean)
   try {
-    return new URL(origin).host === host
+    return hosts.includes(new URL(origin).host)
   } catch {
     return false
   }
