@@ -8,16 +8,13 @@ import { Button } from "@/components/ui/button"
 import { adminFetch } from "@/lib/admin/client"
 import { formatDateTime, initialsOf } from "@/lib/admin/format"
 import { copyText } from "@/lib/clipboard"
-import { cn } from "@/lib/utils"
 import {
   Check,
   Copy,
-  KeyRound,
   Loader2,
   LogOut,
   RotateCcw,
   ShieldCheck,
-  Smartphone,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -132,19 +129,18 @@ export default function SecurityPage() {
     <div className="space-y-4">
       <PageHead
         title="Security"
-        description="Your administrator account, authenticator and live sessions."
+        description="Account, authenticator, and active sessions."
       >
         <Chip tone="success">
           <ShieldCheck className="size-3" strokeWidth={2} />
           MFA on
         </Chip>
-        <Chip>{role}</Chip>
       </PageHead>
 
-      <div className="grid gap-3 lg:grid-cols-3">
-        <Panel title="Account" hint="Verified through Orlon">
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Panel title="Account">
           <div className="flex items-center gap-3">
-            <span className="bg-foreground text-background grid size-10 shrink-0 place-items-center rounded-full text-[12px] font-semibold">
+            <span className="bg-foreground text-background grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-semibold">
               {initialsOf(data.user.name || data.user.username)}
             </span>
             <div className="min-w-0">
@@ -160,56 +156,15 @@ export default function SecurityPage() {
           <div className="mt-3">
             <Info label="Role" value={role} />
             <Info
-              label="Account ID"
-              value={<span className="font-mono">{data.user.created}</span>}
-            />
-            <Info
-              label="Access"
+              label="Authenticator"
               value={
-                data.isOwner
-                  ? "Full console"
-                  : `${data.permissions.length} permissions`
+                data.mfaEnrolledAt
+                  ? `Enabled (${data.recoveryRemaining} recovery codes)`
+                  : "Not enabled"
               }
             />
           </div>
-        </Panel>
-
-        <Panel
-          title="Authenticator"
-          hint={
-            data.mfaSource === "account"
-              ? "Uses your Orlon account authenticator"
-              : "Required for every sign-in"
-          }
-        >
-          <div className="flex items-start gap-2.5">
-            <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
-              <Smartphone className="size-4" strokeWidth={1.8} />
-            </span>
-            <div>
-              <p className="text-[11px] font-medium">Authenticator app</p>
-              <p className="text-muted-foreground mt-0.5 text-[10px] leading-4">
-                {data.mfaEnrolledAt
-                  ? data.mfaSource === "account"
-                    ? `Enabled ${formatDateTime(data.mfaEnrolledAt)} with your Orlon account.`
-                    : `Enabled ${formatDateTime(data.mfaEnrolledAt)}.`
-                  : "Not enabled yet."}
-              </p>
-            </div>
-          </div>
-          <div className="mt-3">
-            <Info
-              label="Recovery codes"
-              value={`${data.recoveryRemaining} remaining`}
-            />
-            <Info label="Last check" value={formatDateTime(data.mfaAt)} />
-          </div>
-          {data.mfaSource === "account" ? (
-            <p className="text-muted-foreground mt-3 text-[10px] leading-4">
-              Recovery codes are managed with your Orlon account two-factor
-              settings.
-            </p>
-          ) : (
+          {data.mfaSource !== "account" && (
             <Button
               size="sm"
               variant="outline"
@@ -227,22 +182,13 @@ export default function SecurityPage() {
           )}
         </Panel>
 
-        <Panel title="Session" hint="This browser">
+        <Panel title="Sessions">
           <div>
             <Info
-              label="Expires"
+              label="Session expires"
               value={formatDateTime(data.sessionExpiresAt)}
             />
-            <Info label="Last MFA" value={formatDateTime(data.mfaAt)} />
-            <Info
-              label="Sign-in"
-              value={
-                <span className="inline-flex items-center gap-1">
-                  <KeyRound className="size-3" strokeWidth={1.8} /> Orlon
-                  account
-                </span>
-              }
-            />
+            <Info label="Last verified" value={formatDateTime(data.mfaAt)} />
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             <AdminConfirm
@@ -338,17 +284,6 @@ export default function SecurityPage() {
           {error}
         </p>
       )}
-
-      <p
-        className={cn(
-          "text-muted-foreground text-[9px] leading-4",
-          "flex items-center gap-1.5"
-        )}
-      >
-        <ShieldCheck className="size-3 shrink-0" strokeWidth={1.8} />A recent
-        authenticator code is required for sensitive changes. Sessions expire
-        after 8 hours or 30 minutes without activity.
-      </p>
     </div>
   )
 }

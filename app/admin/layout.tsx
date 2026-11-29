@@ -2,6 +2,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { getAdminGate, homeFor } from "@/lib/admin/identity"
 import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
 import { getGoogleSignInAvailability } from "@/lib/orlon/google"
+import { getSession } from "@/lib/orlon/session"
 import type { Metadata } from "next"
 import { cookies, headers } from "next/headers"
 import type { CSSProperties } from "react"
@@ -58,6 +59,46 @@ export default async function AdminLayout({
   // the main app's sidebar on the next visit.
   const adminSidebar = (await cookies()).get("admin_sidebar_state")?.value
   const home = homeFor(gate.permissions, gate.isOwner)
+  let adminName = gate.user.name
+  let adminImage = gate.user.image
+  const reqHeaders = await headers()
+  const orlonSession = await getSession(
+    new Request("http://orlon.local/", {
+      headers: { cookie: reqHeaders.get("cookie") ?? "" },
+    })
+  )
+  if (orlonSession.state === "signedIn") {
+    try {
+      const reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/profile`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${orlonSession.token}`,
+        },
+        body: JSON.stringify({ get: true }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(2500),
+      })
+      if (reply.ok) {
+        const data = (await reply.json().catch(() => null)) as Record<string, unknown> | null
+        if (data && typeof data === "object") {
+          if (typeof data.name === "string" && data.name.trim()) {
+            adminName = data.name.slice(0, 24)
+          }
+          if (
+            typeof data.image === "string" &&
+            /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data.image)
+          ) {
+            adminImage = data.image
+          } else if (typeof data.googleImage === "string" && data.googleImage.startsWith("https://")) {
+            adminImage = data.googleImage
+          }
+        }
+      }
+    } catch {
+      // keep session user fallback
+    }
+  }
 
   return (
     <AdminPermissionsProvider
@@ -81,9 +122,9 @@ export default async function AdminLayout({
           <AdminSidebar
             admin={{
               username: gate.user.username,
-              name: gate.user.name,
+              name: adminName,
               email: gate.user.email,
-              image: gate.user.image,
+              image: adminImage,
               isOwner: gate.isOwner,
             }}
             permissions={gate.permissions}

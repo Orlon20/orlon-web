@@ -14,7 +14,9 @@ import { ModelProvider } from "@/lib/model-store/provider"
 import {
   OrlonAccountProvider,
   type OrlonAccountState,
+  type OrlonProfile,
 } from "@/lib/orlon/account-provider"
+import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
 import { getSession } from "@/lib/orlon/session"
 import { hasCurrentTerms, TERMS_COOKIE } from "@/lib/orlon/terms"
 import { TermsProvider } from "@/lib/orlon/terms-provider"
@@ -175,6 +177,39 @@ export default async function RootLayout({
   // device paints the same theme and accent on its first frame, not after
   // hydration.
   const accountTheme = accountId ? await getAccountTheme(accountId) : null
+  let initialProfile: OrlonProfile | null = null
+  if (session.state === "signedIn") {
+    try {
+      const reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/profile`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.token}`,
+        },
+        body: JSON.stringify({ get: true }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(2500),
+      })
+      if (reply.ok) {
+        const data = (await reply.json().catch(() => null)) as Record<string, unknown> | null
+        if (data && typeof data === "object") {
+          const image =
+            typeof data.image === "string" && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data.image)
+              ? data.image
+              : typeof data.googleImage === "string" && data.googleImage.startsWith("https://")
+                ? data.googleImage
+                : session.user.image ?? null
+          initialProfile = {
+            name: typeof data.name === "string" && data.name.trim() ? data.name.slice(0, 24) : session.user.name,
+            color: typeof data.color === "string" && /^#[0-9a-fA-F]{6}$/.test(data.color) ? data.color : null,
+            image,
+          }
+        }
+      }
+    } catch {
+      // fall back to client profile fetch + local cache
+    }
+  }
   // The sidebar cookie is written on every toggle; fall back to the saved
   // layout preference so the first server render already has the right width.
   const cookieStore = await cookies()
@@ -247,7 +282,10 @@ if(side)localStorage.setItem("preferred-layout",side==="open"?"sidebar":"fullscr
           <UserProvider initialUser={userProfile}>
             <ModelProvider>
               <TermsProvider initialAccepted={termsAccepted}>
-                <OrlonAccountProvider initialAccount={initialAccount}>
+                <OrlonAccountProvider
+                  initialAccount={initialAccount}
+                  initialProfile={initialProfile}
+                >
                   <OrlonMfaChallenge />
                   <ChatsProvider userId={userProfile?.id}>
                     <ProjectsProvider>

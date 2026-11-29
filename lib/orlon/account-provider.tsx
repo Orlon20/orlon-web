@@ -89,11 +89,45 @@ async function fetchAccount(fresh = false): Promise<OrlonAccountState> {
   return (await response.json()) as OrlonAccountState
 }
 
+const PROFILE_CACHE_PREFIX = "orlon-profile:"
+
+function readCachedProfile(username: string | null): OrlonProfile | undefined {
+  if (!username || typeof window === "undefined") return undefined
+  try {
+    const raw = localStorage.getItem(`${PROFILE_CACHE_PREFIX}${username}`)
+    if (!raw) return undefined
+    const parsed = JSON.parse(raw) as Partial<OrlonProfile> | null
+    if (!parsed || typeof parsed !== "object") return undefined
+    return {
+      name: typeof parsed.name === "string" ? parsed.name : null,
+      color: typeof parsed.color === "string" ? parsed.color : null,
+      image: typeof parsed.image === "string" ? parsed.image : null,
+    }
+  } catch {
+    return undefined
+  }
+}
+
+function writeCachedProfile(username: string | null, profile: OrlonProfile | null) {
+  if (!username || typeof window === "undefined") return
+  try {
+    if (!profile) {
+      localStorage.removeItem(`${PROFILE_CACHE_PREFIX}${username}`)
+      return
+    }
+    localStorage.setItem(`${PROFILE_CACHE_PREFIX}${username}`, JSON.stringify(profile))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function OrlonAccountProvider({
   initialAccount,
+  initialProfile,
   children,
 }: {
   initialAccount: OrlonAccountState | null
+  initialProfile?: OrlonProfile | null
   children: React.ReactNode
 }) {
   const queryClient = useQueryClient()
@@ -112,12 +146,17 @@ export function OrlonAccountProvider({
   })
   const account: OrlonAccountState = data ?? { state: "unsure" }
 
+  const signedInUsername = account.state === "signedIn" ? account.user.username : null
+
   const { data: profile = null } = useQuery({
-    queryKey: [
-      "orlon-profile",
-      account.state === "signedIn" ? account.user.username : null,
-    ],
+    queryKey: ["orlon-profile", signedInUsername],
     enabled: account.state === "signedIn",
+    initialData: () => {
+      if (initialProfile && initialAccount?.state === "signedIn" && initialAccount.user.username === signedInUsername) {
+        return initialProfile
+      }
+      return readCachedProfile(signedInUsername)
+    },
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<OrlonProfile | null> => {
       const response = await fetch("/api/orlon/account/profile", {
@@ -125,13 +164,15 @@ export function OrlonAccountProvider({
       })
       if (!response.ok) return null
       const value = await response.json()
-      return value?.available
+      const next = value?.available
         ? {
             name: value.name ?? null,
             color: value.color ?? null,
             image: value.image ?? null,
           }
         : null
+      writeCachedProfile(signedInUsername, next)
+      return next
     },
   })
 
