@@ -425,23 +425,24 @@ export function ModelSelector({
             avoidCollisions={false}
             onCloseAutoFocus={onCloseAutoFocus}
           >
-            <div className="bg-background sticky top-0 z-10 rounded-t-md border-b px-0 pt-0 pb-0">
-              <div className="relative">
-                <MagnifyingGlassIcon className="text-muted-icon absolute top-2.5 left-2.5 h-4 w-4" />
-                <Input
-                  ref={searchInputRef}
-                  placeholder="Search models"
-                  className="dark:bg-popover rounded-b-none border border-none pl-8 shadow-none focus-visible:ring-0"
-                  value={searchQuery}
-                  onChange={handleSearchChange}
-                  onClick={(e) => e.stopPropagation()}
-                  onFocus={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => e.stopPropagation()}
-                />
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(1rem-1px)]">
+              <div className="border-border/60 shrink-0 border-b px-0 pt-0 pb-0">
+                <div className="relative">
+                  <MagnifyingGlassIcon className="text-muted-icon absolute top-2.5 left-2.5 h-4 w-4" />
+                  <Input
+                    ref={searchInputRef}
+                    placeholder="Search models"
+                    className="rounded-none border-0 bg-transparent pl-8 shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    value={searchQuery}
+                    onChange={handleSearchChange}
+                    onClick={(e) => e.stopPropagation()}
+                    onFocus={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                  />
+                </div>
               </div>
-            </div>
-            <ThinkingEffortControl model={currentModel} />
-            <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-1 pt-0 pb-0 [&::-webkit-scrollbar]:hidden">
+              <ThinkingEffortControl model={currentModel} />
+              <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-1 pt-0 pb-1.5 [&::-webkit-scrollbar]:hidden">
               {isLoadingModels ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                   <p className="text-muted-foreground mb-2 text-sm">
@@ -512,6 +513,7 @@ export function ModelSelector({
                   </p>
                 </div>
               )}
+              </div>
             </div>
 
             {/* Submenu positioned absolutely */}
