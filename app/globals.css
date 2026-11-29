@@ -68,19 +68,43 @@
     }
   }
 
-  /* The greeting reveal: a word blurs in and rises. Declared here so the
+  /* The greeting reveal: a word blurs in, rises and settles. Declared here so the
      server HTML carries it and the words animate on the first frame of a
      page load, before hydration. */
   @keyframes greeting-word-in {
     from {
       opacity: 0;
-      filter: blur(8px);
-      transform: translate3d(0, 10px, 0);
+      filter: blur(10px);
+      transform: translate3d(0, 14px, 0) scale(0.96);
     }
     to {
       opacity: 1;
       filter: blur(0);
       transform: none;
+    }
+  }
+
+  /* Gentle ambient wave across settled greeting words so the prompt feels alive. */
+  @keyframes greeting-word-wave {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.76;
+    }
+  }
+
+  /* Soft ambient halo breathing behind the greeting. */
+  @keyframes greeting-halo {
+    0%,
+    100% {
+      opacity: 0.45;
+      transform: scale(0.96);
+    }
+    50% {
+      opacity: 0.85;
+      transform: scale(1.04);
     }
   }
 
@@ -963,8 +987,14 @@ html.theme-changing *::after {
      collapses the duration, which leaves the words simply visible. */
   @media (prefers-reduced-motion: no-preference) {
     .greeting-word {
-      animation: greeting-word-in 0.62s var(--ease-standard) both;
+      animation:
+        greeting-word-in 0.72s var(--ease-standard) var(--word-delay, 0ms) both,
+        greeting-word-wave 5.6s ease-in-out calc(var(--word-delay, 0ms) + 0.9s) infinite;
       will-change: transform, filter, opacity;
+    }
+
+    .greeting-halo {
+      animation: greeting-halo 6.4s ease-in-out infinite;
     }
 
     /* AnimatedList rows settle one after another. */

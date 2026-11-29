@@ -16,7 +16,7 @@ export function GreetingReveal({
   text,
   as: Tag = "h1",
   className,
-  delay = 32,
+  delay = 40,
 }: {
   text: string
   as?: "h1" | "h2" | "p" | "div"
@@ -27,15 +27,26 @@ export function GreetingReveal({
   const words = text.split(" ")
   return (
     <Tag
-      className={cn("flex flex-wrap justify-center text-balance", className)}
+      className={cn(
+        "relative flex flex-wrap justify-center text-balance",
+        className
+      )}
     >
+      <span
+        aria-hidden
+        className="greeting-halo pointer-events-none absolute -inset-x-10 -inset-y-6 -z-10 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--foreground)_8%,transparent),transparent)] blur-2xl"
+      />
       <span className="sr-only">{text}</span>
       {words.map((word, index) => (
         <span
           key={`${index}-${word}`}
           aria-hidden
           className="greeting-word inline-flex whitespace-pre"
-          style={{ animationDelay: `${index * delay}ms` }}
+          style={
+            {
+              "--word-delay": `${index * delay}ms`,
+            } as React.CSSProperties
+          }
         >
           {index === words.length - 1 ? word : `${word} `}
         </span>
