@@ -74,3 +74,6 @@ bun.lock
 *.sqlite3
 *.db
 *.log
+
+# local design-taste gate state
+.taste-skill/

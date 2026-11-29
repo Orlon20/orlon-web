@@ -18,6 +18,6 @@ export const NAV_TRANSITION =
 
 // Collapsed rail buttons: a 40px target, centred in the rail so the glyph
 // reads as one column when the wider sidebar is closed.
-export const RAIL_BUTTON = `text-foreground/85 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring/35 ${NAV_ICON_COLOR} flex h-10 w-10 items-center justify-center rounded-[10px] p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
+export const RAIL_BUTTON = `text-foreground/85 hover:bg-accent/45 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/45 focus-visible:ring-ring ${NAV_ICON_COLOR} flex h-10 w-10 items-center justify-center rounded-[10px] p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
 
 export const RAIL_BUTTON_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`

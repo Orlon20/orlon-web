@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { copyText } from "@/lib/clipboard"
+import { desktopPlatform } from "@/lib/code-platform"
 import { WindowsLogo } from "@phosphor-icons/react"
 import {
   Check,
@@ -69,15 +70,6 @@ function OrlonCodeMark() {
       className="border-border/65 size-10 shrink-0 rounded-[25%] border sm:size-11"
     />
   )
-}
-
-function desktopPlatform(): Platform | null {
-  const identity = `${navigator.platform} ${navigator.userAgent}`
-  if (/android|iphone|ipad|ipod/i.test(identity) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return null
-  if (/windows|win32|win64/i.test(identity)) return "windows"
-  if (/linux/i.test(identity) && !/aarch64|arm64|armv\d|cros/i.test(identity)) return "linux"
-  return null
 }
 
 function WorkspacePreview() {

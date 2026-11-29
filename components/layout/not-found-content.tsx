@@ -1,56 +1,39 @@
-import { OrlonIcon } from "@/components/icons/orlon"
-import { Compass, SquarePen } from "lucide-react"
+import { OrlonLogoScene } from "@/components/three/orlon-logo-scene"
+import { ArrowUpRight } from "lucide-react"
 import Link from "next/link"
 
 export function NotFoundContent() {
   return (
-    <div className="bg-background text-foreground flex min-h-dvh flex-col">
-      <header className="flex h-14 shrink-0 items-center px-4 sm:px-6">
-        <Link
-          href="/"
-          aria-label="Orlon home"
-          className="text-foreground/85 hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-2 rounded-lg p-1.5 transition-colors outline-none focus-visible:ring-2"
-        >
-          <OrlonIcon className="h-[18px] w-auto" />
-          <span className="text-sm font-medium tracking-tight">Orlon</span>
-        </Link>
-      </header>
+    <div className="orlon-not-found bg-background text-foreground relative isolate flex min-h-dvh w-full flex-col overflow-hidden">
+      <main className="relative z-10 flex flex-1 items-center justify-center px-6 py-16">
+        <div className="flex w-full max-w-sm flex-col items-center text-center">
+          <Link
+            href="/"
+            aria-label="Orlon home"
+            className="focus-visible:ring-ring relative block h-[min(34vh,260px)] w-[min(86vw,340px)] rounded-2xl outline-none focus-visible:ring-2"
+          >
+            <OrlonLogoScene className="absolute inset-0" />
+          </Link>
 
-      <main className="flex flex-1 items-center justify-center px-4 pb-16">
-        <div className="border-border/65 bg-card/70 w-full max-w-md rounded-2xl border p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm">
-          <div className="mx-auto mb-5 flex items-center justify-center gap-2">
-            <span className="bg-accent text-foreground border-border/50 grid size-10 place-items-center rounded-xl border">
-              <OrlonIcon className="h-[15px] w-auto" />
-            </span>
-          </div>
-
-          <span className="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium tracking-wider uppercase tabular-nums">
-            Error 404
-          </span>
-
-          <h1 className="text-foreground mt-3 text-2xl font-semibold tracking-tight">
-            Page not found
-          </h1>
-
-          <p className="text-muted-foreground mx-auto mt-2 max-w-[34ch] text-sm leading-relaxed">
-            This address doesn&apos;t exist or may have moved. Jump back into
-            your workspace below.
+          <p className="text-muted-foreground mt-6 font-mono text-xs tracking-widest tabular-nums">
+            404
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+          <h1 className="mt-3 text-balance text-[26px] leading-tight font-semibold tracking-tight">
+            This page isn&apos;t here
+          </h1>
+
+          <p className="text-muted-foreground mt-2 text-sm leading-relaxed text-pretty">
+            The address may be wrong, or the page moved. Start somewhere else.
+          </p>
+
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
             <Link
               href="/"
-              className="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex h-9 items-center gap-2 rounded-xl px-4 text-sm font-medium transition-opacity outline-none hover:opacity-90 focus-visible:ring-[3px]"
+              className="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex h-9 items-center gap-1.5 rounded-lg pr-3 pl-4 text-sm font-medium transition-opacity outline-none hover:opacity-90 focus-visible:ring-[3px]"
             >
-              <SquarePen className="size-4" strokeWidth={1.9} />
               New chat
-            </Link>
-            <Link
-              href="/discover"
-              className="border-border/70 bg-background text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-9 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px]"
-            >
-              <Compass className="size-4" strokeWidth={1.8} />
-              Discover
+              <ArrowUpRight className="size-4" strokeWidth={1.9} />
             </Link>
           </div>
         </div>
