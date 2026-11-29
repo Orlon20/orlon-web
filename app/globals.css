@@ -5,7 +5,7 @@
 
 /* Every dark theme gets the same dark: utilities. Light themes (Porcelain
    and Paper) deliberately do not. */
-@custom-variant dark (&:is(.dark *, .amoled *, .midnight *, .nord *, .forest *, .mocha *));
+@custom-variant dark (&:is(.dark *, .amoled *, .midnight *, .nord *, .forest *, .mocha *, .aurora *, .nebula *, .tide *));
 
 @theme {
   --font-mono: var(--font-geist-mono);
@@ -587,6 +587,163 @@
   --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.65);
   --overlay: rgb(0 0 0 / 0.55);
 }
+/* ── Animated themes: colour tokens ────────────────────────────────────────
+   Each is a normal dark theme — its own surfaces, borders and text — so every
+   dark: utility and every component keeps working. The motion is added by the
+   ::before layer above; these are the colours it sits behind. */
+
+.aurora {
+  color-scheme: dark;
+  --background: #070c0f;
+  --foreground: #e8eef0;
+  --card: #0c1518;
+  --card-foreground: #e8eef0;
+  --popover: #101b1f;
+  --popover-foreground: #e8eef0;
+  --secondary: #0e1a1e;
+  --secondary-foreground: #e8eef0;
+  --muted: #122024;
+  --muted-foreground: #9aa8ac;
+  --muted-icon: #748387;
+  --accent: #132428;
+  --accent-foreground: #e8eef0;
+  --selected: #17302f;
+  --primary: #e8eef0;
+  --primary-foreground: #070c0f;
+  --border: #1e3a3d;
+  --input: #1e3a3d;
+  --border-floating: #24454a;
+  --menu-highlight: #132428;
+  --ring: #c3d3d4;
+  --destructive: oklch(0.62 0.19 18);
+  --destructive-foreground: oklch(0.96 0.01 20);
+  --chart-1: oklch(0.62 0.22 264.376);
+  --chart-2: oklch(0.72 0.17 162.48);
+  --chart-3: oklch(0.79 0.188 70.08);
+  --chart-4: oklch(0.68 0.25 303.9);
+  --chart-5: oklch(0.7 0.24 16.439);
+  --sidebar: #0a1114;
+  --sidebar-foreground: #e8eef0;
+  --sidebar-primary: #e8eef0;
+  --sidebar-primary-foreground: #070c0f;
+  --sidebar-accent: #132428;
+  --sidebar-accent-foreground: #e8eef0;
+  --sidebar-border: #1e3a3d;
+  --sidebar-ring: #c3d3d4;
+  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.85);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.9);
+  --overlay: rgb(0 0 0 / 0.7);
+  --composer: #0c1518;
+  --accent-brand: var(--foreground);
+  --success: #7fd39a;
+  --success-foreground: #06170d;
+  --warning: #e8c07a;
+  --warning-foreground: #1b1406;
+  --info: #8fc0ea;
+  --info-foreground: #07131d;
+}
+
+.nebula {
+  color-scheme: dark;
+  --background: #0a0812;
+  --foreground: #eae7f2;
+  --card: #100c1c;
+  --card-foreground: #eae7f2;
+  --popover: #150f24;
+  --popover-foreground: #eae7f2;
+  --secondary: #130f20;
+  --secondary-foreground: #eae7f2;
+  --muted: #171226;
+  --muted-foreground: #a29bb4;
+  --muted-icon: #7b7489;
+  --accent: #1d1730;
+  --accent-foreground: #eae7f2;
+  --selected: #241c3a;
+  --primary: #eae7f2;
+  --primary-foreground: #0a0812;
+  --border: #2c2447;
+  --input: #2c2447;
+  --border-floating: #382d58;
+  --menu-highlight: #1d1730;
+  --ring: #cec7dd;
+  --destructive: oklch(0.62 0.19 18);
+  --destructive-foreground: oklch(0.96 0.01 20);
+  --chart-1: oklch(0.62 0.22 264.376);
+  --chart-2: oklch(0.72 0.17 162.48);
+  --chart-3: oklch(0.79 0.188 70.08);
+  --chart-4: oklch(0.68 0.25 303.9);
+  --chart-5: oklch(0.7 0.24 16.439);
+  --sidebar: #0d0a17;
+  --sidebar-foreground: #eae7f2;
+  --sidebar-primary: #eae7f2;
+  --sidebar-primary-foreground: #0a0812;
+  --sidebar-accent: #1d1730;
+  --sidebar-accent-foreground: #eae7f2;
+  --sidebar-border: #2c2447;
+  --sidebar-ring: #cec7dd;
+  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.85);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.9);
+  --overlay: rgb(0 0 0 / 0.7);
+  --composer: #100c1c;
+  --accent-brand: var(--foreground);
+  --success: #7fd39a;
+  --success-foreground: #06170d;
+  --warning: #e8c07a;
+  --warning-foreground: #1b1406;
+  --info: #8fc0ea;
+  --info-foreground: #07131d;
+}
+
+.tide {
+  color-scheme: dark;
+  --background: #050c12;
+  --foreground: #e6eef4;
+  --card: #0a1620;
+  --card-foreground: #e6eef4;
+  --popover: #0e1d2a;
+  --popover-foreground: #e6eef4;
+  --secondary: #0b1a25;
+  --secondary-foreground: #e6eef4;
+  --muted: #0f2230;
+  --muted-foreground: #97a8b5;
+  --muted-icon: #71848f;
+  --accent: #0f2333;
+  --accent-foreground: #e6eef4;
+  --selected: #143044;
+  --primary: #e6eef4;
+  --primary-foreground: #050c12;
+  --border: #17364d;
+  --input: #17364d;
+  --border-floating: #1e4560;
+  --menu-highlight: #0f2333;
+  --ring: #c2d2dd;
+  --destructive: oklch(0.62 0.19 18);
+  --destructive-foreground: oklch(0.96 0.01 20);
+  --chart-1: oklch(0.62 0.22 264.376);
+  --chart-2: oklch(0.72 0.17 162.48);
+  --chart-3: oklch(0.79 0.188 70.08);
+  --chart-4: oklch(0.68 0.25 303.9);
+  --chart-5: oklch(0.7 0.24 16.439);
+  --sidebar: #081119;
+  --sidebar-foreground: #e6eef4;
+  --sidebar-primary: #e6eef4;
+  --sidebar-primary-foreground: #050c12;
+  --sidebar-accent: #0f2333;
+  --sidebar-accent-foreground: #e6eef4;
+  --sidebar-border: #17364d;
+  --sidebar-ring: #c2d2dd;
+  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.85);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.9);
+  --overlay: rgb(0 0 0 / 0.7);
+  --composer: #0a1620;
+  --accent-brand: var(--foreground);
+  --success: #7fd39a;
+  --success-foreground: #06170d;
+  --warning: #e8c07a;
+  --warning-foreground: #1b1406;
+  --info: #8fc0ea;
+  --info-foreground: #07131d;
+}
 
 .paper {
   color-scheme: light;
@@ -649,52 +806,144 @@
 html[data-accent="blue"] {
   --accent-brand: #5b7fc7;
   --ring: color-mix(in oklab, #5b7fc7 50%, var(--foreground));
-  --selected: color-mix(in oklab, #5b7fc7 18%, var(--background));
 }
 html[data-accent="purple"] {
   --accent-brand: #8a6cc9;
   --ring: color-mix(in oklab, #8a6cc9 50%, var(--foreground));
-  --selected: color-mix(in oklab, #8a6cc9 18%, var(--background));
 }
 html[data-accent="green"] {
   --accent-brand: #4e9a6b;
   --ring: color-mix(in oklab, #4e9a6b 50%, var(--foreground));
-  --selected: color-mix(in oklab, #4e9a6b 18%, var(--background));
 }
 html[data-accent="cyan"] {
   --accent-brand: #4a9aa8;
   --ring: color-mix(in oklab, #4a9aa8 50%, var(--foreground));
-  --selected: color-mix(in oklab, #4a9aa8 18%, var(--background));
 }
 html[data-accent="amber"] {
   --accent-brand: #b8862e;
   --ring: color-mix(in oklab, #b8862e 50%, var(--foreground));
-  --selected: color-mix(in oklab, #b8862e 18%, var(--background));
 }
 html[data-accent="rose"] {
   --accent-brand: #b85c78;
   --ring: color-mix(in oklab, #b85c78 50%, var(--foreground));
-  --selected: color-mix(in oklab, #b85c78 18%, var(--background));
+}
+
+/* ── Animated themes ───────────────────────────────────────────────────────
+   Three themes move. The motion is a single very slow gradient on the page
+   itself: no canvas, no per-frame JavaScript, nothing that repaints text.
+   Each cycle is over a minute long and the amplitude is low enough that the
+   surface reads as a still colour at any instant — it only becomes motion
+   when you look away and back.
+
+   The gradient lives on a pseudo-element behind the app shell, so scrolling,
+   typing and streaming never touch it. All three stop completely for readers
+   who ask for reduced motion, and the themes still work as plain colours. */
+
+/* The drift moves the layer, it does not move the paint inside it.
+   Animating `background-position` cannot be composited: the browser repaints
+   the whole viewport on the main thread, every frame, for as long as the theme
+   is on. On a phone that is a permanent battery drain, and with content layered
+   above it, a source of tearing. A transform is handed to the compositor once
+   and then costs nothing per frame.
+   The layer is inset by 10% so a few percent of travel never exposes an edge,
+   and the gradient keeps the same apparent size (140% of the viewport is 116.7%
+   of a box that is 120% of it). */
+@keyframes theme-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-6%, -4%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+:is(.aurora, .nebula, .tide) .orlon-app-shell::before {
+  content: "";
+  position: absolute;
+  /* Oversized so the drift can move it without showing an edge. */
+  inset: -10%;
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size:
+    116.7% 116.7%,
+    100% 100%;
+  opacity: 0.5;
+  /* The running animation promotes this layer on its own. A permanent
+     `will-change` would keep a page-sized layer resident even with motion
+     turned off, which costs memory for no benefit. */
+}
+
+/* Aurora: a cold green-teal wash over near-black. */
+.aurora .orlon-app-shell::before {
+  background-image:
+    radial-gradient(
+      45% 40% at 20% 25%,
+      rgb(28 82 78 / 0.5),
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 45% at 80% 70%,
+      rgb(24 56 96 / 0.45),
+      transparent 72%
+    );
+  animation: theme-drift 96s ease-in-out infinite;
+}
+
+/* Nebula: violet and a trace of rose. */
+.nebula .orlon-app-shell::before {
+  background-image:
+    radial-gradient(
+      45% 45% at 30% 20%,
+      rgb(66 40 110 / 0.5),
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 40% at 75% 75%,
+      rgb(90 34 74 / 0.4),
+      transparent 72%
+    );
+  animation: theme-drift 112s ease-in-out infinite;
+}
+
+/* Tide: deep blue, moving like water under a dark sky. */
+.tide .orlon-app-shell::before {
+  background-image:
+    radial-gradient(
+      50% 45% at 25% 65%,
+      rgb(16 60 92 / 0.5),
+      transparent 72%
+    ),
+    radial-gradient(
+      45% 40% at 78% 28%,
+      rgb(14 44 74 / 0.45),
+      transparent 70%
+    );
+  animation: theme-drift 128s ease-in-out infinite;
+}
+
+.orlon-app-shell[data-theme-motion="off"]::before {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.aurora, .nebula, .tide) .orlon-app-shell::before {
+    animation: none;
+  }
 }
 
 /* Only while a theme or accent is changing, and only on the large surfaces
    that carry the change. Text and hairlines switch instantly: animating every
    foreground and border repaints the whole page and makes a phone stutter. */
-@media (prefers-reduced-motion: no-preference) {
-  html.theme-changing body,
-  html.theme-changing .bg-background,
-  html.theme-changing .bg-card,
-  html.theme-changing .bg-popover,
-  html.theme-changing .bg-sidebar,
-  html.theme-changing .bg-composer {
-    transition: background-color 120ms var(--ease-standard);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html.theme-changing * {
-    transition: none !important;
-  }
+/* Suppresses per-element CSS transitions during the single frame a theme or
+   accent swaps, so the whole canvas updates cleanly in one paint. */
+html.theme-changing *,
+html.theme-changing *::before,
+html.theme-changing *::after {
+  transition: none !important;
 }
 
 @layer base {
@@ -888,6 +1137,8 @@ html[data-accent="rose"] {
 .chat-scrollbar-hidden > div {
   scrollbar-width: none;
   -ms-overflow-style: none;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
 }
 
 .chat-scrollbar-hidden > div::-webkit-scrollbar {
@@ -1057,17 +1308,12 @@ code {
 /* One reading size for a reply, including the waiting state before its first
    token. Loading must not look like the conversation shrank. */
 .orlon-reply-type {
-  font-size: 1.0625rem;
-  line-height: 1.65;
+  font-size: 0.96875rem;
+  line-height: 1.62;
 }
 @media (min-width: 1280px) {
   .orlon-reply-type {
-    font-size: 1.09375rem;
-  }
-}
-@media (min-width: 1600px) {
-  .orlon-reply-type {
-    font-size: 1.125rem;
+    font-size: 1rem;
   }
 }
 .orlon-answer {
@@ -1306,6 +1552,48 @@ code {
     transparent 0,
     #000 14px,
     #000 calc(100% - 14px),
+    transparent 100%
+  );
+}
+
+/* Toasts are messages, not dialogs.
+   The list is positioned over the app, so by default its empty area swallows
+   clicks: on a phone a toast at the top covers the drawer's New chat row and
+   the row stops responding. The list and the cards in it are transparent to
+   the pointer; only the controls inside a toast (its action button) take one.
+   The inline style on the toaster in components/ui/sonner.tsx does the same
+   thing for the same reason. */
+[data-sonner-toaster],
+[data-sonner-toaster] [data-sonner-toast] {
+  pointer-events: none;
+}
+[data-sonner-toaster] [data-sonner-toast] button,
+[data-sonner-toaster] [data-sonner-toast] a,
+[data-sonner-toaster] [data-sonner-toast] [role="button"] {
+  pointer-events: auto;
+}
+
+/* The conversation's own edges.
+   The header is transparent and the composer is a card, so content used to be
+   hidden under both by painting strips of flat --background over it. A flat
+   colour can never match an animated theme's moving wash, so each strip showed
+   as a rectangular seam. A mask removes the content instead of covering the
+   page, so whatever is actually behind (a plain theme colour or a drifting
+   gradient) stays continuous. The top edge clears the app header; the bottom
+   edge is the composer boundary. */
+.orlon-conversation-fade {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 calc(var(--spacing-app-header) + 0.5rem),
+    #000 calc(100% - 2rem),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 calc(var(--spacing-app-header) + 0.5rem),
+    #000 calc(100% - 2rem),
     transparent 100%
   );
 }

@@ -6,13 +6,14 @@ import {
   AdminQueryError,
   AdminSkeleton,
 } from "@/app/admin/admin-state"
-import { Chip, PageHead, SectionLocked, UserAvatar } from "@/app/admin/admin-ui"
+import { AdminSelect, Chip, PageHead, SectionLocked, UserAvatar } from "@/app/admin/admin-ui"
 import {
   useAdminAction,
   useAdminAdmins,
   useAdminUsers,
 } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { StatusMark } from "@/components/ui/status-mark"
 import {
   Dialog,
@@ -66,84 +67,203 @@ const selectClass =
 function BulkPlanDialog({
   open,
   onOpenChange,
+  accounts,
+  initialSelected,
+  onClearSelection,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  accounts: AdminUser[]
+  initialSelected: string[]
+  onClearSelection: () => void
 }) {
   const action = useAdminAction()
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(initialSelected))
+  const [filterText, setFilterText] = useState("")
+  const [pasteMode, setPasteMode] = useState(false)
   const [names, setNames] = useState("")
   const [plan, setPlan] = useState<AdminPlan>("plus")
   const [days, setDays] = useState("30")
   const [result, setResult] = useState<string | null>(null)
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) {
+      setPicked(new Set(initialSelected))
+      setResult(null)
+    }
+    onOpenChange(nextOpen)
+  }
+
+  const visibleAccounts = accounts.filter((acc) => {
+    const q = filterText.trim().toLowerCase()
+    if (!q) return true
+    return `${acc.username} ${acc.name ?? ""} ${acc.email ?? ""}`
+      .toLowerCase()
+      .includes(q)
+  })
+
+  const toggleUser = (username: string) => {
+    setPicked((prev) => {
+      const next = new Set(prev)
+      if (next.has(username)) next.delete(username)
+      else next.add(username)
+      return next
+    })
+  }
+
+  const pastedUsers = [
+    ...new Set(
+      names
+        .split(/[\s,]+/)
+        .map((name) => name.trim().replace(/^@/, "").toLowerCase())
+        .filter(Boolean)
+    ),
+  ]
+
+  const targetUsers = [...new Set([...picked, ...pastedUsers])].slice(0, 200)
+
   const apply = async () => {
+    if (!targetUsers.length) return
     setResult(null)
-    const users = [
-      ...new Set(
-        names
-          .split(/[\s,]+/)
-          .map((name) => name.trim().replace(/^@/, "").toLowerCase())
-          .filter(Boolean)
-      ),
-    ].slice(0, 200)
     const data = await action.mutateAsync({
       path: "/users/plan",
-      body: { users, plan, days: Number(days) },
+      body: { users: targetUsers, plan, days: Number(days) },
     })
-    setResult(
-      `Updated ${Number((data as { updated?: number })?.updated ?? users.length)} account${users.length === 1 ? "" : "s"}.`
-    )
+    const count = Number((data as { updated?: number })?.updated ?? targetUsers.length)
+    setResult(`Updated ${count} account${count === 1 ? "" : "s"} to ${PLAN_LABEL[plan]}.`)
+    setPicked(new Set())
     setNames("")
+    onClearSelection()
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Bulk plan</DialogTitle>
           <DialogDescription>
-            Give the same plan to several accounts at once. Names are usernames,
-            separated by spaces or commas.
+            Select accounts below to apply the same plan in one click.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <Textarea
-            value={names}
-            onChange={(event) => setNames(event.target.value)}
-            rows={3}
-            placeholder="alex, sam, taylor"
-            className="min-h-20 text-[12px]"
-            disabled={action.isPending}
-          />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Input
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder="Filter accounts..."
+                className="h-8 text-[12px]"
+                disabled={action.isPending}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 shrink-0 px-2.5 text-[10px]"
+                onClick={() =>
+                  setPicked(new Set(visibleAccounts.map((a) => a.username)))
+                }
+                disabled={action.isPending || visibleAccounts.length === 0}
+              >
+                Select all
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 shrink-0 px-2 text-[10px]"
+                onClick={() => setPicked(new Set())}
+                disabled={action.isPending || picked.size === 0}
+              >
+                Clear
+              </Button>
+            </div>
+
+            <div className="border-border/60 bg-background/50 max-h-48 divide-y divide-border/40 overflow-y-auto rounded-lg border">
+              {visibleAccounts.length === 0 ? (
+                <p className="text-muted-foreground p-3 text-center text-[11px]">
+                  No matching accounts.
+                </p>
+              ) : (
+                visibleAccounts.slice(0, 80).map((acc) => {
+                  const checked = picked.has(acc.username)
+                  const currentPlan = planOf(acc)
+                  return (
+                    <label
+                      key={acc.username}
+                      className="hover:bg-accent/50 flex cursor-pointer items-center justify-between gap-2.5 px-2.5 py-2 text-[11px]"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={() => toggleUser(acc.username)}
+                          disabled={action.isPending}
+                        />
+                        <span className="min-w-0 truncate font-medium">
+                          {displayName(acc)}
+                        </span>
+                        <span className="text-muted-foreground truncate text-[10px]">
+                          @{acc.username}
+                        </span>
+                      </span>
+                      <span className="text-muted-foreground shrink-0 text-[9px]">
+                        {PLAN_LABEL[currentPlan]}
+                      </span>
+                    </label>
+                  )
+                })
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPasteMode((v) => !v)}
+            className="text-muted-foreground hover:text-foreground text-[10px] underline-offset-2 hover:underline"
+          >
+            {pasteMode ? "Hide username paste box" : "Or paste usernames manually"}
+          </button>
+
+          {pasteMode && (
+            <Textarea
+              value={names}
+              onChange={(event) => setNames(event.target.value)}
+              rows={2}
+              placeholder="alex, sam, taylor"
+              className="min-h-14 text-[12px]"
+              disabled={action.isPending}
+            />
+          )}
+
           <div className="grid grid-cols-2 gap-2">
             <label className="grid gap-1 text-[11px]">
               <span className="text-muted-foreground">Plan</span>
-              <select
+              <AdminSelect
                 value={plan}
-                onChange={(event) => setPlan(event.target.value as AdminPlan)}
-                className={selectClass}
+                onValueChange={(v) => setPlan(v as AdminPlan)}
+                options={[
+                  { value: "free", label: "Free" },
+                  { value: "go", label: "Go" },
+                  { value: "plus", label: "Plus" },
+                  { value: "pro", label: "Pro" },
+                ]}
                 disabled={action.isPending}
-              >
-                <option value="free">Free</option>
-                <option value="go">Go</option>
-                <option value="plus">Plus</option>
-                <option value="pro">Pro</option>
-              </select>
+              />
             </label>
             <label className="grid gap-1 text-[11px]">
               <span className="text-muted-foreground">For</span>
-              <select
+              <AdminSelect
                 value={days}
-                onChange={(event) => setDays(event.target.value)}
-                className={selectClass}
+                onValueChange={setDays}
+                options={[
+                  { value: "0", label: "Until changed" },
+                  { value: "7", label: "7 days" },
+                  { value: "30", label: "30 days" },
+                  { value: "90", label: "90 days" },
+                  { value: "365", label: "1 year" },
+                ]}
                 disabled={action.isPending || plan === "free"}
-              >
-                <option value="0">Until changed</option>
-                <option value="7">7 days</option>
-                <option value="30">30 days</option>
-                <option value="90">90 days</option>
-                <option value="365">1 year</option>
-              </select>
+              />
             </label>
           </div>
           <div className="flex items-center gap-2">
@@ -151,12 +271,12 @@ function BulkPlanDialog({
               size="sm"
               className="h-8 rounded-full px-4 text-[11px]"
               onClick={apply}
-              disabled={!names.trim() || action.isPending}
+              disabled={targetUsers.length === 0 || action.isPending}
             >
               {action.isPending && (
                 <Loader2 className="size-3.5 animate-spin" />
               )}
-              Apply plan
+              Apply to {targetUsers.length} account{targetUsers.length === 1 ? "" : "s"}
             </Button>
             <Button
               size="sm"
@@ -169,7 +289,7 @@ function BulkPlanDialog({
             </Button>
           </div>
           {result && (
-            <p className="text-muted-foreground text-[10px]">{result}</p>
+            <p className="text-emerald-500 text-[11px]">{result}</p>
           )}
           {action.isError && (
             <p className="text-destructive text-[11px]">
@@ -187,6 +307,7 @@ export default function AccountsPage() {
   const allowed = can("accounts.view")
   const canManage = can("accounts.manage")
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set())
   const [search, setSearch] = useState("")
   const [plan, setPlan] = useState<PlanFilter>("all")
   const [status, setStatus] = useState<StatusFilter>("all")
@@ -244,34 +365,36 @@ export default function AccountsPage() {
             className="h-8 rounded-full pl-8 text-[12px]"
           />
         </label>
-        <select
+        <AdminSelect
           value={plan}
-          onChange={(event) => {
-            setPlan(event.target.value as PlanFilter)
+          onValueChange={(v) => {
+            setPlan(v as PlanFilter)
             setVisible(20)
           }}
-          className={selectClass}
+          options={[
+            { value: "all", label: "All plans" },
+            { value: "free", label: "Free" },
+            { value: "go", label: "Go" },
+            { value: "plus", label: "Plus" },
+            { value: "pro", label: "Pro" },
+          ]}
+          className="w-auto rounded-full px-3 text-[11px]"
           aria-label="Filter by plan"
-        >
-          <option value="all">All plans</option>
-          <option value="free">Free</option>
-          <option value="go">Go</option>
-          <option value="plus">Plus</option>
-          <option value="pro">Pro</option>
-        </select>
-        <select
+        />
+        <AdminSelect
           value={status}
-          onChange={(event) => {
-            setStatus(event.target.value as StatusFilter)
+          onValueChange={(v) => {
+            setStatus(v as StatusFilter)
             setVisible(20)
           }}
-          className={selectClass}
+          options={[
+            { value: "all", label: "All statuses" },
+            { value: "active", label: "Active" },
+            { value: "suspended", label: "Suspended" },
+          ]}
+          className="w-auto rounded-full px-3 text-[11px]"
           aria-label="Filter by status"
-        >
-          <option value="all">All statuses</option>
-          <option value="active">Active</option>
-          <option value="suspended">Suspended</option>
-        </select>
+        />
         {isOwner && (
           <button
             type="button"
@@ -294,12 +417,14 @@ export default function AccountsPage() {
         {canManage && (
           <Button
             size="sm"
-            variant="outline"
+            variant={selectedUsers.size > 0 ? "default" : "outline"}
             className="h-8 rounded-full px-3 text-[10px]"
             onClick={() => setBulkOpen(true)}
           >
             <Users className="size-3.5" strokeWidth={1.8} />
-            Bulk plan
+            {selectedUsers.size > 0
+              ? `Bulk plan (${selectedUsers.size})`
+              : "Bulk plan"}
           </Button>
         )}
         <p className="text-muted-foreground ml-auto text-[10px] tabular-nums">
@@ -327,10 +452,31 @@ export default function AccountsPage() {
         />
       ) : (
         <>
-          <div className="border-border/60 bg-card hidden overflow-x-auto rounded-lg border sm:block">
-            <table className="w-full min-w-[760px] text-left text-[11px]">
+          <div className="border-border/60 bg-card hidden overflow-x-auto rounded-xl border @4xl:block">
+            <table className="w-full min-w-[760px] text-left text-xs">
               <thead className="text-muted-foreground">
                 <tr className="border-border/50 border-b">
+                  {canManage && (
+                    <th className="w-8 pl-3.5 py-2">
+                      <Checkbox
+                        aria-label="Select all visible accounts"
+                        checked={
+                          shown.length > 0 &&
+                          shown.every((u) => selectedUsers.has(u.username))
+                        }
+                        onCheckedChange={(checked) => {
+                          setSelectedUsers((prev) => {
+                            const next = new Set(prev)
+                            for (const u of shown) {
+                              if (checked) next.add(u.username)
+                              else next.delete(u.username)
+                            }
+                            return next
+                          })
+                        }}
+                      />
+                    </th>
+                  )}
                   <th className="px-3.5 py-2 font-medium">Account</th>
                   <th className="px-2 py-2 font-medium">Plan</th>
                   <th className="px-2 py-2 font-medium">Joined</th>
@@ -349,8 +495,24 @@ export default function AccountsPage() {
                   return (
                     <tr
                       key={user.username}
-                      className="border-border/40 hover:bg-accent/25 border-b transition-colors last:border-0"
+                      className="border-border/40 hover:bg-accent focus-within:bg-accent border-b transition-colors last:border-0"
                     >
+                      {canManage && (
+                        <td className="w-8 pl-3.5 py-2">
+                          <Checkbox
+                            aria-label={`Select @${user.username}`}
+                            checked={selectedUsers.has(user.username)}
+                            onCheckedChange={(checked) => {
+                              setSelectedUsers((prev) => {
+                                const next = new Set(prev)
+                                if (checked) next.add(user.username)
+                                else next.delete(user.username)
+                                return next
+                              })
+                            }}
+                          />
+                        </td>
+                      )}
                       <td className="px-3.5 py-2">
                         <Link
                           href={`/admin/users/${user.username}`}
@@ -420,7 +582,7 @@ export default function AccountsPage() {
             </table>
           </div>
 
-          <div className="space-y-2 sm:hidden">
+          <div className="space-y-2 @4xl:hidden">
             {shown.map((user) => {
               const currentPlan = planOf(user)
               const isAdmin = Boolean(
@@ -430,7 +592,7 @@ export default function AccountsPage() {
                 <Link
                   key={user.username}
                   href={`/admin/users/${user.username}`}
-                  className="border-border/60 bg-card hover:bg-accent/20 focus-visible:ring-ring block rounded-lg border p-3 transition-colors outline-none focus-visible:ring-[3px]"
+                  className="border-border/60 bg-card hover:bg-accent focus-visible:ring-ring block rounded-lg border p-3 transition-colors outline-none focus-visible:ring-[3px]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -528,7 +690,13 @@ export default function AccountsPage() {
           )}
         </>
       )}
-      <BulkPlanDialog open={bulkOpen} onOpenChange={setBulkOpen} />
+      <BulkPlanDialog
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        accounts={filtered}
+        initialSelected={[...selectedUsers]}
+        onClearSelection={() => setSelectedUsers(new Set())}
+      />
     </div>
   )
 }

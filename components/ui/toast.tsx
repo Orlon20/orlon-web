@@ -36,7 +36,9 @@ function Toast({ title, description, button, id, status }: ToastProps) {
         </div>
       </div>
       {button ? (
-        <div className="shrink-0">
+        // The only part of a toast that takes clicks. Everything else is
+        // transparent to the pointer, so a toast never blocks the app under it.
+        <div className="shrink-0" style={{ pointerEvents: "auto" }}>
           <Button
             size="sm"
             onClick={() => {

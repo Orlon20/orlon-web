@@ -15,7 +15,6 @@ import { sameOrigin } from "@/lib/admin/request"
 import { createAdminSession, readAdminSession } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
 import { verifyAdminMfaCode } from "@/lib/admin/verify"
-import { isSecureRequest } from "@/lib/orlon/session"
 
 export const dynamic = "force-dynamic"
 
@@ -74,6 +73,7 @@ export async function POST(request: Request) {
     }).catch(() => undefined)
     return authJson(
       {
+        code: `admin_mfa_${result.reason}`,
         error:
           result.reason === "not_enrolled"
             ? "Set up an authenticator before signing in."
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
               ? "That code was already used. Wait for the next one."
               : recovery
                 ? "That recovery code didn’t match. Try another one."
-                : "That code didn’t match. Try the current one.",
+                : "That code didn’t match. Check your device’s automatic time setting, or use a recovery code.",
       },
       result.reason === "not_enrolled" ? 409 : 401
     )

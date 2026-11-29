@@ -5,6 +5,63 @@ import type { Attachment } from "@/lib/file-handling"
 export const ORLON_ATTACHMENT_LIMIT = 4
 export const ORLON_MAX_TEXT_CHARS = 200_000
 export const ORLON_MAX_IMAGE_BYTES = 2_900_000
+const PASTED_TEXT_MIN = 1_800
+const pasteFiles = new WeakSet<File>()
+
+export function isPastedTextFile(file: File) {
+  return pasteFiles.has(file)
+}
+
+const EDITOR_MODES: Record<string, string> = {
+  javascript: "js", javascriptreact: "jsx", typescript: "ts",
+  typescriptreact: "tsx", markdown: "md", python: "py",
+  shellscript: "sh", plaintext: "txt",
+}
+
+export function pastedTextFile(text: string, editorMode?: string): File | null {
+  const trimmed = text.trim()
+  if (!trimmed || text.length > ORLON_MAX_TEXT_CHARS) return null
+  if (text.length < PASTED_TEXT_MIN && text.split("\n", 24).length < 24) return null
+
+  const mode = editorMode?.toLowerCase()
+  const fence = /^ {0,3}(?:```|~~~)([\w-]+)/.exec(trimmed)?.[1]?.toLowerCase()
+  const hint = mode && mode !== "plaintext" ? mode : fence
+  const hintExt = hint ? EDITOR_MODES[hint] ?? hint : ""
+  let extension = TEXT_EXTENSIONS.has(hintExt) ? hintExt : "txt"
+
+  if (extension === "txt") {
+    if (/^#{1,6}\s+\S/.test(trimmed)) {
+      extension = "md"
+    } else if (/^(?:<!doctype html\b|<html\b)/i.test(trimmed)) {
+      extension = "html"
+    } else if (/^[{[]/.test(trimmed)) {
+      try {
+        JSON.parse(trimmed)
+        extension = "json"
+      } catch {
+        // Keep unrecognized content as text.
+      }
+    }
+    if (extension === "txt") {
+      if (/^\s*(?:import\b.+\bfrom\b|export\s+(?:default|const|function|class|type|interface)\b|(?:const|let|var)\s+\w+\s*=)/m.test(trimmed)) {
+        const typed = /^\s*(?:export\s+)?(?:interface|type)\s+\w+/m.test(trimmed) ||
+          /\b(?:const|let|var)\s+\w+\s*:\s*[\w<{[]/.test(trimmed)
+        const jsx = /<\w+(?:\s[^<>]*|)>[\s\S]*<\/\w+>|<\w+[^<>]*\/>/.test(trimmed)
+        extension = jsx ? (typed ? "tsx" : "jsx") : (typed ? "ts" : "js")
+      } else if (/^\s*(?:def \w+\([^\n]*\):|from \w+(?:\.\w+)* import )/m.test(trimmed)) {
+        extension = "py"
+      } else if (/^(?:#{1,6}\s+\S|\[[^\]]+\]\([^)]+\)|```\w+|>\s+)/m.test(trimmed)) {
+        extension = "md"
+      }
+    }
+  }
+
+  const file = new File([text], `pasted-content.${extension}`, {
+    type: extension === "md" || extension === "markdown" ? "text/markdown" : "text/plain",
+  })
+  pasteFiles.add(file)
+  return file
+}
 
 export const ORLON_IMAGE_ACCEPT = "image/jpeg,image/png,image/webp"
 export const ORLON_FILE_ACCEPT = [

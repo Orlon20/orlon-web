@@ -40,12 +40,27 @@ async function send(
   path: string,
   init: { method?: string; body?: unknown } = {}
 ): Promise<{ response: Response; data: unknown }> {
-  const body = init.body === undefined ? undefined : JSON.stringify(init.body)
+  const isForm =
+    typeof FormData !== "undefined" && init.body instanceof FormData
+  const isBinary =
+    (typeof Blob !== "undefined" && init.body instanceof Blob) ||
+    init.body instanceof ArrayBuffer ||
+    ArrayBuffer.isView(init.body)
+  const body =
+    init.body === undefined
+      ? undefined
+      : isForm || isBinary
+        ? (init.body as BodyInit)
+        : JSON.stringify(init.body)
   const response = await fetch(`/api/admin${path}`, {
     method: init.method || "GET",
     headers: {
       Accept: "application/json",
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(isBinary
+        ? { "Content-Type": "application/octet-stream" }
+        : !isForm && body !== undefined
+          ? { "Content-Type": "application/json" }
+          : {}),
     },
     body,
     cache: "no-store",

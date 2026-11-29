@@ -38,6 +38,7 @@ export function clientIdOf(id: string | null | undefined) {
 
 export function describeChatError({
   phase,
+  surface = "chat",
   raw = "",
   code = "",
   status = 0,
@@ -45,6 +46,7 @@ export function describeChatError({
   retryAfterMs = 0,
 }: {
   phase: "send" | "reply"
+  surface?: "chat" | "image"
   raw?: string
   code?: string
   status?: number
@@ -53,7 +55,7 @@ export function describeChatError({
 }): ChatError {
   const id = requestId || newErrorReference()
   const normalized = normalizeError({
-    surface: "chat",
+    surface,
     requestId: id,
     raw,
     code,
@@ -71,6 +73,14 @@ export function describeChatError({
     normalized.retry = false
     normalized.action = "signin"
     normalized.retryAfterMs = 0
+  }
+
+  if (surface === "image" && code === "guest_image_limit") {
+    normalized.category = "auth"
+    normalized.title = "Sign in to keep making images"
+    normalized.message = "Your guest image allowance is used for now."
+    normalized.retry = false
+    normalized.action = "signin"
   }
 
   return {

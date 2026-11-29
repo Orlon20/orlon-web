@@ -190,7 +190,7 @@ export function MessageUser({
         </div>
       ) : children.trim() ? (
         <MessageContent
-          className="bg-accent prose dark:prose-invert text-foreground relative max-w-[84%] rounded-2xl px-3.5 py-2 text-[1.0625rem] leading-[1.5] sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
+          className="bg-accent/90 border-border/55 prose dark:prose-invert orlon-reply-type text-foreground animate-in fade-in-0 slide-in-from-bottom-1 relative max-w-[84%] rounded-2xl border px-3.5 py-2 leading-[1.5] shadow-xs duration-(--duration-dialog) motion-reduce:animate-none sm:max-w-[70%] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_16px_-6px_rgba(0,0,0,0.4)] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
           markdown={true}
           ref={contentRef}
           components={{
@@ -214,7 +214,7 @@ export function MessageUser({
       <MessageActions className="flex gap-0 transition-opacity duration-150 max-md:pointer-events-none max-md:opacity-0 max-md:group-focus-within:pointer-events-auto max-md:group-focus-within:opacity-100 md:opacity-0 md:duration-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
         <MessageAction tooltip={copied ? "Copied!" : "Copy text"} side="bottom">
           <button
-            className="hover:bg-accent/50 text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
+            className="hover:bg-accent text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
             aria-label="Copy text"
             data-icon-motion="ph-copy"
             onClick={copyToClipboard}
@@ -230,7 +230,7 @@ export function MessageUser({
             delayDuration={0}
           >
             <button
-              className="hover:bg-accent/50 text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
+              className="hover:bg-accent text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
               aria-label={isEditing ? "Cancel edit" : "Edit message"}
               data-icon-motion="pencil"
               onClick={isEditing ? handleEditCancel : handleEditStart}

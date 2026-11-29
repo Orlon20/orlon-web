@@ -13,6 +13,7 @@ import {
 } from "@/app/components/chat-input/composer-styles"
 import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { useImprovePrompt } from "@/app/components/chat-input/use-improve-prompt"
+import { VoiceInput } from "@/app/components/chat-input/voice-input"
 import { ModelSelector } from "@/components/common/model-selector/base"
 import {
   PromptInput,
@@ -217,14 +218,24 @@ export function Create3DComposer({
               </DropdownMenu>
             )}
           </div>
-          <ComposerSendButton
-            canSend={canSend}
-            generating={busy}
-            sendLabel="Build model"
-            stopLabel="Stop building"
-            onSend={onSubmit}
-            onStop={onStop}
-          />
+          <div className="flex shrink-0 items-center gap-0.5">
+            <VoiceInput
+              value={value}
+              onChange={onValueChange}
+              focus={() => textareaRef.current?.focus()}
+              disabled={busy || disabled}
+              label="Voice prompt"
+              className="max-[370px]:size-8"
+            />
+            <ComposerSendButton
+              canSend={canSend}
+              generating={busy}
+              sendLabel="Build model"
+              stopLabel="Stop building"
+              onSend={onSubmit}
+              onStop={onStop}
+            />
+          </div>
         </PromptInputActions>
       </PromptInput>
     </div>

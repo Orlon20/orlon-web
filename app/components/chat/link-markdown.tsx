@@ -25,7 +25,7 @@ export function LinkMarkdown({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="bg-muted text-muted-foreground hover:bg-muted-foreground/30 hover:text-primary inline-flex h-5 max-w-32 items-center gap-1 overflow-hidden rounded-full py-0 pr-2 pl-0.5 text-xs leading-none overflow-ellipsis whitespace-nowrap no-underline transition-colors duration-150"
+      className="bg-muted text-muted-foreground hover:bg-muted-foreground/30 hover:text-primary inline-flex h-5 max-w-32 items-center gap-1 overflow-hidden rounded-full py-0 pr-2 pl-0.5 text-xs leading-none overflow-ellipsis whitespace-nowrap no-underline ease-standard transition-colors duration-(--duration-hover)"
     >
       {favicon ? (
         // eslint-disable-next-line @next/next/no-img-element -- a 14px same-origin icon

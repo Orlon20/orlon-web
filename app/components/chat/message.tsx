@@ -21,7 +21,6 @@ type MessageProps = {
   annotations?: MessageType["annotations"]
   status?: "streaming" | "ready" | "submitted" | "error"
   className?: string
-  onQuote?: (text: string, messageId: string) => void
   messageGroupId?: string | null
   isUserAuthenticated?: boolean
 }
@@ -39,7 +38,6 @@ export function Message({
   annotations,
   status,
   className,
-  onQuote,
   messageGroupId,
   isUserAuthenticated,
 }: MessageProps) {
@@ -88,7 +86,6 @@ export function Message({
         status={status}
         className={className}
         messageId={id}
-        onQuote={onQuote}
       >
         {children}
       </MessageAssistant>

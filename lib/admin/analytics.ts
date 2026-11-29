@@ -105,6 +105,21 @@ export function requestsIn(day: AdminDay | undefined) {
   return Object.values(day.req).reduce((sum, count) => sum + (count || 0), 0)
 }
 
+/** Token totals cover all channels, so use the corresponding request count. */
+export function tokensPerRequest(days: AdminDay[]) {
+  let tokens = 0
+  let requests = 0
+  for (const day of days) {
+    if (!day.req || typeof day.req !== "object") return null
+    const count = requestsIn(day)
+    if (count === 0) continue
+    if (typeof day.tin !== "number" || typeof day.tout !== "number") return null
+    tokens += day.tin + day.tout
+    requests += count
+  }
+  return requests > 0 ? tokens / requests : null
+}
+
 export function costOf(day: AdminDay | undefined): AdminCost {
   if (!day?.cost) return {}
   if (typeof day.cost === "number") return { chat: day.cost }

@@ -85,7 +85,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
     <div className="mx-auto w-full max-w-[760px] px-4 pb-20 md:px-6">
       <div
         aria-hidden
-        className="bg-background pointer-events-none sticky top-0 z-30 -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
+        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
       />
 
       <motion.header
@@ -123,7 +123,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 aria-label="Project options"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent/70 data-[state=open]:bg-accent/70 ease-standard focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent ease-standard focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
               >
                 <MoreHorizontal className="size-[18px]" strokeWidth={1.8} />
               </button>
@@ -186,7 +186,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
           <button
             type="button"
             onClick={() => setForm({ focus: "instructions", n: Date.now() })}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent/60 ease-standard -mr-1.5 inline-flex h-7 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover)"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent ease-standard -mr-1.5 inline-flex h-7 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover)"
           >
             {project.instructions ? "Edit" : "Add"}
           </button>

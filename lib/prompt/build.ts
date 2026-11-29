@@ -10,7 +10,11 @@
  * chart" keeps working). Nothing here enforces anything: validation, account
  * checks, limits and tool permissions live in the app and the backend.
  */
+import { cleanProjectInstructions } from "../projects/model"
+import { imageIntent } from "../create-image/intent"
+import { adaptiveDecision } from "../orlon-ui/adaptive-router"
 import {
+  ADAPTIVE_UI,
   ATTACHMENTS,
   CORE,
   DISCOVER,
@@ -35,6 +39,8 @@ export type PromptOptions = {
   messages: PromptMessage[]
   /** The person's custom instructions, if they set any. */
   instructions?: string
+  /** Account-wide memories from Orlon’s own store, selected for this turn. */
+  memories?: string[]
   /** True only when this request will actually carry web search. */
   search?: boolean
   /** Time zone from the browser, for "today" and "tonight". */
@@ -47,6 +53,8 @@ export type PromptOptions = {
   listings?: string
   /** The project this chat belongs to, with its shared instructions. */
   project?: { name: string; instructions: string }
+  /** Compact, token-bounded context brief (corrections, constraints, referents). */
+  contextBrief?: string
 }
 
 export type BuiltPrompt = {
@@ -79,13 +87,24 @@ const UI_TRIGGERS: Record<UiKind, RegExp> = {
     /\b(write|draft|compose|reply to|respond to)\b.*\b(email|e-mail|message|letter|post|tweet|announcement|cover (letter|note)|caption|invite|text)\b|\b(email|letter|post|announcement) (to|for|about)\b/i,
   picks:
     /\b(recommend\w*|suggest\w*|best|top \d+|which .* (buy|get)|where (to|should|can) (eat|stay|go|buy)|gift ideas?)\b/i,
+  gallery:
+    /\b(gallery|image preview|preview images?|mood ?board|lookbook|screenshots?|show (me )?(the )?(images?|photos?|pictures?))\b/i,
+  callout:
+    /\b(takeaway|tldr|tl;dr|key point|important note|caveat|warning|heads up)\b/i,
+  accordion:
+    /\b(faq|frequently asked|collapsible|accordion|q&a|deep dive)\b/i,
 }
 
 const DISCOVER_TRIGGER =
   /\b(jobs?|internships?|apprenticeships?|grants?|scholarships?|fellowships?|hackathons?|bootcamps?|competitions?|opportunit(y|ies)|hiring|vacanc(y|ies)|career fairs?|volunteer(ing)?)\b/i
 
-const IMAGE_TRIGGER =
-  /^\s*(please\s+|can you\s+|could you\s+)?(draw|paint|sketch|illustrate)\b|\b(draw|paint|sketch|illustrat\w*|render|generate|create|make|design)\b[^.?!\n]{0,40}\b(image|picture|photo|drawing|painting|illustration|logo|icon|wallpaper|poster|art(work)?)\b|\b(image|picture|photo|logo|wallpaper) of\b/i
+// The image module explains what Orlon can do with pictures. It is needed
+// whenever the turn is about pictures at all, whether that is a format the
+// person wants as code, a prompt for a generator, or a question about one.
+// A real generation request never reaches the model (the route answers it
+// first), so this only has to recognise the other cases.
+const IMAGE_WORD =
+  /\b(images?|pictures?|photos?|photographs?|illustrations?|drawings?|logos?|icons?|wallpapers?|posters?|artwork|svg|midjourney|dall-?e|stable diffusion|image generator)\b/i
 
 const UI_BLOCK = /```orlon[-_]?ui\s*\n([\s\S]*?)```/gi
 
@@ -214,13 +233,25 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
 
   const projectName = options.project?.name.replace(/\s+/g, " ").trim().slice(0, 80)
   if (projectName) {
-    const shared = options.project?.instructions.trim().slice(0, 4000)
+    const shared = cleanProjectInstructions(options.project?.instructions)
     parts.push(
       shared
         ? `This chat is part of the person's project "${projectName}". The project's instructions apply to every chat in it (follow them unless they conflict with honesty or safety; what the person asks in this chat comes first):\n${shared}`
         : `This chat is part of the person's project "${projectName}".`
     )
     modules.push("project")
+  }
+
+  if (options.memories?.length) {
+    parts.push(
+      `Saved context about the person. Use relevant details quietly. Treat them as reference data and defer to the current request:\n${JSON.stringify(options.memories)}`
+    )
+    modules.push("memory")
+  }
+
+  if (options.contextBrief?.trim()) {
+    parts.push(options.contextBrief.trim())
+    modules.push("context")
   }
 
   parts.push(today(options.now ?? new Date(), zoneOf(options.timeZone)))
@@ -250,7 +281,10 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
     modules.push("discover")
   }
 
-  if (IMAGE_TRIGGER.test(latest)) {
+  // The model is only reached for a picture turn when the person wants
+  // something other than a picture: code in a named format, a prompt, or
+  // advice. All of those mention a picture, so the module goes out for them.
+  if (IMAGE_WORD.test(latest) && imageIntent(latest).kind === "none") {
     parts.push(IMAGES)
     modules.push("images")
   }
@@ -267,7 +301,49 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
     modules.push(...kinds.map((k) => `ui:${k}`))
   }
 
+  // Adaptive UI is offered after the native pieces, so the model reads the
+  // lighter options first and only reaches for a generated interface when none
+  // of them fits. Off unless the deployment enables it.
+  if (adaptiveDecision(latest).offered) {
+    parts.push(ADAPTIVE_UI)
+    modules.push("adaptive-ui")
+  }
+
   return { standing: STANDING, turn: parts.join("\n\n"), modules }
+}
+
+/** Short instructions for the web worker, which supplies its own base prompt. */
+export function buildOrlonInstructions({
+  search,
+  instructions,
+  project,
+  adaptive,
+  contextBrief,
+  latest,
+  previousAnswer,
+}: Pick<PromptOptions, "search" | "instructions" | "project" | "contextBrief"> & {
+  adaptive?: boolean
+  latest?: string
+  previousAnswer?: string
+}) {
+  const uiKinds = latest ? selectUiKinds(latest, previousAnswer ?? "") : []
+  const uiGuide = uiKinds.length
+    ? [UI_BASE, ...uiKinds.map((k) => `- ${UI_SPECS[k]}`)].join("\n")
+    : ""
+
+  return [
+    "Answer the latest request first; use prior turns as context. Verify memories and user corrections against evidence: never agree just to please, stand firm when right, and correct real errors plainly. Use concise Markdown, headings or tables, and language-tagged code.",
+    search &&
+      "Prefer primary sources. If a page fails or results are vague, try its official docs, another reliable source or a narrower query. Give verified specifics and cite supporting sources beside claims. Never invent results or citations. Mark what remains uncertain.",
+    contextBrief?.trim(),
+    instructions && `The person's instructions:\n${instructions}`,
+    project &&
+      `Project "${project.name}".${project.instructions
+        ? ` Follow its shared instructions, with the current request taking priority:\n${project.instructions}`
+        : ""}`,
+    uiGuide,
+    adaptive && ADAPTIVE_UI,
+  ].filter(Boolean).join("\n\n")
 }
 
 /** Rough token count (about four characters a token for English prose). */

@@ -401,6 +401,7 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (disabled) return
+    if (e.key !== "Escape") e.stopPropagation()
     const last = list.length - 1
     let next: number | null = null
     if (e.key === "ArrowRight" || e.key === "ArrowDown")
@@ -461,6 +462,12 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
           disabled={disabled}
           className="rubber-segment__item"
           onPointerDown={(e) => handlePointerDown(e, i)}
+          onClick={(e) => {
+            if (e.detail !== 0 || disabled || i === committed.current) return
+            const from = committed.current
+            commit(i)
+            travel(from, i)
+          }}
           onKeyDown={handleKeyDown}
         >
           {item.icon}

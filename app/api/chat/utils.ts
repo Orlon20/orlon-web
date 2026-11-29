@@ -1,4 +1,4 @@
-import { Message as MessageAISDK } from "ai"
+import type { Message as MessageAISDK } from "ai"
 
 /**
  * Clean messages when switching between agents with different tool capabilities.
@@ -232,65 +232,29 @@ export function handleStreamError(err: unknown): ApiError {
  * @returns User-friendly error message string
  */
 export function extractErrorMessage(error: unknown): string {
-  // Handle null/undefined
-  if (error == null) {
-    return "An unknown error occurred."
+  const detail = error && typeof error === "object"
+    ? error as { statusCode?: number; message?: string; error?: { statusCode?: number; message?: string } }
+    : null
+  const status = detail?.statusCode ?? detail?.error?.statusCode
+  const raw = typeof error === "string" ? error : detail?.message ?? detail?.error?.message ?? ""
+  if (status === 401 || /invalid x-api-key|authentication_error/i.test(raw)) {
+    return "Invalid API key or authentication failed. Check your API key in Settings."
   }
-
-  // Handle string errors
-  if (typeof error === "string") {
-    return error
+  if (status === 402 || /insufficient (?:credits|balance)|payment required/i.test(raw)) {
+    return "Insufficient credits or payment required."
   }
-
-  // Handle Error objects
-  if (error instanceof Error) {
-    // Check for specific error patterns
-    if (
-      error.message.includes("invalid x-api-key") ||
-      error.message.includes("authentication_error")
-    ) {
-      return "Invalid API key or authentication failed. Please check your API key in settings."
-    } else if (
-      error.message.includes("402") ||
-      error.message.includes("payment") ||
-      error.message.includes("credits")
-    ) {
-      return "Insufficient credits or payment required."
-    } else if (
-      error.message.includes("429") ||
-      error.message.includes("rate limit")
-    ) {
-      return "Rate limit exceeded. Please try again later."
-    }
-
-    return error.message
+  if (status === 429 || /rate limit/i.test(raw)) {
+    return "Rate limit exceeded. Try again later."
   }
-
-  // Handle AI SDK error objects
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const aiError = (error as any)?.error
-  if (aiError) {
-    if (aiError.statusCode === 401) {
-      return "Invalid API key or authentication failed. Please check your API key in settings."
-    } else if (aiError.statusCode === 402) {
-      return "Insufficient credits or payment required."
-    } else if (aiError.statusCode === 429) {
-      return "Rate limit exceeded. Please try again later."
-    } else if (aiError.responseBody) {
-      try {
-        const parsed = JSON.parse(aiError.responseBody)
-        if (parsed.error?.message) {
-          return parsed.error.message
-        }
-      } catch {
-        // Fall through to generic message
-      }
-    }
-
-    return aiError.message || "Request failed"
+  if (/requires authentication|unable to get authenticated user/i.test(raw)) {
+    return "Sign in to use this model."
   }
-
-  return "An error occurred. Please try again."
+  if (/requires an api key/i.test(raw)) {
+    return "Add an API key in Settings or choose a model that is available to you."
+  }
+  // Provider responses may include headers, signed URLs, and private
+  // request details. The exact error belongs in the provider's logs.
+  return "The model service couldn't finish that request. Try again."
 }
 
 /**

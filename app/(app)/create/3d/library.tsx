@@ -188,7 +188,7 @@ export function LibraryDialog({
           {Array.from({ length: 8 }, (_, i) => (
             <li
               key={i}
-              className="bg-muted aspect-[4/5] animate-pulse rounded-xl"
+              className="bg-muted/60 skeleton-in aspect-[4/5] rounded-xl"
             />
           ))}
         </ul>

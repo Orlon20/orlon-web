@@ -17,13 +17,45 @@ export function json(
 export const fail = (status: number, error: string, cookies: string[] = []) =>
   json({ error }, status, cookies)
 
+/** Stop an oversized body while reading it, before any JSON parsing. */
+export async function readBoundedText(request: Request, limit: number): Promise<string | null> {
+  const maxBytes = limit * 4
+  if (Number(request.headers.get("content-length")) > maxBytes) return null
+  if (!request.body) return ""
+
+  const reader = request.body.getReader()
+  const decoder = new TextDecoder()
+  let text = ""
+  let bytes = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) {
+        text += decoder.decode()
+        return text.length <= limit ? text : null
+      }
+      bytes += value.byteLength
+      if (bytes <= maxBytes) {
+        text += decoder.decode(value, { stream: true })
+        if (text.length <= limit) continue
+      }
+      void reader.cancel().catch(() => {})
+      return null
+    }
+  } catch {
+    return null
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 /** Read a small JSON body, rejecting oversized or malformed input. */
 export async function readBody(
   request: Request,
   limit = 20_000
 ): Promise<Record<string, unknown> | null> {
-  const text = await request.text()
-  if (text.length > limit) return null
+  const text = await readBoundedText(request, limit)
+  if (text === null) return null
   try {
     const value = JSON.parse(text)
     return value && typeof value === "object" && !Array.isArray(value)

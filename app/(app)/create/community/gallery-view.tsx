@@ -1,5 +1,6 @@
 "use client"
 
+import { copyImage } from "@/lib/clipboard"
 import { useDelayedLoading } from "@/app/hooks/use-delayed-loading"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -217,27 +218,16 @@ function HeartButton({
 
 function GalleryCard({
   item,
-  index,
   onOpen,
   onHeart,
 }: {
   item: GalleryItem
-  index: number
   onOpen: () => void
   onHeart: (item: GalleryItem) => void
 }) {
   const [loaded, setLoaded] = useState(false)
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.36,
-        ease: EASE_STANDARD,
-        delay: Math.min(index % 20, 12) * 0.03,
-      }}
-      className="group/card relative mb-2.5 break-inside-avoid"
-    >
+    <div className="group/card relative">
       <button
         type="button"
         onClick={onOpen}
@@ -246,7 +236,7 @@ function GalleryCard({
       >
         {/* Holds a square until the image arrives so columns don't jump. */}
         {!loaded && (
-          <span className="block aspect-square w-full animate-pulse" />
+          <span className="skeleton-in block aspect-square w-full" />
         )}
         {/* eslint-disable-next-line @next/next/no-img-element -- proxied gallery media */}
         <img
@@ -277,7 +267,53 @@ function GalleryCard({
             "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/card:opacity-100 [@media(hover:hover)]:group-hover/card:opacity-100"
         )}
       />
-    </motion.div>
+    </div>
+  )
+}
+
+function GalleryGrid({
+  items,
+  onOpen,
+  onHeart,
+}: {
+  items: GalleryItem[]
+  onOpen: (index: number) => void
+  onHeart: (item: GalleryItem) => void
+}) {
+  const grid = useRef<HTMLDivElement>(null)
+  const [columns, setColumns] = useState(2)
+
+  useLayoutEffect(() => {
+    const element = grid.current
+    if (!element) return
+    const measure = () => {
+      const value = getComputedStyle(element).getPropertyValue("--gallery-columns")
+      setColumns(Number(value) || 2)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element, { box: "border-box" })
+    return () => observer.disconnect()
+  }, [])
+
+  // Appending a page must never rebalance cards the reader has already seen.
+  const groups = Array.from({ length: columns }, () => [] as { item: GalleryItem; index: number }[])
+  items.forEach((item, index) => groups[index % columns].push({ item, index }))
+
+  return (
+    <div
+      ref={grid}
+      className="grid items-start gap-2.5 [--gallery-columns:2] @2xl/gallery:[--gallery-columns:3] @4xl/gallery:[--gallery-columns:4]"
+      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+    >
+      {groups.map((group, column) => (
+        <div key={column} className="flex min-w-0 flex-col gap-2.5">
+          {group.map(({ item, index }) => (
+            <GalleryCard key={item.id} item={item} onOpen={() => onOpen(index)} onHeart={onHeart} />
+          ))}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -326,27 +362,6 @@ function SortToggle({
   )
 }
 
-async function copyImage(id: string) {
-  // Hand the clipboard a promise so the click's user gesture survives the fetch (Safari).
-  const png = (async () => {
-    const response = await fetch(imageUrl(id))
-    if (!response.ok) throw new Error("The image couldn't load.")
-    const bitmap = await createImageBitmap(await response.blob())
-    const canvas = document.createElement("canvas")
-    canvas.width = bitmap.width
-    canvas.height = bitmap.height
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0)
-    bitmap.close()
-    return new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error("Couldn't copy."))),
-        "image/png"
-      )
-    )
-  })()
-  await navigator.clipboard.write([new ClipboardItem({ "image/png": png })])
-}
-
 function CopyButton({ id }: { id: string }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -363,7 +378,7 @@ function CopyButton({ id }: { id: string }) {
           className="text-muted-foreground hover:text-foreground size-8 rounded-full"
           onClick={async () => {
             try {
-              await copyImage(id)
+              await copyImage(imageUrl(id))
               setCopied(true)
               window.clearTimeout(timer.current)
               timer.current = window.setTimeout(() => setCopied(false), 1500)
@@ -611,7 +626,7 @@ function Skeletons() {
       {heights.map((h, i) => (
         <div
           key={i}
-          className="bg-muted mb-2.5 animate-pulse break-inside-avoid rounded-xl"
+          className="bg-muted/60 skeleton-in mb-2.5 break-inside-avoid rounded-xl"
           style={{ height: h }}
         />
       ))}
@@ -664,10 +679,10 @@ export function GalleryView() {
   const pick = spotlight.data?.item ?? null
 
   // Load the next page before the reader reaches the end.
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = feed
   useEffect(() => {
     const el = sentinel.current
-    if (!el || !hasNextPage) return
+    if (!el || !hasNextPage || isFetchNextPageError) return
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting && !isFetchingNextPage)
@@ -677,14 +692,14 @@ export function GalleryView() {
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
   return (
     <div className="@container/gallery mx-auto w-full max-w-[1080px] px-4 pb-16 md:px-6">
       {/* Backs the floating header, like Discover. */}
       <div
         aria-hidden
-        className="bg-background pointer-events-none sticky top-0 z-30 -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
+        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
       />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -716,7 +731,7 @@ export function GalleryView() {
             if (at >= 0) setOpen(at)
             else window.open(imageUrl(pick.id), "_blank", "noreferrer")
           }}
-          className="group/pick bg-card border-border/60 hover:bg-accent/40 focus-visible:ring-ring mt-5 flex w-full items-center gap-4 overflow-hidden rounded-2xl border p-2 text-left transition-colors outline-none focus-visible:ring-[3px]"
+          className="group/pick bg-card border-border/60 hover:bg-accent focus-visible:ring-ring mt-5 flex w-full items-center gap-4 overflow-hidden rounded-2xl border p-2 text-left transition-colors outline-none focus-visible:ring-[3px]"
         >
           <span className="relative size-24 shrink-0 overflow-hidden rounded-xl sm:size-28">
             {/* eslint-disable-next-line @next/next/no-img-element -- proxied gallery media */}
@@ -745,7 +760,7 @@ export function GalleryView() {
           ) : (
             <div className="min-h-[320px]" aria-busy="true" />
           )
-        ) : feed.isError ? (
+        ) : feed.isError && !feed.data ? (
           <Message
             title="The gallery couldn't load"
             body={feed.error.message}
@@ -768,26 +783,23 @@ export function GalleryView() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.16 }}
-              className="columns-2 gap-2.5 @2xl/gallery:columns-3 @4xl/gallery:columns-4"
             >
-              {items.map((item, i) => (
-                <GalleryCard
-                  key={item.id}
-                  item={item}
-                  index={i}
-                  onOpen={() => setOpen(i)}
-                  onHeart={onHeart}
-                />
-              ))}
+              <GalleryGrid items={items} onOpen={setOpen} onHeart={onHeart} />
             </motion.div>
           </AnimatePresence>
         )}
         <div ref={sentinel} aria-hidden className="h-px" />
-        {isFetchingNextPage && (
+        {isFetchingNextPage ? (
           <p className="text-muted-foreground py-6 text-center text-xs">
             Loading more…
           </p>
-        )}
+        ) : isFetchNextPageError ? (
+          <div className="flex justify-center py-5">
+            <Button variant="outline" size="sm" onClick={() => void fetchNextPage()}>
+              Retry loading images
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <Viewer
@@ -797,7 +809,7 @@ export function GalleryView() {
         onClose={() => setOpen(null)}
         onHeart={onHeart}
         onRemix={(item) =>
-          router.push(`/create/image?remix=${encodeURIComponent(item.id)}`)
+          router.push(`/?tool=image&remix=${encodeURIComponent(item.id)}`)
         }
       />
     </div>

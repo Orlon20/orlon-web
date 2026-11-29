@@ -15,6 +15,7 @@ import { Message as MessageType } from "@ai-sdk/react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useStickToBottomContext } from "use-stick-to-bottom"
 import { Message } from "./message"
+import { ModelStatus } from "./search-activity"
 
 /**
  * Keep the newest message pinned to the bottom while the visual viewport
@@ -59,8 +60,9 @@ type ConversationProps = {
   onDelete: (id: string) => void
   onEdit: (id: string, newText: string) => void
   onReload: () => void
-  onQuote?: (text: string, messageId: string) => void
   isUserAuthenticated?: boolean
+  /** The pending turn is making a picture, not writing a reply. */
+  pendingImage?: boolean
   onScrollStateChange?: (state: ScrollToBottomState | null) => void
   /** The single failed-response state, shown inside the conversation. */
   error?: NormalizedError | null
@@ -78,8 +80,8 @@ export function Conversation({
   onDelete,
   onEdit,
   onReload,
-  onQuote,
   isUserAuthenticated,
+  pendingImage = false,
   onScrollStateChange,
   error,
   errorAction,
@@ -99,26 +101,16 @@ export function Conversation({
     last?.role === "assistant" &&
     !String(last.content ?? "").trim()
   const shown = replaceLast ? messages.slice(0, -1) : messages
-  // The reply can reach "ready" a beat before its first message is in state.
-  // Latch the wait from the submit until the assistant arrives, so the
-  // placeholder never disappears for a frame and shrinks the conversation.
-  const shownLast = shown[shown.length - 1]
-  const waitingRef = useRef(false)
-  if (error || shownLast?.role === "assistant") waitingRef.current = false
-  else if (status === "submitted" || status === "streaming")
-    waitingRef.current = true
   const waitingForReply =
-    waitingRef.current && shownLast?.role === "user" && !error
+    (status === "submitted" || status === "streaming") &&
+    shown.at(-1)?.role === "user" &&
+    !error
 
   if (!messages || messages.length === 0)
     return <div className="h-full w-full"></div>
 
   return (
     <div className="relative flex h-full w-full flex-col items-center overflow-hidden">
-      <div className="pointer-events-none absolute top-0 right-0 left-0 z-10 mx-auto flex w-full flex-col justify-center">
-        <div className="h-app-header bg-background flex w-full lg:hidden lg:h-0" />
-        <div className="h-app-header bg-background flex w-full mask-b-from-4% mask-b-to-100% lg:hidden" />
-      </div>
       {/* A short fade on open covers the frame before a saved chat settles at
           the newest message. It is skipped for a fresh send so the composer
           never lands on an empty, still-transparent conversation. This is the
@@ -126,7 +118,7 @@ export function Conversation({
           scrolling cannot bounce between two nested scrollers. */}
       <ChatContainerRoot
         className={cn(
-          "relative min-h-0 w-full flex-1",
+          "orlon-conversation-fade relative min-h-0 w-full flex-1",
           animateOnMount &&
             "animate-in fade-in-0 duration-200 motion-reduce:animate-none"
         )}
@@ -163,7 +155,6 @@ export function Conversation({
                 parts={message.parts}
                 annotations={message.annotations}
                 status={status}
-                onQuote={onQuote}
                 messageGroupId={
                   (message as ExtendedMessageAISDK).message_group_id ?? null
                 }
@@ -179,11 +170,10 @@ export function Conversation({
                 "group flex w-full flex-col items-start px-3 pb-2 md:px-6",
                 COMPOSER_MAX_WIDTH
               )}
-              aria-live="polite"
             >
-              <span className="text-muted-foreground shimmer-text orlon-reply-type">
-                Thinking
-              </span>
+              <ModelStatus
+                label={pendingImage ? "Creating your image…" : "Thinking"}
+              />
             </div>
           )}
           {error && (

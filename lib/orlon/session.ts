@@ -188,6 +188,8 @@ export function forgetSession(token: string | null) {
 async function askMe(token: string, device: string): Promise<OrlonSession> {
   const key = digest(token)
   const hit = verified.get(key)
+  const fallback = (): OrlonSession =>
+    hit && Date.now() < hit.until ? hit.session : { state: "unsure" }
   let reply: Response | null = null
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -207,18 +209,18 @@ async function askMe(token: string, device: string): Promise<OrlonSession> {
     return { state: "signedOut" }
   }
   if (!reply || reply.status !== 200) {
-    return hit ? hit.session : { state: "unsure" }
+    return fallback()
   }
 
   let data: { user?: RawUser; verificationPending?: boolean } = {}
   try {
     data = await reply.json()
   } catch {
-    return hit ? hit.session : { state: "unsure" }
+    return fallback()
   }
   const raw = data.user
   if (!raw || typeof raw.username !== "string") {
-    return hit ? hit.session : { state: "unsure" }
+    return fallback()
   }
 
   const user = publicUser(raw)
@@ -285,16 +287,17 @@ export function assertSameOrigin(request: Request): string | null {
 
 // A soft per-instance brake on password attempts; Orlon's server has its own.
 const attempts = new Map<string, number[]>()
-export function throttled(request: Request): boolean {
+export function throttled(request: Request, scope = "account"): boolean {
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip") ||
     "-"
   const now = Date.now()
-  const list = (attempts.get(ip) || []).filter((t) => now - t < 300_000)
+  const key = `${scope}:${ip}`
+  const list = (attempts.get(key) || []).filter((t) => now - t < 300_000)
   if (list.length >= 10) return true
   list.push(now)
-  attempts.set(ip, list)
+  attempts.set(key, list)
   if (attempts.size > 2000) attempts.clear()
   return false
 }

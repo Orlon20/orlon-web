@@ -138,6 +138,29 @@ export type PicksSpec = {
   }[]
 }
 
+export type GallerySpec = {
+  type: "gallery"
+  title: string
+  items: {
+    url: string
+    caption: string
+    alt: string
+    source: string | null
+  }[]
+}
+export type CalloutSpec = {
+  type: "callout"
+  title: string
+  tone: "info" | "tip" | "warning" | "success"
+  body: string
+  detail: string
+}
+export type AccordionSpec = {
+  type: "accordion"
+  title: string
+  items: { title: string; detail: string }[]
+}
+
 export type UiSpec =
   | ChartSpec
   | CalculatorSpec
@@ -152,6 +175,9 @@ export type UiSpec =
   | DraftSpec
   | PicksSpec
   | FollowupsSpec
+  | GallerySpec
+  | CalloutSpec
+  | AccordionSpec
 
 const CHART_KINDS = ["line", "bar", "area", "scatter", "pie", "donut"] as const
 const PROVENANCE = ["user", "estimate", "example", "sourced"] as const
@@ -419,6 +445,39 @@ export function validateSpec(raw: unknown): UiSpec | null {
         .filter((i) => i.name)
       return items.length ? { type: "picks", title, items } : null
     }
+    case "gallery": {
+      const items = arr(d.items, 6)
+        .map(obj)
+        .filter(Boolean)
+        .map((i) => ({
+          url: safeUrl(i!.url),
+          caption: str(i!.caption, 160),
+          alt: str(i!.alt, 120),
+          source: safeUrl(i!.source),
+        }))
+        .filter((i): i is { url: string; caption: string; alt: string; source: string | null } => Boolean(i.url))
+      return items.length ? { type: "gallery", title, items } : null
+    }
+    case "callout": {
+      const body = str(d.body, 800)
+      if (!body) return null
+      const tone = (["info", "tip", "warning", "success"] as const).find(
+        (t) => t === d.tone
+      ) ?? "info"
+      return {
+        type: "callout",
+        title,
+        tone,
+        body,
+        detail: str(d.detail, 400),
+      }
+    }
+    case "accordion": {
+      const items = textItems(d.items, 12, ["title", "detail"]).filter(
+        (i) => i.title && i.detail
+      )
+      return items.length >= 2 ? { type: "accordion", title, items } : null
+    }
     default:
       return null
   }
@@ -435,10 +494,20 @@ export function parseSpec(source: string): UiSpec | null {
 }
 
 /** The language names a fenced block may use for Intelligent UI. */
-export const UI_LANGUAGES = new Set(["orlon-ui", "orlon_ui", "orlonui"])
+export const UI_LANGUAGES = new Set([
+  "orlon-ui",
+  "orlon_ui",
+  "orlonui",
+  "intelligent-ui",
+  "intelligent_ui",
+  "intelligentui",
+  "smart-ui",
+  "smart_ui",
+  "smartui",
+])
 
 const UI_TYPES =
-  "chart|calculator|steps|flow|stats|compare|timeline|quiz|choices|palette|draft|picks|followups"
+  "chart|calculator|steps|flow|stats|compare|timeline|quiz|choices|palette|draft|picks|followups|gallery|callout|accordion"
 
 /**
  * Whether a fenced block is a Smart UI piece, even when the model fenced it

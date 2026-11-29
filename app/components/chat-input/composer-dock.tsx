@@ -16,15 +16,12 @@ export function ComposerDock({
   composer,
   suggestions,
   mobileExtra,
-  fade = false,
   className,
 }: {
   composer: React.ReactNode
   suggestions?: React.ReactNode
   /** Community images or saved models shown above the pills on phones. */
   mobileExtra?: React.ReactNode
-  /** Soften the conversation boundary above an active composer. */
-  fade?: boolean
   className?: string
 }) {
   return (
@@ -35,12 +32,6 @@ export function ComposerDock({
         className
       )}
     >
-      {fade && (
-        <div
-          aria-hidden
-          className="from-background pointer-events-none absolute inset-x-0 bottom-full h-6 bg-gradient-to-t to-transparent"
-        />
-      )}
       {mobileExtra && (
         <div className="order-0 mb-1 md:hidden">{mobileExtra}</div>
       )}

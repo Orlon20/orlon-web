@@ -2,11 +2,14 @@
 
 import { edgeMask, useScrollEdges } from "@/app/hooks/use-scroll-edges"
 import { PromptSuggestion } from "@/components/prompt-kit/prompt-suggestion"
+import { Button } from "@/components/ui/button"
 import { rememberGreetingMode } from "@/lib/greetings"
 import { TRANSITION_EXIT, TRANSITION_SUGGESTIONS } from "@/lib/motion"
 import { pickSuggestions } from "@/lib/suggestions"
 import { cn } from "@/lib/utils"
+import { Cube } from "@phosphor-icons/react"
 import { AnimatePresence, motion } from "motion/react"
+import Link from "next/link"
 import React, { memo, useCallback, useMemo, useRef, useState } from "react"
 import { SUGGESTIONS as SUGGESTIONS_CONFIG } from "../../../lib/config"
 
@@ -25,17 +28,20 @@ type SuggestionsProps = {
   value?: string
   /** Defaults to chat's categories; Create 3D passes its own. */
   config?: readonly SuggestionGroup[]
+  showCreate3D?: boolean
   /** Extra classes for each pill, e.g. a page's own hover treatment. */
   pillClassName?: string
 }
 
 const MotionPromptSuggestion = motion.create(PromptSuggestion)
+const pillStyle = "border-border/60 bg-card hover:bg-accent hover:border-border hover:-translate-y-px active:bg-selected active:scale-[0.97] h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-[13px] shadow-none transition-[background-color,border-color,transform] duration-(--duration-hover) motion-reduce:transition-none md:text-sm"
 
 export const Suggestions = memo(function Suggestions({
   onValueChange,
   onSuggestion,
   value,
   config = SUGGESTIONS_CONFIG,
+  showCreate3D = false,
   pillClassName,
 }: SuggestionsProps) {
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
@@ -86,10 +92,10 @@ export const Suggestions = memo(function Suggestions({
     () => (
       <motion.div
         key="suggestions-grid"
-        // Mobile scrolls sideways: each edge fades only while more pills
+        // Tight layouts scroll sideways: each edge fades only while more pills
         // sit past it, so nothing reads as clipped at rest or at the end.
         ref={rowRef}
-        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain px-3 max-md:[mask-image:var(--edge-mask)] md:mx-auto md:max-w-2xl md:flex-wrap md:justify-center md:gap-2 md:px-0"
+        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain px-3 [mask-image:var(--edge-mask)] md:mx-auto md:justify-center-safe md:gap-2 md:px-0"
         initial="initial"
         animate="animate"
         exit="exit"
@@ -110,10 +116,7 @@ export const Suggestions = memo(function Suggestions({
           <MotionPromptSuggestion
             key={suggestion.label}
             onClick={() => handleCategoryClick(suggestion)}
-            className={cn(
-              "border-border/60 bg-card hover:bg-accent active:bg-selected h-9 gap-1.5 px-3.5 text-[13px] shadow-none md:px-3.5 md:text-sm",
-              pillClassName
-            )}
+            className={cn(pillStyle, pillClassName)}
             initial="initial"
             animate="animate"
             transition={{
@@ -132,10 +135,18 @@ export const Suggestions = memo(function Suggestions({
             {suggestion.label}
           </MotionPromptSuggestion>
         ))}
+        {showCreate3D && (
+          <Button asChild variant="outline" size="lg" className={pillStyle}>
+            <Link href="/create/3d">
+              <Cube aria-hidden className="text-muted-icon size-4" />
+              Create 3D
+            </Link>
+          </Button>
+        )}
         <span aria-hidden className="w-1.5 shrink-0 md:hidden" />
       </motion.div>
     ),
-    [handleCategoryClick, edges, config, pillClassName]
+    [handleCategoryClick, edges, config, pillClassName, showCreate3D]
   )
 
   const suggestionsList = useMemo(

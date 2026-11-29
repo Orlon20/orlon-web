@@ -1,0 +1,95 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+process.env.CSRF_SECRET = "memory-route-test-secret"
+const { generateCsrfToken } = await import("../lib/csrf.ts")
+const { GET, PATCH, DELETE } = await import("../app/api/orlon/memories/route.ts")
+const { readDirectMemories } = await import("../lib/orlon/memory-server.ts")
+const { buildSystemPrompt } = await import("../lib/prompt/build.ts")
+
+const token = "a".repeat(40)
+const otherToken = "c".repeat(40)
+const device = "b".repeat(32)
+const csrf = generateCsrfToken()
+const id = "a0000000-0000-4000-a000-000000000000"
+const example = { id, project_id: null, text: "The person prefers metric units." }
+
+function request(method = "GET", options = {}) {
+  const headers = new Headers({
+    cookie: [
+      options.guest ? "" : `orlon_session=${options.token ?? token}`,
+      `orlon_device=${device}`,
+      `csrf_token=${encodeURIComponent(csrf)}`,
+    ].filter(Boolean).join("; "),
+    origin: options.origin ?? "https://orlon.org",
+  })
+  if (!options.noCsrf) headers.set("x-csrf-token", csrf)
+  const url = new URL("https://orlon.org/api/orlon/memories")
+  if (options.id) url.searchParams.set("id", options.id)
+  return new Request(url, {
+    method,
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  })
+}
+
+test("memory controls preserve account identity and keep responses private", async (t) => {
+  const calls = []
+  const state = { enabled: true, history_enabled: true, items: [example] }
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const path = new URL(input).pathname
+    const cookie = new Headers(init.headers).get("cookie")
+    assert.ok(cookie.includes(`orlon_device=${device}`))
+    calls.push([path, init.method, JSON.parse(init.body ?? "null")])
+    if (cookie.includes(otherToken)) return Response.json({ ...state, items: [] })
+    assert.ok(cookie.includes(`orlon_session=${token}`))
+    if (init.method === "PATCH") Object.assign(state, JSON.parse(init.body))
+    if (init.method === "DELETE") state.items = []
+    return Response.json(state)
+  })
+
+  assert.equal((await GET(request("GET", { guest: true }))).status, 401)
+  assert.equal((await PATCH(request("PATCH", { noCsrf: true, body: { enabled: false } }))).status, 403)
+  assert.equal((await DELETE(request("DELETE", { origin: "https://other.example" }))).status, 403)
+  assert.equal((await PATCH(request("PATCH", { body: { enabled: "off" } }))).status, 422)
+  assert.equal((await DELETE(request("DELETE", { id: "not-an-id" }))).status, 422)
+  assert.equal(calls.length, 0)
+
+  const first = await GET(request())
+  assert.equal(first.headers.get("cache-control"), "no-store")
+  assert.deepEqual((await first.json()).items, [example])
+  const other = await GET(request("GET", { token: otherToken }))
+  assert.deepEqual((await other.json()).items, [])
+  const paused = await PATCH(request("PATCH", { body: { enabled: false, uid: "ignored" } }))
+  assert.equal((await paused.json()).enabled, false)
+  assert.equal((await DELETE(request("DELETE", { id }))).status, 200)
+  assert.equal((await DELETE(request("DELETE"))).status, 200)
+  assert.deepEqual(calls.slice(-3), [
+    ["/api/memories", "PATCH", { enabled: false }],
+    [`/api/memories/${id}`, "DELETE", null],
+    ["/api/memories", "DELETE", null],
+  ])
+})
+
+test("direct chat uses bounded account-wide context only while memory is enabled", async (t) => {
+  const state = {
+    enabled: true,
+    history_enabled: false,
+    items: [
+      ...Array.from({ length: 8 }, (_, i) => ({ ...example, text: `Ordinary memory ${i} ${"x".repeat(200)}` })),
+      example,
+      { ...example, project_id: "project-1", text: "Project-only metric units." },
+    ],
+  }
+  t.mock.method(globalThis, "fetch", async () => Response.json(state))
+  const memories = await readDirectMemories(request(), token, "Can you use metric units?")
+  assert.equal(memories[0], example.text)
+  assert.equal(memories.length, 4)
+  assert.ok(memories.every((note) => note.length <= 140 && !note.includes("Project-only")))
+  const prompt = buildSystemPrompt({ messages: [], memories })
+  assert.match(prompt.turn, /reference data/)
+  assert.match(prompt.turn, /prefers metric units/)
+  assert.doesNotMatch(prompt.standing, /prefers metric units/)
+  state.enabled = false
+  assert.deepEqual(await readDirectMemories(request(), token, "metric units"), [])
+})

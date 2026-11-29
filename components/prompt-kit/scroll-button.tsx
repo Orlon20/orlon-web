@@ -47,7 +47,7 @@ type ScrollButtonProps = {
  */
 function ScrollButton({ visible, onClick }: ScrollButtonProps) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center pb-3">
+    <div className="pointer-events-none absolute inset-x-0 bottom-full z-(--z-raised) flex justify-center pb-3">
       <AnimatePresence>
         {visible && (
           <motion.div

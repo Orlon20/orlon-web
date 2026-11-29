@@ -1,6 +1,7 @@
 "use client"
 
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
+import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
 import { OrlonAuthDialog } from "@/app/components/layout/account/orlon-auth-dialog"
 import {
@@ -38,7 +39,7 @@ import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { useSaveSnapshot, useSnapshot } from "@/lib/query-snapshot"
 import { useThinkingEffort } from "@/lib/thinking-effort/store"
-import { cn } from "@/lib/utils"
+import { cn, generateUUID } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Check,
@@ -406,6 +407,7 @@ export function Create3DView() {
     const buildThinking =
       buildMode === "high" ? (effort === "low" ? "low" : "medium") : "low"
     const id = ++turnId.current
+    const requestId = generateUUID()
     setTurns((all) => [
       ...all,
       {
@@ -480,7 +482,7 @@ export function Create3DView() {
         case "error":
           failure = normalizeError({
             surface: "3d",
-            requestId: String(id),
+            requestId,
             code: event.code,
             status: event.status,
             raw: event.message,
@@ -518,7 +520,8 @@ export function Create3DView() {
             : {}),
         },
         onEvent,
-        controller.signal
+        controller.signal,
+        requestId
       )
       if (controller.signal.aborted) return
       if (failure || !finished) {
@@ -529,8 +532,8 @@ export function Create3DView() {
             failure ??
             normalizeError({
               surface: "3d",
-              requestId: String(id),
-              raw: "That stopped before it finished.",
+              requestId,
+              code: "stalled",
             }),
         })
         restore()
@@ -553,6 +556,15 @@ export function Create3DView() {
         parts: Array.isArray(done.parts)
           ? done.parts
           : next.parts.filter(Boolean),
+      }
+      if (final.parts.length === 0) {
+        updateTurn(id, {
+          state: "error",
+          activity: "",
+          error: normalizeError({ surface: "3d", requestId, code: "empty_response" }),
+        })
+        restore()
+        return
       }
       setModel(final)
       setVersions((all) => [
@@ -595,7 +607,7 @@ export function Create3DView() {
         activity: "",
         error: normalizeError({
           surface: "3d",
-          requestId: String(id),
+          requestId,
           code: error instanceof Create3DError ? error.code : "",
           status,
           raw: error instanceof Error ? error.message : "",
@@ -838,7 +850,7 @@ export function Create3DView() {
   return (
     <div
       ref={roomRef}
-      className="relative flex h-full min-h-0 w-full flex-col overflow-hidden pb-[calc(8px+env(safe-area-inset-bottom))]"
+      className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
     >
       {!workspace && signedIn && (
         <div className={HEADER_ACTIONS_POSITION}>
@@ -921,7 +933,7 @@ export function Create3DView() {
                       type="button"
                       onClick={() => model?.id && setRenaming(model.name)}
                       disabled={!model?.id}
-                      className="hover:bg-accent/60 min-w-0 truncate rounded-md px-2 py-1 text-left text-[15px] font-semibold tracking-tight transition-colors"
+                      className="hover:bg-accent min-w-0 truncate rounded-md px-2 py-1 text-left text-[15px] font-semibold tracking-tight transition-colors"
                       title={model?.id ? "Rename" : undefined}
                     >
                       {model?.name || "New model"}
@@ -1080,6 +1092,10 @@ export function Create3DView() {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* `legalOnly`: this is a build workspace, so the AI accuracy reminder
+          that sits under a chat does not belong here. The terms line still
+          appears for a guest who has not accepted them yet. */}
+      <ComposerFooter className="shrink-0" legalOnly />
 
       <LibraryDialog
         open={libraryOpen}
@@ -1185,7 +1201,7 @@ function PartChips({
                 "ease-standard focus-visible:ring-ring inline-flex h-7 max-w-[11rem] items-center gap-1.5 rounded-full border pr-2.5 pl-1.5 text-xs transition-[background-color,border-color,color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97]",
                 on
                   ? "bg-selected border-foreground/20 text-foreground"
-                  : "border-border/70 text-foreground/80 hover:bg-accent/60 hover:text-foreground"
+                  : "border-border/70 text-foreground/80 hover:bg-accent hover:text-foreground"
               )}
             >
               <span

@@ -56,15 +56,11 @@ export function TrendChart({
           aria-label={label}
         >
           <title>{`${label}. Latest: ${format(last?.current ?? 0)}`}</title>
-          <line
-            x1="0"
-            x2="100"
-            y1="38"
-            y2="38"
-            className="stroke-border"
-            strokeWidth="0.5"
-            vectorEffect="non-scaling-stroke"
-          />
+          {[2, 14, 26, 38].map((y) => (
+            <line key={y} x1="0" x2="100" y1={y} y2={y}
+              className={y === 38 ? "stroke-border" : "stroke-border/55"}
+              strokeWidth="0.75" vectorEffect="non-scaling-stroke" />
+          ))}
           {showPrevious && previous.some((value) => value > 0) && (
             <path
               d={previousPath}
@@ -89,7 +85,7 @@ export function TrendChart({
                 d={currentPath}
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.4"
+                strokeWidth="1.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 className="text-foreground/80"
@@ -115,7 +111,7 @@ export function TrendChart({
           })}
         </svg>
       </div>
-      <div className="text-muted-foreground mt-1.5 flex items-center justify-between text-[10px]">
+      <div className="text-muted-foreground mt-2 flex items-center justify-between gap-2 text-xs tabular-nums">
         <span>{data[0]?.label}</span>
         <span className="flex items-center gap-3">
           {showPrevious && previous.some((value) => value > 0) && (

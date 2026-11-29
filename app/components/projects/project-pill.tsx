@@ -56,7 +56,7 @@ export function ProjectPill() {
               <Link
                 href="/"
                 aria-label="Start a chat outside this project"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent/80 grid size-6 shrink-0 place-items-center rounded-full transition-colors"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-6 shrink-0 place-items-center rounded-full transition-colors"
               >
                 <X className="size-3.5" strokeWidth={2} />
               </Link>

@@ -1,3 +1,4 @@
+import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
 import { getOrlonModels, type CatalogViewer } from "@/lib/orlon/catalog"
 import { getSession } from "@/lib/orlon/session"
 import { NextResponse } from "next/server"
@@ -15,11 +16,18 @@ async function viewerFor(request: Request): Promise<CatalogViewer> {
 }
 
 export async function GET(request: Request) {
-  const catalog = await getOrlonModels(false, await viewerFor(request))
+  const [catalog, unlimited] = await Promise.all([
+    getOrlonModels(false, await viewerFor(request)),
+    readUnlimitedModels().catch(() => ({ chat: [], code: [] })),
+  ])
+  const chatSet = new Set(unlimited.chat)
+  const models = catalog.models.map((m) =>
+    chatSet.has(m.id) ? { ...m, unlimited: true } : m
+  )
 
   return NextResponse.json(
     {
-      models: catalog.models,
+      models,
       error: catalog.error,
       fetchedAt: catalog.fetchedAt,
       stale: catalog.stale,
@@ -35,10 +43,17 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const catalog = await getOrlonModels(true, await viewerFor(request))
+  const [catalog, unlimited] = await Promise.all([
+    getOrlonModels(true, await viewerFor(request)),
+    readUnlimitedModels().catch(() => ({ chat: [], code: [] })),
+  ])
+  const chatSet = new Set(unlimited.chat)
+  const models = catalog.models.map((m) =>
+    chatSet.has(m.id) ? { ...m, unlimited: true } : m
+  )
 
   return NextResponse.json({
-    models: catalog.models,
+    models,
     error: catalog.error,
     fetchedAt: catalog.fetchedAt,
     stale: catalog.stale,

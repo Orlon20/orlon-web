@@ -3,7 +3,7 @@
 import { AdminConfirm } from "@/app/admin/admin-confirm"
 import { useAdminPermissions } from "@/app/admin/admin-permissions"
 import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
-import { SectionLocked, UserAvatar } from "@/app/admin/admin-ui"
+import { AdminSelect, SectionLocked, UserAvatar } from "@/app/admin/admin-ui"
 import { useAdminAction, useAdminUser } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -97,30 +97,32 @@ function PlanForm({ user }: { user: AdminUser }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5 text-[12px]">
           <span className="text-muted-foreground">Plan</span>
-          <select
+          <AdminSelect
             value={plan}
-            onChange={(event) => setPlan(event.target.value as AdminPlan)}
-            className="border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-2.5 text-[13px] outline-none focus-visible:ring-[3px]"
-          >
-            <option value="free">Free</option>
-            <option value="go">Go</option>
-            <option value="plus">Plus</option>
-            <option value="pro">Pro</option>
-          </select>
+            onValueChange={(v) => setPlan(v as AdminPlan)}
+            options={[
+              { value: "free", label: "Free" },
+              { value: "go", label: "Go" },
+              { value: "plus", label: "Plus" },
+              { value: "pro", label: "Pro" },
+            ]}
+            className="h-9 text-[13px]"
+          />
         </label>
         <label className="grid gap-1.5 text-[12px]">
           <span className="text-muted-foreground">For</span>
-          <select
+          <AdminSelect
             value={days}
-            onChange={(event) => setDays(event.target.value)}
-            className="border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-2.5 text-[13px] outline-none focus-visible:ring-[3px]"
-          >
-            <option value="0">Until changed</option>
-            <option value="7">7 days</option>
-            <option value="30">30 days</option>
-            <option value="90">90 days</option>
-            <option value="365">1 year</option>
-          </select>
+            onValueChange={setDays}
+            options={[
+              { value: "0", label: "Until changed" },
+              { value: "7", label: "7 days" },
+              { value: "30", label: "30 days" },
+              { value: "90", label: "90 days" },
+              { value: "365", label: "1 year" },
+            ]}
+            className="h-9 text-[13px]"
+          />
         </label>
       </div>
       {user.planUntil && planOf(user) !== "free" && (
@@ -328,19 +330,20 @@ function AccessCard({ user }: { user: AdminUser }) {
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
           <label className="grid gap-1.5 text-[12px]">
             <span className="text-muted-foreground">Suspend for</span>
-            <select
+            <AdminSelect
               value={hours}
-              onChange={(event) => setHours(event.target.value)}
-              className="border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-2.5 text-[13px] outline-none focus-visible:ring-[3px]"
-            >
-              <option value="1">1 hour</option>
-              <option value="6">6 hours</option>
-              <option value="24">1 day</option>
-              <option value="72">3 days</option>
-              <option value="168">7 days</option>
-              <option value="720">30 days</option>
-              <option value="0">No end date</option>
-            </select>
+              onValueChange={setHours}
+              options={[
+                { value: "1", label: "1 hour" },
+                { value: "6", label: "6 hours" },
+                { value: "24", label: "1 day" },
+                { value: "72", label: "3 days" },
+                { value: "168", label: "7 days" },
+                { value: "720", label: "30 days" },
+                { value: "0", label: "No end date" },
+              ]}
+              className="h-9 text-[13px]"
+            />
           </label>
           <label className="grid gap-1.5 text-[12px]">
             <span className="text-muted-foreground">Reason (optional)</span>

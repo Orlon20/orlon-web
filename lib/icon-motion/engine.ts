@@ -13,7 +13,7 @@
 
 type Frame = Record<string, string>
 type Options = {
-  /** Ends on a frame that looks like rest (a full turn, a quarter of a plus). */
+  /** Ends on a frame that looks like rest. */
   spin?: boolean
   /** Draws the stroke on from nothing. */
   draw?: boolean
@@ -138,7 +138,6 @@ export const MOTIONS: Record<string, Motion[]> = {
   ],
 
   // Composer
-  plus: [["*", [{ rotate: "90deg" }], { spin: true, duration: 360 }]],
   send: [["*", [{ translate: "0 -2px" }], { duration: 280 }]],
   "arrow-up": [["*", [{ translate: "0 -2px" }], { duration: 280 }]],
   mic: [["*", [{ scale: "1.12 1", translate: "0 -1px" }], { duration: 300 }]],
@@ -150,10 +149,7 @@ export const MOTIONS: Record<string, Motion[]> = {
     ],
   ],
   "chevron-down": [["*", [{ translate: "0 2px" }], { duration: 280 }]],
-  globe: [
-    ["*", [{ rotate: "60deg" }, { rotate: "-12deg" }], { duration: 520 }],
-  ],
-  x: [["*", [{ rotate: "90deg" }], { spin: true, duration: 320 }]],
+  x: [["*", [{ scale: "1.08" }], { duration: 220 }]],
 
   // Phosphor icons (one shape each) move as a whole.
   "ph-copy": [
@@ -258,13 +254,43 @@ export const MOTIONS: Record<string, Motion[]> = {
   ],
 
   // Account and settings
+  "settings-2": [
+    [0, [{ translate: "2px 0" }], { duration: 360 }],
+    [1, [{ translate: "-2px 0" }], { duration: 360, delay: 40 }],
+    [2, [{ translate: "2px 0" }], { duration: 360 }],
+    [3, [{ translate: "-2px 0" }], { duration: 360, delay: 40 }],
+  ],
+  brain: [["*", [{ scale: "1.08" }], { duration: 380 }]],
+  boxes: [
+    [0, lift, { duration: 340 }],
+    [1, lift, { duration: 340, delay: 50 }],
+    [2, lift, { duration: 340, delay: 100 }],
+  ],
   user: [
     [1, lift, { duration: 380 }],
     [0, [{ scale: "1.06 1" }], { duration: 380 }],
   ],
   "circle-user": [["*", lift, { duration: 380 }]],
+  "circle-user-round": [["*", lift, { duration: 380 }]],
   "credit-card": [
     ["*", [{ translate: "0 -2px", rotate: "-4deg" }], { duration: 340 }],
+  ],
+  "chart-no-axes-column": [
+    [
+      0,
+      [{ scale: "1 .5" }, { scale: "1 1.1" }],
+      { duration: 460, origin: "50% 100%" },
+    ],
+    [
+      1,
+      [{ scale: "1 .5" }, { scale: "1 1.1" }],
+      { duration: 460, delay: 50, origin: "50% 100%" },
+    ],
+    [
+      2,
+      [{ scale: "1 .5" }, { scale: "1 1.1" }],
+      { duration: 460, delay: 100, origin: "50% 100%" },
+    ],
   ],
   "chart-column": [
     [
@@ -488,6 +514,7 @@ export function play(control: HTMLElement | null) {
   const icon = control.dataset.iconTarget === "last" ? icons.at(-1) : icons[0]
   if (!icon || typeof icon.animate !== "function") return
   const name = motionNameFor(control, icon)
+  if (name === "plus") return
   if (CUBES.has(name)) return turnCube(icon)
   const running = playing.get(icon) ?? []
   if (running.some((a) => a.playState === "running" || a.pending)) return
@@ -514,10 +541,13 @@ export function installIconMotion() {
     if (control && !control.contains(e.relatedTarget as Node | null))
       play(control)
   }
-  // Touch has no hover: the press itself plays the motion.
+  // Touch uses press feedback in place of pointer hover.
   const down = (e: PointerEvent) => {
     if (e.pointerType !== "touch") return
-    play((e.target as Element | null)?.closest?.(CONTROL) as HTMLElement | null)
+    const control = (e.target as Element | null)?.closest?.(
+      CONTROL
+    ) as HTMLElement | null
+    play(control)
   }
   const focus = (e: FocusEvent) => {
     const control = (e.target as Element | null)?.closest?.(

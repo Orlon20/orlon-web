@@ -4,7 +4,7 @@ import {
   checkFileUploadLimit,
   processFiles,
 } from "@/lib/file-handling"
-import { prepareOrlonAttachments } from "@/lib/orlon/attachments"
+import { isPastedTextFile, prepareOrlonAttachments } from "@/lib/orlon/attachments"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { useCallback, useState } from "react"
 
@@ -31,8 +31,12 @@ export const useFileUpload = () => {
     }
 
     try {
-      if (!isSupabaseEnabled) {
-        const { attachments, errors } = await prepareOrlonAttachments(files)
+      const local = isSupabaseEnabled ? files.filter(isPastedTextFile) : files
+      const uploaded = isSupabaseEnabled ? files.filter((file) => !isPastedTextFile(file)) : []
+      const attachments: Attachment[] = []
+      if (local.length > 0) {
+        const prepared = await prepareOrlonAttachments(local)
+        const { errors } = prepared
 
         if (errors.length > 0) {
           toast({
@@ -51,15 +55,14 @@ export const useFileUpload = () => {
           })
         }
 
-        if (attachments.length === 0) return null
-
-        setFiles([])
-        return attachments
+        attachments.push(...prepared.attachments)
       }
-
-      const processed = await processFiles(files, chatId, uid)
+      if (uploaded.length > 0) {
+        attachments.push(...await processFiles(uploaded, chatId, uid))
+      }
+      if (attachments.length === 0) return null
       setFiles([])
-      return processed
+      return attachments
     } catch {
       toast({ title: "Failed to process files", status: "error" })
       return null

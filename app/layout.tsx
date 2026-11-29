@@ -179,6 +179,9 @@ export default async function RootLayout({
   // layout preference so the first server render already has the right width.
   const cookieStore = await cookies()
   const termsAccepted = hasCurrentTerms(cookieStore.get(TERMS_COOKIE)?.value)
+  // A new person starts with the sidebar collapsed: the chat gets the full
+  // width, and the rail is one tap away. Only an explicit earlier choice opens
+  // it, either from this device's cookie or from the saved layout preference.
   const sidebarCookie = cookieStore.get("sidebar_state")?.value
   const sidebarDefaultOpen = sidebarCookie
     ? sidebarCookie === "true"

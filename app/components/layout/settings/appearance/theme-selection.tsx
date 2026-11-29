@@ -14,12 +14,15 @@ import {
   type ThemeOption,
 } from "@/lib/theme"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { cn } from "@/lib/utils"
 import { Check } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useTheme } from "next-themes"
-import { useState, useSyncExternalStore } from "react"
+import { startTransition, useState, useSyncExternalStore } from "react"
 import { Group } from "../account/shared"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
+import { ToggleRow } from "./interaction-preferences"
 
 const noop = () => () => {}
 
@@ -162,7 +165,9 @@ function ThemeCard({
         </AnimatePresence>
       </span>
       <span className={cn("px-0.5", horizontal && "min-w-0 flex-1")}>
-        <span className="block text-[0.9375rem] font-medium">{theme.name}</span>
+        <span className="block text-[0.9375rem] font-medium">
+          {theme.name}
+        </span>
         <span className="text-muted-foreground block text-[0.8125rem]">
           {theme.hint}
         </span>
@@ -228,6 +233,9 @@ function ThemeGroup({
 }
 
 export function ThemeSelection() {
+  const { account } = useOrlonAccount()
+  const signedIn = account.state === "signedIn"
+  const [themeMotion, setThemeMotion] = useDevicePreference("theme-motion")
   const { theme, setTheme } = useTheme()
   const { preferences, setThemePreference, setAccentPreference } =
     useUserPreferences()
@@ -246,22 +254,27 @@ export function ThemeSelection() {
   const chooseTheme = (id: ThemeId) => {
     beginThemeTransition()
     setTheme(id)
-    setThemePreference(id)
-    saveAccountAppearance({ theme: id })
+    startTransition(() => {
+      setThemePreference(id)
+    })
+    if (signedIn) saveAccountAppearance({ theme: id })
   }
 
   const chooseAccent = (id: AccentId) => {
     beginThemeTransition()
     applyAccent(id)
     setAccent(id)
-    setAccentPreference(id)
-    saveAccountAppearance({ accent: id })
+    startTransition(() => {
+      setAccentPreference(id)
+    })
+    if (signedIn) saveAccountAppearance({ accent: id })
   }
 
   const currentAccent = accent ?? (mounted ? savedAccent : "neutral")
   const systemThemes = THEMES.filter((item) => item.kind === "system")
   const lightThemes = THEMES.filter((item) => item.kind === "light")
-  const darkThemes = THEMES.filter((item) => item.kind === "dark")
+  const darkThemes = THEMES.filter((item) => item.kind === "dark" && !item.animated)
+  const animatedThemes = THEMES.filter((item) => item.animated)
 
   return (
     <div className="flex flex-col gap-7 pb-12">
@@ -287,7 +300,23 @@ export function ThemeSelection() {
         index={2}
       />
 
-      <Group label="Accent" index={3}>
+      <ThemeGroup
+        label="Animated"
+        themes={animatedThemes}
+        current={current}
+        onChoose={chooseTheme}
+        index={3}
+      />
+      <Group label="Theme motion" index={4}>
+        <ToggleRow
+          title="Animate theme backgrounds"
+          description="Play the background motion on animated themes when system motion is allowed."
+          checked={themeMotion}
+          onChange={setThemeMotion}
+        />
+      </Group>
+
+      <Group label="Accent" index={5}>
         <div className="flex flex-col gap-3 px-4 py-4">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {ACCENTS.map((item) => {
@@ -302,7 +331,7 @@ export function ThemeSelection() {
                     "focus-visible:ring-ring ease-standard flex h-9 w-full items-center gap-2 rounded-full border px-3 text-xs transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
                     on
                       ? "bg-selected text-foreground border-transparent"
-                      : "border-border/60 text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                      : "border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground"
                   )}
                 >
                   <span

@@ -5,6 +5,7 @@ import {
   SidebarAccount,
   type AccountSurfaces,
 } from "@/app/components/layout/account/sidebar-account"
+import { OrlonCodeDialog } from "@/app/components/layout/orlon-code-dialog"
 import { OrlonIcon } from "@/components/icons/orlon"
 import {
   DropdownMenu,
@@ -18,9 +19,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
-import { Bookmark, FolderOpen, Search } from "lucide-react"
+import { Bookmark, FolderOpen, SquareTerminal } from "lucide-react"
 import Link from "next/link"
 import { useState, useSyncExternalStore } from "react"
 import { CREATE_NAV } from "./create-nav"
@@ -146,13 +148,15 @@ export function SidebarRail({
     () => true,
     () => false
   )
+  const [orlonCodeOpen, setOrlonCodeOpen] = useState(false)
   return (
     <TooltipProvider delayDuration={150}>
       <div
         inert={open}
+        aria-hidden={open}
         data-nav-icons=""
         className={cn(
-          "bg-sidebar fixed inset-y-0 left-0 z-(--z-nav) hidden w-(--sidebar-rail-width) flex-col items-center rounded-r-2xl px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
+          "bg-sidebar fixed inset-y-0 left-0 z-(--z-nav) hidden w-(--sidebar-rail-width) flex-col items-center rounded-r-2xl border-y-0 border-l-0 border-r border-solid border-sidebar-border px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
           "ease-layout transition-opacity duration-(--duration-sidebar)",
           open ? "pointer-events-none opacity-0" : "opacity-100"
         )}
@@ -163,9 +167,9 @@ export function SidebarRail({
               type="button"
               onClick={onOpen}
               aria-label="Open sidebar"
-              className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent/50 active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 mb-0.5 grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+              className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:ring-ring/35 mb-0.5 grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
             >
-              <OrlonIcon className="text-foreground ease-standard col-start-1 row-start-1 h-auto w-[22px] transition-[opacity,transform] duration-(--duration-hover) group-hover/toggle:scale-95 group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-95 group-focus-visible/toggle:opacity-0" />
+              <OrlonIcon className="text-foreground ease-standard col-start-1 row-start-1 h-auto w-[26px] transition-[opacity,transform] duration-(--duration-hover) group-hover/toggle:scale-95 group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-95 group-focus-visible/toggle:opacity-0" />
               <SidebarToggleIcon
                 direction="open"
                 size={20}
@@ -190,6 +194,11 @@ export function SidebarRail({
                 <TooltipTrigger asChild>
                   <Link
                     href={href}
+                    onClick={
+                      href === "/"
+                        ? () => triggerNewChat({ signedIn })
+                        : undefined
+                    }
                     aria-label={label}
                     aria-current={active ? "page" : undefined}
                     className={cn(
@@ -207,26 +216,28 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => setOrlonCodeOpen(true)}
+                aria-label="Orlon Code"
+                aria-haspopup="dialog"
+                className={RAIL_BUTTON}
+              >
+                <SquareTerminal {...NAV_ICON} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={8}>
+              Orlon Code
+            </TooltipContent>
+          </Tooltip>
           <RailCreateMenu pathname={pathname} />
-          {/* Search, as in the expanded sidebar's header. Its dialog differs
-            between phone and desktop, so it mounts in the browser only; a
-            same-sized placeholder keeps server and client HTML identical. */}
-          {!mounted ? (
-            <span aria-hidden className="block h-10 w-10" />
-          ) : (
-            <HistoryTrigger
-              hasSidebar={false}
-              hasPopover={false}
-              ariaLabel="Search chats"
-              // The expanded sidebar's trigger owns ⌘K while it is open.
-              shortcut={!open}
-              tooltip="Search chats"
-              tooltipSide="right"
-              classNameTrigger={cn(RAIL_BUTTON, "bg-transparent p-0")}
-              icon={<Search {...NAV_ICON} />}
-            />
-          )}
         </nav>
+        {mounted && (
+          <HistoryTrigger hasSidebar={false} hasPopover={false} shortcutOnly shortcut={!open} />
+        )}
+        <OrlonCodeDialog open={orlonCodeOpen} onOpenChange={setOrlonCodeOpen} />
 
         <div className="mt-auto">
           <SidebarAccount variant="rail" surfaces={surfaces} />

@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
+    "test": "node scripts/run-tests.mjs",
     "test:security": "node --import ./tests/register-ts.mjs --test tests/*.test.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
@@ -106,6 +107,7 @@
     "wrangler": "^4.169.0"
   },
   "overrides": {
+    "katex": "$katex",
     "brace-expansion@^1.0.0": "1.1.21",
     "brace-expansion@^2.0.0": "2.1.7",
     "picomatch@^2.0.0": "2.3.2",

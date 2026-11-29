@@ -26,7 +26,7 @@ import {
 } from "./shared"
 
 /** Plan, status and the actions the real billing provider supports. */
-export function SubscriptionSettings() {
+export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void }) {
   const { account, isInitializing, refresh } = useOrlonAccount()
   const showSkeleton = useDelayedLoading(isInitializing)
   const { data: catalog } = useOrlonPlans(true)
@@ -74,7 +74,7 @@ export function SubscriptionSettings() {
               Sign in
             </Button>
             <Button variant="outline" className="rounded-full px-5" asChild>
-              <Link href="/upgrade">View plans</Link>
+              <Link href="/upgrade" onNavigate={onNavigate}>View plans</Link>
             </Button>
           </div>
         </motion.div>
@@ -175,12 +175,14 @@ export function SubscriptionSettings() {
         <div className="relative mt-6 flex flex-wrap gap-2">
           {plan !== "pro" && (
             <Button className="rounded-full px-5" asChild>
-              <Link href="/upgrade">{paid ? "Change plan" : "Upgrade"}</Link>
+              <Link href="/upgrade" onNavigate={onNavigate}>
+                {paid ? "Change plan" : "Upgrade"}
+              </Link>
             </Button>
           )}
           {plan === "pro" && (
             <Button variant="outline" className="rounded-full px-5" asChild>
-              <Link href="/upgrade">View plans</Link>
+              <Link href="/upgrade" onNavigate={onNavigate}>View plans</Link>
             </Button>
           )}
           {user.planSource === "kofi" && catalog?.manageUrl && (

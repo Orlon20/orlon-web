@@ -3,7 +3,6 @@
 import { toast } from "@/components/ui/toast"
 import { useChatSession } from "@/lib/chat-store/session/provider"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
-import { generateUUID } from "@/lib/utils"
 import type { Message as MessageAISDK } from "ai"
 import {
   createContext,
@@ -43,20 +42,18 @@ export function useMessages() {
 }
 
 /**
- * Older saves could hold two messages with one id (a reconciliation bug);
- * later copies get a fresh id so every message keeps its own identity.
+ * One entry per id.
+ *
+ * Older saves can hold the same message twice under one id, because the
+ * composer's preview and the SDK's copy were both written. That is the same
+ * message, not two, so the later copy (the one that has finished streaming)
+ * replaces the earlier one. Renaming the duplicate instead — which this used
+ * to do — turned the bug into two permanent messages in the conversation.
  */
 function uniqueIds(list: MessageAISDK[]) {
-  const seen = new Set<string>()
-  return list.map((m) => {
-    if (!seen.has(m.id)) {
-      seen.add(m.id)
-      return m
-    }
-    const id = generateUUID()
-    seen.add(id)
-    return { ...m, id }
-  })
+  const byId = new Map<string, MessageAISDK>()
+  for (const message of list) byId.set(message.id, message)
+  return [...byId.values()]
 }
 
 export function MessagesProvider({ children }: { children: React.ReactNode }) {
@@ -179,6 +176,22 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
 
     try {
       setMessages((prev) => {
+        // Adding a message that is already here is a no-op.
+        //
+        // The composer shows its own preview of the sent turn while the SDK
+        // creates the real one, and both paths can reach this function within
+        // the same frame. Appending unconditionally wrote the turn twice under
+        // one id, which is what made a single Enter press look like two
+        // messages. If the message is present but has changed (a streamed
+        // reply), it is replaced in place instead of added again.
+        const at = prev.findIndex((m) => m.id === message.id)
+        if (at >= 0) {
+          if (prev[at] === message) return prev
+          const updated = prev.slice()
+          updated[at] = message
+          writeToIndexedDB("messages", { id: chatId, messages: updated })
+          return updated
+        }
         const updated = [...prev, message]
         writeToIndexedDB("messages", { id: chatId, messages: updated })
         return updated
@@ -213,11 +226,15 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
     setMessages([])
   }
 
+  // Never leak a previous chat's messages onto `/` before `useLayoutEffect` runs.
+  const visibleMessages = chatId === null ? [] : messages
+  const visibleLoading = chatId === null ? false : isLoading
+
   return (
     <MessagesContext.Provider
       value={{
-        messages,
-        isLoading,
+        messages: visibleMessages,
+        isLoading: visibleLoading,
         setMessages,
         refresh,
         saveAllMessages,

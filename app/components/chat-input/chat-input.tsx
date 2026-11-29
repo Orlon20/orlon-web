@@ -18,6 +18,7 @@ import {
 } from "@/components/prompt-kit/prompt-input"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
+import { composerPrediction } from "@/lib/composer-predictions"
 import { fetchClient } from "@/lib/fetch"
 import { useModel } from "@/lib/model-store/provider"
 import { getModelInfo } from "@/lib/models"
@@ -26,25 +27,32 @@ import {
   ORLON_ATTACHMENT_LIMIT,
   ORLON_FILE_ACCEPT,
   ORLON_IMAGE_ACCEPT,
+  pastedTextFile,
   validateOrlonFiles,
 } from "@/lib/orlon/attachments"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import { dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
-import { Loader2, Mic } from "lucide-react"
+import { Loader2, Mic, X } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ButtonPlusMenu } from "./button-plus-menu"
 import { ButtonSearch } from "./button-search"
 import { clipboardImages, preparePastedImages } from "./clipboard-images"
 import { FileList } from "./file-list"
 import { useDictation } from "./use-dictation"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { VoiceWave } from "./voice-wave"
 
 type ChatInputProps = {
   value: string
   onValueChange: (value: string) => void
   onSend: () => Promise<boolean>
+  imageMode: boolean
+  setImageMode: (enabled: boolean) => void
+  imageReference: { src: string; label: string } | null
+  onRemoveImageReference: () => void
+  onImageLibrary: () => void
   isSubmitting?: boolean
   hasMessages?: boolean
   files: File[]
@@ -57,13 +65,17 @@ type ChatInputProps = {
   status?: "submitted" | "streaming" | "ready" | "error"
   setEnableSearch: (enabled: boolean) => void
   enableSearch: boolean
-  quotedText?: { text: string; messageId: string } | null
 }
 
 export function ChatInput({
   value,
   onValueChange,
   onSend,
+  imageMode,
+  setImageMode,
+  imageReference,
+  onRemoveImageReference,
+  onImageLibrary,
   isSubmitting,
   files,
   onFileUpload,
@@ -75,7 +87,6 @@ export function ChatInput({
   status,
   setEnableSearch,
   enableSearch,
-  quotedText,
 }: ChatInputProps) {
   // The live catalog first (Orlon's models aren't in the static list).
   const { models: catalogModels } = useModel()
@@ -86,8 +97,10 @@ export function ChatInput({
   const isOnlyWhitespace = (text: string) => !/[^\s]/.test(text)
   const isGenerating =
     isSubmitting || status === "submitted" || status === "streaming"
-  const canSend = !isOnlyWhitespace(value) || files.length > 0
+  const canSend = !isOnlyWhitespace(value) || (!imageMode && files.length > 0)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [enterToSend] = useDevicePreference("enter-to-send")
+  const [attachPastes] = useDevicePreference("attach-long-pastes")
   const [isDragging, setIsDragging] = useState(false)
   const dragDepthRef = useRef(0)
 
@@ -102,6 +115,27 @@ export function ChatInput({
   })
   const { isListening, isTranscribing, toggle: toggleDictation } = dictation
   const voiceActive = isListening || isTranscribing
+  const [typedValue, setTypedValue] = useState<string | null>(null)
+  const [atEnd, setAtEnd] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const suggestion = preferences.promptSuggestions && focused && atEnd &&
+    !imageMode && !voiceActive && !isGenerating && files.length === 0 &&
+    typedValue === value ? composerPrediction(value) : null
+
+  const updateCaret = (field: HTMLTextAreaElement) =>
+    setAtEnd(field.selectionStart === field.value.length && field.selectionEnd === field.value.length)
+
+  const acceptPrediction = useCallback(() => {
+    if (!suggestion) return
+    setTypedValue(null)
+    const next = value + suggestion
+    onValueChange(next)
+    requestAnimationFrame(() => {
+      const field = textareaRef.current
+      field?.focus({ preventScroll: true })
+      field?.setSelectionRange(next.length, next.length)
+    })
+  }, [suggestion, value, onValueChange])
 
   const [isImproving, setIsImproving] = useState(false)
   const canImprove = !isOnlyWhitespace(value) && !isGenerating && !isImproving
@@ -162,7 +196,7 @@ export function ChatInput({
             const composer =
               textareaRef.current ??
               document.querySelector<HTMLTextAreaElement>(
-                'textarea[placeholder="Ask anything"]'
+                'textarea[data-chat-composer]'
               )
             if (composer) dismissKeyboardWithin(composer)
           }
@@ -177,21 +211,27 @@ export function ChatInput({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (isGenerating || isSubmitting) {
-        e.preventDefault()
-        return
-      }
-
-      if (e.key === "Enter" && !e.shiftKey) {
-        if (!canSend) {
-          return
+      if (suggestion && !e.nativeEvent.isComposing) {
+        if (e.key === "Escape") setTypedValue(null)
+        if (e.key === "Tab" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+          const field = textareaRef.current
+          if (field?.selectionStart === value.length && field.selectionEnd === value.length) {
+            e.preventDefault()
+            acceptPrediction()
+            return
+          }
         }
-
-        e.preventDefault()
-        handleSend()
       }
+      if (
+        e.key !== "Enter" || e.shiftKey || e.altKey ||
+        e.nativeEvent.isComposing ||
+        !(enterToSend || e.ctrlKey || e.metaKey)
+      ) return
+      if (!canSend || isGenerating || isSubmitting) return
+      e.preventDefault()
+      handleSend()
     },
-    [canSend, handleSend, isGenerating, isSubmitting]
+    [acceptPrediction, canSend, enterToSend, handleSend, isGenerating, isSubmitting, suggestion, value.length]
   )
 
   const handleFilesAdded = useCallback(
@@ -247,8 +287,22 @@ export function ChatInput({
 
   const handlePaste = useCallback(
     (event: React.ClipboardEvent) => {
-      const images = clipboardImages(event.clipboardData)
-      if (images.length === 0) return
+      const clipboard = event.clipboardData
+      if (!clipboard) return
+      const images = clipboardImages(clipboard)
+      if (images.length === 0) {
+        if (!attachPastes || imageMode || files.length >= ORLON_ATTACHMENT_LIMIT) return
+        let mode: string | undefined
+        try {
+          const editor = JSON.parse(clipboard.getData("vscode-editor-data") || "null")
+          if (typeof editor?.mode === "string") mode = editor.mode
+        } catch {}
+        const file = pastedTextFile(clipboard.getData("text/plain"), mode)
+        if (!file) return
+        event.preventDefault()
+        handleFilesAdded([file])
+        return
+      }
 
       const canAttachImages = isUserAuthenticated || !isSupabaseEnabled
       if (!canAttachImages) {
@@ -260,7 +314,7 @@ export function ChatInput({
       event.preventDefault()
       handleFilesAdded(preparePastedImages(images))
     },
-    [handleFilesAdded, isUserAuthenticated]
+    [attachPastes, files.length, handleFilesAdded, imageMode, isUserAuthenticated]
   )
 
   const handleDragEnter = useCallback((event: React.DragEvent) => {
@@ -298,23 +352,6 @@ export function ChatInput({
     },
     [handleFilesAdded]
   )
-
-  useEffect(() => {
-    if (quotedText) {
-      const quoted = quotedText.text
-        .split("\n")
-        .map((line) => `> ${line}`)
-        .join("\n")
-      onValueChange(value ? `${value}\n\n${quoted}\n\n` : `${quoted}\n\n`)
-
-      if (canFocusUnprompted()) {
-        requestAnimationFrame(() => {
-          textareaRef.current?.focus()
-        })
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quotedText, onValueChange])
 
   // Intelligent UI pieces (choices, draft revisions) fill the composer; the
   // person still reviews and sends. Text is capped, and only ever text.
@@ -362,17 +399,56 @@ export function ChatInput({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {suggestion && (
+        <button
+          type="button"
+          aria-label={`Accept suggestion: ${suggestion.trim()}`}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={acceptPrediction}
+          className="border-border/70 bg-popover text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring animate-in fade-in-0 slide-in-from-bottom-1 absolute bottom-full left-3 z-20 mb-2 flex h-8 max-w-[calc(100%-4rem)] min-w-0 items-center gap-2 rounded-lg border px-2.5 text-left text-xs outline-none duration-150 focus-visible:ring-[3px] motion-reduce:animate-none"
+        >
+          <span className="truncate">{suggestion.trim()}</span>
+          <kbd className="bg-muted border-border/70 hidden shrink-0 rounded border px-1 py-px font-sans text-[10px] [@media(pointer:fine)]:inline">
+            Tab
+          </kbd>
+        </button>
+      )}
       <PromptInput
         className={cn(COMPOSER_SURFACE, isDragging && "ring-ring/40 ring-1")}
         maxHeight="min(200px, 28dvh)"
         value={value}
         onValueChange={onValueChange}
       >
+        {imageMode && imageReference && files.length === 0 && (
+          <div className="px-3 pt-2">
+            <div className="bg-muted/40 border-border/60 flex w-fit max-w-full items-center gap-2 rounded-xl border p-1 pr-2 pl-1.5">
+              {/* eslint-disable-next-line @next/next/no-img-element -- proxied reference */}
+              <img src={imageReference.src} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
+              <span className="text-sm">{imageReference.label}</span>
+              <Button type="button" variant="ghost" size="icon" className="size-8 rounded-lg" aria-label="Remove reference image" onClick={onRemoveImageReference}>
+                <X className="size-4" />
+              </Button>
+            </div>
+          </div>
+        )}
         <FileList files={files} onFileRemove={onFileRemove} />
         <PromptInputTextarea
           ref={textareaRef}
-          placeholder="Ask anything"
+          placeholder={imageMode ? "Describe the image you want" : "Ask anything"}
+          data-chat-composer=""
           onKeyDown={handleKeyDown}
+          onFocus={(event) => { setFocused(true); updateCaret(event.currentTarget) }}
+          onBlur={() => setFocused(false)}
+          onSelect={(event) => updateCaret(event.currentTarget)}
+          onCompositionStart={() => setTypedValue(null)}
+          onInput={(event) => {
+            const field = event.currentTarget
+            const input = event.nativeEvent as InputEvent
+            const typing = !input.isComposing &&
+              (!input.inputType || input.inputType === "insertText" || input.inputType === "deleteContentBackward")
+            setTypedValue(typing ? field.value : null)
+            updateCaret(field)
+          }}
           onPaste={handlePaste}
           className={COMPOSER_TEXTAREA}
         />
@@ -388,6 +464,10 @@ export function ChatInput({
             <div className="flex items-center gap-1.5">
               <ButtonPlusMenu
                 onFilesAdded={handleFilesAdded}
+                onCreateImage={() => setImageMode(!imageMode)}
+                onImageLibrary={onImageLibrary}
+                imagesOnly={imageMode}
+                single={imageMode}
                 fileAccept={
                   isSupabaseEnabled
                     ? ".txt,.md,image/jpeg,image/png,image/gif,image/webp,image/svg,image/heic,image/heif"
@@ -401,10 +481,13 @@ export function ChatInput({
               />
               <ModelSelector
                 selectedModelId={selectedModel}
-                setSelectedModelId={onSelectModel}
+                setSelectedModelId={(model) => {
+                  if (imageMode) setImageMode(false)
+                  return onSelectModel(model)
+                }}
                 className={cn(COMPOSER_CONTROL, "gap-1.5 px-3 md:h-9")}
               />
-              {hasSearchSupport ? (
+              {!imageMode && hasSearchSupport ? (
                 <ButtonSearch
                   isSelected={enableSearch}
                   onToggle={setEnableSearch}
@@ -414,6 +497,15 @@ export function ChatInput({
             </div>
           )}
           <div className="flex shrink-0 items-center gap-1.5">
+            {value.length > 2000 && (
+              <span
+                aria-live="polite"
+                className="text-muted-foreground/75 px-1.5 text-[11px] font-medium tabular-nums select-none"
+                title={`${value.length.toLocaleString()} characters`}
+              >
+                {value.length.toLocaleString()}
+              </span>
+            )}
             <PromptInputAction
               tooltip={
                 isListening
@@ -452,7 +544,7 @@ export function ChatInput({
             <ComposerSendButton
               canSend={canSend && !isSubmitting}
               generating={isGenerating}
-              sendLabel="Send message"
+              sendLabel={imageMode ? "Generate image" : "Send message"}
               stopLabel="Stop generating"
               onSend={handleSend}
               onStop={stop}

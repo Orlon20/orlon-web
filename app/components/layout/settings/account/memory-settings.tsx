@@ -1,0 +1,189 @@
+"use client"
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import { fetchClient } from "@/lib/fetch"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
+import type { AccountMemory, MemoryPreferences } from "@/lib/orlon/memory"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Trash2 } from "lucide-react"
+import { ToggleRow } from "../appearance/interaction-preferences"
+import { Group, SettingsSkeleton } from "./shared"
+
+const ENDPOINT = "/api/orlon/memories"
+
+type MemoryChange =
+  | { preferences: Partial<MemoryPreferences> }
+  | { deleteId: string | null }
+
+async function requireSuccess(response: Response) {
+  if (response.ok) return
+  const body = await response.json().catch(() => null)
+  throw new Error(body?.error || "Memory is unavailable right now.")
+}
+
+export function MemorySettings() {
+  const { account, isInitializing } = useOrlonAccount()
+  const signedIn = account.state === "signedIn"
+  const key = ["orlon-memory", signedIn ? account.user.created ?? account.user.username : null]
+  const queryClient = useQueryClient()
+  const memory = useQuery({
+    queryKey: key,
+    enabled: signedIn,
+    retry: false,
+    gcTime: 0,
+    queryFn: async ({ signal }): Promise<AccountMemory> => {
+      const response = await fetch(ENDPOINT, { signal })
+      await requireSuccess(response)
+      return response.json()
+    },
+  })
+  const change = useMutation({
+    mutationFn: async (action: MemoryChange) => {
+      if ("preferences" in action) {
+        await requireSuccess(await fetchClient(ENDPOINT, {
+          method: "PATCH",
+          body: JSON.stringify(action.preferences),
+        }))
+      } else {
+        const path = action.deleteId ? `${ENDPOINT}?id=${encodeURIComponent(action.deleteId)}` : ENDPOINT
+        await requireSuccess(await fetchClient(path, { method: "DELETE" }))
+      }
+    },
+    onSuccess: (_, action) => {
+      queryClient.setQueryData<AccountMemory>(key, (current) => {
+        if (!current) return current
+        if ("preferences" in action) return { ...current, ...action.preferences }
+        return {
+          ...current,
+          items: action.deleteId
+            ? current.items.filter((item) => item.id !== action.deleteId)
+            : [],
+        }
+      })
+      return queryClient.invalidateQueries({ queryKey: key, exact: true })
+    },
+  })
+
+  if (isInitializing || (signedIn && memory.isPending)) return <SettingsSkeleton />
+  if (!signedIn) {
+    return (
+      <Group label="Personalization">
+        <p className="text-muted-foreground px-4 py-4 text-sm">
+          Sign in to save useful details and preferences across chats.
+        </p>
+      </Group>
+    )
+  }
+  if (!memory.data) {
+    return (
+      <Group label="Personalization">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <p role="alert" className="text-muted-foreground text-sm">{memory.error?.message}</p>
+          <Button type="button" size="sm" variant="outline" onClick={() => void memory.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </Group>
+    )
+  }
+
+  const { enabled, history_enabled: history, items } = memory.data
+  return (
+    <div className="flex flex-col gap-6 pb-8">
+      <Group label="Personalization">
+        <ToggleRow
+          title="Saved memory"
+          description="Let Orlon save useful details, like your preferences, and use them in future chats."
+          checked={enabled}
+          disabled={change.isPending}
+          onChange={(value) => change.mutate({ preferences: { enabled: value } })}
+        />
+        <ToggleRow
+          title="Reference past chats"
+          description="Use relevant parts of earlier chats for context."
+          checked={enabled && history}
+          disabled={!enabled || change.isPending}
+          onChange={(value) => change.mutate({ preferences: { history_enabled: value } })}
+        />
+      </Group>
+
+      <Group label="Saved memories" index={1}>
+        {items.length === 0 ? (
+          <p className="text-muted-foreground px-4 py-4 text-sm">
+            {enabled
+              ? "Try saying “Remember that I prefer concise answers” in a chat."
+              : "Turn on saved memory to start saving details."}
+          </p>
+        ) : (
+          <>
+            {!enabled && (
+              <p className="text-muted-foreground px-4 py-3 text-sm">
+                Memory is paused. You can still review or delete saved details.
+              </p>
+            )}
+            <ul className="divide-border/60 divide-y">
+              {items.map((item) => (
+                <li key={item.id} className="flex items-center gap-2 py-2 ps-4 pe-2.5">
+                  <div className="min-w-0 flex-1 py-1.5">
+                    <p className="text-sm leading-5 wrap-anywhere">{item.text}</p>
+                    {item.project_id && (
+                      <p className="text-muted-foreground mt-0.5 text-xs">Project only</p>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-icon hover:text-destructive size-10 shrink-0"
+                    aria-label={`Delete memory: ${item.text}`}
+                    disabled={change.isPending}
+                    onClick={() => change.mutate({ deleteId: item.id })}
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end px-3 py-2">
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button type="button" variant="ghost" size="sm" disabled={change.isPending}>
+                    Delete all memories
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete all saved memories?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This permanently clears saved memories. Past chats can still inform replies while “Reference past chats” is on.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => change.mutate({ deleteId: null })}>
+                      Delete all
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </>
+        )}
+      </Group>
+      {change.isError && (
+        <p role="alert" className="text-destructive px-1 text-sm">{change.error.message}</p>
+      )}
+    </div>
+  )
+}

@@ -8,6 +8,7 @@ import {
   providerRows,
   splitRange,
   summarize,
+  tokensPerRequest,
 } from "../lib/admin/analytics.ts"
 
 const days = [
@@ -166,4 +167,12 @@ test("models and providers roll up from the same numbers", () => {
   assert.equal(openai.averageMs, 100)
   assert.equal(deepseek.requests, 5)
   assert.equal(deepseek.averageMs, 100)
+})
+
+test("tokens per request uses complete token and request counts", () => {
+  assert.equal(tokensPerRequest(days), 30)
+  assert.equal(tokensPerRequest([{ ...days[0], tin: 0, tout: 0 }]), 0)
+  assert.equal(tokensPerRequest([{ ...days[0], tout: undefined }]), null)
+  assert.equal(tokensPerRequest([{ ...days[0], req: undefined }]), null)
+  assert.equal(tokensPerRequest([]), null)
 })

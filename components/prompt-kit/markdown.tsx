@@ -2,7 +2,7 @@
 
 import { LinkMarkdown } from "@/app/components/chat/link-markdown"
 import { CitationChip } from "@/app/components/chat/search-activity"
-import { MessageSource, prepareMarkdown } from "@/lib/message-format"
+import { hasOpenCodeFence, MessageSource, prepareMarkdown } from "@/lib/message-format"
 import { cn } from "@/lib/utils"
 import { marked } from "marked"
 import { ComponentProps, memo, useId, useMemo } from "react"
@@ -12,14 +12,144 @@ import remarkBreaks from "remark-breaks"
 import remarkGfm from "remark-gfm"
 import remarkMath from "remark-math"
 import "katex/dist/katex.min.css"
+import { AdaptiveBlock } from "@/app/components/orlon-ui/adaptive-block"
 import { OrlonUiBlock } from "@/app/components/orlon-ui/orlon-ui-block"
+import { submitToChat } from "@/lib/orlon-ui/actions"
+import { isAdaptiveBlock } from "@/lib/orlon-ui/adaptive"
 import { isUiBlock } from "@/lib/orlon-ui/schema"
-import { createContext, useContext } from "react"
+import { useSmartUiScope } from "@/lib/orlon-ui/scope"
+import { Images, Loader2 } from "lucide-react"
+import { createContext, useContext, useEffect, useState } from "react"
 import { CodeBlockView, codeText } from "../prompt-kit/code-block"
 
 const BlockComplete = createContext(true)
 function OrlonUiFromContext({ source }: { source: string }) {
   return <OrlonUiBlock source={source} complete={useContext(BlockComplete)} />
+}
+function AdaptiveFromContext({ source }: { source: string }) {
+  return <AdaptiveBlock source={source} complete={useContext(BlockComplete)} />
+}
+function OrlonImagesFromContext({ source }: { source: string }) {
+  const complete = useContext(BlockComplete)
+  const scope = useSmartUiScope()
+  const parsed = useMemo(() => {
+    try {
+      const data = JSON.parse(source) as {
+        query?: unknown
+        title?: unknown
+        count?: unknown
+      }
+      const query = typeof data?.query === "string" ? data.query.trim() : ""
+      const title = typeof data?.title === "string" ? data.title.trim() : ""
+      const count =
+        typeof data?.count === "number" && Number.isFinite(data.count)
+          ? Math.min(6, Math.max(1, Math.round(data.count)))
+          : 6
+      return query
+        ? {
+            query: query.slice(0, 200),
+            title: title.slice(0, 80),
+            count,
+          }
+        : null
+    } catch {
+      return null
+    }
+  }, [source])
+
+  const [results, setResults] = useState<
+    Array<{ url: string; caption?: string; alt?: string; source?: string | null }> | null
+  >(null)
+
+  useEffect(() => {
+    if (!complete || !parsed) return
+    const controller = new AbortController()
+    const url = `/api/orlon/images/search?q=${encodeURIComponent(parsed.query)}&limit=${parsed.count}`
+    fetch(url, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((data: { items?: unknown[] }) => {
+        if (!controller.signal.aborted) {
+          setResults(
+            Array.isArray(data.items)
+              ? (data.items as Array<{
+                  url: string
+                  caption?: string
+                  alt?: string
+                  source?: string | null
+                }>)
+              : []
+          )
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResults([])
+      })
+    return () => controller.abort()
+  }, [complete, parsed])
+
+  if (!parsed) {
+    if (!complete) {
+      return (
+        <div className="not-prose bg-card/60 border-border/65 text-muted-foreground my-4 flex h-20 items-center justify-center gap-2 rounded-2xl border text-sm">
+          <Loader2 className="size-4 animate-spin" strokeWidth={2} />
+          <span className="shimmer-text">Searching images</span>
+        </div>
+      )
+    }
+    return null
+  }
+
+  if (results === null) {
+    return (
+      <div className="not-prose bg-card/45 border-border/50 text-muted-foreground my-4 flex h-36 items-center justify-center gap-2 rounded-2xl border text-sm">
+        <Loader2 className="size-4 animate-spin" strokeWidth={2} />
+        <span className="shimmer-text">Finding {parsed.title || parsed.query}</span>
+      </div>
+    )
+  }
+
+  if (results.length > 0) {
+    return (
+      <OrlonUiBlock
+        complete={true}
+        source={JSON.stringify({
+          v: 1,
+          type: "gallery",
+          title: parsed.title,
+          items: results,
+        })}
+      />
+    )
+  }
+
+  return (
+    <div className="not-prose bg-card/60 border-border/65 my-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-xl">
+          <Images className="size-4" strokeWidth={1.8} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-foreground truncate text-sm font-medium">
+            {parsed.title || "Image request"}
+          </p>
+          <p className="text-muted-foreground truncate text-xs">
+            {parsed.query}
+          </p>
+        </div>
+      </div>
+      {scope.live && (
+        <button
+          type="button"
+          onClick={() =>
+            void submitToChat(`Generate an image of ${parsed.query}`)
+          }
+          className="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex h-8 shrink-0 items-center rounded-xl px-3 text-xs font-medium transition-opacity outline-none hover:opacity-90 focus-visible:ring-[3px]"
+        >
+          Generate image
+        </button>
+      )}
+    </div>
+  )
 }
 
 export type MarkdownProps = {
@@ -37,9 +167,18 @@ const rehypePlugins: NonNullable<
   ComponentProps<typeof ReactMarkdown>["rehypePlugins"]
 > = [[rehypeKatex, { throwOnError: false, strict: "ignore" }]]
 
-function parseMarkdownIntoBlocks(markdown: string): string[] {
-  const tokens = marked.lexer(markdown)
-  return tokens.map((token) => token.raw)
+function parseMarkdownIntoBlocks(markdown: string) {
+  let offset = 0
+  return marked.lexer(markdown).flatMap((token) => {
+    const start = offset
+    offset += token.raw.length
+    return token.type === "space" ? [] : [{ start, content: token.raw }]
+  })
+}
+
+function FencedCode({ code, language }: { code: string; language?: string }) {
+  const complete = useContext(BlockComplete)
+  return <CodeBlockView code={code} language={language} complete={complete} />
 }
 
 const INITIAL_COMPONENTS: Partial<Components> = {
@@ -63,6 +202,15 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     }
 
     const language = className?.match(/language-([\w+#-]+)/)?.[1]
+    const langLower = language?.toLowerCase()
+    if (langLower === "orlon-images" || langLower === "orlon_images") {
+      return <OrlonImagesFromContext source={codeText(children)} />
+    }
+    // Adaptive UI: generated markup, styles and script, sealed in a sandbox.
+    // Checked before the native pieces because it is a different contract.
+    if (isAdaptiveBlock(language)) {
+      return <AdaptiveFromContext source={codeText(children)} />
+    }
     // Intelligent UI: validated, native components instead of raw JSON,
     // also when the model fenced the spec as plain json.
     if (isUiBlock(language, codeText(children))) {
@@ -70,7 +218,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     }
     // Streaming-safe: the block mounts once its fence opens and grows in
     // place; code text is always a string, whatever markdown hands over.
-    return <CodeBlockView code={codeText(children)} language={language} />
+    return <FencedCode code={codeText(children)} language={language} />
   },
   a: function AComponent({ href, children, ...props }) {
     if (!href) return <span {...props}>{children}</span>
@@ -93,6 +241,38 @@ const INITIAL_COMPONENTS: Partial<Components> = {
       </LinkMarkdown>
     )
   },
+  img: function ImgComponent({ src, alt, className, ...props }) {
+    const [failed, setFailed] = useState(false)
+    if (
+      typeof src !== "string" ||
+      !/^(?:https?:\/\/|data:image\/|\/)/i.test(src)
+    ) {
+      return null
+    }
+    if (failed) {
+      const fallbackQuery = typeof alt === "string" ? alt.trim() : ""
+      if (fallbackQuery && src.startsWith("https://")) {
+        return (
+          <OrlonImagesFromContext
+            source={JSON.stringify({ query: fallbackQuery, count: 2 })}
+          />
+        )
+      }
+      return null
+    }
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- model-referenced remote or data images
+      <img
+        src={src}
+        alt={alt || ""}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={cn("my-3 max-h-96 rounded-xl object-contain", className)}
+        {...props}
+      />
+    )
+  },
   pre: function PreComponent({ children }) {
     return <>{children}</>
   },
@@ -106,7 +286,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
         <table
           {...props}
           style={{ display: "table" }}
-          className="[&_thead]:border-border/60 [&_thead]:text-muted-foreground [&_tr+tr]:border-border/40 w-full border-collapse text-left text-[13.5px] leading-5 [&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th]:px-2 [&_th]:py-2 [&_th]:align-bottom [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_thead]:border-b [&_tr+tr]:border-t"
+          className="[&_thead]:border-border/60 [&_thead]:text-muted-foreground [&_tr+tr]:border-border/40 w-full border-collapse text-left text-[13px] leading-5 [&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th]:px-2 [&_th]:py-2 [&_th]:align-bottom [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_thead]:border-b [&_tr+tr]:border-t"
         >
           {children}
         </table>
@@ -126,10 +306,7 @@ const MemoizedMarkdownBlock = memo(
     streaming?: boolean
   }) {
     // Whether this block's code fence has closed (or the reply is done).
-    const complete =
-      !streaming ||
-      !/^ {0,3}(`{3,}|~{3,})/m.test(content) ||
-      (content.match(/^ {0,3}(`{3,}|~{3,})/gm) || []).length % 2 === 0
+    const complete = !streaming || !hasOpenCodeFence(content)
     return (
       <BlockComplete.Provider value={complete}>
         <ReactMarkdown
@@ -172,8 +349,8 @@ function MarkdownComponent({
     <div className={className}>
       {blocks.map((block, index) => (
         <MemoizedMarkdownBlock
-          key={`${blockId}-block-${index}`}
-          content={block}
+          key={`${blockId}-block-${block.start}`}
+          content={block.content}
           components={components}
           streaming={streaming && index === blocks.length - 1}
         />

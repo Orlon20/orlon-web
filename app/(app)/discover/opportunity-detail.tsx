@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/drawer"
 import { toast } from "@/components/ui/toast"
 import { EASE_STANDARD } from "@/lib/motion"
+import { discoverDraftHref, discoverPrompt, type DiscoverTask } from "@/lib/orlon/discover-assist"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import {
   dateLabel,
@@ -61,24 +62,6 @@ function fmtDate(iso: string | null) {
     : null
 }
 
-/** Facts only: what the listing states, nothing about the person. */
-function factsFor(d: Opportunity) {
-  return [
-    `Title: ${d.title}`,
-    d.organization && `Organization: ${d.organization}`,
-    placeLabel(d) && `Location: ${placeLabel(d)}`,
-    moneyInfo(d) &&
-      `${moneyInfo(d)!.kind === "prize" ? "Prizes" : moneyInfo(d)!.kind === "grant" ? "Funding" : "Pay"}: ${moneyInfo(d)!.text}`,
-    d.deadline && `Deadline: ${fmtDate(d.deadline)}`,
-    d.eligibility?.length && `Eligibility: ${d.eligibility.join("; ")}`,
-    d.sourceName && `Source: ${d.sourceName}`,
-    (d.applicationUrl || d.sourceUrl) &&
-      `Link: ${d.applicationUrl || d.sourceUrl}`,
-  ]
-    .filter(Boolean)
-    .join("\n")
-}
-
 function Body({
   item,
   savedIds,
@@ -108,10 +91,8 @@ function Body({
   const link = d.applicationUrl || d.sourceUrl
   const closed = d.status === "expired"
 
-  const ask = (prefix: string) => {
-    const prompt = `${prefix}\n\n${factsFor(d)}`
-    router.push(`/?prompt=${encodeURIComponent(prompt)}`)
-  }
+  const ask = (task: DiscoverTask) =>
+    router.push(discoverDraftHref(discoverPrompt(task, [d])))
 
   const toggleSave = async () => {
     if (saving) return
@@ -231,9 +212,7 @@ function Body({
           <Button
             variant="outline"
             className="h-10 min-w-0 flex-1 rounded-full sm:flex-none"
-            onClick={() =>
-              ask("Tell me about this opportunity and whether it's a good fit.")
-            }
+            onClick={() => ask("fit")}
           >
             <MessageSquareText {...ICON} />
             <span className="truncate">Ask Orlon</span>
@@ -241,7 +220,7 @@ function Body({
           <Button
             variant="outline"
             className="h-10 min-w-0 flex-1 rounded-full sm:flex-none"
-            onClick={() => ask("Help me apply for this opportunity.")}
+            onClick={() => ask("apply")}
           >
             <PenLine {...ICON} />
             <span className="truncate">Help me apply</span>

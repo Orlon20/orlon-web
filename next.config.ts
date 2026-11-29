@@ -43,4 +43,15 @@ const nextConfig: NextConfig = withBundleAnalyzer({
 
 export default nextConfig
 
-import('@opennextjs/cloudflare').then(m => m.initOpenNextCloudflareForDev());
+// Bindings come from wrangler.jsonc. One of them (`WEB`) is marked remote, so
+// reading them needs an authenticated wrangler session. A local preview has no
+// such session and needs none: ORLON_LOCAL_PREVIEW=1 builds with local
+// bindings only, which is what scripts/dev-standalone.sh uses. Deploys never
+// set it, so production keeps the real remote binding.
+import("@opennextjs/cloudflare").then((m) =>
+  m.initOpenNextCloudflareForDev(
+    process.env.ORLON_LOCAL_PREVIEW === "1"
+      ? { remoteBindings: false }
+      : undefined
+  )
+);

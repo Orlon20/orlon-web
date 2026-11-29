@@ -1,7 +1,7 @@
 import { hiddenImageIds, hideImage } from "@/lib/orlon/image-deletions"
 import { generateFallbackImage } from "@/lib/orlon/image-fallback"
 import { webFetch } from "@/lib/orlon/legacy-web"
-import { fail, json } from "@/lib/orlon/route-utils"
+import { fail, json, readBoundedText } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
   deviceCookie,
@@ -171,8 +171,8 @@ export async function POST(request: Request, { params }: Ctx) {
     // Make (or edit) an image. It belongs to a conversation on Orlon's side,
     // as in the original app; one is created the first time.
     if (parts.length === 0) {
-      const raw = await request.text()
-      if (raw.length > 6_000_000) return fail(413, "That picture is too large.")
+      const raw = await readBoundedText(request, 6_000_000)
+      if (raw === null) return fail(413, "That picture is too large.")
       let body: Record<string, unknown>
       try {
         body = JSON.parse(raw)
@@ -261,8 +261,8 @@ export async function POST(request: Request, { params }: Ctx) {
       })
     }
     if (parts.length === 1 && parts[0] === "stop") {
-      const raw = await request.text()
-      if (raw.length > 1000) return fail(400, "Invalid request.")
+      const raw = await readBoundedText(request, 1000)
+      if (raw === null) return fail(400, "Invalid request.")
       const reply = await worker(request, "/api/images/stop", {
         method: "POST",
         body: raw,

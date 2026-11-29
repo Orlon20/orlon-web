@@ -4,6 +4,7 @@ import { useAdminPermissions } from "@/app/admin/admin-permissions"
 import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
 import {
   Chip,
+  Delta,
   PageHead,
   Panel,
   RangePicker,
@@ -20,6 +21,7 @@ import {
   requestsIn,
   splitRange,
   summarize,
+  tokensPerRequest,
   type AdminRange,
 } from "@/lib/admin/analytics"
 import {
@@ -117,6 +119,14 @@ export default function AdminOverviewPage() {
     const paid =
       (data.plans?.go ?? 0) + (data.plans?.plus ?? 0) + (data.plans?.pro ?? 0)
 
+    const tokenChart = current.map((day, index) => {
+      const earlier = previous[index]
+      return {
+        label: day.day.slice(5),
+        current: (day.tin ?? 0) + (day.tout ?? 0),
+        previous: earlier ? (earlier.tin ?? 0) + (earlier.tout ?? 0) : undefined,
+      }
+    })
     const chart = current.map((day, index) => ({
       label: day.day.slice(5),
       current: requestsIn(day),
@@ -138,6 +148,10 @@ export default function AdminOverviewPage() {
       paid,
       chart,
       signupChart,
+      tokenChart,
+      tokenRate: tokensPerRequest(current),
+      previousTokenRate: tokensPerRequest(previous),
+      hasTokenData: current.some((day) => day.tin != null || day.tout != null),
       models: Object.entries(now.models)
         .sort(([, a], [, b]) => (b.n || 0) - (a.n || 0))
         .slice(0, 6)
@@ -204,6 +218,10 @@ export default function AdminOverviewPage() {
     paid,
     chart,
     signupChart,
+    tokenChart,
+    tokenRate,
+    previousTokenRate,
+    hasTokenData,
     models,
     activity,
   } = view
@@ -213,7 +231,7 @@ export default function AdminOverviewPage() {
     `/admin/analytics?range=${range}&focus=${focus}`
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHead
         title="Overview"
         description="Orlon health, spending, and the people using it."
@@ -222,7 +240,7 @@ export default function AdminOverviewPage() {
         <Button
           variant="outline"
           size="sm"
-          className="h-8 rounded-full px-2.5"
+          className="size-9 rounded-full p-0"
           onClick={refresh}
           disabled={stats.isFetching || audit.isFetching}
           aria-label="Refresh dashboard"
@@ -269,7 +287,7 @@ export default function AdminOverviewPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @6xl:grid-cols-6">
         <StatTile
           label="Active / day"
           value={formatNumber(Math.round(now.dauAverage))}
@@ -345,10 +363,10 @@ export default function AdminOverviewPage() {
         />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <Panel
           title="Requests"
-          hint={`Last ${range} days, with the previous ${range} days behind it`}
+          hint={`Last ${range} days compared with the previous ${range} days`}
           action={
             <Link
               href={goAnalytics("usage")}
@@ -418,7 +436,57 @@ export default function AdminOverviewPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <Panel
+        title="Token usage"
+        hint={`Reported usage over the last ${range} days`}
+        action={
+          can("analytics.view") && (
+            <Button asChild size="sm" variant="ghost" className="h-8 gap-1.5">
+              <Link href={goAnalytics("tokens")}>
+                Token analytics
+                <ArrowRight className="size-3.5" strokeWidth={1.8} />
+              </Link>
+            </Button>
+          )
+        }
+      >
+        {hasTokenData ? (
+          <>
+            <dl className="border-border/50 mb-4 grid grid-cols-2 gap-x-4 gap-y-3 border-b pb-4 tabular-nums @sm:grid-cols-4">
+              {[
+                { label: "Total", value: now.tokensIn + now.tokensOut },
+                { label: "Input", value: now.tokensIn },
+                { label: "Output", value: now.tokensOut },
+                { label: "Per request", value: tokenRate === null ? null : Math.round(tokenRate) },
+              ].map(({ label, value }) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-muted-foreground text-xs">{label}</dt>
+                  <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 text-base font-semibold [overflow-wrap:anywhere] sm:text-lg">
+                    {formatNumber(value)}
+                    {label === "Per request" && tokenRate !== null && previousTokenRate !== null && (
+                      <Delta value={percentChange(tokenRate, previousTokenRate)} label={compareLabel} />
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <TrendChart
+              data={tokenChart}
+              label={`Reported input and output tokens per day for the last ${range} days`}
+              format={formatNumber}
+            />
+          </>
+        ) : (
+          <p className="text-muted-foreground py-4 text-sm">The owner API has no token figures for this period.</p>
+        )}
+        {typeof data.totals?.tin === "number" && typeof data.totals?.tout === "number" && (
+          <p className="text-muted-foreground mt-3 border-t border-border/50 pt-3 text-xs tabular-nums">
+            Lifetime total <span className="text-foreground ml-1 font-medium">{formatNumber(data.totals.tin + data.totals.tout)}</span>
+          </p>
+        )}
+      </Panel>
+
+      <div className="grid gap-4 @3xl:grid-cols-2">
         <Panel
           title="New accounts"
           hint={`Sign-ups in the last ${range} days`}
@@ -534,13 +602,6 @@ export default function AdminOverviewPage() {
               <span className="tabular-nums">
                 {formatMs(now.latency.chat?.average)} avg ·{" "}
                 {formatMs(now.latency.chat?.p95)} p95
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3 py-1.5 text-[11px]">
-              <span className="text-muted-foreground">Tokens used</span>
-              <span className="tabular-nums">
-                {formatNumber(now.tokensIn)} in · {formatNumber(now.tokensOut)}{" "}
-                out
               </span>
             </div>
             <div className="flex items-center justify-between gap-3 py-1.5 text-[11px]">

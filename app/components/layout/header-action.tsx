@@ -42,9 +42,12 @@ export function HeaderAction({
       onClick={onClick}
       aria-label={label}
       className={cn(
-        "text-foreground/90 hover:text-foreground hover:bg-muted active:bg-muted/70 bg-background max-md:bg-card max-md:border-input focus-visible:ring-ring inline-flex size-10 shrink-0 items-center justify-center gap-1.5 rounded-full p-0 transition-[color,background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.96] max-md:border max-md:shadow-xs",
+        // One background per state. Two background utilities on one element
+        // left it ambiguous which painted, and a header control that paints
+        // twice shows as a doubled edge while the page scrolls under it.
+        "text-foreground/90 hover:text-foreground hover:bg-muted active:bg-muted/70 bg-card md:bg-transparent max-md:border-input focus-visible:ring-ring inline-flex size-10 shrink-0 items-center justify-center gap-1.5 rounded-full p-0 transition-[color,background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.96] max-md:border max-md:shadow-xs",
         compact
-          ? "md:size-9 md:bg-transparent"
+          ? "md:size-9"
           : "md:text-muted-foreground md:h-9 md:w-auto md:px-3 md:text-sm md:font-medium",
         className
       )}

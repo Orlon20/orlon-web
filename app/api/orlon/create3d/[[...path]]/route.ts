@@ -1,5 +1,6 @@
 import { webFetch } from "@/lib/orlon/legacy-web"
-import { fail } from "@/lib/orlon/route-utils"
+import { errorReference } from "@/lib/errors"
+import { fail, readBoundedText } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
   deviceCookie,
@@ -49,13 +50,24 @@ async function forward(request: Request, parts: string[]) {
 
   let body: string | undefined
   if (request.method === "POST" || request.method === "PATCH") {
-    body = await request.text()
     const limit = parts[0] === "stream" ? LIMITS.stream : LIMITS.PATCH
-    if (body.length > limit) return fail(413, "That request is too large.")
+    const text = await readBoundedText(request, limit)
+    if (text === null) return fail(413, "That request is too large.")
+    body = text
   }
 
   const { device, fresh } = deviceId(request)
   const streaming = parts[0] === "stream"
+  const clientId = request.headers.get("x-orlon-request-id") || ""
+  const requestId = streaming && UUID.test(clientId) ? clientId : null
+  const logFailure = (status: number) => {
+    if (!requestId || request.signal.aborted) return
+    console.error(JSON.stringify({
+      t: "create3d-error",
+      ref: errorReference(requestId),
+      status,
+    }))
+  }
   let reply: Response
   try {
     reply = await webFetch(
@@ -78,6 +90,7 @@ async function forward(request: Request, parts: string[]) {
       }
     )
   } catch {
+    logFailure(503)
     return fail(503, "Create 3D can't be reached right now. Try again.")
   }
 
@@ -87,10 +100,15 @@ async function forward(request: Request, parts: string[]) {
   })
   if (fresh) headers.append("Set-Cookie", deviceCookie(device))
   if (streaming && reply.ok) {
+    if (!reply.body || !reply.headers.get("content-type")?.includes("text/event-stream")) {
+      logFailure(502)
+      return fail(502, "Create 3D did not return a build stream. Try again.")
+    }
     headers.set("Content-Type", "text/event-stream")
     headers.set("X-Accel-Buffering", "no")
     return new Response(reply.body, { status: 200, headers })
   }
+  if (streaming) logFailure(reply.status)
   return new Response(await reply.text(), { status: reply.status, headers })
 }
 

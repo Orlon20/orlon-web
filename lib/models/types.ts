@@ -39,8 +39,11 @@ type ModelConfig = {
   orlonTier?: "free" | "go" | "plus" | "pro"
   automatic?: boolean
   free?: boolean
+  unlimited?: boolean
   guestAllowed?: boolean
   requiresAccount?: boolean
+  /** An adult-only model: the server needs an 18+ confirmation with each turn. */
+  uncensored?: boolean
   relativeCost?: number
 
   // apiSdk?: () => LanguageModelV1 // "openai("gpt-4.1-nano")"

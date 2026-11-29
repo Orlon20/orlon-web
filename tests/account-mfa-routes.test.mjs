@@ -56,6 +56,7 @@ const status = await import("../app/api/orlon/account/mfa/route.ts")
 const setup = await import("../app/api/orlon/account/mfa/setup/route.ts")
 const enable = await import("../app/api/orlon/account/mfa/enable/route.ts")
 const verify = await import("../app/api/orlon/account/mfa/verify/route.ts")
+const verifyAdmin = await import("../app/api/admin/auth/mfa/verify/route.ts")
 const recovery = await import("../app/api/orlon/account/mfa/recovery/route.ts")
 const disable = await import("../app/api/orlon/account/mfa/disable/route.ts")
 const challenge = await import(
@@ -221,6 +222,27 @@ test("sign-in pauses for MFA, accepts TOTP, trusts a browser and falls back to r
   assert.equal((await trusted.json()).state, "signedIn")
   apply(jar, trusted)
   assert.ok(jar.orlon_session)
+
+  // A remembered account session still needs its separate console sign-in.
+  const consoleJar = { orlon_session: jar.orlon_session }
+  const consoleProof = (code, recovery = false) => verifyAdmin.POST(
+    request("/api/admin/auth/mfa/verify", {
+      method: "POST", body: { code, recovery }, jar: consoleJar,
+    })
+  )
+  const invalidAdminCode = await consoleProof("12345")
+  assert.equal(invalidAdminCode.status, 401)
+  assert.equal((await invalidAdminCode.json()).code, "admin_mfa_invalid")
+  assert.equal(cookiesFrom(invalidAdminCode).length, 0)
+
+  const replayedAdminCode = await consoleProof(totpCode(setupBody.secret, step + 1))
+  assert.equal(replayedAdminCode.status, 401)
+  assert.equal((await replayedAdminCode.json()).code, "admin_mfa_replayed")
+
+  const recoveredConsole = await consoleProof(enabledBody.recoveryCodes[2], true)
+  assert.equal(recoveredConsole.status, 200)
+  apply(consoleJar, recoveredConsole)
+  assert.ok(consoleJar.orlon_admin_session)
 
   // Recovery codes also finish a sign-in on a browser that is not trusted.
   const untrusted = {}

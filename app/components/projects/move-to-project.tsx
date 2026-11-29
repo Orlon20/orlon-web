@@ -11,7 +11,7 @@ import { useState } from "react"
 import { ProjectSurface } from "./project-surface"
 
 const ROW =
-  "group/row hover:bg-accent/50 focus-visible:bg-accent/50 ease-standard flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left outline-none transition-colors duration-(--duration-hover) disabled:pointer-events-none"
+  "group/row hover:bg-accent focus-visible:bg-accent ease-standard flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left outline-none transition-colors duration-(--duration-hover) disabled:pointer-events-none"
 
 function Tile({
   children,
@@ -123,7 +123,7 @@ export function MoveToProjectDialog({
                 type="button"
                 disabled={here || !!busy}
                 onClick={() => move(p.id, p.name)}
-                className={cn(ROW, here && "bg-accent/40")}
+                className={cn(ROW, here && "bg-selected")}
               >
                 <Tile>
                   <FolderOpen strokeWidth={1.8} />

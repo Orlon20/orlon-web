@@ -1,0 +1,54 @@
+import { requestMemory } from "@/lib/orlon/memory-server"
+import { fail, json, readBody } from "@/lib/orlon/route-utils"
+import { assertSameOrigin, sessionToken } from "@/lib/orlon/session"
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+async function forward(request: Request, method: "GET" | "PATCH" | "DELETE") {
+  const token = sessionToken(request)
+  if (!token) return fail(401, "Sign in to manage memory.")
+
+  if (method !== "GET") {
+    const blocked = assertSameOrigin(request)
+    if (blocked) return fail(403, blocked)
+  }
+
+  const id = method === "DELETE" ? new URL(request.url).searchParams.get("id") : null
+  if (id !== null && !UUID.test(id)) return fail(422, "That memory ID isn't valid.")
+
+  let body: string | undefined
+  if (method === "PATCH") {
+    const update = await readBody(request, 1000)
+    const enabled = update?.enabled
+    const history = update?.history_enabled
+    if (
+      (enabled === undefined && history === undefined) ||
+      (enabled !== undefined && typeof enabled !== "boolean") ||
+      (history !== undefined && typeof history !== "boolean")
+    ) {
+      return fail(422, "Choose a memory preference to update.")
+    }
+    body = JSON.stringify({ enabled, history_enabled: history })
+  }
+
+  try {
+    const response = await requestMemory(request, token, { id: id ?? undefined, method, body })
+    if (response.status === 401) return fail(401, "Sign in to manage memory.")
+    if (!response.ok) return fail(503, "Memory is unavailable right now.")
+    return json(await response.json())
+  } catch {
+    return fail(503, "Memory is unavailable right now.")
+  }
+}
+
+export function GET(request: Request) {
+  return forward(request, "GET")
+}
+
+export function PATCH(request: Request) {
+  return forward(request, "PATCH")
+}
+
+export function DELETE(request: Request) {
+  return forward(request, "DELETE")
+}

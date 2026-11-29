@@ -46,3 +46,34 @@ export async function copyText(text: string): Promise<boolean> {
     return false
   }
 }
+
+/** Copy a picture as PNG, preserving the click's clipboard permission. */
+export async function copyImage(src: string): Promise<void> {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+    throw new Error("Image copying is unavailable on this device.")
+  }
+
+  const png = (async () => {
+    const response = await fetch(src)
+    if (!response.ok) throw new Error("The image couldn't load.")
+    const bitmap = await createImageBitmap(await response.blob())
+    const canvas = document.createElement("canvas")
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const context = canvas.getContext("2d")
+    try {
+      if (!context) throw new Error("The image couldn't be copied.")
+      context.drawImage(bitmap, 0, 0)
+    } finally {
+      bitmap.close()
+    }
+    return new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob)
+        else reject(new Error("The image couldn't be copied."))
+      }, "image/png")
+    )
+  })()
+  // Safari checks user activation when write starts, before resolving the PNG.
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": png })])
+}

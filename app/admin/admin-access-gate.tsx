@@ -1,6 +1,7 @@
 "use client"
 
 import { GoogleMark } from "@/components/icons/google-mark"
+import { OrlonIcon } from "@/components/icons/orlon"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -8,6 +9,7 @@ import { OneTimeCode } from "@/components/ui/one-time-code"
 import type { AdminDeniedReason } from "@/lib/admin/identity"
 import { copyText } from "@/lib/clipboard"
 import { csrfToken } from "@/lib/fetch"
+import type { GoogleAvailability } from "@/lib/orlon/google"
 import { cn } from "@/lib/utils"
 import {
   ArrowRight,
@@ -15,6 +17,8 @@ import {
   CircleAlert,
   Copy,
   ExternalLink,
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
   LockKeyhole,
@@ -25,7 +29,7 @@ import {
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { QRCodeSVG } from "qrcode.react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 export type AdminGateView = {
   state:
@@ -43,8 +47,20 @@ export type AdminGateView = {
     created: number
   } | null
   recoveryRemaining?: number
+  mfaSource?: "account" | "admin" | null
   /** Where a successful sign-in opens; may be a section, not the overview. */
   home: string
+}
+
+function TopLeftBrand() {
+  return (
+    <header className="flex h-14 shrink-0 items-center px-5 sm:px-6">
+      <div className="flex items-center gap-2 text-sm font-medium tracking-tight">
+        <OrlonIcon className="text-foreground h-3.5 w-auto" />
+        <span>Orlon Console</span>
+      </div>
+    </header>
+  )
 }
 
 function Shell({
@@ -56,10 +72,11 @@ function Shell({
 }) {
   return (
     <main className="bg-background text-foreground relative flex min-h-svh w-full flex-col">
-      <div className="flex w-full flex-1 items-center justify-center px-5 py-16">
+      <TopLeftBrand />
+      <div className="flex w-full flex-1 items-center justify-center px-5 pb-16">
         <div
           className={cn(
-            "mx-auto w-full",
+            "bg-card border-border/60 mx-auto w-full rounded-2xl border p-5 shadow-xs sm:p-6 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]",
             wide ? "max-w-[440px]" : "max-w-[380px]"
           )}
         >
@@ -110,18 +127,22 @@ async function csrfHeaders() {
   }
 }
 
-function SignIn({ home }: { home: string }) {
-  const router = useRouter()
-  const [identifier, setIdentifier] = useState("")
-  const [password, setPassword] = useState("")
+function SignIn({
+  home,
+  initialGoogle,
+}: {
+  home: string
+  initialGoogle?: GoogleAvailability
+}) {
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [google, setGoogle] = useState<{
-    available: boolean
-    reason: string | null
-  } | null>(null)
+  const [google, setGoogle] = useState<GoogleAvailability | null>(
+    initialGoogle ?? null
+  )
 
   useEffect(() => {
+    if (initialGoogle) return
     fetch("/api/orlon/account/google", { cache: "no-store" })
       .then((response) => response.json())
       .then((value) =>
@@ -131,28 +152,36 @@ function SignIn({ home }: { home: string }) {
         })
       )
       .catch(() => setGoogle({ available: false, reason: null }))
-  }, [])
+  }, [initialGoogle])
 
-  const signIn = async (event: React.FormEvent) => {
+  const signIn = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy) return
+    const fields = new FormData(event.currentTarget)
+    const username = String(fields.get("username") || "").trim()
+    const password = String(fields.get("password") || "")
+    if (!username || !password) {
+      setError("Enter your Orlon username or email and password.")
+      return
+    }
     setBusy(true)
     setError(null)
     try {
       const response = await fetch("/api/orlon/account/login", {
         method: "POST",
         headers: await csrfHeaders(),
-        body: JSON.stringify({
-          username: identifier.trim(),
-          password,
-        }),
+        body: JSON.stringify({ username, password }),
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
         setError(
-          typeof data?.error === "string"
-            ? data.error
-            : "That account and password didn’t match."
+          response.status === 429
+            ? "Sign-in is temporarily locked. Wait five minutes before trying again."
+            : response.status === 401
+              ? "That sign-in didn’t match. Check the saved password and try your Orlon username."
+              : typeof data?.error === "string"
+                ? data.error
+                : "Orlon couldn’t sign you in. Try again."
         )
         return
       }
@@ -202,8 +231,8 @@ function SignIn({ home }: { home: string }) {
   return (
     <Shell>
       <div className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300">
-        <h1 className="text-lg font-medium tracking-tight">Orlon Console</h1>
-        <p className="text-muted-foreground mt-1 text-[12px] leading-5">
+        <h1 className="text-2xl font-semibold tracking-tight">Orlon Console</h1>
+        <p className="text-muted-foreground mt-1 text-sm leading-5">
           Sign in with your Orlon account.
         </p>
 
@@ -231,10 +260,12 @@ function SignIn({ home }: { home: string }) {
           <Label htmlFor="admin-account">Username or email</Label>
           <Input
             id="admin-account"
+            name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
             autoFocus
-            value={identifier}
-            onChange={(event) => setIdentifier(event.target.value)}
             placeholder="you@example.com"
             className="mt-1.5 h-11 rounded-xl md:h-10"
             disabled={busy}
@@ -242,16 +273,30 @@ function SignIn({ home }: { home: string }) {
           <Label htmlFor="admin-password" className="mt-3 block">
             Password
           </Label>
-          <Input
-            id="admin-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Your Orlon password"
-            className="mt-1.5 h-11 rounded-xl md:h-10"
-            disabled={busy}
-          />
+          <div className="relative mt-1.5">
+            <Input
+              id="admin-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              placeholder="Your Orlon password"
+              className="h-11 rounded-xl pe-10 md:h-10"
+              disabled={busy}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground absolute inset-y-0 end-0 h-full w-10"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((shown) => !shown)}
+            >
+              {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            </Button>
+          </div>
           <p
             role={error ? "alert" : undefined}
             className="text-destructive mt-1.5 min-h-5 text-[12px] leading-5"
@@ -261,7 +306,7 @@ function SignIn({ home }: { home: string }) {
           <Button
             type="submit"
             className="mt-1 h-11 w-full rounded-xl md:h-10"
-            disabled={busy || !identifier.trim() || !password}
+            disabled={busy}
           >
             {busy ? (
               <>
@@ -342,6 +387,38 @@ function Denied({ gate }: { gate: AdminGateView }) {
             ? "Orlon didn’t return the immutable account ID needed to verify administrator access."
             : "This Orlon account doesn’t have access to the admin console."
 
+  if (gate.reason !== "owner_not_configured") {
+    return (
+      <main className="bg-background text-foreground relative flex min-h-svh w-full flex-col">
+        <TopLeftBrand />
+        <div className="flex w-full flex-1 items-center justify-center px-5 pb-16">
+          <div className="text-center">
+            <p className="text-sm font-medium text-foreground">
+              You do not have access to console.
+            </p>
+            <div className="text-muted-foreground mt-3 flex items-center justify-center gap-4 text-xs">
+              <button
+                type="button"
+                onClick={useAnother}
+                disabled={busy}
+                className="hover:text-foreground transition-colors"
+              >
+                {busy ? "Signing out…" : "Use another account"}
+              </button>
+              <span aria-hidden>·</span>
+              <a
+                href="https://orlon.org"
+                className="hover:text-foreground transition-colors"
+              >
+                Open Orlon
+              </a>
+            </div>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
   return (
     <Shell>
       <div className="border-border/70 bg-card rounded-lg border p-5">
@@ -417,7 +494,7 @@ function Denied({ gate }: { gate: AdminGateView }) {
   )
 }
 
-function MfaSetup({ username, home }: { username: string; home: string }) {
+function MfaSetup({ home }: { username: string; home: string }) {
   const router = useRouter()
   const [setup, setSetup] = useState<{
     secret: string
@@ -682,9 +759,11 @@ function MfaSetup({ username, home }: { username: string; home: string }) {
 
 function MfaVerify({
   recoveryRemaining = 0,
+  mfaSource,
   home,
 }: {
   recoveryRemaining?: number
+  mfaSource?: AdminGateView["mfaSource"]
   home: string
 }) {
   const router = useRouter()
@@ -692,11 +771,13 @@ function MfaVerify({
   const [recovery, setRecovery] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const inFlight = useRef(false)
 
   const verifyCode = async (value: string) => {
-    if (busy) return
+    if (inFlight.current) return
     if (!recovery && value.length !== 6) return
     if (recovery && value.replace(/[^A-Za-z0-9]/g, "").length < 8) return
+    inFlight.current = true
     setBusy(true)
     setError(null)
     try {
@@ -714,6 +795,10 @@ function MfaVerify({
           router.refresh()
           return
         }
+        if (data?.code === "admin_mfa_invalid" || data?.code === "admin_mfa_replayed") {
+          setCode("")
+          requestAnimationFrame(() => document.getElementById("mfa-code")?.focus())
+        }
         setError(
           typeof data?.error === "string"
             ? data.error
@@ -727,6 +812,7 @@ function MfaVerify({
     } catch {
       setError("The code couldn’t be checked. Try again.")
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }
@@ -766,7 +852,9 @@ function MfaVerify({
             <p className="text-muted-foreground mt-1 text-[11px] leading-5">
               {recovery
                 ? `One code works once. ${recoveryRemaining} remaining.`
-                : "Use your Orlon account or admin console authenticator."}
+                : mfaSource === "account"
+                  ? "Use the current six-digit code from the Orlon account entry in your authenticator app."
+                  : "Use the current code from your Orlon Admin or Orlon account authenticator."}
             </p>
           </div>
         </div>
@@ -838,6 +926,7 @@ function MfaVerify({
         <div className="mt-2 flex items-center justify-between text-[10px]">
           <button
             type="button"
+            disabled={busy}
             onClick={() => {
               setRecovery((value) => !value)
               setCode("")
@@ -885,8 +974,16 @@ function Unsure() {
   )
 }
 
-export function AdminAccessGate({ gate }: { gate: AdminGateView }) {
-  if (gate.state === "signedOut") return <SignIn home={gate.home} />
+export function AdminAccessGate({
+  gate,
+  initialGoogle,
+}: {
+  gate: AdminGateView
+  initialGoogle?: GoogleAvailability
+}) {
+  if (gate.state === "signedOut") {
+    return <SignIn home={gate.home} initialGoogle={initialGoogle} />
+  }
   if (gate.state === "pending")
     return <Pending email={gate.user?.email ?? null} />
   if (gate.state === "unsure") return <Unsure />
@@ -899,6 +996,10 @@ export function AdminAccessGate({ gate }: { gate: AdminGateView }) {
       />
     )
   return (
-    <MfaVerify recoveryRemaining={gate.recoveryRemaining} home={gate.home} />
+    <MfaVerify
+      recoveryRemaining={gate.recoveryRemaining}
+      mfaSource={gate.mfaSource}
+      home={gate.home}
+    />
   )
 }

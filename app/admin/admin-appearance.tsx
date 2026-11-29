@@ -11,6 +11,7 @@ import {
   ACCENTS,
   ACCENT_STORAGE_KEY,
   applyAccent,
+  beginThemeTransition,
   isAccentId,
   THEMES,
   type AccentId,
@@ -64,10 +65,13 @@ export function AdminAppearance() {
             <button
               key={option.id}
               type="button"
-              onClick={() => setTheme(option.id)}
+              onClick={() => {
+                beginThemeTransition()
+                setTheme(option.id)
+              }}
               className={cn(
-                "hover:bg-accent focus-visible:ring-ring flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[12px] outline-none transition-colors focus-visible:ring-[3px]",
-                current === option.id && "bg-accent/60"
+                "hover:bg-accent focus-visible:ring-ring ease-standard flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+                current === option.id && "bg-selected"
               )}
             >
               <span

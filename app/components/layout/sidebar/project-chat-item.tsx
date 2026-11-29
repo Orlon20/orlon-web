@@ -124,8 +124,8 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "hover:bg-accent/50 focus-within:bg-accent/50 group/chat ease-standard relative rounded-xl transition-colors duration-(--duration-hover)",
-        isEditing || isMenuOpen ? "bg-accent/50" : ""
+        "hover:bg-accent focus-within:bg-accent group/chat ease-standard relative rounded-xl transition-colors duration-(--duration-hover)",
+        isEditing || isMenuOpen ? "bg-accent" : ""
       ),
     [isEditing, isMenuOpen]
   )
@@ -161,14 +161,14 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
           <div className="ml-2 flex gap-1">
             <button
               onClick={handleSaveClick}
-              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-6 items-center justify-center rounded-md p-1 transition-colors duration-150"
+              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-6 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover)"
               type="button"
             >
               <Check size={12} weight="bold" />
             </button>
             <button
               onClick={handleCancelClick}
-              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-6 items-center justify-center rounded-md p-1 transition-colors duration-150"
+              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-6 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover)"
               type="button"
             >
               <X size={12} weight="bold" />

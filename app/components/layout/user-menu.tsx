@@ -15,8 +15,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { GUEST_OWNER, switchLocalOwner } from "@/lib/chat-store/account-vault"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
+import { clearGuestChatId } from "@/lib/chat-store/new-chat"
 import { APP_DOMAIN } from "@/lib/config"
 import { PRIVACY_URL, TERMS_URL } from "@/lib/orlon/terms"
 import { useUser } from "@/lib/user-store/provider"
@@ -64,8 +66,9 @@ export function UserMenu({
   // The chat provider vaults local history by account; never erase it here.
   const handleSignOut = async () => {
     try {
-      await resetMessages()
-      await resetChats()
+      await switchLocalOwner(GUEST_OWNER)
+      clearGuestChatId()
+      await Promise.allSettled([resetMessages(), resetChats()])
       await signOut()
       // A full load drops every provider and cached reply for this account.
       window.location.assign("/")
@@ -82,7 +85,7 @@ export function UserMenu({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="hover:bg-accent/50 active:bg-accent/75 focus-visible:bg-accent/50 data-[state=open]:bg-accent/50 flex h-12 w-full items-center gap-3 rounded-lg px-2 text-left transition-colors outline-none"
+              className="hover:bg-accent active:bg-selected focus-visible:bg-accent data-[state=open]:bg-accent flex h-12 w-full items-center gap-3 rounded-lg px-2 text-left transition-colors outline-none"
               aria-label={`Account menu for ${name}`}
             >
               <Avatar className="size-8">

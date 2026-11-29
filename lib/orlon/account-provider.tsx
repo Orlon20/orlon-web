@@ -295,12 +295,13 @@ export type OrlonUsage = {
 }
 
 export function useOrlonUsage(enabled: boolean) {
+  const { account } = useOrlonAccount()
   return useQuery({
-    queryKey: ["orlon-usage"],
-    enabled,
+    queryKey: ["orlon-usage", account.state === "signedIn" ? account.user.username : null],
+    enabled: enabled && account.state !== "unsure",
     staleTime: 30_000,
-    queryFn: async (): Promise<OrlonUsage | null> => {
-      const response = await fetch("/api/orlon/usage", { cache: "no-store" })
+    queryFn: async ({ signal }): Promise<OrlonUsage | null> => {
+      const response = await fetch("/api/orlon/usage", { cache: "no-store", signal })
       if (!response.ok) return null
       const data = await response.json()
       return data?.available ? (data as OrlonUsage) : null

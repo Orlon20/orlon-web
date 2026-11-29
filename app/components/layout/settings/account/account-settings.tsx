@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/toast"
 import { GUEST_OWNER, switchLocalOwner } from "@/lib/chat-store/account-vault"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
+import { clearGuestChatId } from "@/lib/chat-store/new-chat"
 import { fetchClient } from "@/lib/fetch"
 import { EASE_STANDARD } from "@/lib/motion"
 import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
@@ -278,6 +279,7 @@ export function AccountSettings() {
       // ends. Waiting for the provider after sign-out races the reload, and
       // an interrupted switch can leave the account's chats visible.
       await switchLocalOwner(GUEST_OWNER)
+      clearGuestChatId()
       // The provider vaults this account's history before another person
       // signs in, so unsynchronized chats are not lost.
       await Promise.allSettled([resetChats(), resetMessages()])
@@ -406,7 +408,7 @@ export function AccountSettings() {
               setDraft(null)
             }
           }}
-          className="focus-within:bg-accent/20 transition-colors duration-(--duration-hover)"
+          className="focus-within:bg-accent transition-colors duration-(--duration-hover)"
         >
           <label
             htmlFor={`${id}-name`}
@@ -529,7 +531,7 @@ export function AccountSettings() {
         <button
           type="button"
           onClick={handleSignOut}
-          className="group/out hover:bg-accent/50 active:bg-accent focus-visible:bg-accent/50 flex min-h-12 w-full items-center gap-3 px-4 text-left text-[15px] transition-colors duration-(--duration-hover) outline-none"
+          className="group/out hover:bg-accent active:bg-accent focus-visible:bg-accent flex min-h-12 w-full items-center gap-3 px-4 text-left text-[15px] transition-colors duration-(--duration-hover) outline-none"
         >
           <LogOut
             className="text-muted-icon size-[18px] transition-transform duration-(--duration-hover) group-hover/out:translate-x-0.5"

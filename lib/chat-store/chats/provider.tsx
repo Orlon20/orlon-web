@@ -19,6 +19,7 @@ import {
   ownerKey,
   switchLocalOwner,
 } from "../account-vault"
+import { clearGuestChatId } from "../new-chat"
 import type { Chats } from "../types"
 import {
   createNewChat as createNewChatFromDb,
@@ -153,9 +154,29 @@ export function ChatsProvider({
 
   useEffect(() => {
     if (!userId) return
-    if (!signedInName) importedFor.current = null
+    if (account.state === "unsure" || account.state === "pending") return
 
     let alive = true
+    if (account.state === "signedOut") {
+      importedFor.current = null
+      const clearForGuest = async () => {
+        try {
+          await switchLocalOwner(GUEST_OWNER)
+        } catch {
+          /* ignore */
+        }
+        if (alive) {
+          setChats([])
+          setIsLoading(false)
+        }
+      }
+      void clearForGuest()
+      return () => {
+        alive = false
+      }
+    }
+
+    clearGuestChatId()
     const load = async () => {
       setIsLoading(true)
 
@@ -221,7 +242,7 @@ export function ChatsProvider({
     return () => {
       alive = false
     }
-  }, [owner, signedInName, userId])
+  }, [owner, signedInName, userId, account.state])
 
   const updateTitle = async (id: string, title: string) => {
     let previousState: Chats[] | null = null

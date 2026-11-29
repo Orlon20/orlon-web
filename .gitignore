@@ -63,3 +63,14 @@ bun.lock
 .wrangler
 .dev.vars*
 !.dev.vars.example
+
+# Additional security exclusions
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.db
+*.log

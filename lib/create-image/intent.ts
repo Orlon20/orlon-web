@@ -1,0 +1,279 @@
+/**
+ * Whether a turn is asking Orlon to make a picture.
+ *
+ * This decides routing, so it is deliberately careful rather than eager. A
+ * false positive replaces a real answer with an image; a false negative lets
+ * the model answer in prose, which is the safe failure. Everything here is
+ * local and free, and it runs for every model, including ones with no tool
+ * calling of their own.
+ *
+ * The hard part is not "make a logo" — it is telling these apart:
+ *
+ *   "Generate a good icon for it."          → make an image
+ *   "Give me an SVG icon."                  → write code
+ *   "Write a prompt for an image generator." → write text
+ *   "Find an existing picture of Earth."     → search
+ *   "What's wrong with this logo?"           → discuss
+ *
+ * Each of those contains an image word and a verb, so the decision is made by
+ * precedence: an explicit requested format wins, then a meta or retrieval
+ * request, then a question about an existing picture, and only then making
+ * one.
+ */
+
+/** What the turn wants, and the prompt to hand the generator. */
+export type ImageIntent =
+  | {
+      kind: "generate"
+      /** A complete prompt, ready for the image service. */
+      prompt: string
+      /** One word for logs and tests. */
+      reason: string
+    }
+  | {
+      kind: "edit"
+      /** A complete prompt. The subject is merged in when there is no image. */
+      prompt: string
+      /** True when an attached or earlier image is the thing being changed. */
+      hasReference: boolean
+      reason: string
+    }
+  | { kind: "none"; reason: string }
+
+export type ImageContext = {
+  /** The person's previous message, for "make an icon for it". */
+  previousUser?: string
+  /** The title or prompt of the last picture in this conversation. */
+  previousImage?: string | null
+  /** True when this message carries an attached image. */
+  hasAttachment?: boolean
+}
+
+/* ── Vocabulary ─────────────────────────────────────────────────────────── */
+
+/** Things a picture generator can produce. */
+const ARTIFACTS = [
+  "images?",
+  "pictures?",
+  "photos?",
+  "photographs?",
+  "illustrations?",
+  "drawings?",
+  "artwork",
+  "art",
+  "logos?",
+  "icons?",
+  "wallpapers?",
+  "posters?",
+  "banners?",
+  "avatars?",
+  "thumbnails?",
+  "portraits?",
+  "sketches",
+  "renders?",
+  "renderings?",
+  "mockups?",
+  "mock-ups?",
+  "stickers?",
+  "emojis?",
+  "emoji",
+  "sprites?",
+  "textures?",
+  "album covers?",
+  "book covers?",
+  "cover art",
+  "hero images?",
+  "backgrounds?",
+  "scenes?",
+  "concept art",
+  "key art",
+  "photo ?realistic (?:image|render|picture)",
+] as const
+
+const ARTIFACT = new RegExp(`\\b(?:${ARTIFACTS.join("|")})\\b`, "i")
+
+/** Verbs that make something new. */
+const CREATE_VERB =
+  /\b(?:generate|create|make|design|produce|craft|mock ?up|come up with|give me|i (?:want|need|would like)|can you (?:make|create|do|draw|generate))\b/i
+
+/**
+ * Verbs that are inherently visual.
+ *
+ * "Draw a fox" names no artifact and needs none: there is no reading of it
+ * other than a picture. Diagram words are excluded, because "draw a flowchart"
+ * is a structured piece, not an image.
+ */
+const DRAW_VERB = /\b(?:draw|paint|sketch|illustrate|doodle|render|caricature)\b/i
+const DIAGRAM_WORD =
+  /\b(?:diagrams?|charts?|graphs?|flow ?charts?|wireframes?|sitemaps?|tables?|org charts?|mind ?maps?)\b/i
+/**
+ * "Draw" is mostly figurative in writing: a conclusion, a comparison, a line,
+ * attention, inspiration. None of those is a picture.
+ *
+ * Two shapes: a phrasal verb ("draw on", "draw up", "draw out", "draw from"),
+ * and "draw a <abstract noun>". A real drawing request names something visible,
+ * so the abstract list is what separates them.
+ */
+const DRAW_FIGURATIVE = new RegExp(
+  [
+    // Phrasal verbs, unless the thing being drawn on is a real surface.
+    String.raw`\b(?:draw|draws|drawing|drew)\s+(?:on|from|upon|up|out|down|near|together)\b(?!\s*(?:the\s+)?(?:canvas|paper|page|screen|board|wall))`,
+    // "draw a conclusion", "draw attention", "draw a blank".
+    String.raw`\b(?:draw|draws|drawing|drew)\s+(?:(?:a|an|the|some)\s+)?(?:conclusions?|comparisons?|parallels?|parallel|lines?|blanks?|distinctions?|connections?|analog(?:y|ies)|inferences?|lessons?|insights?|attention|inspiration|breath)\b`,
+    // "paint a picture of the future" is a metaphor; "paint a picture of a
+    // harbour at dusk" is not.
+    String.raw`\b(?:paint|paints|painting|painted)\s+a\s+(?:picture|portrait)\s+of\s+(?!a\b|an\b|the\b)`,
+  ].join("|"),
+  "i"
+)
+
+/** Verbs that change something that already exists. */
+const EDIT_VERB =
+  /\b(?:redesign|redraw|restyle|remix|rework|revise|recreate|edit|change|modify|update|tweak|adjust|improve|refine|iterate|redo|re-?do|regenerate|upscale|enhance|clean ?up)\b/i
+
+/** Words that point back at something already on screen. */
+const REFERENCE =
+  /\b(?:it|its|this|that|these|those|them|they|the (?:same|previous|last|above|earlier)|previous|last one)\b/i
+
+/** Asking for a further one, which only makes sense with one already there. */
+const ANOTHER =
+  /\b(?:another|one more|again|version|variation|variant|iteration|instead|redo|re-?do)\b/i
+
+/** How to change it, when the change is the whole message. */
+const EDIT_DEGREE =
+  /\b(?:more|less|cleaner|clean|simpler|simple|realistic|real|photorealistic|brighter|darker|lighter|warmer|cooler|bigger|smaller|sharper|smoother|softer|bolder|minimal|minimalist|modern|professional|cartoon|flat|3d|vintage|detailed|stylised|stylized)\b/i
+
+/** A format the person asked for by name: write code, not a picture. */
+const EXPLICIT_FORMAT =
+  /\b(?:svg|svgz|html|css|jsx|tsx|react|canvas|base64|data ?uri|ascii|ascii art|figma|sketch file|xml|webp bytes|png bytes|ico file|favicon\.ico|programmatic(?:ally)?|in code|as code|with code|code for|component)\b/i
+
+/** Asking for the words, the tool or the advice rather than the picture. */
+const META =
+  /\b(?:prompt|prompts|midjourney|dall-?e|stable diffusion|firefly|leonardo|image generator|ai (?:image|art) (?:generator|tool|app)|which (?:tool|app|generator|service)|what (?:tool|app|generator|service)|how (?:do|can|should) (?:i|you|we) (?:make|create|generate|design|draw)|how to (?:make|create|generate|design|draw)|best way to (?:make|create|generate|design)|tips for (?:making|creating|generating|designing)|tutorial|guide to (?:making|creating|generating)|write (?:me )?(?:a|the) prompt|describe (?:a|the) (?:image|picture) (?:for|to))\b/i
+
+/** Finding a picture that already exists. */
+const RETRIEVAL =
+  /\b(?:find (?:me )?(?:an? )?(?:existing|real|actual|original)|find (?:me )?(?:a |an )?(?:picture|photo|image|photograph|logo) of|search (?:for )?(?:images?|pictures?|photos?)|look (?:for|up) (?:a |an )?(?:picture|photo|image)|show me (?:a |an )?(?:picture|photo|image|photograph) of|where (?:can|do) i (?:find|get|download)|stock (?:photo|image|picture)|download (?:a|an|the) (?:image|picture|photo)|what (?:is|was) the (?:picture|photo|image))\b/i
+
+/** Asking about a picture rather than asking for one. */
+const DISCUSSION =
+  /\b(?:explain|describe|analyse|analyze|interpret|critique|review|evaluate|what(?:'s| is| are) (?:in|wrong with|the meaning)|why (?:is|does|do) (?:this|that|it)|how (?:does|do) (?:this|that|it) (?:work|look)|tell me about|what do you (?:think|see)|compare (?:this|these)|read (?:the text|this))\b/i
+
+/* ── Helpers ────────────────────────────────────────────────────────────── */
+
+const tidy = (value: string) =>
+  value
+    .replace(/\s+/g, " ")
+    .replace(/^[\s"'“”]+|[\s"'“”]+$/g, "")
+    .trim()
+
+/** Code fences mean the person is working in code, whatever the wording. */
+const FENCED = /^ {0,3}(`{3,}|~{3,})[^\r\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/m
+
+/**
+ * A request that is really "draw me the thing we were just talking about".
+ *
+ * "Make an icon for it" carries no subject; the subject is the previous turn.
+ * The merged prompt keeps the earlier wording and adds the new instruction, so
+ * the generator sees both.
+ */
+function mergeContext(message: string, context: ImageContext): string {
+  const base = tidy(context.previousImage || context.previousUser || "")
+  if (!base) return message
+  if (base.toLowerCase().includes(message.toLowerCase())) return base
+  return `${base}. ${message}`
+}
+
+/* ── The decision ───────────────────────────────────────────────────────── */
+
+/**
+ * Classifies one turn.
+ *
+ * Order matters and is the whole design: the exclusions are checked before the
+ * request, so a sentence that both mentions a picture and asks for code is
+ * answered with code.
+ */
+export function imageIntent(
+  text: string,
+  context: ImageContext = {}
+): ImageIntent {
+  const message = tidy(text.slice(0, 4000))
+  if (!message) return { kind: "none", reason: "empty" }
+
+  // A fenced block is work, not a brief.
+  if (FENCED.test(message)) return { kind: "none", reason: "code" }
+
+  const artifact = ARTIFACT.test(message)
+  const create = CREATE_VERB.test(message)
+  const edit = EDIT_VERB.test(message)
+
+  // 1. A named format. "Give me an SVG icon" wants code, and code is what the
+  //    model writes better than a picture generator draws.
+  if (EXPLICIT_FORMAT.test(message)) {
+    return { kind: "none", reason: "asked-for-format" }
+  }
+
+  // 2. The words, the tool or the advice instead of the picture.
+  if (META.test(message)) return { kind: "none", reason: "meta" }
+
+  // 3. A picture that already exists somewhere.
+  if (RETRIEVAL.test(message)) return { kind: "none", reason: "retrieval" }
+
+  // 4. A question about a picture. Only a real generation verb escapes this,
+  //    because "describe a logo and then make it" is a generation request.
+  if (DISCUSSION.test(message) && !create) {
+    return { kind: "none", reason: "discussion" }
+  }
+
+  // Something to change must actually exist. A pronoun alone is not a target:
+  // "make it cleaner" in a fresh chat is not a request for a picture.
+  const hasImage = Boolean(context.hasAttachment || context.previousImage)
+  const hasSubject = hasImage || Boolean(context.previousUser)
+  const target = context.hasAttachment
+    ? "attached image"
+    : context.previousImage
+      ? "earlier image"
+      : context.previousUser
+        ? "earlier request"
+        : ""
+
+  // 5. Changing something already there: an edit verb, a degree ("warmer",
+  //    "cleaner"), or "another version" — each needs a picture to act on.
+  const asksForChange =
+    edit || ANOTHER.test(message) || EDIT_DEGREE.test(message)
+  if (hasSubject && asksForChange) {
+    return {
+      kind: "edit",
+      // With a reference image the picture carries the subject; the message is
+      // the instruction. Without one, the earlier subject has to travel in the
+      // prompt or the generator has nothing to work from.
+      prompt: hasImage ? message : mergeContext(message, context),
+      hasReference: hasImage,
+      reason: `edit-${target.replace(" ", "-")}`,
+    }
+  }
+
+  // 6. Making a new one. A drawing verb is enough on its own; otherwise an
+  //    artifact noun is needed, with a creation verb or as the whole request
+  //    ("a wallpaper of a lake at night").
+  if (DRAW_VERB.test(message) && !DIAGRAM_WORD.test(message) && !DRAW_FIGURATIVE.test(message)) {
+    return { kind: "generate", prompt: message, reason: "draw-verb" }
+  }
+  if (artifact && (create || /^(?:an?|the|some)\s+\w/i.test(message))) {
+    // "Make an icon for it" names no subject, so the earlier turn supplies it.
+    const needsSubject =
+      REFERENCE.test(message) && !context.hasAttachment && !context.previousImage
+    return {
+      kind: "generate",
+      prompt: needsSubject ? mergeContext(message, context) : message,
+      reason: create ? "artifact-verb" : "artifact-request",
+    }
+  }
+
+  return { kind: "none", reason: artifact ? "no-request" : "not-an-image" }
+}
+
+/** True when this turn should make or change a picture. */
+export function wantsImage(text: string, context: ImageContext = {}): boolean {
+  return imageIntent(text, context).kind !== "none"
+}

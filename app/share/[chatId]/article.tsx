@@ -47,15 +47,15 @@ export default function Article({
 
         <p className="text-foreground mb-8 text-center text-lg">{subtitle}</p>
 
-        <div className="fixed bottom-6 left-0 z-50 flex w-full justify-center">
+        <div className="fixed bottom-6 left-0 z-(--z-nav) flex w-full justify-center">
           <Link href="/">
             <Button
               variant="outline"
-              className="text-muted-foreground group flex h-12 w-full max-w-36 items-center justify-between rounded-full py-2 pr-2 pl-4 shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="bg-card/85 text-foreground border-border/70 ease-standard group flex h-12 w-full max-w-36 items-center justify-between rounded-full py-2 pr-2 pl-4 shadow-elevated backdrop-blur-md transition-[transform,background-color,box-shadow] duration-(--duration-hover) hover:scale-[1.02] active:scale-[0.98]"
             >
               Ask Orlon{" "}
-              <div className="rounded-full bg-black/20 p-2 backdrop-blur-sm transition-colors group-hover:bg-black/30">
-                <ArrowUpRight className="h-4 w-4 text-white" />
+              <div className="bg-primary text-primary-foreground rounded-full p-2 transition-opacity group-hover:opacity-90">
+                <ArrowUpRight className="h-4 w-4" />
               </div>
             </Button>
           </Link>

@@ -58,7 +58,7 @@ export function SidebarItemMenu({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="text-muted-icon hover:text-foreground focus-visible:text-foreground flex size-8 items-center justify-center rounded-md p-1 transition-colors duration-150 outline-none max-md:size-10"
+            className="text-muted-icon hover:text-foreground focus-visible:text-foreground flex size-8 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) outline-none max-md:size-10"
             onClick={(e) => e.stopPropagation()}
             aria-label="Chat options"
           >

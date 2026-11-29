@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from "crypto"
 import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
 import {
+  getGoogleSignInAvailability,
   GOOGLE_CALLBACK,
   GOOGLE_WEB_ORIGIN,
+  isLoopbackOrigin,
   RETURN_COOKIE,
   safeReturn,
   shortCookie,
@@ -24,34 +26,10 @@ function browserOrigin(request: Request) {
     request.headers.get("x-forwarded-proto") || url.protocol.replace(":", "")
   return `${proto}://${host}`
 }
-const loopback = (origin: string) =>
-  /^http:\/\/(?:localhost|127\.0\.0\.1):\d{2,5}$/.test(origin)
-
 /** Whether "Continue with Google" can work here, and why not if it can't. */
 export async function GET(request: Request) {
-  let enabled = false
-  try {
-    const reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/providers`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    })
-    enabled = reply.ok && (await reply.json())?.webGoogle === true
-  } catch {
-    enabled = false
-  }
   const origin = browserOrigin(request)
-  const here = origin === GOOGLE_WEB_ORIGIN || loopback(origin)
-  const stagingReady = process.env.ORLON_GOOGLE_STAGING_READY !== "0"
-  return json({
-    available: enabled && here && stagingReady,
-    reason: !enabled
-      ? "Google sign-in isn't switched on for Orlon yet."
-      : !stagingReady
-        ? "Google sign-in for staging is waiting for the API callback allowlist."
-        : here
-          ? null
-          : `Google sign-in works on ${new URL(GOOGLE_WEB_ORIGIN).host}.`,
-  })
+  return json(await getGoogleSignInAvailability(origin, ORLON_API_BASE_URL))
 }
 
 /** Starts the Google flow; returns the Google URL to open. */
@@ -63,7 +41,7 @@ export async function POST(request: Request) {
   const web = origin === GOOGLE_WEB_ORIGIN
   // The API accepts a loopback return for local development; Google still
   // redirects to the API's registered callback, never straight to a laptop.
-  const local = loopback(origin)
+  const local = isLoopbackOrigin(origin)
   if (!web && !local)
     return fail(
       409,

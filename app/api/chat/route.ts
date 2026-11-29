@@ -1,11 +1,24 @@
-import { SYSTEM_PROMPT_DEFAULT } from "@/lib/config"
+import { NON_AUTH_ALLOWED_MODELS, SYSTEM_PROMPT_DEFAULT } from "@/lib/config"
+import { CHAT_IMAGE, IMAGE_DATA_URL, IMAGE_ID } from "@/lib/create-image/chat"
+import { imageIntent } from "@/lib/create-image/intent"
 import { errorReference } from "@/lib/errors"
 import { allowGuestMessage, clientAddress } from "@/lib/guest-limits"
 import { getAllModels } from "@/lib/models"
 import { getProviderForModel } from "@/lib/openproviders/provider-map"
 import { conversationOf } from "@/lib/orlon/chat-annotations"
-import { needsWebSearch } from "@/lib/orlon/search-intent"
-import { buildSystemPrompt } from "@/lib/prompt/build"
+import {
+  effectiveEffort,
+  normalizeCapabilities,
+  prepareModelMessages,
+} from "@/lib/orlon/capabilities"
+import { analyzeConversation } from "@/lib/orlon/context"
+import { classifyIntent } from "@/lib/orlon/intent"
+import { readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
+import { readBoundedText } from "@/lib/orlon/route-utils"
+import { getSession, sessionToken } from "@/lib/orlon/session"
+import { cleanProjectInstructions } from "@/lib/projects/model"
+import { adaptiveDecision } from "@/lib/orlon-ui/adaptive-router"
+import { buildOrlonInstructions, buildSystemPrompt } from "@/lib/prompt/build"
 import {
   localThinkingOptions,
   parseThinkingEffort,
@@ -20,11 +33,34 @@ import {
   validateAndTrackUsage,
 } from "./api"
 import { shouldUseDirectChat } from "./direct-fallback"
+import { chatImage } from "./image"
 import { orlonChatStream } from "./orlon"
 import { orlonPipelineStream, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
 
-export const maxDuration = 60
+/**
+ * The title of the last picture in this conversation, if any.
+ *
+ * A follow-up such as "make the last one warmer" has no subject of its own;
+ * the previous picture supplies it. Only the title is read, and only from the
+ * app's own annotation, so nothing else from the conversation is used.
+ */
+function lastPictureTitle(messages: MessageAISDK[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const annotations = messages[i]?.annotations
+    if (!Array.isArray(annotations)) continue
+    for (const annotation of annotations) {
+      if (!annotation || typeof annotation !== "object") continue
+      const value = annotation as { type?: unknown; title?: unknown }
+      if (value.type !== CHAT_IMAGE) continue
+      if (typeof value.title === "string" && value.title.trim())
+        return value.title.slice(0, 200)
+    }
+  }
+  return null
+}
+
+export const maxDuration = 300
 
 type ChatRequest = {
   messages: MessageAISDK[]
@@ -41,6 +77,12 @@ type ChatRequest = {
   project?: { name: string; instructions: string }
   searchDepth?: ResearchDepth
   deepConfirmed: boolean
+  adultConfirmed: boolean
+  imageMode: boolean
+  imageJobId?: string
+  remixId?: string
+  referenceId?: string
+  localMemories: string[]
 }
 
 // Everything a caller sends is untrusted: it is forwarded to a provider, used
@@ -103,7 +145,10 @@ function parseChatRequest(
     }
     const attachments = message.experimental_attachments
     if (attachments !== undefined) {
-      if (!Array.isArray(attachments) || attachments.length > 20) {
+      if (
+        !Array.isArray(attachments) || attachments.length > 20 ||
+        attachments.some((attachment) => !isRecord(attachment) || typeof attachment.url !== "string")
+      ) {
         return { error: "Invalid attachments", status: 400 }
       }
     }
@@ -143,6 +188,18 @@ function parseChatRequest(
         ? (body.searchDepth as ResearchDepth)
         : undefined,
       deepConfirmed: body.deepConfirmed === true,
+      adultConfirmed: body.quark_adult === true,
+      imageMode: body.imageMode === true,
+      imageJobId: smallString(body.imageJobId, 36) ?? undefined,
+      remixId: typeof body.remixId === "string" && IMAGE_ID.test(body.remixId) ? body.remixId : undefined,
+      referenceId: typeof body.referenceId === "string" && IMAGE_ID.test(body.referenceId) ? body.referenceId : undefined,
+      localMemories: Array.isArray(body.localMemories)
+        ? body.localMemories
+            .filter((x: unknown): x is string => typeof x === "string")
+            .map((x: string) => x.replace(/\s+/g, " ").trim().slice(0, 140))
+            .filter(Boolean)
+            .slice(0, 25)
+        : [],
     },
   }
 }
@@ -157,7 +214,7 @@ function projectOf(value: unknown) {
   if (!name) return undefined
   return {
     name: name.slice(0, 80),
-    instructions: (smallString(p.instructions, 8000) ?? "").slice(0, 4000),
+    instructions: cleanProjectInstructions(p.instructions),
   }
 }
 
@@ -189,8 +246,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    const raw = await req.text()
-    if (raw.length > MAX_BODY_CHARS) {
+    const raw = await readBoundedText(req, MAX_BODY_CHARS)
+    if (raw === null) {
       return new Response(
         JSON.stringify({ error: "That request is too large" }),
         {
@@ -230,6 +287,12 @@ export async function POST(req: Request) {
       project,
       searchDepth,
       deepConfirmed,
+      adultConfirmed,
+      imageMode,
+      imageJobId,
+      remixId,
+      referenceId,
+      localMemories,
     } = parsed.value
 
     // The default persona is now part of the standing prompt; only a
@@ -238,52 +301,149 @@ export async function POST(req: Request) {
       systemPrompt && systemPrompt.trim() !== SYSTEM_PROMPT_DEFAULT.trim()
         ? systemPrompt
         : undefined
-    const lastUser = [...messages].reverse().find((m) => m.role === "user")
+    const lastUser = messages.findLast((m) => m.role === "user")
     const lastUserText =
       typeof lastUser?.content === "string" ? lastUser.content : ""
+    const lastUserIndex = lastUser ? messages.lastIndexOf(lastUser) : -1
+    const previousUser =
+      lastUserIndex > 0
+        ? messages.slice(0, lastUserIndex).findLast((m) => m.role === "user")
+        : undefined
+    const previousUserText =
+      typeof previousUser?.content === "string" ? previousUser.content : undefined
     requestId = typeof lastUser?.id === "string" ? lastUser.id : ""
     requestModel = model
     attachmentCount = Array.isArray(lastUser?.experimental_attachments)
       ? lastUser.experimental_attachments.length
       : 0
+    // Making a picture is decided here as well as in the browser, from the
+    // same shared classifier. The client can only ever be one frame behind
+    // what was typed, and a model must never be the thing that decides whether
+    // it can draw: a model with no tool calling would otherwise answer that it
+    // cannot, or return SVG. This runs before any model is chosen, so every
+    // model on the platform gets the same image capability.
+    const attachmentUrl = lastUser?.experimental_attachments?.[0]?.url
+    const attachedImage =
+      typeof attachmentUrl === "string" &&
+      attachmentUrl.length <= 4_000_000 &&
+      IMAGE_DATA_URL.test(attachmentUrl)
+        ? attachmentUrl
+        : undefined
+
+    const previousPicture = lastPictureTitle(messages)
+    const detected = imageIntent(lastUserText, {
+      previousUser: previousUserText,
+      previousImage: previousPicture,
+      hasAttachment: Boolean(attachedImage),
+    })
+
+    if (imageMode || detected.kind !== "none") {
+      const image = attachedImage
+      if (attachmentCount > 1 || (attachmentCount === 1 && !image)) {
+        return createErrorResponse({ message: "Attach a single JPEG, PNG or WebP image.", statusCode: 400 })
+      }
+      // The classifier completes a follow-up ("make an icon for it") into a
+      // full brief, and does the same for an edit of an earlier picture whose
+      // bytes this request does not carry: without the earlier subject the
+      // generator would have nothing to work from.
+      const canEditPicture = Boolean(image || remixId || referenceId)
+      const prompt =
+        detected.kind !== "none"
+          ? detected.kind === "edit" && !canEditPicture && previousPicture
+            ? `${previousPicture}. ${lastUserText}`
+            : detected.prompt
+          : lastUserText
+      return await chatImage(
+        req,
+        prompt,
+        imageJobId || requestId,
+        image,
+        remixId,
+        referenceId
+      )
+    }
+    const token = sessionToken(req)
     const allModels = await getAllModels()
     const modelConfig = allModels.find((m) => m.id === model)
+    const capabilities = normalizeCapabilities(modelConfig)
     const thinkingEffort = parseThinkingEffort(requestedThinkingEffort)
 
-    // Orlon model ids are not part of Zola's local provider catalog. Those
-    // go through Orlon's own chat pipeline: web search, research, sources,
-    // Discover listings and Smart UI, metered by Orlon.
+    const attachments = Array.isArray(lastUser?.experimental_attachments)
+      ? lastUser.experimental_attachments
+      : []
+    const hasImageAttachment = attachments.some((a) =>
+      typeof a?.contentType === "string" && a.contentType.startsWith("image/")
+    )
+    const hasFileAttachment = attachments.length > 0
+
+    const contextAnalysis = analyzeConversation(messages.slice(0, Math.max(0, lastUserIndex)), lastUserText)
+    const intent = classifyIntent(lastUserText, {
+      context: contextAnalysis,
+      hasImageAttachment,
+      hasFileAttachment,
+      enableSearch,
+      searchDepth,
+      imageMode,
+    })
+    const selectedLocalMemories = localMemories.length
+      ? selectDirectMemories(
+          {
+            enabled: true,
+            history_enabled: true,
+            items: localMemories.map((text, idx) => ({
+              id: `local-${idx}`,
+              text,
+              project_id: null,
+            })),
+          },
+          lastUserText,
+          null,
+          { complexity: intent.complexity }
+        )
+      : []
+
+    const directMemories = async () => {
+      const serverNotes = token
+        ? await readDirectMemories(req, token, lastUserText, {
+            complexity: intent.complexity,
+          })
+        : []
+      return [...new Set([...serverNotes, ...selectedLocalMemories])].slice(0, 6)
+    }
+
+    const allowWeb = intent.tools.webSearch
+
+    // Orlon model ids use the worker's research, sources, and Smart UI.
     if (!modelConfig || !modelConfig.apiSdk) {
-      const allowWeb = needsWebSearch(lastUserText, {
-        enabled: enableSearch,
-        depth: searchDepth,
-      })
+      const lastAssistantMessage = messages.slice(0, Math.max(0, lastUserIndex)).findLast((m) => m.role === "assistant")
+      const previousAnswer =
+        typeof lastAssistantMessage?.content === "string"
+          ? lastAssistantMessage.content
+          : ""
       const result = await orlonPipelineStream({
         request: req,
         model,
         messages,
-        instructions: [
-          // Orlon's own search runs inside this pipeline. These rules shape
-          // which results are used, not how they are retrieved.
-          `Conversation boundary: answer the current request. Earlier turns in this conversation are continuity, not a request to continue them. Do not treat memories from other chats as current messages or as verified facts, and do not continue an earlier conversation unless the person explicitly refers to it.`,
-          allowWeb &&
-            `Search rules for this turn: prefer the most relevant primary or official source over the number of results. If a page cannot be read, try the official documentation, a canonical alternate URL or a more specific query before giving up. Ignore unrelated results, and do not mention failed fetches or sources that did not inform the answer. When verified information is available, give the specific value, step, command or comparison instead of generic instructions. Never invent a citation, a retrieval result or a successful search.`,
-          instructions &&
-            `The person's own instructions for how you answer:\n${instructions}`,
-          project &&
-            `This chat is part of the person's project "${project.name}".${
-              project.instructions
-                ? ` The project's instructions apply to every chat in it (what the person asks in this chat comes first):\n${project.instructions}`
-                : ""
-            }`,
-        ]
-          .filter(Boolean)
-          .join("\n\n"),
+        instructions: buildOrlonInstructions({
+          search: allowWeb,
+          instructions,
+          project,
+          adaptive: adaptiveDecision(lastUserText).offered || intent.tools.adaptiveUi,
+          contextBrief: [
+            contextAnalysis.contextBrief,
+            selectedLocalMemories.length
+              ? `Saved context about the person (use quietly, defer to latest request): ${JSON.stringify(selectedLocalMemories)}`
+              : "",
+          ].filter(Boolean).join("\n"),
+          latest: lastUserText,
+          previousAnswer,
+        }),
         timeZone,
         effort: thinkingEffort,
         conversationId: conversationOf(messages) ?? undefined,
         depth: searchDepth,
         deep: deepConfirmed,
+        adultConfirmed,
         web: allowWeb,
         edited: Boolean(editCutoffTimestamp),
       })
@@ -301,9 +461,12 @@ export async function POST(req: Request) {
             model,
             messages,
             instructions,
+            memories: await directMemories(),
             project,
+            contextBrief: contextAnalysis.contextBrief,
             timeZone,
             thinkingEffort,
+            adultConfirmed,
           })
           if (direct.type === "response") return direct.response
           logChatFailure("orlon-direct", direct.code, direct.status)
@@ -330,7 +493,23 @@ export async function POST(req: Request) {
       isAuthenticated,
     })
 
-    if (!isAuthenticated && !allowGuestMessage(clientAddress(req))) {
+    // The body flag selects a legacy auth path. Only a verified session can
+    // unlock a provider model or bypass the guest allowance.
+    const legacyAccount = Boolean(supabase && isAuthenticated)
+    const verifiedAccount = legacyAccount ||
+      Boolean(!supabase && token && (await getSession(req)).state === "signedIn")
+    if (
+      !verifiedAccount &&
+      !NON_AUTH_ALLOWED_MODELS.includes(model) &&
+      modelConfig.providerId !== "ollama"
+    ) {
+      return createErrorResponse({
+        statusCode: 401,
+        code: "sign_in_required",
+        message: "Sign in to use this model.",
+      })
+    }
+    if (!verifiedAccount && !allowGuestMessage(clientAddress(req))) {
       logChatFailure("guest-limit", "guest_chat_limit", 429)
       return new Response(
         JSON.stringify({
@@ -342,8 +521,8 @@ export async function POST(req: Request) {
       )
     }
 
-    // Increment message count for successful validation
-    if (supabase) {
+    // Increment message count for successful validation (skip for Unlimited models)
+    if (supabase && !modelConfig?.unlimited) {
       await incrementMessageCount({ supabase, userId })
     }
 
@@ -377,29 +556,37 @@ export async function POST(req: Request) {
     }
 
     let apiKey: string | undefined
-    if (isAuthenticated && userId) {
+    if (verifiedAccount) {
       const { getEffectiveApiKey } = await import("@/lib/user-keys")
       const provider = getProviderForModel(model)
       apiKey =
-        (await getEffectiveApiKey(userId, provider as ProviderWithoutOllama)) ||
+        (await getEffectiveApiKey(legacyAccount ? userId : null, provider as ProviderWithoutOllama)) ||
         undefined
     }
 
-    const searching = enableSearch && modelConfig.webSearch === true
+    const searching = allowWeb && capabilities.webSearch
+    const preparedMessages = prepareModelMessages(messages, capabilities)
+    const resolvedEffort = effectiveEffort(
+      requestedThinkingEffort,
+      intent.recommendedEffort,
+      capabilities
+    )
     const prompt = buildSystemPrompt({
-      messages,
+      messages: preparedMessages,
       instructions,
+      memories: await directMemories(),
       project,
+      contextBrief: contextAnalysis.contextBrief,
       search: searching,
       timeZone,
     })
     const result = streamText({
       model: modelConfig.apiSdk(apiKey, { enableSearch: searching }),
       system: `${prompt.standing}\n\n${prompt.turn}`,
-      messages: messages,
+      messages: preparedMessages,
       tools: {} as ToolSet,
       maxSteps: 10,
-      ...localThinkingOptions(modelConfig, thinkingEffort),
+      ...localThinkingOptions(modelConfig, resolvedEffort ?? null),
       onError: (err: unknown) => {
         const statusCode =
           typeof (err as { statusCode?: unknown })?.statusCode === "number"
@@ -433,10 +620,7 @@ export async function POST(req: Request) {
     return result.toDataStreamResponse({
       sendReasoning: true,
       sendSources: true,
-      getErrorMessage: (error: unknown) => {
-        console.error("Error forwarded to client:", error)
-        return extractErrorMessage(error)
-      },
+      getErrorMessage: extractErrorMessage,
     })
   } catch (err: unknown) {
     const error = err as {
@@ -450,6 +634,10 @@ export async function POST(req: Request) {
       error.statusCode || 500,
       err instanceof Error ? err.name : undefined
     )
-    return createErrorResponse(error)
+    return createErrorResponse({
+      code: error.code,
+      statusCode: error.statusCode,
+      message: error.code === "DAILY_LIMIT_REACHED" ? error.message : extractErrorMessage(err),
+    })
   }
 }

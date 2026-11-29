@@ -1,113 +1,159 @@
 "use client"
 
+import { OrlonAuthDialog } from "@/app/components/layout/account/orlon-auth-dialog"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
+import { ModelIcon } from "@/components/common/model-icon"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
   Drawer,
   DrawerContent,
+  DrawerDescription,
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer"
-import { APP_NAME } from "@/lib/config"
 import { useModel } from "@/lib/model-store/provider"
-import type { ModelConfig } from "@/lib/models/types"
-import Image from "next/image"
+import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
+import { ArrowRight, LockKeyhole } from "lucide-react"
+import Link from "next/link"
+import { useState } from "react"
 
-type ProModelDialogProps = {
-  isOpen: boolean
-  setIsOpen: (isOpen: boolean) => void
-  currentModel: string
-}
-
-function tierLabel(tier: ModelConfig["orlonTier"]) {
-  if (!tier || tier === "free") return ""
-  return `Orlon ${tier.charAt(0).toUpperCase()}${tier.slice(1)}`
-}
+const PLAN_RANK = { free: 0, go: 1, plus: 2, pro: 3 }
 
 export function ProModelDialog({
   isOpen,
   setIsOpen,
   currentModel,
-}: ProModelDialogProps) {
-  const { models } = useModel()
+  onLeavePicker,
+  onChooseAnother,
+}: {
+  isOpen: boolean
+  setIsOpen: (open: boolean) => void
+  currentModel: string
+  onLeavePicker: () => void
+  onChooseAnother: () => void
+}) {
+  const { models, refreshModels } = useModel()
+  const { account, refresh } = useOrlonAccount()
+  const [authMode, setAuthMode] = useState<"login" | "verify" | null>(null)
+  const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState(false)
   const isMobile = useBreakpoint(768)
   const model = models.find((entry) => entry.id === currentModel)
-  const plan = tierLabel(model?.orlonTier)
+  const tier = model?.orlonTier
+  const plan = tier && tier !== "free" ? `Orlon ${PLAN_LABELS[tier]}` : null
+  const activePlan = account.state === "signedIn" ? account.user.plan : null
+  const needsUpgrade = Boolean(plan && activePlan && tier && PLAN_RANK[activePlan] < PLAN_RANK[tier])
+  const Header = isMobile ? DrawerHeader : DialogHeader
+  const Title = isMobile ? DrawerTitle : DialogTitle
+  const Description = isMobile ? DrawerDescription : DialogDescription
+  const signedOut = account.state === "signedOut"
+  const pending = account.state === "pending"
+  const detail = pending
+    ? "Verify your Orlon email to continue."
+    : signedOut
+      ? plan ? `Available with ${plan}. Sign in to check your access.` : "Sign in to use this model."
+      : needsUpgrade
+        ? `This model is available with ${plan}.`
+        : "Check your model access again or choose another model."
 
-  const requirement = plan
-    ? `${plan} is required to use this model.`
-    : "An Orlon account is required to use this model."
+  const close = (open: boolean) => {
+    if (!open) setChecked(false)
+    setIsOpen(open)
+  }
 
-  const detail = plan
-    ? `This model is included with ${plan}. Sign in to an Orlon account with ${plan} access to use it.`
-    : "Sign in to Orlon to use this model. Guest access is limited to the models marked as available."
+  const signIn = () => {
+    close(false)
+    onLeavePicker()
+    setAuthMode(pending ? "verify" : "login")
+  }
 
-  const renderContent = () => (
-    <div className="flex max-h-[70vh] flex-col" key={currentModel}>
-      <div className="relative">
-        <Image
-          src="/banner_ocean.jpg"
-          alt={`Orlon access`}
-          width={400}
-          height={128}
-          className="h-32 w-full object-cover"
-        />
-      </div>
+  const checkAccess = async () => {
+    setChecking(true)
+    try {
+      await refresh()
+      await refreshModels()
+      setChecked(true)
+    } catch {
+      setChecked(true)
+    } finally {
+      setChecking(false)
+    }
+  }
 
-      <div className="px-6 pt-4 text-center text-lg leading-tight font-medium">
-        {requirement}
-      </div>
+  const hasAccess = model?.accessible === true
+  const content = (
+    <div className="flex min-h-0 flex-col gap-5 overflow-y-auto px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
+      <Header className="gap-2 p-0 text-left">
+        <span className="bg-muted text-muted-icon mb-1 grid size-11 place-items-center rounded-xl">
+          {model ? <ModelIcon model={model} /> : <LockKeyhole aria-hidden="true" className="size-5" />}
+        </span>
+        <Title className="pr-8 text-lg font-semibold tracking-tight">{model?.name || "Model access"}</Title>
+        <Description className="pr-2 leading-5">{detail}</Description>
+      </Header>
 
-      <div className="flex-grow overflow-y-auto">
-        <div className="px-6 py-4">
-          <p className="text-muted-foreground">{detail}</p>
-          <p className="text-muted-foreground mt-3 text-sm">
-            Orlon checks plan access and usage limits on the server when you
-            send a message.
-          </p>
+      {checked && (
+        <p className="text-muted-foreground text-sm" role="status">
+          {hasAccess ? "This model is available to you now." : "This model is still unavailable for your account."}
+        </p>
+      )}
 
-          <div className="mt-5 flex justify-center gap-3">
-            <Button
-              className="w-full"
-              onClick={() => setIsOpen(false)}
-              size="sm"
-              type="button"
-            >
-              Got it
-            </Button>
-          </div>
-        </div>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+        <Button type="button" variant="ghost" className="h-10 rounded-xl" onClick={() => {
+          close(false)
+          onChooseAnother()
+        }}>
+          Choose another model
+        </Button>
+        {signedOut || pending ? (
+          <Button type="button" className="h-10 rounded-xl" onClick={signIn}>
+            {pending ? "Verify email" : "Sign in"}
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Button>
+        ) : needsUpgrade ? (
+          <Button asChild className="h-10 rounded-xl">
+            <Link href="/upgrade" onClick={() => { close(false); onLeavePicker() }}>
+              View plans
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+        ) : (
+          <Button type="button" className="h-10 rounded-xl" disabled={checking} onClick={
+            hasAccess ? () => { close(false); onChooseAnother() } : checkAccess
+          }>
+            {checking ? "Checking…" : hasAccess ? "Back to models" : "Check access"}
+          </Button>
+        )}
       </div>
     </div>
   )
 
-  if (isMobile) {
-    return (
-      <Drawer open={isOpen} onOpenChange={setIsOpen}>
-        <DrawerContent className="px-0">
-          <DrawerHeader className="sr-only">
-            <DrawerTitle>{APP_NAME} model access</DrawerTitle>
-          </DrawerHeader>
-          {renderContent()}
-        </DrawerContent>
-      </Drawer>
-    )
-  }
-
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent className="[&>button:last-child]:bg-background gap-0 overflow-hidden rounded-3xl p-0 shadow-xs sm:max-w-md [&>button:last-child]:rounded-full [&>button:last-child]:p-1">
-        <DialogHeader className="sr-only">
-          <DialogTitle>{APP_NAME} model access</DialogTitle>
-        </DialogHeader>
-        {renderContent()}
-      </DialogContent>
-    </Dialog>
+    <>
+      {isMobile ? (
+        <Drawer open={isOpen} onOpenChange={close}>
+          <DrawerContent className="bg-card max-h-[min(90dvh,520px)]">{content}</DrawerContent>
+        </Drawer>
+      ) : (
+        <Dialog open={isOpen} onOpenChange={close}>
+          <DialogContent className="bg-card max-h-[min(90dvh,480px)] gap-0 overflow-hidden p-0 sm:max-w-sm">
+            {content}
+          </DialogContent>
+        </Dialog>
+      )}
+      {authMode && (
+        <OrlonAuthDialog
+          open
+          onOpenChange={(open) => { if (!open) setAuthMode(null) }}
+          initialMode={authMode}
+        />
+      )}
+    </>
   )
 }

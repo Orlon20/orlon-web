@@ -6,12 +6,17 @@ import {
   AdminQueryError,
   AdminSkeleton,
 } from "@/app/admin/admin-state"
-import { Chip, PageHead, SectionLocked } from "@/app/admin/admin-ui"
+import { AdminSelect, Chip, PageHead, Panel, SectionLocked } from "@/app/admin/admin-ui"
 import { useAdminAction, useAdminCodeModels } from "@/app/admin/use-admin"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import type { AdminCodeModel } from "@/lib/admin/types"
-import { Cpu, Search } from "lucide-react"
-import { useMemo, useState } from "react"
+import { adminFetch } from "@/lib/admin/client"
+import type { CodeReleaseState } from "@/lib/admin/code-release-store"
+import type { AdminCodeModel, AdminCodeModels } from "@/lib/admin/types"
+import { cn } from "@/lib/utils"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { Cpu, Loader2, Search, Upload } from "lucide-react"
+import { useMemo, useRef, useState } from "react"
 
 type Tier = "free" | "go" | "plus" | "pro" | "off"
 const TIERS: Tier[] = ["free", "go", "plus", "pro", "off"]
@@ -30,10 +35,285 @@ function moneyPerMillion(value: number | undefined) {
   return `$${((value as number) * 1_000_000).toFixed(2)}`
 }
 
+function formatBytes(bytes?: number) {
+  if (!bytes || bytes <= 0) return "—"
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function nextPatchVersion(current?: string | null) {
+  if (!current) return "1.0.0"
+  const m = current.match(/^(\d+)\.(\d+)\.(\d+)/)
+  if (!m) return "1.0.1"
+  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`
+}
+
+const CHUNK_SIZE = 16 * 1024 * 1024
+
+async function sha512Base64Browser(file: File): Promise<string> {
+  const buf = await file.arrayBuffer()
+  const digest = await crypto.subtle.digest("SHA-512", buf)
+  const bytes = new Uint8Array(digest)
+  let binary = ""
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary)
+}
+
+async function uploadArtifactChunked(
+  file: File,
+  filename: string,
+  onProgress: (pct: number) => void
+): Promise<{ size: number; sha512: string }> {
+  const { uploadId } = await adminFetch<{ uploadId: string }>(
+    "/code-release/upload",
+    {
+      method: "POST",
+      body: { action: "start", filename },
+    }
+  )
+
+  const parts: { partNumber: number; etag: string }[] = []
+  const totalParts = Math.max(1, Math.ceil(file.size / CHUNK_SIZE))
+
+  try {
+    for (let i = 0; i < totalParts; i++) {
+      const start = i * CHUNK_SIZE
+      const end = Math.min(file.size, start + CHUNK_SIZE)
+      const slice = file.slice(start, end)
+      const partNumber = i + 1
+      const part = await adminFetch<{ partNumber: number; etag: string }>(
+        `/code-release/upload?filename=${encodeURIComponent(filename)}&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`,
+        {
+          method: "PUT",
+          body: slice,
+        }
+      )
+      parts.push(part)
+      onProgress(Math.round(((i + 1) / totalParts) * 100))
+    }
+
+    await adminFetch("/code-release/upload", {
+      method: "POST",
+      body: { action: "complete", filename, uploadId, parts },
+    })
+
+    const sha512 = await sha512Base64Browser(file)
+    return { size: file.size, sha512 }
+  } catch (err) {
+    await adminFetch("/code-release/upload", {
+      method: "POST",
+      body: { action: "abort", filename, uploadId },
+    }).catch(() => undefined)
+    throw err
+  }
+}
+
+function CodeUpdatePusher({ canManage }: { canManage: boolean }) {
+  const queryClient = useQueryClient()
+  const releaseQuery = useQuery<{ release: CodeReleaseState | null }>({
+    queryKey: ["admin", "code-release"],
+    queryFn: () => adminFetch<{ release: CodeReleaseState | null }>("/code-release"),
+  })
+
+  const [version, setVersion] = useState("")
+  const [releaseNotes, setReleaseNotes] = useState("")
+  const [windowsFile, setWindowsFile] = useState<File | null>(null)
+  const [linuxFile, setLinuxFile] = useState<File | null>(null)
+  const winInputRef = useRef<HTMLInputElement>(null)
+  const linuxInputRef = useRef<HTMLInputElement>(null)
+  const [pushing, setPushing] = useState(false)
+  const [progressLabel, setProgressLabel] = useState("")
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const current = releaseQuery.data?.release
+  const autoVersion = nextPatchVersion(current?.version)
+
+  const handlePush = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!canManage || pushing) return
+    const nextVersion = version.trim() || autoVersion
+    setPushing(true)
+    setProgressLabel("Starting...")
+    setStatus(null)
+    try {
+      let windowsUploaded: { size: number; sha512: string } | undefined
+      let linuxUploaded: { size: number; sha512: string } | undefined
+
+      if (windowsFile) {
+        setProgressLabel("Uploading Windows 0%")
+        windowsUploaded = await uploadArtifactChunked(
+          windowsFile,
+          "orlon-code-win-x64.exe",
+          (pct) => setProgressLabel(`Uploading Windows ${pct}%`)
+        )
+      }
+
+      if (linuxFile) {
+        setProgressLabel("Uploading Linux 0%")
+        linuxUploaded = await uploadArtifactChunked(
+          linuxFile,
+          "orlon-code-linux-x86_64.AppImage",
+          (pct) => setProgressLabel(`Uploading Linux ${pct}%`)
+        )
+      }
+
+      setProgressLabel("Publishing...")
+      const data = await adminFetch<{ release?: CodeReleaseState }>(
+        "/code-release",
+        {
+          method: "POST",
+          body: {
+            ...(version.trim() ? { version: version.trim() } : {}),
+            ...(releaseNotes.trim()
+              ? { releaseNotes: releaseNotes.trim() }
+              : {}),
+            ...(windowsUploaded ? { windowsUploaded } : {}),
+            ...(linuxUploaded ? { linuxUploaded } : {}),
+          },
+        }
+      )
+      setWindowsFile(null)
+      setLinuxFile(null)
+      if (winInputRef.current) winInputRef.current.value = ""
+      if (linuxInputRef.current) linuxInputRef.current.value = ""
+      setVersion("")
+      setReleaseNotes("")
+      await queryClient.invalidateQueries({ queryKey: ["admin", "code-release"] })
+      setStatus({
+        ok: true,
+        text: `Pushed Orlon Code v${data?.release?.version ?? nextVersion}. Desktop auto-updaters will now pull this release.`,
+      })
+    } catch (error) {
+      setStatus({
+        ok: false,
+        text:
+          error instanceof Error
+            ? error.message
+            : "Upload failed. Check connection and try again.",
+      })
+    } finally {
+      setPushing(false)
+      setProgressLabel("")
+    }
+  }
+
+  return (
+    <Panel
+      title="Desktop update pusher"
+      hint="Upload a new Windows .exe or Linux .AppImage to push an automatic update to Orlon Code users."
+      action={
+        current?.version ? (
+          <Chip tone="success">Live v{current.version}</Chip>
+        ) : undefined
+      }
+    >
+      <form onSubmit={handlePush} className="space-y-3 p-3.5">
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="text-muted-foreground block text-[10px] font-medium">
+              Version (auto-bumps if blank)
+            </label>
+            <Input
+              value={version}
+              onChange={(e) => setVersion(e.target.value)}
+              placeholder={`Auto: ${autoVersion}`}
+              disabled={!canManage || pushing}
+              className="h-8 text-[12px]"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-muted-foreground block text-[10px] font-medium">
+              Release notes (optional)
+            </label>
+            <Input
+              value={releaseNotes}
+              onChange={(e) => setReleaseNotes(e.target.value)}
+              placeholder="Bug fixes and faster workspace indexing"
+              disabled={!canManage || pushing}
+              className="h-8 text-[12px]"
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="border-border/60 bg-background/50 space-y-1.5 rounded-xl border p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium">Windows (.exe)</span>
+              <span className="text-muted-foreground text-[10px] tabular-nums">
+                {formatBytes(current?.windows?.size)}
+              </span>
+            </div>
+            <input
+              ref={winInputRef}
+              type="file"
+              accept=".exe"
+              disabled={!canManage || pushing}
+              onChange={(e) => setWindowsFile(e.target.files?.[0] ?? null)}
+              className="text-muted-foreground block w-full text-[11px] file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-[10px] file:font-medium file:text-foreground"
+            />
+          </div>
+
+          <div className="border-border/60 bg-background/50 space-y-1.5 rounded-xl border p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium">Linux (.AppImage)</span>
+              <span className="text-muted-foreground text-[10px] tabular-nums">
+                {formatBytes(current?.linux?.size)}
+              </span>
+            </div>
+            <input
+              ref={linuxInputRef}
+              type="file"
+              accept=".AppImage,.appimage"
+              disabled={!canManage || pushing}
+              onChange={(e) => setLinuxFile(e.target.files?.[0] ?? null)}
+              className="text-muted-foreground block w-full text-[11px] file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-[10px] file:font-medium file:text-foreground"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <p className="text-muted-foreground text-[10px]">
+            Auto-update feeds:{" "}
+            <code className="font-mono">/api/orlon/code-update/latest.yml</code>
+            {" · "}
+            <code className="font-mono">/api/orlon/code-update/latest-linux.yml</code>
+          </p>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={!canManage || pushing}
+            className="h-8 rounded-full px-3.5 text-[11px]"
+          >
+            {pushing ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Upload className="size-3.5" strokeWidth={2} />
+            )}
+            {pushing ? (progressLabel || "Publishing...") : "Push update"}
+          </Button>
+        </div>
+
+        {status && (
+          <p
+            className={cn(
+              "text-[11px]",
+              status.ok ? "text-emerald-500" : "text-destructive"
+            )}
+          >
+            {status.text}
+          </p>
+        )}
+      </form>
+    </Panel>
+  )
+}
+
 export default function CodeModelsPage() {
   const { can } = useAdminPermissions()
   const canView = can("models.view")
   const canManage = can("models.manage")
+  const queryClient = useQueryClient()
   const query = useAdminCodeModels(canView)
   const action = useAdminAction()
   const [search, setSearch] = useState("")
@@ -74,11 +354,46 @@ export default function CodeModelsPage() {
     try {
       await action.mutateAsync({
         path: "/code/models",
-        body: { id: model.id, tier },
+        body: { id: model.id, tier, unlimited: Boolean(model.unlimited) },
       })
       setMessage(`${model.name} is ${TIER_LABEL[tier]} in Orlon Code.`)
     } catch {
       // The action error is rendered below.
+    }
+  }
+
+  const toggleUnlimited = async (model: AdminCodeModel, tier: Tier) => {
+    const nextUnlimited = !model.unlimited
+    const previous = queryClient.getQueryData<AdminCodeModels>([
+      "admin",
+      "code-models",
+    ])
+    queryClient.setQueryData<AdminCodeModels>(
+      ["admin", "code-models"],
+      (old) =>
+        old
+          ? {
+              ...old,
+              models: old.models.map((m) =>
+                m.id === model.id ? { ...m, unlimited: nextUnlimited } : m
+              ),
+            }
+          : old
+    )
+    try {
+      await action.mutateAsync({
+        path: "/code/models",
+        body: { id: model.id, tier, unlimited: nextUnlimited },
+      })
+      setMessage(
+        nextUnlimited
+          ? `${model.name} marked Unlimited in Orlon Code.`
+          : `${model.name} now counts toward usage in Orlon Code.`
+      )
+    } catch {
+      if (previous) {
+        queryClient.setQueryData(["admin", "code-models"], previous)
+      }
     }
   }
 
@@ -106,6 +421,8 @@ export default function CodeModelsPage() {
         </div>
       </PageHead>
 
+      <CodeUpdatePusher canManage={canManage} />
+
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">
           <span className="sr-only">Search models</span>
@@ -121,20 +438,21 @@ export default function CodeModelsPage() {
             className="h-8 rounded-full pl-8 text-[12px]"
           />
         </label>
-        <select
+        <AdminSelect
           value={filter}
-          onChange={(event) => setFilter(event.target.value as Filter)}
-          className="border-input bg-background focus-visible:ring-ring h-8 rounded-full border px-2.5 text-[11px] outline-none focus-visible:ring-[3px]"
+          onValueChange={(v) => setFilter(v as Filter)}
+          options={[
+            { value: "all", label: "All models" },
+            { value: "free", label: "Free" },
+            { value: "go", label: "Go" },
+            { value: "plus", label: "Plus" },
+            { value: "pro", label: "Pro" },
+            { value: "off", label: "Turned off" },
+            { value: "unavailable", label: "Unavailable" },
+          ]}
+          className="w-auto rounded-full px-3 text-[11px]"
           aria-label="Filter models"
-        >
-          <option value="all">All models</option>
-          <option value="free">Free</option>
-          <option value="go">Go</option>
-          <option value="plus">Plus</option>
-          <option value="pro">Pro</option>
-          <option value="off">Turned off</option>
-          <option value="unavailable">Unavailable</option>
-        </select>
+        />
         <p className="text-muted-foreground ml-auto text-[10px]">
           {query.data ? `${models.length} shown` : "Loading"}
         </p>
@@ -187,6 +505,13 @@ export default function CodeModelsPage() {
                           Reasoning
                         </span>
                       )}
+                      {model.unlimited && (
+                        <Chip tone="success">
+                          {tier === "free" || model.free
+                            ? "Free | Unlimited"
+                            : "Unlimited"}
+                        </Chip>
+                      )}
                       {model.eligible && tier === "off" && (
                         <Chip tone="warning">Off</Chip>
                       )}
@@ -211,21 +536,34 @@ export default function CodeModelsPage() {
                     ) : !model.eligible ? (
                       <Chip tone="warning">Unavailable</Chip>
                     ) : (
-                      <select
-                        value={tier}
-                        onChange={(event) =>
-                          void setTier(model, event.target.value as Tier)
-                        }
-                        disabled={action.isPending}
-                        aria-label={`Access for ${model.name} in Orlon Code`}
-                        className="border-input bg-background focus-visible:ring-ring h-7 rounded-full border px-2 text-[10px] outline-none focus-visible:ring-[3px]"
-                      >
-                        {TIERS.map((option) => (
-                          <option key={option} value={option}>
-                            {TIER_LABEL[option]}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={Boolean(model.unlimited)}
+                          disabled={action.isPending}
+                          onClick={() => void toggleUnlimited(model, tier)}
+                          title="Exclude this model from usage limits in Orlon Code"
+                          className={cn(
+                            "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                            model.unlimited
+                              ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
+                              : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {model.unlimited ? "Unlimited" : "Standard"}
+                        </button>
+                        <AdminSelect
+                          value={tier}
+                          onValueChange={(v) => void setTier(model, v as Tier)}
+                          options={TIERS.map((option) => ({
+                            value: option,
+                            label: TIER_LABEL[option],
+                          }))}
+                          disabled={action.isPending}
+                          aria-label={`Access for ${model.name} in Orlon Code`}
+                          className="h-7 w-auto rounded-full px-2.5 text-[10px]"
+                        />
+                      </div>
                     )}
                   </div>
                 </div>

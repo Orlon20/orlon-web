@@ -10,10 +10,11 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
+import { useCanvas } from "@/lib/orlon-ui/canvas"
 import { cn } from "@/lib/utils"
-import { ChevronDown, Copy, Download, Ellipsis } from "lucide-react"
+import { ChevronDown, Copy, Download, Ellipsis, PanelRight } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import React, { memo, useEffect, useMemo, useRef, useState } from "react"
+import React, { memo, useEffect, useMemo, useState } from "react"
 import type { ThemedToken } from "shiki"
 
 /* ---------- Languages ---------- */
@@ -144,42 +145,34 @@ const Line = memo(function Line({ tokens }: { tokens: ThemedToken[] }) {
 })
 
 /**
- * Highlighted code that grows smoothly while it streams: the highlighted part
- * stays on screen and only the newest characters show plain until the next
- * pass, so nothing flashes, remounts or waits.
+ * Both plain and highlighted code use the same line boxes. Highlight after
+ * the fence closes so partial tokens cannot move lines during streaming.
  */
 const CodeBody = memo(function CodeBody({
   code,
   language,
   wrap,
+  complete,
 }: {
   code: string
   language: string
   wrap: boolean
+  complete: boolean
 }) {
   const [done, setDone] = useState<Highlighted | null>(null)
-  const latest = useRef(code)
-  latest.current = code
 
   useEffect(() => {
+    if (!complete) return
     let cancelled = false
-    const run = window.setTimeout(
-      () => {
-        tokenize(code, language)
-          .then((h) => !cancelled && setDone(h))
-          .catch(() => {})
-      },
-      done ? 80 : 0
-    )
+    void tokenize(code, language)
+      .then((highlighted) => !cancelled && setDone(highlighted))
+      .catch(() => {})
     return () => {
       cancelled = true
-      window.clearTimeout(run)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run per change
-  }, [code, language])
+  }, [code, complete, language])
 
-  const usable = done && code.startsWith(done.code) ? done : null
-  const tail = usable ? code.slice(usable.code.length) : code
+  const highlighted = complete && done?.code === code ? done.lines : null
 
   return (
     <pre
@@ -189,8 +182,11 @@ const CodeBody = memo(function CodeBody({
       )}
     >
       <code>
-        {usable?.lines.map((tokens, i) => <Line key={i} tokens={tokens} />)}
-        {tail && <span className="text-foreground/85">{tail}</span>}
+        {highlighted
+          ? highlighted.map((tokens, i) => <Line key={i} tokens={tokens} />)
+          : code.split("\n").map((line, i) => (
+              <span key={i} className="text-foreground/85 block min-h-[1lh]">{line}</span>
+            ))}
       </code>
     </pre>
   )
@@ -203,18 +199,21 @@ const COLLAPSE_AFTER = 24
 export function CodeBlockView({
   code,
   language: rawLanguage,
+  complete = true,
 }: {
   code: string
   language?: string
+  complete?: boolean
 }) {
   const language = normalizeLanguage(rawLanguage)
   const label = LABELS[language] ?? rawLanguage ?? "Code"
   const [copied, setCopied] = useState(false)
   const [wrap, setWrap] = useState(false)
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(!complete)
   const text = code.replace(/\n$/, "")
   const lineCount = useMemo(() => text.split("\n").length, [text])
-  const collapsible = lineCount > COLLAPSE_AFTER + 6
+  const collapsible = complete && lineCount > COLLAPSE_AFTER + 6
+  const { openCanvas } = useCanvas()
   const collapsed = collapsible && !expanded
 
   const copy = async () => {
@@ -271,6 +270,19 @@ export function CodeBlockView({
                 <Download className="size-4" strokeWidth={1.8} />
                 Download
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  openCanvas({
+                    kind: "code",
+                    title: label || "Code",
+                    language,
+                    code: text,
+                  })
+                }
+              >
+                <PanelRight className="size-4" strokeWidth={1.8} />
+                Open in Canvas
+              </DropdownMenuItem>
               <DropdownMenuCheckboxItem
                 checked={wrap}
                 onCheckedChange={setWrap}
@@ -287,7 +299,7 @@ export function CodeBlockView({
           collapsed && "max-h-[calc(24*1.6*13px+28px)] overflow-y-hidden"
         )}
       >
-        <CodeBody code={text} language={language} wrap={wrap} />
+        <CodeBody code={text} language={language} wrap={wrap} complete={complete} />
         <AnimatePresence>
           {collapsed && (
             <motion.div
@@ -303,7 +315,7 @@ export function CodeBlockView({
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
-          className="text-muted-foreground hover:text-foreground hover:bg-accent/50 border-border/60 flex h-8 w-full items-center justify-center gap-1 border-t text-xs transition-colors"
+          className="text-muted-foreground hover:text-foreground hover:bg-accent border-border/60 flex h-8 w-full items-center justify-center gap-1 border-t text-xs transition-colors"
         >
           {expanded ? "Show less" : `Show all ${lineCount} lines`}
           <ChevronDown

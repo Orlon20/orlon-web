@@ -12,7 +12,7 @@ export type SpotlightCardProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "children"
 > & {
-  as?: "div" | "button"
+  as?: "div" | "button" | "section"
   children?: ReactNode
   className?: string
   style?: CSSProperties

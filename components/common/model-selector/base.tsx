@@ -4,6 +4,7 @@ import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useKeyShortcut } from "@/app/hooks/use-key-shortcut"
 import { useMenuFocusReturn } from "@/app/hooks/use-menu-focus-return"
 import { ModelIcon } from "@/components/common/model-icon"
+import { OrlonIcon } from "@/components/icons/orlon"
 import { ThinkingEffortControl } from "@/components/common/model-selector/thinking-effort"
 import { Button } from "@/components/ui/button"
 import {
@@ -231,10 +232,17 @@ export function ModelSelector({
           }
         }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <ModelIcon model={model} />
-          <div className="flex flex-col gap-0">
-            <span className="text-sm">{model.name}</span>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-sm">{model.name}</span>
+            {model.unlimited && (
+              <span className="bg-emerald-500/12 text-emerald-500 border-emerald-500/20 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
+                {model.free || model.orlonTier === "free"
+                  ? "Free | Unlimited"
+                  : "Unlimited"}
+              </span>
+            )}
           </div>
         </div>
         {isLocked ? (
@@ -271,8 +279,12 @@ export function ModelSelector({
       variant="outline"
       data-icon-motion="chevron-down"
       data-icon-target="last"
-      className={cn("dark:bg-secondary justify-between md:h-[34px]", className)}
+      className={cn(
+        "dark:bg-secondary justify-between disabled:opacity-100 md:h-[34px]",
+        className
+      )}
       disabled={isLoadingModels}
+      aria-busy={isLoadingModels}
     >
       <div className="flex items-center gap-2">
         {labelModel ? (
@@ -281,10 +293,9 @@ export function ModelSelector({
             <span>{labelModel.name}</span>
           </>
         ) : isLoadingModels ? (
-          // Same footprint as a name, without words that would then change.
           <>
-            <span aria-hidden className="bg-muted size-5 rounded-full" />
-            <span aria-hidden className="bg-muted h-3 w-12 rounded-full" />
+            <OrlonIcon className="text-foreground/85 size-4 shrink-0" />
+            <span className="shimmer-text text-sm font-medium">Orlon</span>
             <span className="sr-only">Loading models</span>
           </>
         ) : (
@@ -308,6 +319,8 @@ export function ModelSelector({
           isOpen={isProDialogOpen}
           setIsOpen={setIsProDialogOpen}
           currentModel={selectedProModel || ""}
+          onLeavePicker={() => setIsDrawerOpen(false)}
+          onChooseAnother={() => setIsDrawerOpen(true)}
         />
         <Drawer
           open={isDrawerOpen}
@@ -376,6 +389,8 @@ export function ModelSelector({
         isOpen={isProDialogOpen}
         setIsOpen={setIsProDialogOpen}
         currentModel={selectedProModel || ""}
+        onLeavePicker={() => setIsDropdownOpen(false)}
+        onChooseAnother={() => setIsDropdownOpen(true)}
       />
       <Tooltip>
         <DropdownMenu
@@ -501,7 +516,7 @@ export function ModelSelector({
 
             {/* Submenu positioned absolutely */}
             {hoveredModelData && (
-              <div className="absolute top-0 left-[calc(100%+8px)]">
+              <div className="absolute top-0 left-[calc(100%+8px)] hidden min-[860px]:block">
                 <SubMenu hoveredModelData={hoveredModelData} />
               </div>
             )}

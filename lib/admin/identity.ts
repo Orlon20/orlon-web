@@ -4,7 +4,7 @@ import {
   isSecureRequest,
   type OrlonUser,
 } from "@/lib/orlon/session"
-import { cookies, headers } from "next/headers"
+import { headers } from "next/headers"
 import { ownerAccountIds } from "./owners"
 import {
   ALL_PERMISSIONS,

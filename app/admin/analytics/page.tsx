@@ -3,6 +3,7 @@
 import { useAdminPermissions } from "@/app/admin/admin-permissions"
 import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
 import {
+  AdminSelect,
   BarList,
   Chip,
   KeyValue,
@@ -108,10 +109,10 @@ function AnalyticsContent() {
   const config = useAdminConfig(allowed)
 
   useEffect(() => {
-    if (!focus) return
+    if (!focus || !stats.data) return
     const element = document.getElementById(`analytics-${focus}`)
     if (element) element.scrollIntoView({ block: "start" })
-  }, [focus])
+  }, [focus, stats.data])
 
   const providerById = useMemo(() => {
     const map: Record<string, string> = {}
@@ -308,7 +309,7 @@ function AnalyticsContent() {
           <a
             key={id}
             href={`#analytics-${id}`}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent/40 focus-visible:ring-ring inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-[3px]"
           >
             {label}
           </a>
@@ -471,25 +472,27 @@ function AnalyticsContent() {
         </div>
 
         <div className="grid gap-3 lg:grid-cols-2">
-          <Panel title="Tokens" hint="Input and output over the period">
-            <TrendChart
-              data={tokenTrend}
-              label={`Tokens per day for the last ${range} days`}
-              format={formatNumber}
-            />
-            <div className="border-border/40 mt-2.5 grid grid-cols-3 gap-2 border-t pt-2.5">
-              <KeyValue label="Input" value={formatNumber(now.tokensIn)} />
-              <KeyValue label="Output" value={formatNumber(now.tokensOut)} />
-              <KeyValue
-                label="In / out"
-                value={
-                  now.tokensOut
-                    ? `${(now.tokensIn / now.tokensOut).toFixed(2)}×`
-                    : "—"
-                }
+          <div id="analytics-tokens" className="min-w-0 scroll-mt-20">
+            <Panel title="Tokens" hint="Input and output over the period">
+              <TrendChart
+                data={tokenTrend}
+                label={`Tokens per day for the last ${range} days`}
+                format={formatNumber}
               />
-            </div>
-          </Panel>
+              <div className="border-border/40 mt-2.5 grid grid-cols-3 gap-2 border-t pt-2.5">
+                <KeyValue label="Input" value={formatNumber(now.tokensIn)} />
+                <KeyValue label="Output" value={formatNumber(now.tokensOut)} />
+                <KeyValue
+                  label="In / out"
+                  value={
+                    now.tokensOut
+                      ? `${(now.tokensIn / now.tokensOut).toFixed(2)}×`
+                      : "—"
+                  }
+                />
+              </div>
+            </Panel>
+          </div>
 
           <Panel title="Top spenders" hint="All time, from the owner API" flush>
             {data.top?.length ? (
@@ -734,19 +737,18 @@ function AnalyticsContent() {
                   className="h-7 w-32 rounded-full pl-6 text-[10px] sm:w-44"
                 />
               </label>
-              <select
+              <AdminSelect
                 value={modelSort}
-                onChange={(event) =>
-                  setModelSort(event.target.value as typeof modelSort)
-                }
+                onValueChange={(v) => setModelSort(v as typeof modelSort)}
+                options={[
+                  { value: "requests", label: "Requests" },
+                  { value: "errors", label: "Errors" },
+                  { value: "cost", label: "Spend" },
+                  { value: "latency", label: "Reply time" },
+                ]}
                 aria-label="Sort models"
-                className="border-input bg-background focus-visible:ring-ring h-7 rounded-full border px-2 text-[10px] outline-none focus-visible:ring-[3px]"
-              >
-                <option value="requests">Requests</option>
-                <option value="errors">Errors</option>
-                <option value="cost">Spend</option>
-                <option value="latency">Reply time</option>
-              </select>
+                className="h-7 w-auto rounded-full px-2.5 text-[10px]"
+              />
             </div>
           }
         >

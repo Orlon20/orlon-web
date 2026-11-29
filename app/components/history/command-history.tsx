@@ -114,11 +114,11 @@ function CommandItemEdit({
             <Button
               size="icon"
               variant="ghost"
-              className="group/edit-confirm text-muted-foreground hover:bg-primary/10 size-8 transition-colors duration-150"
+              className="group/edit-confirm text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
               type="submit"
               aria-label="Confirm"
             >
-              <Check className="group-hover/edit-confirm:text-primary size-4 transition-colors duration-150" />
+              <Check className="group-hover/edit-confirm:text-primary size-4 ease-standard transition-colors duration-(--duration-hover)" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Confirm</TooltipContent>
@@ -128,12 +128,12 @@ function CommandItemEdit({
             <Button
               size="icon"
               variant="ghost"
-              className="group/edit-cancel text-muted-foreground hover:bg-primary/10 size-8 transition-colors duration-150"
+              className="group/edit-cancel text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
               type="button"
               onClick={onCancel}
               aria-label="Cancel"
             >
-              <X className="group-hover/edit-cancel:text-primary size-4 transition-colors duration-150" />
+              <X className="group-hover/edit-cancel:text-primary size-4 ease-standard transition-colors duration-(--duration-hover)" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Cancel</TooltipContent>
@@ -180,11 +180,11 @@ function CommandItemDelete({
             <Button
               size="icon"
               variant="ghost"
-              className="group/delete-confirm text-muted-foreground hover:text-destructive-foreground hover:bg-primary/10 size-8 transition-colors duration-150"
+              className="group/delete-confirm text-muted-foreground hover:text-destructive-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
               type="submit"
               aria-label="Confirm"
             >
-              <Check className="group-hover/delete-confirm:text-primary size-4 transition-colors duration-150" />
+              <Check className="group-hover/delete-confirm:text-primary size-4 ease-standard transition-colors duration-(--duration-hover)" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Confirm</TooltipContent>
@@ -194,12 +194,12 @@ function CommandItemDelete({
             <Button
               size="icon"
               variant="ghost"
-              className="group/delete-cancel text-muted-foreground hover:text-foreground hover:bg-primary/10 size-8 transition-colors duration-150"
+              className="group/delete-cancel text-muted-foreground hover:text-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
               onClick={onCancel}
               type="button"
               aria-label="Cancel"
             >
-              <X className="group-hover/delete-cancel:text-primary size-4 transition-colors duration-150" />
+              <X className="group-hover/delete-cancel:text-primary size-4 ease-standard transition-colors duration-(--duration-hover)" />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Cancel</TooltipContent>
@@ -231,17 +231,17 @@ function CommandItemRow({
       </div>
 
       <div className="relative flex min-w-[140px] flex-shrink-0 items-center justify-end">
-        <div className="text-muted-foreground mr-2 text-xs transition-opacity duration-200 group-hover:opacity-0">
+        <div className="text-muted-foreground ease-standard mr-2 text-xs transition-opacity duration-(--duration-hover) group-hover:opacity-0">
           {formatDate(chat.updated_at || chat.created_at)}
         </div>
 
-        <div className="absolute right-0 flex translate-x-1 gap-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100">
+        <div className="ease-standard absolute right-0 flex translate-x-1 gap-1 opacity-0 transition-[opacity,transform] duration-(--duration-select) group-hover:translate-x-0 group-hover:opacity-100">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 size="icon"
                 variant="ghost"
-                className="group/edit text-muted-foreground hover:bg-primary/10 size-8 transition-colors duration-150"
+                className="group/edit text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
                 onClick={(e) => {
                   e.stopPropagation()
                   togglePinned(chat.id, !chat.pinned)
@@ -264,7 +264,7 @@ function CommandItemRow({
               <Button
                 size="icon"
                 variant="ghost"
-                className="group/edit text-muted-foreground hover:bg-primary/10 size-8 transition-colors duration-150"
+                className="group/edit text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
                 onClick={(e) => {
                   e.stopPropagation()
                   onEdit(chat)
@@ -272,7 +272,7 @@ function CommandItemRow({
                 disabled={!!editingId || !!deletingId}
                 aria-label="Edit"
               >
-                <PencilSimple className="group-hover/edit:text-primary size-4 transition-colors duration-150" />
+                <PencilSimple className="group-hover/edit:text-primary size-4 ease-standard transition-colors duration-(--duration-hover)" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>Edit</TooltipContent>
@@ -283,7 +283,7 @@ function CommandItemRow({
               <Button
                 size="icon"
                 variant="ghost"
-                className="group/delete text-muted-foreground hover:text-destructive-foreground hover:bg-primary/10 size-8 transition-colors duration-150"
+                className="group/delete text-muted-foreground hover:text-destructive-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
                 onClick={(e) => {
                   e.stopPropagation()
                   onDelete(chat.id)
@@ -291,7 +291,7 @@ function CommandItemRow({
                 disabled={!!editingId || !!deletingId}
                 aria-label="Delete"
               >
-                <TrashSimple className="group-hover/delete:text-primary size-4 transition-colors duration-150" />
+                <TrashSimple className="group-hover/delete:text-primary size-4 ease-standard transition-colors duration-(--duration-hover)" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>Delete</TooltipContent>
@@ -513,7 +513,7 @@ export function CommandHistory({
             !isCurrentChatEditOrDelete &&
               isEditOrDeleteMode &&
               "data-[selected=true]:bg-transparent",
-            isSelected && preferences.showConversationPreviews && "bg-accent/50"
+            isSelected && preferences.showConversationPreviews && "bg-selected"
           )}
           value={chat.id}
           onMouseEnter={() => {

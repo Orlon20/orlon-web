@@ -3,7 +3,7 @@
 import { AdminConfirm } from "@/app/admin/admin-confirm"
 import { useAdminPermissions } from "@/app/admin/admin-permissions"
 import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
-import { SectionLocked } from "@/app/admin/admin-ui"
+import { AdminSelect, SectionLocked } from "@/app/admin/admin-ui"
 import { useAdminAction, useAdminControls } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
 import { SpecularButton } from "@/components/ui/specular-button"
@@ -239,16 +239,17 @@ function ControlsPanel({
             disabled={readOnly}
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <select
+            <AdminSelect
               value={level}
-              onChange={(event) => setLevel(event.target.value)}
-              className="border-input bg-background focus-visible:ring-ring h-8 rounded-full border px-3 text-[11px] outline-none focus-visible:ring-[3px]"
+              onValueChange={setLevel}
+              options={[
+                { value: "info", label: "Info" },
+                { value: "warn", label: "Heads-up" },
+              ]}
+              className="w-auto rounded-full px-3 text-[11px]"
               aria-label="Announcement style"
               disabled={readOnly}
-            >
-              <option value="info">Info</option>
-              <option value="warn">Heads-up</option>
-            </select>
+            />
             {!readOnly && (
               <AdminConfirm
                 title={

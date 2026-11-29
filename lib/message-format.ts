@@ -1,3 +1,5 @@
+import { parseSpec } from "./orlon-ui/schema"
+
 export type MessageSource = {
   id?: string
   url: string
@@ -33,7 +35,7 @@ export function protectCurrency(markdown: string): string {
     .map((part, index) => {
       if (index % 2 === 1) return part
       return part.replace(
-        /(^|[^\\$])\$(?=\d(?:[\d,]*\d)?(?:\.\d+)?(?=$|[\s,.!?;:]))/g,
+        /(^|[^\\$])\$(?=\d(?:[\d,]*\d)?(?:\.\d+)?(?:[kKmMbBtT](?=$|[\s,.!?;:/\-–—)\]"'*_]))?(?=$|[\s,.!?;:)–—\]"'*_]|\/(?=[$A-Za-z\s])|-(?=[$\s])|\+(?=$|[\s,.!?;:)–—\]"'*_])))/g,
         "$1\\$"
       )
     })
@@ -155,13 +157,73 @@ export function normalizeCitations(markdown: string): string {
     .join("")
 }
 
+/** Convert valid, loose key/value specs while preserving surrounding Markdown. */
+export function normalizeLooseUiBlocks(markdown: string): string {
+  if (!/^ {0,3}v[ \t]*:[ \t]*1[ \t]*$/m.test(markdown)) return markdown
+
+  const lines = markdown.split("\n")
+  const out: string[] = []
+  let fence: string | undefined
+  const fenceOf = (line: string) => /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+  const field = (line: string) => /^ {0,3}([A-Za-z_][\w-]*)[ \t]*:[ \t]*(.*)$/.exec(line)
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const marker = fenceOf(line)
+    if (marker) {
+      if (!fence) fence = marker[1]
+      else if (marker[1].startsWith(fence) && !marker[2].trim()) fence = undefined
+    }
+    const version = field(line)
+    if (fence || version?.[1] !== "v" || version[2].trim() !== "1" ||
+        field(lines[i + 1] ?? "")?.[1] !== "type") {
+      out.push(line)
+      continue
+    }
+
+    const fields: [string, unknown][] = [["v", 1]]
+    let j = i + 1
+    for (; j < lines.length; j++) {
+      const pair = field(lines[j])
+      if (!pair || pair[1] === "v") break
+      const [, key, raw] = pair
+      const text = raw.trim()
+      let value: unknown = text
+      if (/^[\[{"-]|^\d|^(?:true|false)$/.test(text)) {
+        try {
+          const parsed = JSON.parse(text)
+          if (!["type", "title", "kind", "subject", "body", "note", "question"].includes(key) ||
+              typeof parsed === "string") value = parsed
+        } catch {
+          // Unquoted text is allowed in the loose form.
+        }
+      }
+      fields.push([key, value])
+    }
+
+    const source = JSON.stringify(Object.fromEntries(fields)).replaceAll("`", "\\u0060")
+    if (!parseSpec(source)) {
+      out.push(line)
+      continue
+    }
+    if (out.at(-1)?.trim()) out.push("")
+    out.push("```orlon-ui", source, "```")
+    if (lines[j]?.trim()) out.push("")
+    i = j - 1
+  }
+
+  return out.join("\n")
+}
+
 export function prepareMarkdown(
   markdown: string,
   sources: readonly MessageSource[] = [],
   streaming = false
 ): string {
   const prepared = linkCitations(
-    protectCurrency(normalizeMath(normalizeCitations(markdown))),
+    protectCurrency(
+      normalizeMath(normalizeCitations(normalizeLooseUiBlocks(markdown)))
+    ),
     sources
   )
   if (!streaming) return prepared
@@ -169,6 +231,19 @@ export function prepareMarkdown(
   return stabilizeStreamingTail(
     incompleteMath >= 0 ? prepared.slice(0, incompleteMath) : prepared
   )
+}
+
+function openCodeFence(markdown: string) {
+  let open: RegExpMatchArray | undefined
+  for (const marker of markdown.matchAll(/^ {0,3}(`{3,}|~{3,})([^\r\n]*)/gm)) {
+    if (!open) open = marker
+    else if (marker[1].startsWith(open[1]) && !marker[2].trim()) open = undefined
+  }
+  return open
+}
+
+export function hasOpenCodeFence(markdown: string) {
+  return Boolean(openCodeFence(markdown))
 }
 
 /**
@@ -182,15 +257,13 @@ export function prepareMarkdown(
  * delayed once complete.
  */
 export function stabilizeStreamingTail(markdown: string): string {
-  // Inside an open code fence: only tidy the fence itself.
-  const fences = [...markdown.matchAll(/^ {0,3}(`{3,}|~{3,})/gm)]
-  if (fences.length % 2 === 1) {
-    const open = fences[fences.length - 1]
+  const open = openCodeFence(markdown)
+  if (open) {
     const lineEnd = markdown.indexOf("\n", open.index)
     // "```ty" while the language is still arriving: hold the whole fence.
     if (lineEnd < 0) return markdown.slice(0, open.index).trimEnd()
     // A closing fence that has only partly arrived ("`" or "``").
-    return markdown.replace(/\n {0,3}`{1,2}$/, "\n")
+    return markdown.replace(/\n {0,3}(?:`{1,2}|~{1,2})$/, "\n")
   }
 
   const cut = markdown.lastIndexOf("\n") + 1

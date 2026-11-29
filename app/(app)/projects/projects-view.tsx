@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  EMPTY_PAGE,
   EMPTY_PRIMARY,
   EMPTY_SECONDARY,
   EmptyState,
@@ -17,6 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import SpotlightCard from "@/components/ui/spotlight-card"
 import { EASE_STANDARD } from "@/lib/motion"
 import type { LocalProject } from "@/lib/projects/model"
 import { useProjects } from "@/lib/projects/provider"
@@ -30,6 +32,7 @@ import {
   Trash2,
 } from "lucide-react"
 import { motion } from "motion/react"
+import { useTheme } from "next-themes"
 import Link from "next/link"
 import { useState } from "react"
 
@@ -65,6 +68,7 @@ function ProjectCard({
   onEdit: () => void
   onDelete: () => void
 }) {
+  const { resolvedTheme } = useTheme()
   return (
     <motion.li
       layout
@@ -78,41 +82,55 @@ function ProjectCard({
       }}
       className="group/card relative"
     >
-      <Link
-        href={`/p/${project.id}`}
-        className="bg-card border-border/60 hover:border-border focus-visible:ring-ring ease-standard flex h-full flex-col gap-3 rounded-2xl border p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-[border-color,translate,box-shadow] duration-(--duration-hover) outline-none hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-16px_rgb(0_0_0/0.35)] focus-visible:ring-[3px] motion-reduce:hover:translate-y-0 dark:shadow-none dark:hover:shadow-[0_12px_28px_-16px_rgb(0_0_0/0.8)]"
+      <SpotlightCard
+        as="div"
+        theme={resolvedTheme === "light" ? "light" : "dark"}
+        spotlightColor="var(--foreground)"
+        intensity={0.1}
+        spotlightSize={220}
+        softness={0.8}
+        borderGlow={0.35}
+        proximity={50}
+        smoothing={0.3}
+        grain={0.03}
+        className="hover:bg-accent ease-standard h-full !rounded-2xl !p-0 shadow-xs transition-[background-color,translate,scale] duration-(--duration-hover) hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] active:duration-(--duration-press) motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]"
       >
-        <span className="flex items-center gap-3 pr-8">
-          <span className="bg-muted text-foreground/80 grid size-10 shrink-0 place-items-center rounded-xl">
-            <FolderOpen {...ICON} data-icon-motion="folder-open" />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-[0.9375rem] font-medium">
-              {project.name}
-            </span>
-            <span className="text-muted-foreground block text-[0.8125rem] tabular-nums">
-              {count} {count === 1 ? "chat" : "chats"} ·{" "}
-              {whenOf(project.updated_at)}
-            </span>
-          </span>
-        </span>
-        <span
-          className={cn(
-            "line-clamp-2 min-h-10 text-[0.875rem] leading-5",
-            project.instructions
-              ? "text-foreground/70"
-              : "text-muted-foreground/70"
-          )}
+        <Link
+          href={`/p/${project.id}`}
+          className="focus-visible:ring-ring flex h-full flex-col gap-3 rounded-2xl p-4 outline-none focus-visible:ring-[3px]"
         >
-          {project.instructions || "No instructions yet."}
-        </span>
-      </Link>
+          <span className="flex items-center gap-3 pr-8">
+            <span className="bg-muted text-foreground/80 ease-standard grid size-10 shrink-0 place-items-center rounded-xl transition-transform duration-(--duration-hover) group-hover/card:scale-105 motion-reduce:group-hover/card:scale-100">
+              <FolderOpen {...ICON} data-icon-motion="folder-open" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[0.9375rem] font-medium">
+                {project.name}
+              </span>
+              <span className="text-muted-foreground block text-[0.8125rem] tabular-nums">
+                {count} {count === 1 ? "chat" : "chats"} ·{" "}
+                {whenOf(project.updated_at)}
+              </span>
+            </span>
+          </span>
+          <span
+            className={cn(
+              "line-clamp-2 min-h-10 text-[0.875rem] leading-5",
+              project.instructions
+                ? "text-foreground/70"
+                : "text-muted-foreground/70"
+            )}
+          >
+            {project.instructions || "No instructions yet."}
+          </span>
+        </Link>
+      </SpotlightCard>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label={`${project.name} options`}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent/70 data-[state=open]:bg-accent/70 data-[state=open]:text-foreground ease-standard focus-visible:ring-ring absolute top-3 right-3 grid size-8 place-items-center rounded-lg transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:opacity-0 md:group-focus-within/card:opacity-100 md:group-hover/card:opacity-100 md:data-[state=open]:opacity-100"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground ease-standard focus-visible:ring-ring absolute top-3 right-3 grid size-8 place-items-center rounded-lg transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:opacity-0 md:group-focus-within/card:opacity-100 md:group-hover/card:opacity-100 md:data-[state=open]:opacity-100"
           >
             <MoreHorizontal className="size-4" strokeWidth={1.8} />
           </button>
@@ -158,7 +176,7 @@ export function ProjectsView() {
   if (projects.length === 0 && isLoading) {
     return (
       <div
-        className="flex min-h-full flex-col items-center justify-center px-4 py-20"
+        className={EMPTY_PAGE}
         aria-busy="true"
       >
         {showSkeleton && (
@@ -169,7 +187,7 @@ export function ProjectsView() {
             {Array.from({ length: 3 }, (_, i) => (
               <div
                 key={i}
-                className="bg-card border-border/60 h-[124px] animate-pulse rounded-2xl border"
+                className="bg-card border-border/40 skeleton-in h-[124px] rounded-2xl border"
               />
             ))}
           </div>
@@ -180,7 +198,7 @@ export function ProjectsView() {
 
   if (projects.length === 0) {
     return (
-      <div className="flex min-h-full flex-col items-center justify-center px-4 py-20">
+      <div className={EMPTY_PAGE}>
         <EmptyState
           icon={<FolderOpen strokeWidth={1.8} data-icon-motion="folder-open" />}
           title="Projects"
@@ -204,7 +222,7 @@ export function ProjectsView() {
     <div className="mx-auto w-full max-w-[1080px] px-4 pb-16 md:px-6">
       <div
         aria-hidden
-        className="bg-background pointer-events-none sticky top-0 z-30 -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
+        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
       />
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">

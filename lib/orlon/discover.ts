@@ -1,6 +1,9 @@
 "use client"
 
 import { fetchClient } from "@/lib/fetch"
+import { discoverSearchBody, type Filters } from "./discover-filters"
+
+export { EMPTY_FILTERS, hasRefinements, type Filters } from "./discover-filters"
 
 /** Shapes returned by Orlon's Discover worker (card() / detail() / home()). */
 
@@ -57,6 +60,7 @@ export type SearchResult = {
   total: number
   page: number
   hasMore: boolean
+  updatedAt?: string | null
   relaxed?: boolean
   warming?: boolean
   message?: string
@@ -167,48 +171,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T
 }
 
-export type Filters = {
-  category: string
-  q: string
-  location: string
-  experience: string
-  deadline: string
-  sort: string
-  region: string
-}
-
-export const EMPTY_FILTERS: Filters = {
-  category: "all",
-  q: "",
-  location: "",
-  experience: "",
-  deadline: "",
-  sort: "relevance",
-  region: "",
-}
-
-export function hasRefinements(f: Filters) {
-  return Boolean(
-    f.location ||
-      f.experience ||
-      f.deadline ||
-      f.region ||
-      f.sort !== "relevance"
-  )
-}
-
-function body(f: Filters, page: number, size = 12) {
-  const out: Record<string, string> = { page: String(page), size: String(size) }
-  if (f.category !== "all") out.category = f.category
-  if (f.q.trim()) out.q = f.q.trim()
-  if (f.location) out.location = f.location
-  if (f.experience) out.experience = f.experience
-  if (f.deadline) out.deadline = f.deadline
-  if (f.region.trim()) out.region = f.region.trim()
-  if (f.sort !== "relevance") out.sort = f.sort
-  return out
-}
-
 export const discoverApi = {
   categories: () => request<{ categories: Category[] }>("/categories"),
   home: () => request<HomeFeed>("/home"),
@@ -217,9 +179,9 @@ export const discoverApi = {
   search: (f: Filters, page = 1, size = 12) =>
     request<SearchResult>(f.q.trim() ? "/understand" : "", {
       method: "POST",
-      body: JSON.stringify(body(f, page, size)),
+      body: JSON.stringify(discoverSearchBody(f, page, size)),
     }),
-  item: (id: string) => request<OpportunityDetail>(`/item/${id}`),
+  item: (id: string, signal?: AbortSignal) => request<OpportunityDetail>(`/item/${id}`, { signal }),
   location: () =>
     request<{ city: string; region: string; country: string }>("/location"),
   saved: () => request<{ items: Opportunity[] }>("/saved"),

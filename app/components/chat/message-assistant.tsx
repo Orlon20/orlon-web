@@ -6,24 +6,15 @@ import {
   MessageActions,
   MessageContent,
 } from "@/components/prompt-kit/message"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { toast } from "@/components/ui/toast"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { errorReference } from "@/lib/errors"
+import { chatImageOf } from "@/lib/create-image/chat"
 import { fetchClient } from "@/lib/fetch"
 import { EASE_STANDARD } from "@/lib/motion"
 import { SmartUiScopeProvider } from "@/lib/orlon-ui/scope"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
+import { AnswerRating, taskKindOf } from "./answer-rating"
 import { browserSpeechAvailable, speechChunks, speechText } from "@/lib/speech"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
@@ -31,8 +22,6 @@ import type { Message as MessageAISDK } from "@ai-sdk/react"
 import {
   Check,
   Copy,
-  Ellipsis,
-  Quote,
   RotateCcw,
   Square,
   Volume2,
@@ -40,8 +29,8 @@ import {
 import { AnimatePresence, motion } from "motion/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { DiscoverListings, discoverListingsOf } from "./discover-listings"
+import { GeneratedImage } from "./generated-image"
 import { getSources } from "./get-sources"
-import { QuoteButton } from "./quote-button"
 import { Reasoning } from "./reasoning"
 import {
   CitationSourcesProvider,
@@ -51,11 +40,10 @@ import {
 import { SearchImages } from "./search-images"
 import { SourcesList } from "./sources-list"
 import { ToolInvocation } from "./tool-invocation"
-import { useAssistantMessageSelection } from "./useAssistantMessageSelection"
 
 // One shape for every response action: 32px, no border, a quiet hover wash.
 const ACTION_BUTTON =
-  "ease-standard text-muted-icon hover:text-foreground hover:bg-accent/50 active:bg-accent focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg bg-transparent outline-none transition-[color,background-color,scale] duration-(--duration-hover) focus-visible:ring-[3px] active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 max-sm:size-9"
+  "ease-standard text-muted-icon hover:text-foreground hover:bg-accent active:bg-accent focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg bg-transparent outline-none transition-[color,background-color,scale] duration-(--duration-hover) focus-visible:ring-[3px] active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 max-sm:size-9"
 
 type MessageAssistantProps = {
   children: string
@@ -69,7 +57,6 @@ type MessageAssistantProps = {
   status?: "streaming" | "ready" | "submitted" | "error"
   className?: string
   messageId: string
-  onQuote?: (text: string, messageId: string) => void
 }
 
 export function MessageAssistant({
@@ -84,9 +71,9 @@ export function MessageAssistant({
   status,
   className,
   messageId,
-  onQuote,
 }: MessageAssistantProps) {
   const { preferences } = useUserPreferences()
+  const image = useMemo(() => chatImageOf(annotations), [annotations])
   // What Orlon's pipeline said about this reply: search steps, sources, and
   // its corrected final text when that differs from what streamed.
   const turn = useMemo(() => orlonTurnOf(annotations), [annotations])
@@ -151,27 +138,7 @@ export function MessageAssistant({
           : []
       ) ?? []
 
-  const isQuoteEnabled = true
   const messageRef = useRef<HTMLDivElement>(null)
-  const { selectionInfo, clearSelection } = useAssistantMessageSelection(
-    messageRef,
-    isQuoteEnabled
-  )
-  const handleQuoteBtnClick = useCallback(() => {
-    if (selectionInfo && onQuote) {
-      onQuote(selectionInfo.text, selectionInfo.messageId)
-      clearSelection()
-    }
-  }, [selectionInfo, onQuote, clearSelection])
-
-  // The response text as rendered, without Smart UI JSON or source cards.
-  const handleQuoteAnswer = useCallback(() => {
-    if (!onQuote) return
-    const text =
-      messageRef.current?.querySelector(".orlon-answer")?.textContent?.trim() ||
-      children.trim()
-    if (text) onQuote(text, messageId)
-  }, [onQuote, children, messageId])
 
   const { account } = useOrlonAccount()
   const [isReading, setIsReading] = useState(false)
@@ -382,8 +349,7 @@ export function MessageAssistant({
     >
       <div
         ref={messageRef}
-        className="relative flex min-w-full flex-col gap-1.5"
-        {...(isQuoteEnabled && { "data-message-id": messageId })}
+        className="animate-in fade-in-0 relative flex min-w-full flex-col gap-1.5 duration-200 motion-reduce:animate-none"
       >
         {reasoningText && (
           <Reasoning
@@ -415,6 +381,7 @@ export function MessageAssistant({
         )}
 
         {contentNullOrEmpty &&
+          !image &&
           !(isLast && (status === "streaming" || status === "submitted")) &&
           !reasoningText &&
           !(toolInvocationParts && toolInvocationParts.length > 0) &&
@@ -434,7 +401,9 @@ export function MessageAssistant({
             />
           )}
 
-        {contentNullOrEmpty ? null : (
+        {image ? (
+          <GeneratedImage key={image.id ?? image.title} image={image} />
+        ) : contentNullOrEmpty ? null : (
           <CitationSourcesProvider value={orlonSources}>
             <SmartUiScopeProvider value={smartUiScope}>
               <MessageContent
@@ -462,69 +431,78 @@ export function MessageAssistant({
             !isLastStreaming && <SourcesRow sources={orlonSources} />
           : sources && sources.length > 0 && <SourcesList sources={sources} />}
 
-        {Boolean(contentNullOrEmpty) ? null : (
+        {!image && contentNullOrEmpty ? null : (
           <MessageActions
             role="group"
             aria-label="Response actions"
             className="-ml-1.5 flex items-center gap-0.5"
           >
-            <MessageAction tooltip={copied ? "Copied" : "Copy"} side="bottom">
-              <button
-                className={ACTION_BUTTON}
-                aria-label={copied ? "Copied" : "Copy text"}
-                onClick={copyToClipboard}
-                type="button"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  {copied ? (
-                    <motion.span
-                      key="copied"
-                      initial={{ opacity: 0, scale: 0.6, rotate: -20 }}
-                      animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                      exit={{ opacity: 0, scale: 0.6 }}
-                      transition={{ duration: 0.15, ease: EASE_STANDARD }}
-                      className="grid place-items-center"
-                    >
-                      <Check className="size-4" strokeWidth={1.8} />
-                    </motion.span>
-                  ) : (
-                    <motion.span
-                      key="copy"
-                      initial={{ opacity: 0, scale: 0.7 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.7 }}
-                      transition={{ duration: 0.12, ease: EASE_STANDARD }}
-                      className="grid place-items-center"
-                    >
-                      <Copy className="size-4" strokeWidth={1.8} />
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </button>
-            </MessageAction>
+            {!image && (
+              <MessageAction tooltip={copied ? "Copied" : "Copy"} side="bottom">
+                <button
+                  className={ACTION_BUTTON}
+                  aria-label={copied ? "Copied" : "Copy text"}
+                  onClick={copyToClipboard}
+                  type="button"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    {copied ? (
+                      <motion.span
+                        key="copied"
+                        initial={{ opacity: 0, scale: 0.6, rotate: -20 }}
+                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                        exit={{ opacity: 0, scale: 0.6 }}
+                        transition={{ duration: 0.15, ease: EASE_STANDARD }}
+                        className="grid place-items-center"
+                      >
+                        <Check className="size-4" strokeWidth={1.8} />
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="copy"
+                        initial={{ opacity: 0, scale: 0.7 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.7 }}
+                        transition={{ duration: 0.12, ease: EASE_STANDARD }}
+                        className="grid place-items-center"
+                      >
+                        <Copy className="size-4" strokeWidth={1.8} />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </button>
+              </MessageAction>
+            )}
 
-            <MessageAction
-              tooltip={isReading ? "Stop reading" : "Read aloud"}
-              side="bottom"
-            >
-              <button
-                className={ACTION_BUTTON}
-                aria-label={isReading ? "Stop reading" : "Read aloud"}
-                aria-pressed={isReading}
-                onClick={handleReadAloud}
-                type="button"
+            <AnswerRating
+              model={turn?.model ?? null}
+              task={taskKindOf(turn, children)}
+            />
+
+            {!image && (
+              <MessageAction
+                tooltip={isReading ? "Stop reading" : "Read aloud"}
+                side="bottom"
               >
-                {isReading ? (
-                  <Square
-                    className="size-4"
-                    strokeWidth={1.8}
-                    fill="currentColor"
-                  />
-                ) : (
-                  <Volume2 className="size-4" strokeWidth={1.8} />
-                )}
-              </button>
-            </MessageAction>
+                <button
+                  className={ACTION_BUTTON}
+                  aria-label={isReading ? "Stop reading" : "Read aloud"}
+                  aria-pressed={isReading}
+                  onClick={handleReadAloud}
+                  type="button"
+                >
+                  {isReading ? (
+                    <Square
+                      className="size-4"
+                      strokeWidth={1.8}
+                      fill="currentColor"
+                    />
+                  ) : (
+                    <Volume2 className="size-4" strokeWidth={1.8} />
+                  )}
+                </button>
+              </MessageAction>
+            )}
 
             {isLast ? (
               <MessageAction tooltip="Regenerate" side="bottom">
@@ -539,46 +517,7 @@ export function MessageAssistant({
                 </button>
               </MessageAction>
             ) : null}
-
-            {onQuote ? (
-              <DropdownMenu>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        className={ACTION_BUTTON}
-                        aria-label="More actions"
-                        type="button"
-                      >
-                        <Ellipsis className="size-4" strokeWidth={1.8} />
-                      </button>
-                    </DropdownMenuTrigger>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">More actions</TooltipContent>
-                </Tooltip>
-                <DropdownMenuContent
-                  align="start"
-                  side="bottom"
-                  sideOffset={6}
-                  className="min-w-44"
-                >
-                  <DropdownMenuItem onSelect={handleQuoteAnswer}>
-                    <Quote className="size-4" strokeWidth={1.8} />
-                    Quote in reply
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
           </MessageActions>
-        )}
-
-        {isQuoteEnabled && selectionInfo && selectionInfo.messageId && (
-          <QuoteButton
-            mousePosition={selectionInfo.position}
-            onQuote={handleQuoteBtnClick}
-            messageContainerRef={messageRef}
-            onDismiss={clearSelection}
-          />
         )}
       </div>
     </Message>

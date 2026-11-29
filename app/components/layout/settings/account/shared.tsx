@@ -40,7 +40,7 @@ export function SettingsUnavailable({
   retrying?: boolean
 }) {
   return (
-    <div className="bg-card border-border/50 flex flex-col items-start gap-2 rounded-2xl border px-4 py-4">
+    <div className="bg-card border-border/60 flex flex-col items-start gap-2 rounded-2xl border px-4 py-4 shadow-xs dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]">
       <p className="text-sm font-medium">{title}</p>
       <p className="text-muted-foreground max-w-sm text-xs leading-5">{body}</p>
       {onRetry && (
@@ -130,7 +130,7 @@ export function Group({
       )}
       <div
         className={cn(
-          "bg-card border-border/50 divide-border/60 flex flex-col divide-y overflow-hidden rounded-2xl border",
+          "bg-card border-border/60 divide-border/60 flex flex-col divide-y overflow-hidden rounded-2xl border shadow-xs dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]",
           className
         )}
       >

@@ -10,6 +10,7 @@ export async function resolve(specifier, context, next) {
       context
     )
   }
+  if (specifier === "next/server") return next("next/server.js", context)
   if (specifier.startsWith("@/")) {
     const base = path.join(process.cwd(), specifier.slice(2))
     const found = [

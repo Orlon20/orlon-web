@@ -68,3 +68,5 @@ export const EMPTY_SECONDARY = cn(
   EMPTY_ACTION,
   "border-input hover:bg-accent border font-normal"
 )
+export const EMPTY_PAGE =
+  "flex min-h-full w-full flex-col items-center justify-center px-4 py-20 md:px-6"

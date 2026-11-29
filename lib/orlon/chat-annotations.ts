@@ -32,6 +32,8 @@ export type OrlonActivityStep = {
 export type OrlonTurn = {
   conversationId?: string
   messageId?: string
+  /** The model that answered this turn, for rating it. */
+  model?: string
   searched: boolean
   research: boolean
   sources: OrlonSource[]
@@ -77,6 +79,7 @@ export function orlonTurnOf(annotations: unknown): OrlonTurn | null {
     if (a.type === ORLON_ANNOTATION.turn) {
       found = true
       if (typeof a.conversationId === "string") turn.conversationId = a.conversationId
+      if (typeof a.model === "string" && a.model) turn.model = a.model
       turn.research = a.research === true
     } else if (a.type === ORLON_ANNOTATION.activity && Array.isArray(a.steps)) {
       found = true

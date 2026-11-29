@@ -26,12 +26,15 @@ test("theme ids keep saved light/dark choices and include the designed set", () 
       "forest",
       "mocha",
       "paper",
+      "aurora",
+      "nebula",
+      "tide",
     ]
   )
-  assert.equal(DEFAULT_THEME, "dark")
+  assert.equal(DEFAULT_THEME, "amoled")
   assert.equal(
     THEMES.find((theme) => theme.id === DEFAULT_THEME)?.name,
-    "Graphite"
+    "AMOLED"
   )
   assert.ok(isThemeId("light"))
   assert.ok(isThemeId("paper"))

@@ -4,8 +4,8 @@ import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { OrlonAuthDialog } from "@/app/components/layout/account/orlon-auth-dialog"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useDelayedLoading } from "@/app/hooks/use-delayed-loading"
-import { edgeMask, useScrollEdges } from "@/app/hooks/use-scroll-edges"
 import { ErrorNotice } from "@/components/errors/error-notice"
+import { VoiceInput } from "@/app/components/chat-input/voice-input"
 import { Button } from "@/components/ui/button"
 import {
   Drawer,
@@ -46,9 +46,12 @@ import {
   type ExpandedSection,
   type ExpandedSectionKey,
 } from "@/lib/orlon/discover-sections"
+import { canWatchSearch, watchlistKey } from "@/lib/orlon/discover-watchlists"
+import { READ_ONLY_STAGING } from "@/lib/orlon/read-only"
 import { cn } from "@/lib/utils"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import {
+  ArrowUpRight,
   ChevronDown,
   ChevronRight,
   Loader2,
@@ -59,9 +62,11 @@ import {
 } from "lucide-react"
 import { motion } from "motion/react"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { DiscoverAssistant } from "./discover-assistant"
 import { CardSkeleton, OpportunityCard } from "./opportunity-card"
 import { OpportunityDetail } from "./opportunity-detail"
-import { PersonaliseCard, TuneDiscover } from "./tune-discover"
+import { TuneDiscover } from "./tune-discover"
+import { Watchlists, useDiscoverWatchlists } from "./watchlists"
 
 const ICON = { className: "size-4 shrink-0", strokeWidth: 1.8 } as const
 
@@ -131,9 +136,11 @@ const OPTIONS: {
 ]
 
 function FilterFields({
+  categories,
   draft,
   setDraft,
 }: {
+  categories: Category[]
   draft: Filters
   setDraft: (f: Filters) => void
 }) {
@@ -153,6 +160,20 @@ function FilterFields({
 
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-3.5">
+      <div className="col-span-2 flex flex-col gap-1.5">
+        <span className="text-muted-foreground text-xs font-medium">Category</span>
+        <Select value={draft.category} onValueChange={(category) => setDraft({ ...draft, category })}>
+          <SelectTrigger aria-label="Category" size="sm" className="w-full shadow-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            {categories.map(({ id, label, count }) => (
+              <SelectItem key={id} value={id}>{label}{count > 0 ? ` · ${count}` : ""}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       {OPTIONS.map((o) => (
         <label key={o.key} className="flex min-w-0 flex-col gap-1.5">
           <span className="text-muted-foreground text-xs font-medium">
@@ -393,79 +414,6 @@ function LoadMoreButton({
   )
 }
 
-/** One scrolling row; edges fade only on the side that has more to show. */
-function CategoryRow({
-  categories,
-  active,
-  onSelect,
-}: {
-  categories: Category[]
-  active: string
-  onSelect: (id: string) => void
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  const edges = useScrollEdges(ref, [categories.length])
-
-  // Keep the selected category fully visible instead of half under a fade.
-  useEffect(() => {
-    ref.current
-      ?.querySelector<HTMLElement>('[aria-selected="true"]')
-      ?.scrollIntoView({
-        block: "nearest",
-        inline: "nearest",
-        behavior: "smooth",
-      })
-  }, [active])
-
-  return (
-    <div
-      ref={ref}
-      role="tablist"
-      aria-label="Categories"
-      className={cn(
-        "orlon-no-scrollbar relative isolate -mx-1 flex scroll-px-10 gap-0.5 overflow-x-auto overscroll-x-contain px-1"
-      )}
-      style={{ maskImage: edgeMask(edges) }}
-    >
-      {[{ id: "all", label: "All", count: 0, note: null }, ...categories].map(
-        (c) => {
-          const selected = active === c.id
-          return (
-            <button
-              key={c.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => onSelect(c.id)}
-              className={cn(
-                "focus-visible:ring-ring relative flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px] focus-visible:ring-inset",
-                selected
-                  ? "text-foreground"
-                  : "text-muted-foreground hover:bg-accent/50 hover:text-foreground active:bg-accent/80"
-              )}
-            >
-              {selected && (
-                <motion.span
-                  layoutId="discover-category"
-                  aria-hidden
-                  className="bg-selected absolute inset-0 -z-10 rounded-full"
-                  transition={{ type: "spring", stiffness: 520, damping: 40 }}
-                />
-              )}
-              {c.label}
-              {c.id !== "all" && c.count > 0 && (
-                <span className="text-muted-foreground text-xs tabular-nums">
-                  {c.count}
-                </span>
-              )}
-            </button>
-          )
-        }
-      )}
-    </div>
-  )
-}
-
 export function DiscoverView({
   initialHome = null,
   initialCategories = null,
@@ -477,14 +425,20 @@ export function DiscoverView({
   const isMobile = useBreakpoint(768)
   const { account } = useOrlonAccount()
   const signedIn = account.state === "signedIn"
-  // Always opens on All; nothing is restored from a previous visit.
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [query, setQuery] = useState("")
+  const [queryTooShort, setQueryTooShort] = useState(false)
   const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [selected, setSelected] = useState<Opportunity | null>(null)
   const [tuneOpen, setTuneOpen] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
+  const [watchlistsOpen, setWatchlistsOpen] = useState(false)
+  const watchlists = useDiscoverWatchlists()
+  const watchable = canWatchSearch(filters)
+  const alreadyWatching = watchlists.query.data?.items.some(
+    (item) => watchlistKey(item.filters) === watchlistKey(filters)
+  )
   const [moreSections, setMoreSections] = useState<ExpandedSection[] | null>(
     null
   )
@@ -624,7 +578,9 @@ export function DiscoverView({
 
   const submitSearch = (event: React.FormEvent) => {
     event.preventDefault()
-    setFilters((f) => ({ ...f, q: query.slice(0, 200) }))
+    const q = query.trim()
+    setQueryTooShort(q.length === 1)
+    if (q.length !== 1) setFilters((f) => ({ ...f, q }))
   }
 
   const rootRef = useRef<HTMLDivElement>(null)
@@ -754,42 +710,62 @@ export function DiscoverView({
       filters.experience,
       filters.deadline,
       filters.region,
-    ].filter(Boolean).length + (filters.sort !== "relevance" ? 1 : 0)
+    ].filter(Boolean).length + Number(filters.sort !== "relevance") + Number(filters.category !== "all")
 
   const apply = () => {
-    setFilters({ ...draft, q: filters.q, category: filters.category })
+    const q = query.trim()
+    setQueryTooShort(q.length === 1)
+    setFilters({ ...draft, q: q.length === 1 ? filters.q : q })
     setFiltersOpen(false)
   }
   const reset = () =>
-    setDraft({ ...EMPTY_FILTERS, q: filters.q, category: filters.category })
+    setDraft({ ...EMPTY_FILTERS, q: filters.q })
 
   const footer = (
     <div className="flex items-center justify-between gap-2">
-      <Button variant="ghost" size="sm" onClick={reset}>
+      <Button
+        type="button" variant="ghost" size="sm" className="rounded-lg"
+        onClick={reset} disabled={draft.category === "all" && !hasRefinements(draft)}
+      >
         Reset
       </Button>
-      <Button size="sm" onClick={apply}>
+      <Button type="button" size="sm" onClick={apply}>
         Show results
       </Button>
     </div>
   )
 
+  const personalise = (
+    <Button
+      type="button" variant="ghost" size="sm"
+      className="text-muted-foreground hover:text-foreground h-7 shrink-0 rounded-lg"
+      onClick={() => {
+        setFiltersOpen(false)
+        if (signedIn) setTuneOpen(true)
+        else setAuthOpen(true)
+      }}
+    >
+      Personalise
+      <ArrowUpRight aria-hidden className="size-3" strokeWidth={1.8} />
+    </Button>
+  )
+
   const filterButton = (
     <Button
       type="button"
-      variant="outline"
+      variant={isMobile ? "ghost" : "outline"}
       disabled={unavailable}
       className={cn(
-        COMPOSER_CONTROL,
-        "h-10 shrink-0 gap-1.5 px-3.5 max-sm:w-10 max-sm:px-0"
+        "relative shrink-0 gap-1.5",
+        isMobile ? "text-muted-foreground size-8 rounded-full p-0" : cn(COMPOSER_CONTROL, "h-10 px-3.5")
       )}
       aria-label={refinements ? `Filters, ${refinements} active` : "Filters"}
       onClick={isMobile ? () => setFiltersOpen(true) : undefined}
     >
       <SlidersHorizontal {...ICON} />
-      <span className="hidden sm:inline">Filters</span>
+      <span className="hidden md:inline">Filters</span>
       {refinements > 0 && (
-        <span className="bg-selected text-foreground grid size-5 place-items-center rounded-full text-xs tabular-nums">
+        <span className="bg-selected text-foreground grid size-5 place-items-center rounded-full text-xs tabular-nums max-md:absolute max-md:top-0 max-md:right-0 max-md:size-3.5 max-md:text-[9px]">
           {refinements}
         </span>
       )}
@@ -858,73 +834,107 @@ export function DiscoverView({
   return (
     <div
       ref={rootRef}
-      className="@container/discover mx-auto w-full max-w-[1080px] px-4 pb-6 md:px-6"
+      data-orlon-surface="discover"
+      className="@container/discover mx-auto w-full max-w-[1080px] px-4 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] pb-6 md:px-6 md:pt-[calc(var(--spacing-app-header)-0.5rem)]"
     >
-      {/* Backs the floating header so scrolled cards fade out beneath it,
-          like the conversation view. */}
-      <div
-        aria-hidden
-        className="bg-background pointer-events-none sticky top-0 z-30 -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
-      />
-
-      <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
-        Discover
-      </h1>
-      <p className="text-muted-foreground text-[0.875rem] leading-5">
-        Real jobs, internships, grants, hackathons and events from public
-        sources.
+      {/* The header is fixed, so the page starts just below it. Only a few
+          pixels of air: the heading sits under the header, not adrift from it. */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
+          Discover
+        </h1>
+        <Watchlists
+          open={watchlistsOpen}
+          onOpenChange={setWatchlistsOpen}
+          watchlists={watchlists}
+          labels={labels}
+          onRun={(saved) => {
+            setQueryTooShort(false)
+            setQuery(saved.q)
+            setFilters(saved)
+            rootRef.current?.scrollIntoView({ block: "start" })
+          }}
+          onOpenOpportunity={setSelected}
+        />
+      </div>
+      <p className="text-muted-foreground hidden text-[0.875rem] leading-5 md:block">
+        Find grants, events, jobs and more from public sources.
       </p>
 
-      <form onSubmit={submitSearch} className="mt-4 flex gap-2" role="search">
+      <form onSubmit={submitSearch} className="mt-3 flex gap-2 md:mt-4" role="search">
         {/* Same surface, border and focus treatment as the chat composer. */}
         <div className="bg-card border-input focus-within:border-ring/60 ease-standard relative flex h-10 min-w-0 flex-1 items-center rounded-full border shadow-xs transition-[border-color] duration-(--duration-select)">
-          <Search
-            className="text-muted-icon pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2"
-            strokeWidth={1.8}
-          />
+          <button
+            type="submit"
+            aria-label="Search Discover"
+            disabled={unavailable || !query.trim()}
+            className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring absolute top-1/2 left-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-full outline-none focus-visible:ring-[3px] disabled:hover:bg-transparent disabled:hover:text-muted-icon"
+          >
+            <Search className="size-4" strokeWidth={1.8} />
+          </button>
           <Input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search opportunities"
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setQueryTooShort(false)
+            }}
+            placeholder="Describe what you’re looking for"
             aria-label="Search opportunities"
+            aria-describedby="discover-search-tip"
+            aria-invalid={queryTooShort || undefined}
             enterKeyHint="search"
+            maxLength={200}
             disabled={unavailable}
-            className="h-full rounded-full border-0 bg-transparent pr-10 pl-10 shadow-none focus-visible:ring-0 dark:bg-transparent"
+            className={cn(
+              "h-full rounded-full border-0 bg-transparent pl-10 shadow-none focus-visible:ring-0 dark:bg-transparent",
+              query ? "pr-28 md:pr-20" : "pr-20 md:pr-10"
+            )}
           />
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                setQuery("")
-                setFilters((f) => ({ ...f, q: "" }))
-              }}
-              className="text-muted-icon hover:text-foreground hover:bg-accent absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full transition-colors"
-            >
-              <X className="size-3.5" strokeWidth={1.8} />
-            </button>
-          )}
+          <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
+            <VoiceInput
+              value={query}
+              onChange={setQuery}
+              label="Voice search"
+              className="size-8"
+              disabled={unavailable}
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQueryTooShort(false)
+                  setQuery("")
+                  setFilters((f) => ({ ...f, q: "" }))
+                }}
+                className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-7 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+              >
+                <X className="size-3.5" strokeWidth={1.8} />
+              </button>
+            )}
+            {isMobile && (
+              <div className="border-border/60 border-l pl-0.5">
+                {filterButton}
+              </div>
+            )}
+          </div>
         </div>
         {isMobile ? (
-          <>
-            {filterButton}
             <Drawer open={filtersOpen} onOpenChange={setFiltersOpen}>
               <DrawerContent className="max-h-[85dvh]">
-                <DrawerTitle className="px-4 pt-3 text-sm font-medium">
-                  Filters
-                </DrawerTitle>
-                <DrawerDescription className="sr-only">
-                  Refine opportunities
-                </DrawerDescription>
+                <div className="flex items-center justify-between gap-2 px-4 pt-3">
+                  <DrawerTitle className="text-base font-medium">Search filters</DrawerTitle>
+                  {personalise}
+                </div>
+                <DrawerDescription className="sr-only">Refine this search.</DrawerDescription>
                 <div className="overflow-y-auto px-4 pt-3 pb-4">
-                  <FilterFields draft={draft} setDraft={setDraft} />
+                  <FilterFields categories={categories} draft={draft} setDraft={setDraft} />
                 </div>
                 <div className="border-border/60 border-t px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                   {footer}
                 </div>
               </DrawerContent>
             </Drawer>
-          </>
         ) : (
           <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
             <PopoverTrigger asChild>{filterButton}</PopoverTrigger>
@@ -932,11 +942,14 @@ export function DiscoverView({
               align="end"
               sideOffset={6}
               collisionPadding={12}
-              className="flex max-h-[min(var(--radix-popover-content-available-height),480px)] w-[340px] flex-col p-0"
+              className="flex max-h-[min(var(--radix-popover-content-available-height),480px)] w-[320px] flex-col rounded-2xl p-0"
             >
-              <p className="px-4 pt-3 text-sm font-medium">Filters</p>
+              <div className="flex items-center justify-between gap-2 px-4 pt-3">
+                <h2 className="text-sm font-semibold">Search filters</h2>
+                {personalise}
+              </div>
               <div className="min-h-0 overflow-y-auto px-4 pt-3 pb-4">
-                <FilterFields draft={draft} setDraft={setDraft} />
+                <FilterFields categories={categories} draft={draft} setDraft={setDraft} />
               </div>
               <div className="border-border/60 border-t px-3 py-2.5">
                 {footer}
@@ -946,19 +959,17 @@ export function DiscoverView({
         )}
       </form>
 
-      <div className="mt-3 overflow-x-hidden">
-        <CategoryRow
-          categories={categories}
-          active={filters.category}
-          onSelect={(id) => setFilters((f) => ({ ...f, category: id }))}
-        />
-      </div>
+      <p id="discover-search-tip" className={cn("mt-2 text-xs leading-5", queryTooShort ? "text-destructive" : "text-muted-foreground")} role={queryTooShort ? "status" : undefined}>
+        {queryTooShort
+          ? "Enter at least two characters to search."
+          : browsing ? 'Try “remote hackathons for beginners.”' : ""}
+      </p>
 
       <div className="mt-4" aria-live="polite">
         {unavailable ? (
           <Message
             title="Discover isn't available yet"
-            body="Orlon's Discover service hasn't been switched on for this site. Nothing here is simulated, so this page stays empty until it is."
+            body="Discover’s sources are unavailable here. Try again later."
           />
         ) : categoriesQuery.isError ? (
           <ErrorNotice
@@ -1010,7 +1021,7 @@ export function DiscoverView({
             />
           ) : (
             <>
-              <div className="flex flex-col gap-7">
+              <div className="flex flex-col gap-6 md:gap-7">
                 {personalized ? (
                   <Section
                     title="For you"
@@ -1024,13 +1035,7 @@ export function DiscoverView({
                     }
                     action={tuneAction}
                   />
-                ) : (
-                  <PersonaliseCard
-                    signedIn={signedIn}
-                    onTune={() => setTuneOpen(true)}
-                    onSignIn={() => setAuthOpen(true)}
-                  />
-                )}
+                ) : null}
                 <Section
                   title={trendingTitle(homeSections.trending, labels)}
                   items={homeSections.trending}
@@ -1060,7 +1065,7 @@ export function DiscoverView({
                   transition={{ duration: 0.32, ease: EASE_STANDARD }}
                   className="border-border/60 mt-9 scroll-mt-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.75rem)] border-t pt-7"
                 >
-                  <div className="flex flex-col gap-7">
+                  <div className="flex flex-col gap-6 md:gap-7">
                     {moreSections.map((section) => {
                       const meta = expandedMeta[section.key]
                       return (
@@ -1126,13 +1131,33 @@ export function DiscoverView({
         ) : (
           <>
             <div className="flex flex-col gap-3">
+              {(items.length > 0 || (watchable && !READ_ONLY_STAGING)) && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground text-[0.875rem] tabular-nums">
+                    {first?.total ?? items.length}{" "}
+                    {(first?.total ?? items.length) === 1 ? "result" : "results"}
+                  </p>
+                  <DiscoverAssistant
+                    items={items}
+                    watchlist={watchable && !READ_ONLY_STAGING ? {
+                      saved: Boolean(alreadyWatching),
+                      pending: watchlists.change.isPending,
+                      onSelect: () => {
+                        if (!signedIn) setAuthOpen(true)
+                        else if (alreadyWatching) setWatchlistsOpen(true)
+                        else watchlists.change.mutate({ action: "save", filters })
+                      },
+                    } : undefined}
+                  />
+                </div>
+              )}
               {Boolean(
                 first?.readAs ||
                   (first?.softened && first.unmet?.length) ||
                   first?.uncovered?.length
               ) && (
                 <div className="text-muted-foreground flex flex-col gap-1 text-[0.875rem]">
-                  {first?.readAs && <p>Showing results for: {first.readAs}</p>}
+                  {first?.readAs && <p>Search interpreted as {first.readAs}</p>}
                   {first?.softened && first.unmet?.length ? (
                     <p>
                       Nothing matched exactly, so these are the closest listings
@@ -1151,12 +1176,6 @@ export function DiscoverView({
                 />
               ) : (
                 <>
-                  <p className="text-muted-foreground text-[0.875rem] tabular-nums">
-                    {first?.total ?? items.length}{" "}
-                    {(first?.total ?? items.length) === 1
-                      ? "result"
-                      : "results"}
-                  </p>
                   <CardGrid
                     items={items}
                     labels={labels}

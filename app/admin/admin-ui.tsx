@@ -3,6 +3,13 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Counter } from "@/components/ui/counter"
 import { RefineFrame } from "@/components/ui/refine-frame"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { ADMIN_RANGES, type AdminRange } from "@/lib/admin/analytics"
 import { avatarOf, initialsOf } from "@/lib/admin/format"
 import type { AdminUser } from "@/lib/admin/types"
@@ -20,17 +27,17 @@ export function PageHead({
   children?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-[26px] leading-8 font-semibold tracking-tight">{title}</h1>
         {description && (
-          <p className="text-muted-foreground mt-0.5 text-[12px] leading-5">
+          <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-5">
             {description}
           </p>
         )}
       </div>
       {children && (
-        <div className="flex flex-wrap items-center gap-1.5">{children}</div>
+        <div className="flex flex-wrap items-center gap-2">{children}</div>
       )}
     </div>
   )
@@ -56,20 +63,20 @@ export function Panel({
   return (
     <section
       className={cn(
-        "border-border/60 bg-card overflow-hidden rounded-lg border",
+        "border-border/65 bg-card min-w-0 overflow-hidden rounded-2xl border shadow-xs dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]",
         className
       )}
     >
       {(title || action) && (
-        <header className="border-border/50 flex items-center justify-between gap-3 border-b px-3.5 py-2.5">
+        <header className="border-border/50 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-3">
           <div className="min-w-0">
             {title && (
-              <h2 className="truncate text-[13px] font-semibold tracking-tight">
+              <h2 className="text-sm font-semibold">
                 {title}
               </h2>
             )}
             {hint && (
-              <p className="text-muted-foreground mt-0.5 truncate text-[10px] leading-4">
+              <p className="text-muted-foreground mt-0.5 text-xs leading-4">
                 {hint}
               </p>
             )}
@@ -77,7 +84,7 @@ export function Panel({
           {action}
         </header>
       )}
-      <div className={cn(flush ? "" : "p-3.5", bodyClassName)}>{children}</div>
+      <div className={cn(flush ? "" : "p-4", bodyClassName)}>{children}</div>
     </section>
   )
 }
@@ -149,7 +156,7 @@ export function StatTile({
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-muted-foreground truncate text-[10px] font-medium tracking-[0.07em] uppercase">
+        <p className="text-muted-foreground text-xs font-medium">
           {label}
         </p>
         {Icon ? (
@@ -177,7 +184,7 @@ export function StatTile({
         )}
       </div>
       {hint && (
-        <p className="text-muted-foreground mt-1 truncate text-[10px] leading-4">
+        <p className="text-muted-foreground mt-1 text-xs leading-4 break-words">
           {hint}
         </p>
       )}
@@ -188,8 +195,8 @@ export function StatTile({
   // not feel like a different product. The focus ring stays on the link, which
   // is the element that actually takes focus.
   const shell = cn(
-    "border-border/60 bg-card rounded-lg border p-3",
-    href && "hover:bg-accent/20 group transition-colors duration-(--duration-hover)"
+    "border-border/60 bg-card h-full min-w-0 rounded-xl border",
+    href && "hover:bg-accent group transition-colors duration-(--duration-hover)"
   )
 
   return (
@@ -197,12 +204,12 @@ export function StatTile({
       {href ? (
         <Link
           href={href}
-          className="focus-visible:ring-ring block rounded-md outline-none focus-visible:ring-[3px]"
+          className="focus-visible:ring-ring block h-full rounded-xl p-3 outline-none focus-visible:ring-[3px] focus-visible:ring-inset sm:p-4"
         >
           {body}
         </Link>
       ) : (
-        body
+        <div className="p-3 sm:p-4">{body}</div>
       )}
     </RefineFrame>
   )
@@ -217,7 +224,7 @@ export function RangePicker({
 }) {
   return (
     <div
-      className="border-border/60 bg-background inline-flex h-8 items-center rounded-full border p-0.5"
+      className="border-border/60 bg-card inline-flex h-9 items-center rounded-full border p-0.5"
       role="group"
       aria-label="Date range"
     >
@@ -228,9 +235,9 @@ export function RangePicker({
           onClick={() => onChange(range)}
           aria-pressed={value === range}
           className={cn(
-            "focus-visible:ring-ring h-6 rounded-full px-2.5 text-[10px] font-medium tabular-nums transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+            "focus-visible:ring-ring h-7 rounded-full px-3 text-xs font-medium tabular-nums transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
             value === range
-              ? "bg-accent text-foreground"
+              ? "bg-selected text-foreground"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
@@ -403,5 +410,59 @@ export function Chip({
     >
       {children}
     </span>
+  )
+}
+
+const EMPTY_SELECT = "__orlon_empty__"
+
+/** Orlon-styled select dropdown for admin forms and filters (replaces native OS <select>). */
+export function AdminSelect({
+  value,
+  onValueChange,
+  options,
+  disabled,
+  className,
+  placeholder,
+  "aria-label": ariaLabel,
+}: {
+  value: string
+  onValueChange: (value: string) => void
+  options: readonly { value: string; label: string }[]
+  disabled?: boolean
+  className?: string
+  placeholder?: string
+  "aria-label"?: string
+}) {
+  const mapped = value === "" ? EMPTY_SELECT : value
+  return (
+    <Select
+      value={mapped}
+      onValueChange={(next) =>
+        onValueChange(next === EMPTY_SELECT ? "" : next)
+      }
+      disabled={disabled}
+    >
+      <SelectTrigger
+        size="sm"
+        aria-label={ariaLabel}
+        className={cn(
+          "border-border/70 bg-background h-8 w-full rounded-lg px-2.5 text-[12px] shadow-none",
+          className
+        )}
+      >
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem
+            key={option.value || EMPTY_SELECT}
+            value={option.value === "" ? EMPTY_SELECT : option.value}
+            className="text-[12px]"
+          >
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }

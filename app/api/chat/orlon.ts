@@ -21,7 +21,6 @@ import {
 const DEVICE_COOKIE = "orlon_device"
 const DEVICE_PATTERN = /^[a-f0-9]{32}$/
 const GUEST_TIMEOUT_MS = 10_000
-const GUEST_CACHE_MS = 120_000
 const guestCache = new Map<
   string,
   { token: string; left?: number; until: number }
@@ -57,13 +56,16 @@ type OrlonChatOptions = {
   messages: IncomingMessage[]
   /** The person's own instructions, when they set any. */
   instructions?: string
+  memories?: string[]
   /** The chat's project, with its shared instructions. */
   project?: { name: string; instructions: string }
+  contextBrief?: string
   timeZone?: string
   /** A complete system prompt for single-purpose callers (the prompt
    *  improver); replaces the chat prompt entirely. */
   rawSystem?: string
   thinkingEffort?: ThinkingEffort | null
+  adultConfirmed?: boolean
   request: Request
 }
 
@@ -156,11 +158,16 @@ function attachmentImages(
   return images.slice(0, 4)
 }
 
+const PRIOR_UI_FENCE_RE =
+  /```(?:orlon-ui|orlon-images|adaptive-ui|intelligent-ui|smart-ui|interactive-ui|adaptive)\b[\s\S]*?```/g
+
 function toOrlonMessages(
   messages: IncomingMessage[],
   options: {
     instructions?: string
+    memories?: string[]
     project?: { name: string; instructions: string }
+    contextBrief?: string
     timeZone?: string
     rawSystem?: string
     listings?: string
@@ -173,7 +180,9 @@ function toOrlonMessages(
   const prompt = buildSystemPrompt({
     messages,
     instructions: options.instructions,
+    memories: options.memories,
     project: options.project,
+    contextBrief: options.contextBrief,
     timeZone: options.timeZone,
     search: false,
     listings: options.listings,
@@ -200,6 +209,11 @@ function toOrlonMessages(
     if (isCurrentTurn) {
       text = `${text}${attachmentText(message.experimental_attachments)}`
       images = attachmentImages(message.experimental_attachments)
+    } else if (message.role === "assistant") {
+      // Strip verbose generated widget/gallery markup from older turns to keep
+      // the active context window focused on prose and user decisions.
+      const stripped = text.replace(PRIOR_UI_FENCE_RE, "").replace(/\n{3,}/g, "\n\n").trim()
+      text = stripped || (text ? "[rendered interactive view]" : "")
     }
 
     if (message.role === "user" && images.length > 0) {
@@ -313,10 +327,13 @@ export async function orlonChatStream({
   model,
   messages,
   instructions,
+  memories,
   project,
+  contextBrief,
   timeZone,
   rawSystem,
   thinkingEffort,
+  adultConfirmed,
   request,
 }: OrlonChatOptions): Promise<OrlonChatResult> {
   // Looking for opportunities: real listings from Discover, for the model
@@ -329,7 +346,9 @@ export async function orlonChatStream({
       : null
   const orlonMessages = toOrlonMessages(messages, {
     instructions,
+    memories,
     project,
+    contextBrief,
     timeZone,
     rawSystem,
     listings: listings ? listingsForModel(listings) : undefined,
@@ -389,6 +408,7 @@ export async function orlonChatStream({
         model,
         messages: orlonMessages,
         max_tokens: 8192,
+        ...(adultConfirmed ? { quark_adult: true } : {}),
         // Only set for models that reason; the proxy meters and forwards it.
         ...(thinkingEffort ? orlonThinkingFields(thinkingEffort) : {}),
       }),

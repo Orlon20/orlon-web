@@ -7,6 +7,7 @@ import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { cn } from "@/lib/utils"
 import {
   Boxes,
+  Brain,
   ChartNoAxesColumn,
   ChevronLeft,
   ChevronRight,
@@ -20,6 +21,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState, type ComponentType } from "react"
 import { AccountSettings } from "./account/account-settings"
+import { MemorySettings } from "./account/memory-settings"
 import { SubscriptionSettings } from "./account/subscription-settings"
 import { UsageSettings } from "./account/usage-settings"
 import { InteractionPreferences } from "./appearance/interaction-preferences"
@@ -29,6 +31,7 @@ import { ModelsSettings } from "./models/models-settings"
 export type SettingsTab =
   | "general"
   | "appearance"
+  | "memory"
   | "models"
   | "account"
   | "subscription"
@@ -39,7 +42,7 @@ type Section = {
   label: string
   description: string
   Icon: LucideIcon
-  Panel: ComponentType
+  Panel: ComponentType<{ onNavigate: () => void }>
   group: "Preferences" | "Account"
 }
 
@@ -59,6 +62,14 @@ const SECTIONS: Section[] = [
     description: "Theme, accent and how Orlon looks on this device.",
     Icon: Palette,
     Panel: ThemeSelection,
+    group: "Preferences",
+  },
+  {
+    id: "memory",
+    label: "Memory",
+    description: "Manage what Orlon remembers across chats.",
+    Icon: Brain,
+    Panel: MemorySettings,
     group: "Preferences",
   },
   // Model favourites are stored per Supabase user; hidden when that backend
@@ -114,10 +125,16 @@ function initials(name: string) {
   )
 }
 
-/** Sections available right now: plan details need an account. */
+const ACCOUNT_ONLY_TABS: ReadonlySet<SettingsTab> = new Set([
+  "memory",
+  "models",
+  "subscription",
+])
+
+/** Sections available right now: account-backed tabs require signing in. */
 function useSections() {
   const signedIn = useOrlonAccount().account.state === "signedIn"
-  return SECTIONS.filter((s) => signedIn || s.id !== "subscription")
+  return SECTIONS.filter((s) => signedIn || !ACCOUNT_ONLY_TABS.has(s.id))
 }
 
 /** The person at the top of Settings: avatar, name, plan or sign-in hint. */
@@ -142,7 +159,7 @@ function AccountCard({
       type="button"
       onClick={onOpen}
       className={cn(
-        "group/acct hover:bg-accent/50 active:bg-accent focus-visible:ring-ring ease-standard flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+        "group/acct hover:bg-accent active:bg-accent focus-visible:ring-ring ease-standard flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
         className
       )}
     >
@@ -163,7 +180,7 @@ function AccountCard({
         </span>
       </span>
       <ChevronRight
-        className="text-muted-icon size-4 shrink-0 transition-transform group-hover/acct:translate-x-0.5"
+        className="text-muted-icon ease-standard size-4 shrink-0 transition-transform duration-(--duration-hover) group-hover/acct:translate-x-0.5"
         strokeWidth={1.8}
       />
     </button>
@@ -171,7 +188,13 @@ function AccountCard({
 }
 
 /** A section's title, description and panel; only this part animates. */
-function SectionPage({ section }: { section: Section }) {
+function SectionPage({
+  section,
+  onNavigate,
+}: {
+  section: Section
+  onNavigate: () => void
+}) {
   const reduce = useReducedMotion()
   const { Panel } = section
   return (
@@ -181,7 +204,7 @@ function SectionPage({ section }: { section: Section }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: EASE_STANDARD }}
     >
-      <Panel />
+      <Panel onNavigate={onNavigate} />
     </motion.div>
   )
 }
@@ -201,30 +224,30 @@ export function SettingsDesktop({
   const active = sections.find((s) => s.id === chosen) ?? sections[0]
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="bg-sidebar flex h-full min-h-0">
       <nav
         aria-label="Settings sections"
-        className="bg-sidebar flex w-72 shrink-0 flex-col overflow-hidden rounded-r-2xl shadow-[inset_-1px_0_0_var(--sidebar-border)]"
+        className="flex w-64 shrink-0 flex-col overflow-hidden"
       >
-        <div className="flex h-16 shrink-0 items-center gap-2 px-5">
+        <div className="flex h-15 shrink-0 items-center gap-2 px-4">
           <button
             type="button"
             onClick={onClose}
             aria-label="Back to Orlon"
-            className="text-muted-foreground hover:text-foreground hover:bg-accent/50 focus-visible:ring-ring ease-standard -ml-2 grid size-9 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard -ml-1 grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
           >
-            <ChevronLeft className="size-5" strokeWidth={1.8} />
+            <ChevronLeft className="size-4.5" strokeWidth={1.8} />
           </button>
-          <p className="text-lg font-semibold tracking-tight">Settings</p>
+          <p className="text-base font-semibold tracking-tight">Settings</p>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-6">
           <AccountCard onOpen={() => setChosen("account")} className="mb-4" />
           {GROUPS.map((group) => {
             const items = sections.filter((s) => s.group === group)
             if (!items.length) return null
             return (
               <div key={group} className="mb-4">
-                <p className="text-muted-foreground/80 px-3 pb-1.5 text-[11px] font-medium tracking-[0.06em] uppercase">
+                <p className="text-muted-foreground/75 px-3 pb-1.5 text-[11px] font-medium tracking-[0.06em] uppercase">
                   {group}
                 </p>
                 <ul className="flex flex-col gap-0.5">
@@ -237,17 +260,17 @@ export function SettingsDesktop({
                           onClick={() => setChosen(s.id)}
                           aria-current={on ? "page" : undefined}
                           className={cn(
-                            "focus-visible:ring-ring ease-standard relative isolate flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+                            "focus-visible:ring-ring ease-standard relative isolate flex h-9.5 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
                             on
-                              ? "text-foreground"
-                              : "text-foreground/80 hover:text-foreground hover:bg-accent/50"
+                              ? "text-foreground font-medium"
+                              : "text-foreground/75 hover:text-foreground hover:bg-accent"
                           )}
                         >
                           {on && (
                             <motion.span
                               layoutId="settings-nav"
                               aria-hidden
-                              className="bg-selected absolute inset-0 -z-10 rounded-xl"
+                              className="bg-selected absolute inset-0 -z-10 rounded-xl dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
                               transition={{
                                 type: "spring",
                                 stiffness: 520,
@@ -256,7 +279,7 @@ export function SettingsDesktop({
                             />
                           )}
                           <s.Icon
-                            className="size-[18px] shrink-0"
+                            className="size-[17px] shrink-0"
                             strokeWidth={1.8}
                           />
                           {s.label}
@@ -271,8 +294,8 @@ export function SettingsDesktop({
         </div>
       </nav>
 
-      <div className="relative min-w-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto w-full max-w-2xl px-10 pt-12 pb-24">
+      <div className="bg-background border-border/60 relative min-w-0 flex-1 overflow-y-auto overscroll-contain md:my-2 md:mr-2 md:rounded-2xl md:border md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="mx-auto w-full max-w-2xl px-8 pt-10 pb-20">
           <AnimatePresence mode="wait" initial={false}>
             <motion.header
               key={active.id}
@@ -280,17 +303,17 @@ export function SettingsDesktop({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.16, ease: EASE_STANDARD }}
-              className="mb-8"
+              className="mb-6"
             >
-              <h2 className="text-[28px] leading-9 font-semibold tracking-tight">
+              <h2 className="text-[24px] leading-8 font-semibold tracking-tight">
                 {active.label}
               </h2>
-              <p className="text-muted-foreground mt-1 text-[15px]">
+              <p className="text-muted-foreground mt-1 text-[14.5px]">
                 {active.description}
               </p>
             </motion.header>
           </AnimatePresence>
-          <SectionPage section={active} />
+          <SectionPage section={active} onNavigate={onClose} />
         </div>
       </div>
     </div>
@@ -334,7 +357,7 @@ export function SettingsMobile({
         <button
           type="button"
           onClick={pop}
-          className="text-foreground/85 hover:bg-accent/50 active:bg-accent ease-standard flex h-10 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none"
+          className="text-foreground/85 hover:bg-accent active:bg-accent focus-visible:ring-ring ease-standard flex h-10 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
         >
           <ChevronLeft className="size-5" strokeWidth={1.8} />
           Settings
@@ -347,7 +370,7 @@ export function SettingsMobile({
         type="button"
         onClick={onClose}
         aria-label="Close settings"
-        className="bg-accent/60 hover:bg-accent active:bg-accent text-foreground/80 ease-standard grid size-10 place-items-center rounded-full transition-[background-color,scale] duration-(--duration-hover) outline-none active:scale-95"
+        className="bg-accent hover:bg-accent active:bg-selected focus-visible:ring-ring text-foreground/80 ease-standard grid size-10 place-items-center rounded-full transition-[background-color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-95"
       >
         <X className="size-[18px]" strokeWidth={2} />
       </button>
@@ -366,13 +389,13 @@ export function SettingsMobile({
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
               className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <h2 className="px-1 pt-1 text-[28px] leading-9 font-semibold tracking-tight">
+              <h2 className="px-1 pt-1 text-[24px] leading-8 font-semibold tracking-tight">
                 {page.label}
               </h2>
-              <p className="text-muted-foreground mt-1 mb-6 px-1 text-[15px]">
+              <p className="text-muted-foreground mt-1 mb-5 px-1 text-[14.5px]">
                 {page.description}
               </p>
-              <page.Panel />
+              <page.Panel onNavigate={onClose} />
             </motion.div>
           ) : (
             <motion.div
@@ -381,10 +404,10 @@ export function SettingsMobile({
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
               className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <p className="mb-5 px-1 text-[30px] leading-9 font-semibold tracking-tight">
+              <p className="mb-4 px-1 text-[26px] leading-8 font-semibold tracking-tight">
                 Settings
               </p>
-              <div className="bg-card mb-6 rounded-2xl p-1">
+              <div className="bg-card border-border/60 mb-5 rounded-2xl border p-1 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
                 <AccountCard onOpen={() => push("account")} />
               </div>
               {GROUPS.map((group) => {
@@ -393,17 +416,17 @@ export function SettingsMobile({
                 )
                 if (!items.length) return null
                 return (
-                  <section key={group} className="mb-6" aria-label={group}>
-                    <p className="text-muted-foreground/80 px-1 pb-2 text-[11px] font-medium tracking-[0.06em] uppercase">
+                  <section key={group} className="mb-5" aria-label={group}>
+                    <p className="text-muted-foreground/75 px-1 pb-2 text-[11px] font-medium tracking-[0.06em] uppercase">
                       {group}
                     </p>
-                    <ul className="bg-card divide-border/60 divide-y overflow-hidden rounded-2xl">
+                    <ul className="bg-card border-border/60 divide-border/50 divide-y overflow-hidden rounded-2xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
                       {items.map((s) => (
                         <li key={s.id}>
                           <button
                             type="button"
                             onClick={() => push(s.id)}
-                            className="active:bg-accent hover:bg-accent/50 flex min-h-14 w-full items-center gap-3 px-3.5 text-left transition-colors duration-(--duration-hover) outline-none"
+                            className="ease-standard active:bg-accent hover:bg-accent focus-visible:ring-ring flex min-h-13 w-full items-center gap-3 px-3.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
                           >
                             <span className="bg-muted text-foreground/85 grid size-8 shrink-0 place-items-center rounded-lg">
                               <s.Icon

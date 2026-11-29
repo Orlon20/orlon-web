@@ -7,7 +7,7 @@ import {
   AdminQueryError,
   AdminSkeleton,
 } from "@/app/admin/admin-state"
-import { Chip, PageHead, Panel, SectionLocked } from "@/app/admin/admin-ui"
+import { AdminSelect, Chip, PageHead, Panel, SectionLocked } from "@/app/admin/admin-ui"
 import {
   useAdminAction,
   useAdminConfig,
@@ -60,6 +60,10 @@ function tierOf(model: AdminModel, config: AdminConfig["config"]) {
 
 function isRemoved(model: AdminModel, config: AdminConfig["config"]) {
   return Boolean(config?.removed?.includes(model.id))
+}
+
+function isUnlimited(model: AdminModel, config: AdminConfig["config"]) {
+  return Boolean(model.unlimited || config?.unlimited?.includes(model.id))
 }
 
 function moneyPerMillion(value: number | undefined) {
@@ -235,13 +239,14 @@ function PendingModels({
   checking: boolean
   error: Error | null
   onCheck: () => void
-  onApprove: (model: AdminNewModel, tier: string) => Promise<void>
+  onApprove: (model: AdminNewModel, tier: string, unlimited: boolean) => Promise<void>
   onDismiss: (model: AdminNewModel) => Promise<void>
   busy: boolean
 }) {
   const [search, setSearch] = useState("")
   const [showAll, setShowAll] = useState(false)
   const [tiers, setTiers] = useState<Record<string, Tier>>({})
+  const [unlimitedMap, setUnlimitedMap] = useState<Record<string, boolean>>({})
   const models = (data?.models ?? []).filter((model) => {
     const query = search.trim().toLowerCase()
     if (!query) return true
@@ -374,27 +379,54 @@ function PendingModels({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <select
-                    value={tier}
-                    onChange={(event) =>
-                      setTiers((current) => ({
+                  <button
+                    type="button"
+                    aria-pressed={Boolean(unlimitedMap[model.id] ?? model.unlimited)}
+                    onClick={() =>
+                      setUnlimitedMap((current) => ({
                         ...current,
-                        [model.id]: event.target.value as Tier,
+                        [model.id]: !(current[model.id] ?? model.unlimited),
                       }))
                     }
-                    aria-label={`Plan for ${model.name}`}
-                    className="border-input bg-background focus-visible:ring-ring h-7 rounded-full border px-2 text-[10px] outline-none focus-visible:ring-[3px]"
+                    className={cn(
+                      "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-2",
+                      (unlimitedMap[model.id] ?? model.unlimited)
+                        ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
+                        : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
+                    )}
+                    title="Model does not count against usage limits"
                   >
-                    {TIERS.map((option) => (
-                      <option key={option} value={option}>
-                        {TIER_LABEL[option]}
-                      </option>
-                    ))}
-                  </select>
+                    {(unlimitedMap[model.id] ?? model.unlimited)
+                      ? tier === "free" || model.free
+                        ? "Free | Unlimited"
+                        : "Unlimited"
+                      : "Unlimited"}
+                  </button>
+                  <AdminSelect
+                    value={tier}
+                    onValueChange={(v) =>
+                      setTiers((current) => ({
+                        ...current,
+                        [model.id]: v as Tier,
+                      }))
+                    }
+                    options={TIERS.map((option) => ({
+                      value: option,
+                      label: TIER_LABEL[option],
+                    }))}
+                    aria-label={`Plan for ${model.name}`}
+                    className="h-7 w-auto rounded-full px-2.5 text-[10px]"
+                  />
                   <Button
                     size="sm"
                     className="h-7 rounded-full px-2.5 text-[10px]"
-                    onClick={() => void onApprove(model, tier)}
+                    onClick={() =>
+                      void onApprove(
+                        model,
+                        tier,
+                        Boolean(unlimitedMap[model.id] ?? model.unlimited)
+                      )
+                    }
                     disabled={busy}
                   >
                     {busy && <Loader2 className="size-3 animate-spin" />}
@@ -549,17 +581,47 @@ export default function ModelsPage() {
     }
   }
 
-  const approve = async (model: AdminNewModel, tier: string) => {
+  const approve = async (model: AdminNewModel, tier: string, unlimited = false) => {
     try {
       await action.mutateAsync({
         path: "/models/approve",
-        body: { id: model.id, tier },
+        body: { id: model.id, tier, unlimited },
       })
       setMessage(
-        `${model.name} approved for ${TIER_LABEL[tier as Tier] ?? tier}.`
+        `${model.name} approved for ${TIER_LABEL[tier as Tier] ?? tier}${unlimited ? " (Unlimited)" : ""}.`
       )
     } catch {
       // The action error is rendered below.
+    }
+  }
+
+  const toggleUnlimited = async (model: AdminModel) => {
+    const base = config.data?.config ?? {}
+    const current = new Set(base.unlimited ?? [])
+    const nextUnlimited = !isUnlimited(model, base)
+    if (nextUnlimited) current.add(model.id)
+    else current.delete(model.id)
+    const nextList = [...current]
+    const previous = queryClient.getQueryData<AdminConfig>(["admin", "config"])
+    queryClient.setQueryData<AdminConfig>(["admin", "config"], (old) =>
+      old
+        ? {
+            ...old,
+            config: { ...(old.config ?? {}), unlimited: nextList },
+          }
+        : old
+    )
+    try {
+      await update({ ...base, unlimited: nextList })
+      setMessage(
+        nextUnlimited
+          ? `${model.name} marked Unlimited (excluded from usage limits).`
+          : `${model.name} now counts toward usage limits.`
+      )
+    } catch {
+      if (previous) {
+        queryClient.setQueryData(["admin", "config"], previous)
+      }
     }
   }
 
@@ -614,20 +676,21 @@ export default function ModelsPage() {
             className="h-8 rounded-full pl-8 text-[12px]"
           />
         </label>
-        <select
+        <AdminSelect
           value={filter}
-          onChange={(event) => setFilter(event.target.value as typeof filter)}
-          className="border-input bg-background focus-visible:ring-ring h-8 rounded-full border px-2.5 text-[11px] outline-none focus-visible:ring-[3px]"
+          onValueChange={(v) => setFilter(v as typeof filter)}
+          options={[
+            { value: "all", label: "All models" },
+            { value: "free", label: "Free" },
+            { value: "go", label: "Go" },
+            { value: "plus", label: "Plus" },
+            { value: "pro", label: "Pro" },
+            { value: "off", label: "Turned off" },
+            { value: "removed", label: "Removed" },
+          ]}
+          className="w-auto rounded-full px-3 text-[11px]"
           aria-label="Filter models"
-        >
-          <option value="all">All models</option>
-          <option value="free">Free</option>
-          <option value="go">Go</option>
-          <option value="plus">Plus</option>
-          <option value="pro">Pro</option>
-          <option value="off">Turned off</option>
-          <option value="removed">Removed</option>
-        </select>
+        />
         <p className="text-muted-foreground ml-auto text-[10px]">
           {config.data ? `${models.length} shown` : "Loading"}
         </p>
@@ -672,6 +735,7 @@ export default function ModelsPage() {
             {models.map((model) => {
               const removed = isRemoved(model, config.data.config)
               const tier = tierOf(model, config.data.config)
+              const unlimited = isUnlimited(model, config.data.config)
               return (
                 <div
                   key={model.id}
@@ -694,6 +758,13 @@ export default function ModelsPage() {
                         <span className="text-muted-foreground text-[9px]">
                           Reasoning
                         </span>
+                      )}
+                      {unlimited && !removed && (
+                        <Chip tone="success">
+                          {tier === "free" || model.free
+                            ? "Free | Unlimited"
+                            : "Unlimited"}
+                        </Chip>
                       )}
                       {tier === "off" && !removed && (
                         <Chip tone="warning">Off</Chip>
@@ -721,21 +792,32 @@ export default function ModelsPage() {
                       </Button>
                     ) : (
                       <>
-                        <select
+                        <button
+                          type="button"
+                          aria-pressed={unlimited}
+                          disabled={action.isPending}
+                          onClick={() => void toggleUnlimited(model)}
+                          title="Exclude this model from usage limits"
+                          className={cn(
+                            "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                            unlimited
+                              ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
+                              : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {unlimited ? "Unlimited" : "Standard"}
+                        </button>
+                        <AdminSelect
                           value={tier}
-                          onChange={(event) =>
-                            void setTier(model, event.target.value as Tier)
-                          }
+                          onValueChange={(v) => void setTier(model, v as Tier)}
+                          options={TIERS.map((option) => ({
+                            value: option,
+                            label: TIER_LABEL[option],
+                          }))}
                           disabled={action.isPending}
                           aria-label={`Access for ${model.name}`}
-                          className="border-input bg-background focus-visible:ring-ring h-7 rounded-full border px-2 text-[10px] outline-none focus-visible:ring-[3px]"
-                        >
-                          {TIERS.map((option) => (
-                            <option key={option} value={option}>
-                              {TIER_LABEL[option]}
-                            </option>
-                          ))}
-                        </select>
+                          className="h-7 w-auto rounded-full px-2.5 text-[10px]"
+                        />
                         <Button
                           size="sm"
                           variant="outline"

@@ -1,7 +1,9 @@
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { getAdminGate, homeFor } from "@/lib/admin/identity"
+import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { getGoogleSignInAvailability } from "@/lib/orlon/google"
 import type { Metadata } from "next"
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import type { CSSProperties } from "react"
 import { AdminAccessGate, type AdminGateView } from "./admin-access-gate"
 import { AdminHeader } from "./admin-header"
@@ -22,6 +24,7 @@ function gateView(
     state: gate.state as AdminGateView["state"],
     reason: gate.state === "denied" ? gate.reason : undefined,
     user: gate.user,
+    mfaSource: gate.state === "mfa_required" ? gate.mfaSource : undefined,
     recoveryRemaining:
       gate.state === "mfa_required" ? gate.recoveryRemaining : undefined,
     home: gate.home,
@@ -35,7 +38,20 @@ export default async function AdminLayout({
 }) {
   const gate = await getAdminGate()
   if (gate.state !== "ok" || !gate.user) {
-    return <AdminAccessGate gate={gateView(gate)} />
+    let initialGoogle = undefined
+    if (gate.state === "signedOut") {
+      const h = await headers()
+      const host = h.get("x-forwarded-host") || h.get("host") || ""
+      const proto = h.get("x-forwarded-proto") || "https"
+      const origin = host ? `${proto}://${host}` : ""
+      initialGoogle = await getGoogleSignInAvailability(
+        origin,
+        ORLON_API_BASE_URL
+      )
+    }
+    return (
+      <AdminAccessGate gate={gateView(gate)} initialGoogle={initialGoogle} />
+    )
   }
 
   // The admin shell gets its own sidebar state: collapsing it must not change
@@ -50,7 +66,9 @@ export default async function AdminLayout({
     >
       <AdminReauth>
         <SidebarProvider
-          defaultOpen={adminSidebar !== "false"}
+          className="bg-sidebar"
+          // Same rule as the app: a first visit starts collapsed.
+          defaultOpen={adminSidebar === "true"}
           cookieName="admin_sidebar_state"
           style={
             {
@@ -71,10 +89,10 @@ export default async function AdminLayout({
             permissions={gate.permissions}
             home={home}
           />
-          <SidebarInset>
+          <SidebarInset className="border-border/60 md:rounded-2xl md:border md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
             <AdminHeader />
             <div className="flex-1">
-              <div className="mx-auto w-full max-w-6xl px-4 py-4 md:px-5 md:py-5 lg:px-6">
+              <div className="@container mx-auto w-full max-w-7xl px-4 py-5 md:px-6 md:py-6">
                 {children}
               </div>
             </div>

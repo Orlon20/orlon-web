@@ -1,6 +1,5 @@
 "use client"
 
-import SpotlightCard from "@/components/ui/spotlight-card"
 import {
   dateLabel,
   initialsOf,
@@ -12,7 +11,6 @@ import {
 } from "@/lib/orlon/discover"
 import { cn } from "@/lib/utils"
 import { CalendarClock, Landmark, MapPin, Trophy, Wallet } from "lucide-react"
-import { useTheme } from "next-themes"
 import { useState } from "react"
 
 const META_ICON = { className: "size-3.5 shrink-0", strokeWidth: 1.8 } as const
@@ -29,7 +27,7 @@ export function OrgLogo({
   item: Pick<Opportunity, "id" | "organization" | "hasLogo">
   className?: string
 }) {
-  const [failed, setFailed] = useState(false)
+  const [failedId, setFailedId] = useState<string | null>(null)
   return (
     <span
       className={cn(
@@ -38,14 +36,14 @@ export function OrgLogo({
       )}
       aria-hidden
     >
-      {item.hasLogo && !failed ? (
+      {item.hasLogo && failedId !== item.id ? (
         // eslint-disable-next-line @next/next/no-img-element -- proxied logo, sized by the box
         <img
           src={logoUrl(item.id)}
           alt=""
           loading="lazy"
           className="size-full object-cover"
-          onError={() => setFailed(true)}
+          onError={() => setFailedId(item.id)}
         />
       ) : (
         initialsOf(item.organization)
@@ -66,7 +64,6 @@ export function OpportunityCard({
   /** Set on wide (featured) cards, which show the listing's summary. */
   summaryClassName?: string
 }) {
-  const { resolvedTheme } = useTheme()
   const place = placeLabel(item)
   const money = moneyInfo(item)
   const when = dateLabel(item)
@@ -74,21 +71,11 @@ export function OpportunityCard({
   const MoneyIcon = money ? MONEY_ICON[money.kind] : null
 
   return (
-    <SpotlightCard
-      as="button"
+    <button
       type="button"
       data-opportunity-id={item.id}
       onClick={() => onOpen(item)}
-      theme={resolvedTheme === "light" ? "light" : "dark"}
-      spotlightColor="var(--foreground)"
-      intensity={0.1}
-      spotlightSize={200}
-      softness={0.8}
-      borderGlow={0.35}
-      proximity={50}
-      smoothing={0.3}
-      grain={0.03}
-      className="group/card hover:bg-accent/50 focus-visible:ring-ring ease-standard flex h-full w-full min-w-0 flex-col gap-2 !rounded-xl !p-3.5 text-left !shadow-none transition-[background-color,translate,scale] duration-(--duration-hover) outline-none hover:-translate-y-0.5 focus-visible:ring-[3px] active:translate-y-0 active:scale-[0.99] active:duration-(--duration-press) motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100"
+      className="group/card bg-card border-border/70 hover:bg-accent active:bg-selected focus-visible:ring-ring ease-standard flex h-full w-full min-w-0 flex-col gap-1.5 rounded-xl border p-3 text-left shadow-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] sm:gap-2 sm:p-3.5 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]"
     >
       <div className="flex min-w-0 items-start gap-2.5">
         <OrgLogo item={item} />
@@ -127,7 +114,7 @@ export function OpportunityCard({
       )}
 
       {(place || money || when) && (
-        <div className="text-muted-foreground mt-auto flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 pl-[42px] text-[0.8125rem] leading-4 tabular-nums">
+        <div className="text-muted-foreground mt-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-[42px] text-xs sm:gap-x-2.5 sm:text-[0.8125rem] leading-4 tabular-nums">
           {place && (
             <span className="flex min-w-0 items-center gap-1">
               <MapPin {...META_ICON} />
@@ -154,7 +141,7 @@ export function OpportunityCard({
           {reason}
         </p>
       )}
-    </SpotlightCard>
+    </button>
   )
 }
 
@@ -164,7 +151,7 @@ export function CardSkeleton() {
   // read as a broken image.
   return (
     <div
-      className="bg-card border-border/40 skeleton-in flex flex-col gap-2.5 rounded-xl border p-3.5"
+      className="bg-card border-border/40 skeleton-in flex flex-col gap-2.5 rounded-xl border p-3 sm:p-3.5"
       aria-hidden
     >
       <div className="flex gap-2.5">

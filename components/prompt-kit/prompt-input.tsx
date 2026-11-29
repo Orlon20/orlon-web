@@ -11,6 +11,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
 } from "react"
@@ -119,11 +120,13 @@ export type PromptInputTextareaProps = {
 function PromptInputTextarea({
   className,
   onKeyDown,
+  ref,
   disableAutosize = false,
   ...props
 }: PromptInputTextareaProps) {
   const { value, setValue, maxHeight, onSubmit, disabled, textareaRef } =
     usePromptInput()
+  useImperativeHandle(ref, () => textareaRef.current!, [textareaRef])
 
   useEffect(() => {
     if (disableAutosize || !textareaRef.current) return
@@ -136,11 +139,11 @@ function PromptInputTextarea({
   }, [value, disableAutosize, textareaRef])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault()
-      onSubmit?.()
-    }
     onKeyDown?.(e)
+    if (!e.defaultPrevented && !e.nativeEvent.isComposing && onSubmit && e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault()
+      onSubmit()
+    }
   }
 
   const maxHeightStyle =

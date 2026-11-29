@@ -38,7 +38,12 @@ test("relevant modules are added, and only those", () => {
   assert.ok(build([user("How much would a $300k mortgage cost per month?")]).modules.includes("ui:calculator"))
   assert.ok(build([user("Write an email to my landlord about the heating")]).modules.includes("ui:draft"))
   assert.ok(build([user("Any hackathons for students this month?")]).modules.includes("discover"))
-  assert.ok(build([user("Draw a picture of a fox in the snow")]).modules.includes("images"))
+  // A request to draw is answered by the image service before any model runs,
+  // so the model is only told about pictures when the turn is about one
+  // without asking for one: a format to write, a prompt, or advice.
+  assert.ok(!build([user("Draw a picture of a fox in the snow")]).modules.includes("images"))
+  assert.ok(build([user("Give me an SVG logo for a bakery")]).modules.includes("images"))
+  assert.ok(build([user("Write a prompt for an image generator")]).modules.includes("images"))
   assert.ok(build([user("read this", { experimental_attachments: [{}] })]).modules.includes("attachments"))
 })
 
@@ -90,7 +95,8 @@ test("every UI example in the prompt passes the real validator", () => {
       JSON.stringify(spec).replace(/""/g, () => `"x${n++}"`)
     )
     if (kind === "compare") filled.options[1] = { name: "B" }
-    if (kind === "steps" || kind === "stats") filled.items.push(filled.items[0])
+    if (kind === "steps" || kind === "stats" || kind === "accordion")
+      filled.items.push(filled.items[0])
     if (kind === "timeline") filled.events.push(filled.events[0])
     if (kind === "palette") filled.colors.push({ hex: "#ffffff" })
     assert.ok(validateSpec(filled), `${kind} example should validate`)
@@ -147,4 +153,18 @@ test("a chat in a project carries the project and its instructions in the turn p
   assert.ok(bare.turn.includes('project "Thesis".'))
   assert.ok(!build([user("hi")]).modules.includes("project"))
   assert.ok(!build([user("hi")], { project: { name: "  ", instructions: "x" } }).modules.includes("project"))
+})
+
+test("web worker instructions are compact and keep formatting, sources and custom context", async () => {
+  const { buildOrlonInstructions } = await import("../lib/prompt/build.ts")
+  const project = { name: "Thesis", instructions: "Write in British English." }
+  const brief = buildOrlonInstructions({ search: false })
+  const research = buildOrlonInstructions({ search: true })
+  assert.ok(estimateTokens(brief) < 75)
+  assert.ok(estimateTokens(research) < 140)
+  assert.match(brief, /language-tagged code/)
+  assert.match(research, /cite supporting sources beside claims/)
+  assert.match(research, /narrower query/)
+  assert.match(buildOrlonInstructions({ search: true, instructions: "Use examples.", project }), /Use examples\.[\s\S]*Write in British English\./)
+  assert.ok(build([user("Continue the draft")], { project: { ...project, instructions: "x".repeat(7000) + "last instruction" } }).turn.includes("last instruction"))
 })

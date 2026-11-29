@@ -24,8 +24,9 @@ type HistoryTriggerProps = {
   label?: React.ReactNode | string
   ariaLabel?: string
   hasPopover?: boolean
-  /** Only the trigger that is actually visible owns ⌘K. */
+  /** Registers ⌘K for this instance. */
   shortcut?: boolean
+  shortcutOnly?: boolean
   /** Hover label; it closes instead of floating over the open dialog. */
   tooltip?: React.ReactNode
   tooltipSide?: "top" | "right" | "bottom" | "left"
@@ -39,6 +40,7 @@ export function HistoryTrigger({
   ariaLabel,
   hasPopover = true,
   shortcut = true,
+  shortcutOnly = false,
   tooltip,
   tooltipSide,
 }: HistoryTriggerProps) {
@@ -62,7 +64,7 @@ export function HistoryTrigger({
     await deleteChat(id, chatId!, () => router.push("/"))
   }
 
-  const defaultTrigger = (
+  const defaultTrigger = shortcutOnly ? null : (
     <button
       className={cn(
         "text-muted-icon hover:text-foreground hover:bg-muted bg-background focus-visible:ring-ring pointer-events-auto rounded-full p-1.5 transition-colors outline-none focus-visible:ring-[3px]",

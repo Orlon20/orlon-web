@@ -49,7 +49,7 @@ export function SubMenu({ hoveredModelData: model }: SubMenuProps) {
   ].filter(Boolean) as { href: string; label: string }[]
 
   return (
-    <div className="bg-popover text-popover-foreground border-border/60 shadow-elevated w-[280px] rounded-xl border p-3.5 select-none">
+    <div className="bg-popover text-popover-foreground border-border/60 shadow-elevated w-[248px] rounded-xl border p-3 select-none">
       <div className="flex items-center gap-2.5">
         <ModelIcon model={model} />
         <h3 className="truncate text-sm font-medium">{model.name}</h3>

@@ -242,12 +242,12 @@ function MorphingDialogContainer({ children }: MorphingDialogContainerProps) {
         <>
           <motion.div
             key={`backdrop-${uniqueId}`}
-            className="bg-overlay fixed inset-0 h-full w-full backdrop-blur-xs"
+            className="bg-overlay fixed inset-0 z-(--z-overlay) h-full w-full backdrop-blur-xs"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           />
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="fixed inset-0 z-(--z-dialog) flex items-center justify-center">
             {children}
           </div>
         </>

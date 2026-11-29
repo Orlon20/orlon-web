@@ -1,0 +1,50 @@
+"use client"
+
+import { createContext, useCallback, useContext, useState } from "react"
+
+export type CanvasArtifact =
+  | {
+      kind: "adaptive"
+      title: string
+      html: string
+      css?: string
+      js?: string
+    }
+  | {
+      kind: "code"
+      title: string
+      language?: string
+      code: string
+    }
+  | {
+      kind: "draft"
+      title: string
+      subject?: string
+      body: string
+    }
+
+type CanvasContextValue = {
+  artifact: CanvasArtifact | null
+  openCanvas: (artifact: CanvasArtifact) => void
+  closeCanvas: () => void
+}
+
+const CanvasContext = createContext<CanvasContextValue>({
+  artifact: null,
+  openCanvas: () => {},
+  closeCanvas: () => {},
+})
+
+export const useCanvas = () => useContext(CanvasContext)
+
+export function CanvasProvider({ children }: { children: React.ReactNode }) {
+  const [artifact, setArtifact] = useState<CanvasArtifact | null>(null)
+  const openCanvas = useCallback((next: CanvasArtifact) => setArtifact(next), [])
+  const closeCanvas = useCallback(() => setArtifact(null), [])
+
+  return (
+    <CanvasContext.Provider value={{ artifact, openCanvas, closeCanvas }}>
+      {children}
+    </CanvasContext.Provider>
+  )
+}

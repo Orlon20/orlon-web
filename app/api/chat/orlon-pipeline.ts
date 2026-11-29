@@ -12,6 +12,7 @@
  * message so a reload shows the same thing.
  */
 import { clientIdOf } from "@/lib/chat-error"
+import { CHAT_IMAGE, IMAGE_DATA_URL, IMAGE_ID } from "@/lib/create-image/chat"
 import {
   ORLON_ANNOTATION,
   type OrlonActivityStep,
@@ -52,6 +53,7 @@ export type PipelineOptions = {
   depth?: ResearchDepth
   /** The person confirmed a Deep Research run. */
   deep?: boolean
+  adultConfirmed?: boolean
   /** Whether this turn may search the web before answering. */
   web?: boolean
   /** The local history changed (an edit), so Orlon's copy must be aligned. */
@@ -185,23 +187,53 @@ async function alignConversation(
   return "ok"
 }
 
-/** Earlier turns of a chat Orlon has never seen, as context for its first answer. */
-function recapOf(messages: IncomingMessage[]) {
+const UI_FENCE_RE =
+  /```(?:orlon-ui|orlon-images|adaptive-ui|intelligent-ui|smart-ui|interactive-ui|adaptive)\b[\s\S]*?```/g
+
+const SHOW_IMAGES_RE =
+  /\b(?:show|find|send|get|pull|give)\s+(?:me\s+)?(?:some\s+|a\s+|few\s+)?(?:pictures?|photos?|images?|pics?)\s+(?:of|for)\s+([^.!?\n]{2,80})/i
+
+function extractImageSearchQuery(text: string): string | null {
+  const match = text.trim().match(SHOW_IMAGES_RE)
+  if (!match?.[1]) return null
+  return match[1].replace(/\s+(?:please|thanks|thank you)$/i, "").trim() || null
+}
+
+/** Restore the original goal and the newest turns when the worker lacks history. */
+export function recapOf(messages: IncomingMessage[], lastUserIndex: number) {
   const earlier = messages
-    .slice(0, -1)
-    .filter((m) => (m.role === "user" || m.role === "assistant") && textOf(m))
-    .slice(-8)
-    .map(
-      (m) =>
-        `${m.role === "user" ? "Person" : "Orlon"}: ${textOf(m)
-          .replace(/```orlon-ui[\s\S]*?```/g, "")
-          .slice(0, 1200)}`
-    )
-  if (!earlier.length) return ""
-  return `Earlier in this conversation (for context only):\n${earlier.join("\n\n")}`.slice(
-    0,
-    9000
-  )
+    .slice(0, lastUserIndex)
+    .filter((message) => (message.role === "user" || message.role === "assistant") && textOf(message))
+
+  const recent = earlier.slice(-8)
+  const original = earlier.find((message) => message.role === "user")
+  const anchor = original && !recent.includes(original)
+    ? `Original request: ${textOf(original).slice(0, 600)}`
+    : ""
+  const header = "Earlier in this conversation (for context only):"
+  let remaining = 9000 - header.length - (anchor ? anchor.length + 1 : 0)
+  const excerpts: string[] = []
+
+  for (const message of recent.reverse()) {
+    const text = textOf(message)
+      .replace(UI_FENCE_RE, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim()
+    if (!text) continue
+    const role = message.role === "user" ? "Person" : "Orlon"
+    const limit = Math.min(1200, remaining - role.length - 4)
+    if (limit < 80) break
+    const tail = Math.floor(limit / 3)
+    const excerpt = text.length > limit
+      ? `${text.slice(0, limit - tail - 1)}…${text.slice(-tail)}`
+      : text
+    const line = `${role}: ${excerpt}`
+    excerpts.unshift(line)
+    remaining -= line.length + 2
+  }
+
+  if (anchor) excerpts.unshift(anchor)
+  return excerpts.length ? `${header}\n${excerpts.join("\n\n")}` : ""
 }
 
 function sourceOf(raw: unknown): OrlonSource | null {
@@ -229,13 +261,13 @@ async function* frames(body: ReadableStream<Uint8Array>) {
     const { value, done } = await reader.read()
     if (done) break
     buffer += decoder.decode(value, { stream: true })
-    let cut: number
-    while ((cut = buffer.indexOf("\n\n")) >= 0) {
-      const block = buffer.slice(0, cut)
-      buffer = buffer.slice(cut + 2)
+    let boundary: RegExpExecArray | null
+    while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
+      const block = buffer.slice(0, boundary.index)
+      buffer = buffer.slice(boundary.index + boundary[0].length)
       let event = "message"
       const data: string[] = []
-      for (const line of block.split("\n")) {
+      for (const line of block.split(/\r?\n/)) {
         if (line.startsWith("event:")) event = line.slice(6).trim()
         else if (line.startsWith("data:")) data.push(line.slice(5).trimStart())
       }
@@ -286,12 +318,14 @@ export async function orlonPipelineStream(
   }
 
   // A chat Orlon hasn't seen yet carries its earlier turns as context.
-  const recap = conversationId ? "" : recapOf(messages)
+  const lastUserIndex = messages.lastIndexOf(last)
+  const recap = conversationId ? "" : recapOf(messages, lastUserIndex)
   const instructions = [options.instructions?.trim(), recap]
     .filter(Boolean)
     .join("\n\n")
     .slice(0, 25_000)
 
+  const attachments = attachmentsOf(last)
   const baseBody = {
     message: text || "Look at the attached file.",
     ...(options.web !== undefined ? { web: options.web } : {}),
@@ -301,7 +335,8 @@ export async function orlonPipelineStream(
     ...(options.timeZone ? { timezone: options.timeZone } : {}),
     ...(options.effort ? { effort: options.effort } : {}),
     ...(options.deep ? { agent_mode: true } : {}),
-    ...(attachmentsOf(last).length ? { attachments: attachmentsOf(last) } : {}),
+    ...(options.adultConfirmed ? { quark_adult: true } : {}),
+    ...(attachments.length ? { attachments } : {}),
   }
   const ask = (
     conversation: string | undefined,
@@ -343,7 +378,7 @@ export async function orlonPipelineStream(
   // changing the local history, start the remote side again with the earlier
   // turns as context. A 403 is a real permission answer and is not retried.
   if (conversationId && (upstream.status === 404 || upstream.status === 410)) {
-    const retryInstructions = [options.instructions?.trim(), recapOf(messages)]
+    const retryInstructions = [options.instructions?.trim(), recapOf(messages, lastUserIndex)]
       .filter(Boolean)
       .join("\n\n")
       .slice(0, 25_000)
@@ -360,14 +395,12 @@ export async function orlonPipelineStream(
   if (!upstream.ok || !upstream.body)
     return { type: "error", ...(await errorOf(upstream)) }
 
-  // A thin answer (Orlon says it couldn't find or confirm what was asked)
-  // is retried once, automatically, at the thorough Research depth. Only
-  // when Orlon chose the depth itself; never after Research or Deep Research.
+  // Quick is an explicit low-latency choice. Retry thin results at Research
+  // depth only after a search in automatic or Standard mode.
   const mayEscalate =
+    options.web !== false &&
     !options.deep &&
-    (!options.depth ||
-      options.depth === "quick" ||
-      options.depth === "standard")
+    (!options.depth || options.depth === "standard")
 
   const first = upstream.body
   const response = createDataStreamResponse({
@@ -402,6 +435,12 @@ export async function orlonPipelineStream(
               conversationId: turn.conversationId,
               userMessageId: turn.userMessageId,
               research: data.research === true,
+              // The model this turn actually ran on, so its answer can be rated.
+              ...(typeof data.model === "string" && data.model
+                ? { model: data.model }
+                : options.model
+                  ? { model: options.model }
+                  : {}),
             })
           } else if (event === "activity") {
             const id = String(data.id || "")
@@ -446,6 +485,64 @@ export async function orlonPipelineStream(
                 query: String(data.query || ""),
                 items,
               })
+          } else if (event === "image") {
+            const id =
+              typeof data.id === "string" && IMAGE_ID.test(data.id)
+                ? data.id
+                : null
+            const src =
+              typeof data.src === "string" &&
+              data.src.length <= 4_000_000 &&
+              IMAGE_DATA_URL.test(data.src)
+                ? data.src
+                : null
+            if (id || src) {
+              annotate({
+                type: CHAT_IMAGE,
+                id,
+                src,
+                title:
+                  typeof data.title === "string"
+                    ? data.title.slice(0, 160)
+                    : "Generated image",
+              })
+            }
+          } else if (event === "images") {
+            const list = Array.isArray(data.images) ? data.images : []
+            const items = list
+              .map((img) => {
+                if (!img || typeof img !== "object") return null
+                const entry = img as Record<string, unknown>
+                const rawUrl = typeof entry.url === "string" ? entry.url : ""
+                try {
+                  const u = new URL(rawUrl)
+                  if (u.protocol !== "https:" && u.protocol !== "http:")
+                    return null
+                  return {
+                    url: u.href,
+                    caption:
+                      typeof entry.caption === "string"
+                        ? entry.caption.slice(0, 160)
+                        : typeof entry.title === "string"
+                          ? entry.title.slice(0, 160)
+                          : "",
+                    alt:
+                      typeof entry.alt === "string"
+                        ? entry.alt.slice(0, 120)
+                        : "",
+                  }
+                } catch {
+                  return null
+                }
+              })
+              .filter(Boolean)
+              .slice(0, 6)
+            if (items.length) {
+              const block = `\n\n\`\`\`orlon-ui\n${JSON.stringify({ v: 1, type: "gallery", items })}\n\`\`\`\n`
+              turn.text += block
+              streamed += block.length
+              writer.write(formatDataStreamPart("text", block))
+            }
           } else if (event === "delta") {
             if (typeof data.text === "string" && data.text) {
               turn.text += data.text
@@ -564,6 +661,18 @@ export async function orlonPipelineStream(
       }
 
       if (!result.failed) {
+        const imageQuery = extractImageSearchQuery(text)
+        const hasRenderedImage =
+          /!\[[^\]]*\]\([^)]+\)|```(?:orlon-images|orlon_images|orlon-ui)\b/i.test(
+            result.text
+          )
+        if (imageQuery && !hasRenderedImage) {
+          const fallbackBlock = `\n\n\`\`\`orlon-images\n${JSON.stringify({
+            query: imageQuery,
+            count: 4,
+          })}\n\`\`\`\n`
+          writer.write(formatDataStreamPart("text", fallbackBlock))
+        }
         writer.write(
           formatDataStreamPart("finish_message", {
             finishReason: "stop",

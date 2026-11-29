@@ -221,7 +221,9 @@ export async function proxy(request: NextRequest) {
   const isRscRequest =
     request.headers.get("rsc") === "1" ||
     request.headers.has("next-router-state-tree")
-  if (publicContent && !isRscRequest) {
+  // The public shell marker belongs to this proxy, never to the caller.
+  request.headers.delete("x-orlon-public")
+  if (publicContent && !isRscRequest && SAFE_METHODS.has(request.method)) {
     request.headers.set("x-orlon-public", "1")
   }
 
@@ -235,7 +237,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // The Android webview opens /chat?app=<version>. Keep that entry point
-  // working after the public cutover: the chat itself lives at /.
+  // working: the chat itself lives at /.
   if (pathname === "/chat" || pathname === "/chat/") {
     const url = request.nextUrl.clone()
     url.pathname = "/"

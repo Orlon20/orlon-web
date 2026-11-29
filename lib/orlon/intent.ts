@@ -1,0 +1,194 @@
+/**
+ * Context-aware multi-intent classifier and tool/effort orchestrator.
+ *
+ * Scores semantic signals alongside conversation context and attachments rather
+ * than relying on single-label keyword matching, and distinguishes image
+ * generation, image retrieval, and image analysis cleanly.
+ */
+import { imageIntent } from "../create-image/intent"
+import type { ConversationAnalysis } from "./context"
+import { needsWebSearch } from "./search-intent"
+
+export type IntentKind =
+  | "conversation"
+  | "troubleshooting"
+  | "research"
+  | "creative_writing"
+  | "coding"
+  | "image_generation"
+  | "image_retrieval"
+  | "image_analysis"
+  | "math"
+  | "opportunity_discovery"
+  | "follow_up"
+  | "current_info"
+
+export type ResponseStyle = "concise" | "technical" | "structured" | "creative"
+export type EffortLevel = "low" | "medium" | "high"
+
+export type IntentProfile = {
+  intents: IntentKind[]
+  primary: IntentKind
+  tools: {
+    webSearch: boolean
+    imageGen: boolean
+    imageSearch: boolean
+    discover: boolean
+    adaptiveUi: boolean
+  }
+  responseStyle: ResponseStyle
+  recommendedEffort: EffortLevel
+  complexity: "low" | "medium" | "high"
+}
+
+const INFORMAL_NORMALIZATIONS: Array<[RegExp, string]> = [
+  [/\bwat\b/gi, "what"],
+  [/\bpls\b/gi, "please"],
+  [/\bthx\b/gi, "thanks"],
+  [/\brn\b/gi, "right now"],
+  [/\bhw\s+to\b/gi, "how to"],
+  [/\bhw\b/gi, "how"],
+  [/\bprob\b/gi, "problem"],
+  [/\bcalc\b/gi, "calculate"],
+  [/\bsum\b/gi, "some"],
+  [/\berr\b/gi, "error"],
+]
+
+const TROUBLESHOOTING_SIGNALS =
+  /\b(error|exception|crash(?:ing|ed)?|fail(?:ing|ed)?|bug|broken|not working|doesn'?t work|won'?t (?:start|build|compile|load|run)|stack trace|traceback|undefined|nullpointer|timeout|hanging|stuck|so slow|too slow|401|403|404|429|(?:http|status|error)\s+50[023]|502|503|cors|why is (?:it|my|this)|fix (?:my|this))\b/i
+
+const CODING_SIGNALS =
+  /\b(code|function|class|component|hook|api|endpoint|sql|query|regex|typescript|javascript|python|rust|golang|html|css|react|next\.?js|node|script|helper|batch|refactor|unit test|interface|architecture|webhook|project setup|schema|database|mobile|backend|frontend|type\s+\w+|```)\b/i
+
+const CREATIVE_SIGNALS =
+  /\b(story|poem|essay|lyrics|novel|fiction|screenplay|dialogue|character|creative|brainstorm|tagline|slogan|bedtime)\b/i
+
+const MATH_SIGNALS =
+  /\b(solve|calculate|calculator|compound interest|mortgage|convert\s+\d+|equation|integral|derivative|matrix|eigen|probability|variance|standard deviation|factorial|prime|modulo|algebra|calculus|geometry)\b|[-+]?\d+(?:\.\d+)?\s*(?:%\s+of|[%+\-*/^=])\s*[-+]?\d+/i
+
+const RESEARCH_SIGNALS =
+  /\b(research|look up|compare|comparison|sources?|citations?|evidence|study|studies|paper|benchmark|history of|overview of|pros and cons|trade-?offs?|explain (?:how|why|what)|why does)\b/i
+
+const CURRENT_SIGNALS =
+  /\b(latest|today|tonight|nowadays|current(?:ly)?|news|prices?|pricing|weather|forecast|releases?|versions?|changelog|score|schedule|outage|exchange rate|interest rate|right now|202[4-9]|20[3-9]\d)\b/i
+
+const DISCOVER_SIGNALS =
+  /\b(jobs?|internships?|apprenticeships?|grants?|scholarships?|fellowships?|hackathons?|opportunit(?:y|ies)|hiring|vacanc(?:y|ies))\b/i
+
+const IMAGE_RETRIEVAL_SIGNALS =
+  /\b(?:show|find|send|get|pull|give)\s+(?:me\s+)?(?:some\s+|a\s+|few\s+)?(?:pictures?|photos?|images?|pics?)\s+(?:of|for)\b/i
+
+const INTERACTIVE_REQUEST =
+  /\b(calculator|converter|dashboard|planner|timer|quiz|flashcards?|chart|graph|simulator|slider|tracker|budgeter)\b/i
+
+function normalizeInformal(text: string): string {
+  let out = text.trim()
+  for (const [re, replacement] of INFORMAL_NORMALIZATIONS) {
+    out = out.replace(re, replacement)
+  }
+  return out
+}
+
+export function classifyIntent(
+  rawText: string,
+  options: {
+    context?: ConversationAnalysis
+    hasImageAttachment?: boolean
+    hasFileAttachment?: boolean
+    enableSearch?: boolean
+    searchDepth?: string
+    imageMode?: boolean
+  } = {}
+): IntentProfile {
+  const text = normalizeInformal(rawText.slice(0, 4000))
+  const intents: IntentKind[] = []
+
+  const isGen =
+    options.imageMode === true || imageIntent(text).kind !== "none"
+  const isImageAnalysis = Boolean(options.hasImageAttachment && !isGen)
+  const isImageRetrieval = !isGen && IMAGE_RETRIEVAL_SIGNALS.test(text)
+
+  if (isGen) intents.push("image_generation")
+  if (isImageAnalysis) intents.push("image_analysis")
+  if (isImageRetrieval) intents.push("image_retrieval")
+  if (TROUBLESHOOTING_SIGNALS.test(text)) intents.push("troubleshooting")
+  if (CODING_SIGNALS.test(text)) intents.push("coding")
+  if (MATH_SIGNALS.test(text)) intents.push("math")
+  if (DISCOVER_SIGNALS.test(text)) intents.push("opportunity_discovery")
+  if (CURRENT_SIGNALS.test(text)) intents.push("current_info")
+  if (RESEARCH_SIGNALS.test(text)) intents.push("research")
+  if (CREATIVE_SIGNALS.test(text)) intents.push("creative_writing")
+  if (options.context?.isFollowUp) intents.push("follow_up")
+  if (intents.length === 0) intents.push("conversation")
+
+  const followUpWithoutSearch =
+    Boolean(options.context?.isFollowUp) &&
+    !options.enableSearch &&
+    !options.searchDepth &&
+    !CURRENT_SIGNALS.test(text) &&
+    !DISCOVER_SIGNALS.test(text) &&
+    !/https?:\/\//i.test(text) &&
+    !/\b(?:search|look ?up|google|browse|sources?|cite|citations?)\b/i.test(text)
+
+  const imageOnlyRetrieval =
+    isImageRetrieval &&
+    !options.enableSearch &&
+    !options.searchDepth &&
+    !CURRENT_SIGNALS.test(text) &&
+    !RESEARCH_SIGNALS.test(text)
+
+  const webSearch =
+    !isGen &&
+    !isImageAnalysis &&
+    !followUpWithoutSearch &&
+    !imageOnlyRetrieval &&
+    (isImageRetrieval && RESEARCH_SIGNALS.test(text)
+      ? true
+      : needsWebSearch(text, {
+          enabled: options.enableSearch,
+          depth: options.searchDepth,
+        }))
+
+  // Complexity & effort estimation (avoid wasting reasoning tokens on trivial turns).
+  const multiIntent = intents.filter((i) => i !== "follow_up").length >= 2
+  const longOrAttached = text.length > 350 || Boolean(options.hasFileAttachment)
+  const deepDomain =
+    intents.includes("troubleshooting") ||
+    intents.includes("coding") ||
+    intents.includes("math") ||
+    intents.includes("research")
+
+  let complexity: "low" | "medium" | "high" = "low"
+  if (multiIntent || (deepDomain && longOrAttached)) {
+    complexity = "high"
+  } else if (deepDomain || webSearch || isImageAnalysis || text.length > 100) {
+    complexity = "medium"
+  }
+
+  const recommendedEffort: EffortLevel =
+    complexity === "high" ? "high" : complexity === "medium" ? "medium" : "low"
+
+  let responseStyle: ResponseStyle = "concise"
+  if (intents.includes("creative_writing")) {
+    responseStyle = "creative"
+  } else if (intents.includes("coding") || intents.includes("troubleshooting") || intents.includes("math")) {
+    responseStyle = "technical"
+  } else if (intents.includes("research") || multiIntent) {
+    responseStyle = "structured"
+  }
+
+  return {
+    intents,
+    primary: intents[0],
+    tools: {
+      webSearch,
+      imageGen: isGen,
+      imageSearch: isImageRetrieval,
+      discover: intents.includes("opportunity_discovery"),
+      adaptiveUi: INTERACTIVE_REQUEST.test(text) && !isGen,
+    },
+    responseStyle,
+    recommendedEffort,
+    complexity,
+  }
+}

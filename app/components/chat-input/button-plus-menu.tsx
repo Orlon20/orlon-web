@@ -22,6 +22,7 @@ import {
   Camera,
   FileArrowUp,
   ImageSquare,
+  ImagesSquare,
   MagicWand,
   Plus,
 } from "@phosphor-icons/react"
@@ -39,6 +40,8 @@ type ButtonPlusMenuProps = {
   disabled?: boolean
   /** Hands over one file at a time (Create's single reference picture). */
   single?: boolean
+  onCreateImage?: () => void
+  onImageLibrary?: () => void
 }
 
 export function ButtonPlusMenu({
@@ -51,6 +54,8 @@ export function ButtonPlusMenu({
   imagesOnly = false,
   disabled = false,
   single = false,
+  onCreateImage,
+  onImageLibrary,
 }: ButtonPlusMenuProps) {
   const isMobile = useBreakpoint(768)
   const { triggerProps, onCloseAutoFocus } = useMenuFocusReturn()
@@ -110,7 +115,6 @@ export function ButtonPlusMenu({
                 className={cn(COMPOSER_CONTROL, "size-9 p-0")}
                 type="button"
                 aria-label="Add files and tools"
-                data-icon-motion="plus"
                 disabled={disabled}
               >
                 <Plus className="size-[18px]" />
@@ -123,8 +127,21 @@ export function ButtonPlusMenu({
             side="top"
             sideOffset={4}
             onCloseAutoFocus={onCloseAutoFocus}
-            className="w-56 p-1"
+            className="w-52 p-1"
           >
+            {onCreateImage && (
+              <>
+                <DropdownMenuItem className="gap-2 px-2 py-2" onSelect={onCreateImage}>
+                  <MagicWand className="size-4" />
+                  <span>{imagesOnly ? "Exit image mode" : "Create image"}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem className="gap-2 px-2 py-2" onSelect={onImageLibrary}>
+                  <ImagesSquare className="size-4" />
+                  <span>Your images</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
             {!imagesOnly && (
               <DropdownMenuItem
                 className="gap-2 px-2 py-2"
@@ -153,18 +170,20 @@ export function ButtonPlusMenu({
                 <span>Take photo</span>
               </DropdownMenuItem>
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="gap-2 px-2 py-2"
-              disabled={!canImprove}
-              onSelect={onImprove}
-              data-icon-motion="improve"
-            >
-              <MagicWand
-                className={cn("size-4", isImproving && "animate-pulse")}
-              />
-              <span>Improve prompt</span>
-            </DropdownMenuItem>
+            {(canImprove || isImproving) && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="gap-2 px-2 py-2"
+                  disabled={isImproving}
+                  onSelect={onImprove}
+                  data-icon-motion="improve"
+                >
+                  <MagicWand className={cn("size-4", isImproving && "animate-pulse")} />
+                  <span>Improve prompt</span>
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </Tooltip>

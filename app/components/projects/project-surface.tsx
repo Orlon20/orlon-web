@@ -103,6 +103,6 @@ export function ProjectSurface({
 
 /** Footer buttons shared by the project surfaces. */
 export const SURFACE_SECONDARY =
-  "text-foreground/85 hover:bg-accent/70 hover:text-foreground ease-standard inline-flex h-9 items-center justify-center rounded-full px-4 text-sm transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-ring max-md:h-11 max-md:px-5"
+  "text-foreground/85 hover:bg-accent hover:text-foreground ease-standard inline-flex h-9 items-center justify-center rounded-full px-4 text-sm transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-ring max-md:h-11 max-md:px-5"
 export const SURFACE_PRIMARY =
   "bg-foreground text-background hover:bg-foreground/90 ease-standard inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium transition-[background-color,opacity] duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 max-md:h-11 max-md:px-5"

@@ -226,6 +226,7 @@ export type AdminModel = {
   vision?: boolean
   reasoning?: boolean
   free?: boolean
+  unlimited?: boolean
   removed?: boolean
   added?: boolean
   defaultTier?: string
@@ -245,6 +246,7 @@ export type AdminCodeModel = {
   /** The tier in chat, shown only as context. */
   chatTier?: string
   free?: boolean
+  unlimited?: boolean
   vision?: boolean
   reasoning?: boolean
   uncensored?: boolean
@@ -278,6 +280,7 @@ export type AdminNewModel = {
   in?: number
   out?: number
   free?: boolean
+  unlimited?: boolean
   hf?: string
   defaultTier?: string
   cost?: number
@@ -288,6 +291,7 @@ export type AdminConfig = {
     models?: Record<string, string>
     removed?: string[]
     names?: Record<string, string>
+    unlimited?: string[]
   }
   models: AdminModel[]
   plans?: Record<string, unknown>

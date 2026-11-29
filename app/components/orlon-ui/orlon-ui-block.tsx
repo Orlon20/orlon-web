@@ -12,13 +12,16 @@ import {
 } from "@/lib/orlon-ui/actions"
 import {
   parseSpec,
+  type AccordionSpec,
   type CalculatorSpec,
+  type CalloutSpec,
   type ChoicesSpec,
   type CompareSpec,
   type DraftSpec,
   type FlowSpec,
   type FlowStage,
   type FollowupsSpec,
+  type GallerySpec,
   type PaletteSpec,
   type PicksSpec,
   type QuizSpec,
@@ -27,29 +30,38 @@ import {
   type TimelineSpec,
   type UiSpec,
 } from "@/lib/orlon-ui/schema"
+import { useCanvas } from "@/lib/orlon-ui/canvas"
 import { useSmartUiScope } from "@/lib/orlon-ui/scope"
 import { cn } from "@/lib/utils"
 import {
+  AlertTriangle,
   ArrowRight,
   ArrowUpRight,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   CornerDownRight,
   Download,
+  Info,
+  Lightbulb,
   Loader2,
+  Maximize2,
   Minus,
+  PanelRight,
   Pencil,
   Plus,
   X,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { BrandLogo } from "./brand-logo"
 import { Chart } from "./charts"
 
-// Structured answers sit in the conversation, not in a dashboard. Only the
-// piece's own rows separate it from the prose; no outer card, border or fill.
-const SURFACE = "not-prose my-4"
+const SURFACE =
+  "not-prose @container/smart-ui bg-card/60 border-border/65 my-4 w-full min-w-0 rounded-2xl border p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm [overflow-wrap:anywhere] sm:p-4"
 
 function useCopy() {
   const [copied, setCopied] = useState<string | null>(null)
@@ -67,6 +79,7 @@ function useCopy() {
 /* ---------- Calculator ---------- */
 
 function Calculator({ spec }: { spec: CalculatorSpec }) {
+  const radioId = useId()
   const [values, setValues] = useState(() =>
     Object.fromEntries(spec.inputs.map((i) => [i.id, i.value]))
   )
@@ -85,18 +98,19 @@ function Calculator({ spec }: { spec: CalculatorSpec }) {
             setValues((all) => ({ ...all, [input.id]: v }))
           if (input.options) {
             return (
-              <div key={input.id} className="flex flex-col gap-1.5">
+              <div key={input.id} className="flex flex-col gap-2">
                 <span className="text-muted-foreground text-xs">
                   {input.label}
                 </span>
-                <div className="bg-muted/60 relative isolate inline-flex w-fit flex-wrap rounded-full p-0.5 max-sm:flex max-sm:w-full max-sm:flex-nowrap">
+                <div className="bg-muted/60 relative isolate flex w-fit max-w-full flex-wrap gap-0.5 rounded-xl p-1" role="group" aria-label={input.label}>
                   {input.options.map((o) => (
                     <button
                       key={o.label}
                       type="button"
+                      aria-pressed={value === o.value}
                       onClick={() => set(o.value)}
                       className={cn(
-                        "relative h-7 rounded-full px-3 text-xs transition-colors max-sm:h-9 max-sm:flex-1 max-sm:text-[13px]",
+                        "focus-visible:ring-ring relative min-h-8 min-w-0 rounded-lg px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-[3px] max-sm:min-h-9 max-sm:text-[13px]",
                         value === o.value
                           ? "text-foreground"
                           : "text-muted-foreground hover:text-foreground"
@@ -104,8 +118,8 @@ function Calculator({ spec }: { spec: CalculatorSpec }) {
                     >
                       {value === o.value && (
                         <motion.span
-                          layoutId={`calc-${input.id}`}
-                          className="bg-background dark:bg-selected absolute inset-0 -z-10 rounded-full"
+                          layoutId={`${radioId}-${input.id}`}
+                          className="bg-selected absolute inset-0 -z-10 rounded-lg"
                         />
                       )}
                       {o.label}
@@ -123,7 +137,7 @@ function Calculator({ spec }: { spec: CalculatorSpec }) {
                 <span className="text-muted-foreground text-xs">
                   {input.label}
                 </span>
-                <span className="text-muted-foreground flex items-center gap-1 text-sm tabular-nums">
+                <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-sm tabular-nums">
                   {input.prefix}
                   <Input
                     type="number"
@@ -132,7 +146,7 @@ function Calculator({ spec }: { spec: CalculatorSpec }) {
                     max={max}
                     step={input.step ?? "any"}
                     onChange={(e) => set(Number(e.target.value))}
-                    className="text-foreground bg-muted/50 dark:bg-muted/40 h-7 w-24 border-transparent px-2 text-right text-sm font-medium shadow-none"
+                    className="text-foreground bg-muted/50 dark:bg-muted/40 h-8 w-20 border-transparent px-2 text-right text-sm font-medium shadow-none sm:w-24"
                     aria-label={input.label}
                   />
                   {input.suffix}
@@ -255,7 +269,7 @@ function Steps({ spec }: { spec: StepsSpec }) {
                 role="checkbox"
                 aria-checked={checked}
                 onClick={() => toggle(i)}
-                className="group/check hover:bg-accent/50 ease-standard focus-visible:ring-ring flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-sm:py-2.5"
+                className="group/check hover:bg-accent ease-standard focus-visible:ring-ring flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-sm:py-2.5"
               >
                 <span
                   className={cn(
@@ -469,7 +483,7 @@ function Stats({ spec }: { spec: StatsSpec }) {
   return (
     <div className="flex flex-col gap-3">
       {spec.title && <p className="text-sm font-medium">{spec.title}</p>}
-      <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-4 @sm/smart-ui:grid-cols-3">
         {spec.items.map((s, i) => (
           <motion.div
             key={i}
@@ -478,7 +492,7 @@ function Stats({ spec }: { spec: StatsSpec }) {
             transition={{ duration: 0.3, ease: EASE_STANDARD, delay: i * 0.04 }}
             className="border-border/50 flex min-w-0 flex-col border-t pt-2.5 max-sm:odd:last:col-span-2"
           >
-            <span className="text-muted-foreground truncate text-xs">
+            <span className="text-muted-foreground text-xs">
               {s.label}
             </span>
             <span className="mt-0.5 text-[22px] leading-7 font-semibold tracking-tight tabular-nums">
@@ -551,7 +565,7 @@ function CompareCards({
       <div
         ref={ref}
         onScroll={onScroll}
-        className="-mx-4 flex snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] gap-2.5 overflow-x-auto overscroll-x-contain px-4 [&::-webkit-scrollbar]:hidden"
+        className="flex w-full min-w-0 snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {spec.options.map((o, i) => (
           <article
@@ -653,12 +667,12 @@ function Compare({ spec }: { spec: CompareSpec }) {
     <div className="flex flex-col gap-3">
       {spec.title && <p className="text-sm font-medium">{spec.title}</p>}
       {cards && (
-        <div className="sm:hidden">
+        <div className="@sm/smart-ui:hidden">
           <CompareCards spec={spec} picked={picked} best={best} />
         </div>
       )}
       <div
-        className={cn("-mx-1 overflow-x-auto px-1", cards && "max-sm:hidden")}
+        className={cn("overflow-x-auto overscroll-x-contain", cards && "hidden @sm/smart-ui:block")}
       >
         <table
           className="w-full table-fixed border-separate border-spacing-0 text-sm"
@@ -693,13 +707,13 @@ function Compare({ spec }: { spec: CompareSpec }) {
             </tr>
           </thead>
           <tbody>
-            {spec.rows.map((row, r) => {
+            {spec.rows.map((row) => {
               const b = best(row)
               return (
                 <tr key={row.label}>
-                  <td className="text-muted-foreground border-border/50 border-t py-2.5 pr-3 text-xs">
+                  <th scope="row" className="text-muted-foreground border-border/50 border-t py-2.5 pr-3 text-left text-xs font-normal">
                     {row.label}
-                  </td>
+                  </th>
                   {row.values.map((v, i) => (
                     <td
                       key={i}
@@ -711,7 +725,7 @@ function Compare({ spec }: { spec: CompareSpec }) {
                         i === b && "font-medium"
                       )}
                     >
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="flex flex-wrap items-center gap-1.5">
                         {withUnit(v, row.unit)}
                         {i === b && (
                           <span
@@ -734,7 +748,7 @@ function Compare({ spec }: { spec: CompareSpec }) {
         <div
           className={cn(
             "grid gap-x-6 gap-y-5 sm:grid-cols-2",
-            cards && "max-sm:hidden"
+            cards && "hidden @sm/smart-ui:grid"
           )}
         >
           {spec.options.map((o, i) => (
@@ -849,7 +863,7 @@ function Quiz({ spec }: { spec: QuizSpec }) {
               onClick={() => setChosen(i)}
               className={cn(
                 "bg-muted/40 ease-standard focus-visible:ring-ring flex items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-[background-color,opacity,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:cursor-default max-sm:min-h-12 max-sm:text-[15px]",
-                !answered && "hover:bg-accent/50 active:scale-[0.995]",
+                !answered && "hover:bg-accent active:scale-[0.995]",
                 right && "bg-success/10 ring-success/30 ring-1",
                 wrong && "bg-destructive/10 ring-destructive/30 ring-1",
                 answered && !right && !wrong && "opacity-55"
@@ -1080,7 +1094,7 @@ function Followups({ spec }: { spec: FollowupsSpec }) {
               type="button"
               disabled={pending !== null}
               onClick={() => send(o)}
-              className="group/fu text-muted-foreground hover:text-foreground hover:bg-accent/50 ease-standard max-sm:bg-muted/40 max-sm:text-foreground/85 max-sm:active:bg-accent focus-visible:ring-ring -mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-[background-color,color] duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:cursor-default max-sm:mx-0 max-sm:min-h-11 max-sm:w-full max-sm:rounded-xl max-sm:px-3 max-sm:text-[15px]"
+              className="group/fu text-muted-foreground hover:text-foreground hover:bg-accent ease-standard max-sm:bg-muted/40 max-sm:text-foreground/85 max-sm:active:bg-accent focus-visible:ring-ring -mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-[background-color,color] duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:cursor-default max-sm:mx-0 max-sm:min-h-11 max-sm:w-full max-sm:rounded-xl max-sm:px-3 max-sm:text-[15px]"
             >
               {pending === o ? (
                 <Loader2
@@ -1124,7 +1138,7 @@ function Palette({ spec }: { spec: PaletteSpec }) {
                 type="button"
                 onClick={() => copy(c.hex, c.hex)}
                 aria-label={`Copy ${c.hex}`}
-                className="active:bg-accent/75 flex min-h-12 w-full items-center gap-3 rounded-lg px-1 text-left transition-colors"
+                className="active:bg-selected flex min-h-12 w-full items-center gap-3 rounded-lg px-1 text-left transition-colors"
               >
                 <span
                   className="border-border/60 size-7 shrink-0 rounded-lg border"
@@ -1199,6 +1213,33 @@ function Palette({ spec }: { spec: PaletteSpec }) {
   )
 }
 
+function DraftCanvasButton({
+  spec,
+  className,
+}: {
+  spec: DraftSpec
+  className: string
+}) {
+  const { openCanvas } = useCanvas()
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() =>
+        openCanvas({
+          kind: "draft",
+          title: spec.title || "Draft",
+          subject: spec.subject,
+          body: spec.body,
+        })
+      }
+      aria-label="Open in Canvas"
+    >
+      <PanelRight className="size-3.5" strokeWidth={1.8} />
+    </button>
+  )
+}
+
 function Draft({ spec }: { spec: DraftSpec }) {
   const { copied, copy } = useCopy()
   const [editing, setEditing] = useState(false)
@@ -1266,6 +1307,7 @@ function Draft({ spec }: { spec: DraftSpec }) {
           >
             <Download className="size-3.5" strokeWidth={1.8} />
           </button>
+          <DraftCanvasButton spec={spec} className={action} />
         </div>
       </div>
       {spec.subject && (
@@ -1292,7 +1334,7 @@ function Draft({ spec }: { spec: DraftSpec }) {
       >
         Ask for changes
       </button>
-      <div className="-mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 sm:hidden [&::-webkit-scrollbar]:hidden">
+      <div className="border-border/50 flex flex-wrap gap-0.5 border-t pt-1.5 sm:hidden">
         <button
           type="button"
           className={cn(barAction, "text-foreground")}
@@ -1409,6 +1451,298 @@ function Picks({ spec }: { spec: PicksSpec }) {
   )
 }
 
+/* ---------- Gallery (Image Preview) ---------- */
+
+function Gallery({ spec }: { spec: GallerySpec }) {
+  const [active, setActive] = useState<number | null>(null)
+  const items = spec.items
+  const count = items.length
+
+  useEffect(() => {
+    if (active === null) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActive(null)
+      else if (e.key === "ArrowRight")
+        setActive((i) => (i === null ? null : (i + 1) % count))
+      else if (e.key === "ArrowLeft")
+        setActive((i) => (i === null ? null : (i - 1 + count) % count))
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [active, count])
+
+  const cols =
+    count === 1
+      ? "grid-cols-1"
+      : count === 2 || count === 4
+        ? "grid-cols-1 sm:grid-cols-2"
+        : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+
+  const current = active !== null ? items[active] : null
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: EASE_STANDARD }}
+      className="not-prose my-4 flex flex-col gap-2.5"
+    >
+      {spec.title && <p className="text-sm font-medium">{spec.title}</p>}
+      <div className={cn("grid gap-2.5", cols)}>
+        {items.map((item, idx) => (
+          <figure
+            key={`${item.url}-${idx}`}
+            className="group/img bg-muted/35 relative flex flex-col overflow-hidden rounded-xl"
+          >
+            <button
+              type="button"
+              onClick={() => setActive(idx)}
+              className="focus-visible:ring-ring relative aspect-[16/10] w-full overflow-hidden text-left outline-none focus-visible:ring-2"
+              aria-label={item.alt || item.caption || `Preview image ${idx + 1}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={item.url}
+                alt={item.alt || item.caption || ""}
+                loading="lazy"
+                className="size-full object-cover transition-transform duration-300 ease-out group-hover/img:scale-[1.03]"
+              />
+              <span className="bg-background/75 text-foreground pointer-events-none absolute right-2 bottom-2 flex size-7 items-center justify-center rounded-lg opacity-0 backdrop-blur-sm transition-opacity duration-150 group-hover/img:opacity-100">
+                <Maximize2 className="size-3.5" strokeWidth={1.8} />
+              </span>
+            </button>
+            {(item.caption || item.source) && (
+              <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                {item.caption ? (
+                  <span className="text-muted-foreground line-clamp-2">
+                    {item.caption}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {item.source && (
+                  <a
+                    href={item.source}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-0.5 transition-colors"
+                  >
+                    Source
+                    <ArrowUpRight className="size-3" strokeWidth={1.8} />
+                  </a>
+                )}
+              </figcaption>
+            )}
+          </figure>
+        ))}
+      </div>
+
+      <AnimatePresence>
+        {current && active !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setActive(null)}
+            className="bg-background/85 fixed inset-0 z-(--z-dialog) flex items-center justify-center p-4 backdrop-blur-md"
+            role="dialog"
+            aria-modal="true"
+            aria-label={current.alt || current.caption || "Image preview"}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex max-h-[90vh] max-w-4xl flex-col items-center gap-3"
+            >
+              <button
+                type="button"
+                onClick={() => setActive(null)}
+                aria-label="Close preview"
+                className="bg-card/90 text-foreground hover:bg-card absolute -top-2 -right-2 z-10 flex size-8 items-center justify-center rounded-full shadow-md backdrop-blur-sm transition-colors"
+              >
+                <X className="size-4" strokeWidth={1.8} />
+              </button>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={current.url}
+                alt={current.alt || current.caption || ""}
+                className="max-h-[78vh] w-auto max-w-full rounded-xl object-contain shadow-xl"
+              />
+              {(current.caption || current.source || count > 1) && (
+                <div className="flex w-full items-center justify-between gap-4 px-1 text-xs">
+                  <span className="text-muted-foreground truncate">
+                    {current.caption}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {current.source && (
+                      <a
+                        href={current.source}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+                      >
+                        Source
+                        <ArrowUpRight className="size-3.5" strokeWidth={1.8} />
+                      </a>
+                    )}
+                    {count > 1 && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setActive((active - 1 + count) % count)}
+                          aria-label="Previous image"
+                          className="bg-card/80 hover:bg-card text-foreground flex size-7 items-center justify-center rounded-lg transition-colors"
+                        >
+                          <ChevronLeft className="size-4" strokeWidth={1.8} />
+                        </button>
+                        <span className="text-muted-foreground px-1 tabular-nums">
+                          {active + 1}/{count}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActive((active + 1) % count)}
+                          aria-label="Next image"
+                          className="bg-card/80 hover:bg-card text-foreground flex size-7 items-center justify-center rounded-lg transition-colors"
+                        >
+                          <ChevronRight className="size-4" strokeWidth={1.8} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  )
+}
+
+/* ---------- Callout ---------- */
+
+const CALLOUT_TONES: Record<
+  CalloutSpec["tone"],
+  {
+    Icon: typeof Info
+    bar: string
+    bg: string
+    icon: string
+  }
+> = {
+  info: {
+    Icon: Info,
+    bar: "bg-foreground/35",
+    bg: "bg-card/55",
+    icon: "text-muted-foreground",
+  },
+  tip: {
+    Icon: Lightbulb,
+    bar: "bg-chart-4",
+    bg: "bg-card/55",
+    icon: "text-chart-4",
+  },
+  warning: {
+    Icon: AlertTriangle,
+    bar: "bg-warning",
+    bg: "bg-warning/8",
+    icon: "text-warning",
+  },
+  success: {
+    Icon: CheckCircle2,
+    bar: "bg-success",
+    bg: "bg-success/8",
+    icon: "text-success",
+  },
+}
+
+function Callout({ spec }: { spec: CalloutSpec }) {
+  const tone = CALLOUT_TONES[spec.tone]
+  const Icon = tone.Icon
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, ease: EASE_STANDARD }}
+      className={cn(
+        "not-prose relative my-4 overflow-hidden rounded-xl py-3 pr-4 pl-4.5",
+        tone.bg
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn("absolute inset-y-2.5 left-0 w-1 rounded-r-full", tone.bar)}
+      />
+      <div className="flex items-start gap-2.5">
+        <Icon className={cn("mt-0.5 size-4 shrink-0", tone.icon)} strokeWidth={1.8} />
+        <div className="flex min-w-0 flex-col gap-1">
+          {spec.title && (
+            <p className="text-foreground text-sm font-medium leading-snug">
+              {spec.title}
+            </p>
+          )}
+          <p className="text-foreground/90 text-sm leading-relaxed">{spec.body}</p>
+          {spec.detail && (
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              {spec.detail}
+            </p>
+          )}
+        </div>
+      </div>
+    </motion.div>
+  )
+}
+
+/* ---------- Accordion ---------- */
+
+function Accordion({ spec }: { spec: AccordionSpec }) {
+  const [open, setOpen] = useState<number | null>(0)
+  return (
+    <div className="flex flex-col gap-2">
+      {spec.title && <p className="text-sm font-medium">{spec.title}</p>}
+      <div className="divide-border/50 divide-y">
+        {spec.items.map((item, idx) => {
+          const isOpen = open === idx
+          return (
+            <div key={`${item.title}-${idx}`} className="py-1 first:pt-0 last:pb-0">
+              <button
+                type="button"
+                onClick={() => setOpen(isOpen ? null : idx)}
+                aria-expanded={isOpen}
+                className="focus-visible:ring-ring flex w-full items-center justify-between gap-3 rounded-lg py-2 text-left text-sm font-medium text-foreground outline-none transition-colors hover:text-foreground/80 focus-visible:ring-2"
+              >
+                <span className="min-w-0">{item.title}</span>
+                <ChevronDown
+                  className={cn(
+                    "text-muted-foreground size-4 shrink-0 transition-transform duration-200",
+                    isOpen && "rotate-180"
+                  )}
+                  strokeWidth={1.8}
+                />
+              </button>
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.18, ease: EASE_STANDARD }}
+                    className="overflow-hidden"
+                  >
+                    <p className="text-muted-foreground pb-2.5 text-sm leading-relaxed">
+                      {item.detail}
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 const RENDER: {
   [K in UiSpec["type"]]: (spec: Extract<UiSpec, { type: K }>) => React.ReactNode
 } = {
@@ -1425,10 +1759,13 @@ const RENDER: {
   draft: (s) => <Draft spec={s} />,
   picks: (s) => <Picks spec={s} />,
   followups: (s) => <Followups spec={s} />,
+  gallery: (s) => <Gallery spec={s} />,
+  callout: (s) => <Callout spec={s} />,
+  accordion: (s) => <Accordion spec={s} />,
 }
 
 // Pieces that sit in the text flow instead of on a card surface.
-const BARE = new Set<UiSpec["type"]>(["followups"])
+const BARE = new Set<UiSpec["type"]>(["followups", "gallery", "callout"])
 
 // Rough heights while a piece streams, so the reply doesn't jump on mount.
 const PLACEHOLDER: Partial<Record<UiSpec["type"], string>> = {
@@ -1440,6 +1777,9 @@ const PLACEHOLDER: Partial<Record<UiSpec["type"], string>> = {
   timeline: "h-40",
   draft: "h-48",
   picks: "h-40",
+  gallery: "h-44",
+  accordion: "h-40",
+  callout: "h-24",
   palette: "h-32",
   quiz: "h-40",
   choices: "h-32",
@@ -1454,6 +1794,9 @@ const LABEL: Partial<Record<UiSpec["type"], string>> = {
   timeline: "Building the timeline",
   draft: "Writing the draft",
   picks: "Gathering picks",
+  gallery: "Preparing image previews",
+  accordion: "Organizing sections",
+  callout: "Highlighting key note",
   palette: "Mixing colours",
 }
 

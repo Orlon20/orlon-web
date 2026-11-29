@@ -6,6 +6,13 @@ import { sameOrigin } from "@/lib/admin/request"
 import { ADMIN_API_ORIGIN, ownerApiKey } from "@/lib/admin/server"
 import { isRecentAdminAuth } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
+import {
+  readUnlimitedModels,
+  setChatUnlimitedList,
+  setChatUnlimitedModel,
+  setCodeUnlimitedModel,
+} from "@/lib/admin/unlimited-store"
+import { invalidateOrlonCatalog } from "@/lib/orlon/catalog"
 import { NextRequest, NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -127,7 +134,72 @@ async function forward(
     )
   }
 
-  const text = await upstream.text()
+  let text = await upstream.text()
+
+  if (upstream.ok) {
+    if (method === "GET" && path === "/config") {
+      try {
+        const parsed = JSON.parse(text) as Record<string, unknown>
+        const store = await readUnlimitedModels()
+        const cfg =
+          parsed.config && typeof parsed.config === "object"
+            ? (parsed.config as Record<string, unknown>)
+            : {}
+        const existing = Array.isArray(cfg.unlimited)
+          ? (cfg.unlimited as unknown[]).filter((x): x is string => typeof x === "string")
+          : []
+        const merged = [...new Set([...existing, ...store.chat])]
+        parsed.config = { ...cfg, unlimited: merged }
+        text = JSON.stringify(parsed)
+      } catch {
+        /* keep original upstream response */
+      }
+    } else if (method === "GET" && path === "/code/models") {
+      try {
+        const parsed = JSON.parse(text) as Record<string, unknown>
+        const store = await readUnlimitedModels()
+        const codeSet = new Set(store.code)
+        if (Array.isArray(parsed.models)) {
+          parsed.models = parsed.models.map((m) => {
+            if (!m || typeof m !== "object") return m
+            const entry = m as Record<string, unknown>
+            const id = typeof entry.id === "string" ? entry.id : ""
+            return {
+              ...entry,
+              unlimited: entry.unlimited === true || codeSet.has(id),
+            }
+          })
+          text = JSON.stringify(parsed)
+        }
+      } catch {
+        /* keep original upstream response */
+      }
+    } else if (method !== "GET" && body) {
+      try {
+        const payload = JSON.parse(body) as Record<string, unknown>
+        if (path === "/config" && Array.isArray(payload.unlimited)) {
+          await setChatUnlimitedList(
+            payload.unlimited.filter((x): x is string => typeof x === "string")
+          )
+        } else if (
+          path === "/models/approve" &&
+          typeof payload.id === "string" &&
+          typeof payload.unlimited === "boolean"
+        ) {
+          await setChatUnlimitedModel(payload.id, payload.unlimited)
+        } else if (
+          path === "/code/models" &&
+          typeof payload.id === "string" &&
+          typeof payload.unlimited === "boolean"
+        ) {
+          await setCodeUnlimitedModel(payload.id, payload.unlimited)
+        }
+      } catch {
+        /* ignore non-JSON bodies */
+      }
+    }
+  }
+
   const response = new NextResponse(text, {
     status: upstream.status,
     headers: {
@@ -140,6 +212,15 @@ async function forward(
   })
 
   if (method !== "GET") {
+    if (
+      upstream.ok &&
+      (path === "/config" ||
+        path === "/models/approve" ||
+        path === "/models/dismiss" ||
+        path === "/code/models")
+    ) {
+      invalidateOrlonCatalog()
+    }
     await appendAudit({
       actorId: String(gate.user.created),
       actorUsername: gate.user.username,

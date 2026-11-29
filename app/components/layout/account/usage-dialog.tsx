@@ -107,6 +107,14 @@ export function UsageDialog({
             <UsageRow label="Today" period={data.day} />
             <UsageRow label="This week" period={data.week} />
             <UsageRow label="This month" period={data.month} />
+            {account.state === "signedIn" && data.signedIn && (
+              <div className="border-border flex items-baseline justify-between gap-3 border-t pt-4 text-sm">
+                <span>Banked resets</span>
+                <span className="text-muted-foreground tabular-nums">
+                  {data.bankedResets.toLocaleString()} available
+                </span>
+              </div>
+            )}
           </div>
         )}
       </DialogContent>

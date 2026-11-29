@@ -182,3 +182,73 @@ test("a citation straight after a word is linked too", async () => {
     "[text](https://x.example) and [a][1]"
   )
 })
+
+test("gallery validates http(s) image URLs and drops unsafe ones", () => {
+  const spec = validateSpec({
+    type: "gallery",
+    title: "Previews",
+    items: [
+      { url: "https://example.com/a.png", caption: "Valid", source: "https://example.com" },
+      { url: "javascript:alert(1)", caption: "Bad" },
+      { url: "ftp://example.com/b.png", caption: "Unsupported" },
+    ],
+  })
+  assert.equal(spec.type, "gallery")
+  assert.equal(spec.items.length, 1)
+  assert.equal(spec.items[0].url, "https://example.com/a.png")
+  assert.equal(spec.items[0].source, "https://example.com/")
+  assert.equal(
+    validateSpec({ type: "gallery", items: [{ url: "javascript:alert(1)" }] }),
+    null
+  )
+})
+
+test("callout validates tone and requires non-empty body", () => {
+  const tip = validateSpec({
+    type: "callout",
+    tone: "tip",
+    title: "Note",
+    body: "Check rate limits first.",
+  })
+  assert.equal(tip.tone, "tip")
+  assert.equal(tip.body, "Check rate limits first.")
+  const fallback = validateSpec({
+    type: "callout",
+    tone: "unknown",
+    body: "Falls back to info.",
+  })
+  assert.equal(fallback.tone, "info")
+  assert.equal(validateSpec({ type: "callout", tone: "warning", body: "  " }), null)
+})
+
+test("accordion requires at least two complete items", () => {
+  const ok = validateSpec({
+    type: "accordion",
+    items: [
+      { title: "Q1", detail: "A1" },
+      { title: "Q2", detail: "A2" },
+    ],
+  })
+  assert.equal(ok.items.length, 2)
+  assert.equal(
+    validateSpec({ type: "accordion", items: [{ title: "Only one", detail: "A" }] }),
+    null
+  )
+  assert.equal(
+    validateSpec({
+      type: "accordion",
+      items: [
+        { title: "Q1", detail: "" },
+        { title: "Q2", detail: "A2" },
+      ],
+    }),
+    null
+  )
+})
+
+test("intelligent-ui and smart-ui fence aliases are recognised", async () => {
+  const { isUiBlock } = await import("../lib/orlon-ui/schema.ts")
+  assert.equal(isUiBlock("intelligent-ui", "{}"), true)
+  assert.equal(isUiBlock("smart-ui", "{}"), true)
+  assert.equal(isUiBlock("orlon_ui", "{}"), true)
+})

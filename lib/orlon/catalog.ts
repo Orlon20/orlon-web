@@ -15,6 +15,7 @@ type OrlonModel = {
   description?: unknown
   automatic?: unknown
   free?: unknown
+  unlimited?: unknown
   tier?: unknown
   locked?: unknown
   vision?: unknown
@@ -22,6 +23,7 @@ type OrlonModel = {
   nativeTools?: unknown
   guestAllowed?: unknown
   requiresAccount?: unknown
+  uncensored?: unknown
   context?: unknown
   relativeCost?: unknown
   logo?: unknown
@@ -47,6 +49,10 @@ const GUEST: CatalogViewer = { token: null, key: "guest" }
 // Per viewer (guest, or username + plan): plans change which models unlock.
 const caches = new Map<string, CatalogCache>()
 const inFlight = new Map<string, Promise<CatalogResult>>()
+
+export function invalidateOrlonCatalog() {
+  caches.clear()
+}
 
 const PROVIDER_LABELS: Record<string, string> = {
   anthropic: "Anthropic",
@@ -139,8 +145,10 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
     accessible: model.locked !== true,
     automatic: model.automatic === true,
     free: model.free === true,
+    unlimited: model.unlimited === true,
     guestAllowed: model.guestAllowed === true,
     requiresAccount: model.requiresAccount === true,
+    uncensored: model.uncensored === true,
     orlonTier: tier,
     relativeCost:
       typeof model.relativeCost === "number" &&

@@ -6,12 +6,13 @@ import type { Library, Part } from "./types"
 const BASE = "/api/orlon/create3d"
 
 export class Create3DError extends Error {
-  constructor(
-    message: string,
-    public status = 0,
-    public code = ""
-  ) {
+  readonly status: number
+  readonly code: string
+
+  constructor(message: string, status = 0, code = "") {
     super(message)
+    this.status = status
+    this.code = code
   }
 }
 
@@ -98,11 +99,13 @@ export type BuildRequest = {
 export async function streamBuild(
   body: BuildRequest,
   onEvent: (event: BuildEvent) => void,
-  signal: AbortSignal
+  signal: AbortSignal,
+  requestId?: string
 ) {
   const response = await fetchClient(`${BASE}/stream`, {
     method: "POST",
     body: JSON.stringify(body),
+    ...(requestId ? { headers: { "x-orlon-request-id": requestId } } : {}),
     signal,
   })
   if (!response.ok || !response.body) {
@@ -116,28 +119,41 @@ export async function streamBuild(
       typeof data?.code === "string" ? data.code : ""
     )
   }
+  if (!response.headers.get("content-type")?.includes("text/event-stream")) {
+    throw new Create3DError("The build stream did not start.", 502)
+  }
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ""
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let cut: number
-    while ((cut = buffer.indexOf("\n\n")) >= 0) {
-      const block = buffer.slice(0, cut)
-      buffer = buffer.slice(cut + 2)
-      const kind = block.match(/^event: (.+)$/m)?.[1]
-      const data = block.match(/^data: (.+)$/m)?.[1]
-      if (!kind) continue
-      let payload: Record<string, unknown> = {}
-      try {
-        payload = data ? JSON.parse(data) : {}
-      } catch {
-        continue
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let boundary: RegExpExecArray | null
+      while ((boundary = /\r?\n\r?\n|\r\r/.exec(buffer))) {
+        const block = buffer.slice(0, boundary.index)
+        buffer = buffer.slice(boundary.index + boundary[0].length)
+        const lines = block.split(/\r\n|\r|\n/)
+        const kind = lines.find((line) => line.startsWith("event:"))?.slice(6).trim()
+        const data = lines
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5).replace(/^ /, ""))
+          .join("\n")
+        if (!kind || !data) continue
+        let payload: unknown
+        try {
+          payload = JSON.parse(data)
+        } catch {
+          continue
+        }
+        if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+          onEvent({ ...payload, kind } as BuildEvent)
+        }
       }
-      onEvent({ kind, ...payload } as BuildEvent)
     }
+  } finally {
+    reader.releaseLock()
   }
 }
 

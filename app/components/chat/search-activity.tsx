@@ -127,6 +127,35 @@ function dateOf(value?: string) {
 
 /* ---------- live search steps ---------- */
 
+export function ModelStatus({ label = "Thinking" }: { label?: string }) {
+  const reduceMotion = useReducedMotion()
+
+  return (
+    <div
+      role="status"
+      aria-atomic="true"
+      className="text-muted-foreground relative flex h-7 w-full min-w-0 items-center text-sm"
+    >
+      <span className="sr-only">{label}</span>
+      <div aria-hidden="true" className="relative min-w-0 flex-1">
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.span
+            key={label}
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.14, ease: EASE_STANDARD }}
+            className="shimmer-text block truncate font-medium"
+            title={label}
+          >
+            {label}
+          </motion.span>
+        </AnimatePresence>
+      </div>
+    </div>
+  )
+}
+
 function StepIcon({ step }: { step: OrlonActivityStep }) {
   const box = "grid size-5 shrink-0 place-items-center rounded-full"
   if (step.state === "active") return <span aria-hidden className={box} />
@@ -235,8 +264,8 @@ export function SearchActivity({
 }) {
   const [open, setOpen] = useState(false)
   const steps = turn.steps.filter((s) => s.phase !== "generation")
-  const searching = steps.some((s) => s.state === "active")
-  const working = live && (searching || waiting)
+  const current = steps.findLast((step) => step.state === "active")
+  const working = live && (current || waiting)
   // Nothing to report once done; while waiting for the first words the line
   // still shows, so the reply is never a blank space.
   if (!steps.length && !working) return null
@@ -248,44 +277,20 @@ export function SearchActivity({
     turn.research || queries.length ? "Searched the web" : "Looked into it"
 
   if (working) {
-    // One quiet line, like the finished summary: what Orlon is doing now.
-    const current = [...steps].reverse().find((s) => s.state === "active")
-    const searching =
-      current?.phase === "search" ||
-      current?.phase === "sources" ||
-      /^Opening\b/.test(current?.label || "")
-    const label = searching
-      ? "Searching"
-      : steps.length
-        ? "Writing"
-        : "Thinking"
-    return (
-      <div className="not-prose -ml-2 w-full" aria-live="polite">
-        <span className="text-muted-foreground orlon-reply-type inline-flex min-h-7 max-w-full items-center px-2">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={label}
-              initial={{ opacity: 0, y: 2 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -2 }}
-              transition={{ duration: 0.24, ease: EASE_STANDARD }}
-              className="shimmer-text truncate"
-            >
-              {label}
-            </motion.span>
-          </AnimatePresence>
-        </span>
-      </div>
+    const writing = turn.steps.some(
+      (step) => step.phase === "generation" && step.state === "active"
     )
+    const label = current?.label || (writing ? "Writing the reply" : "Thinking")
+    return <ModelStatus label={label} />
   }
 
   return (
-    <div className="not-prose -ml-1 w-full">
+    <div className="not-prose w-full">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="text-muted-foreground hover:text-foreground ease-standard animate-in fade-in-0 orlon-reply-type inline-flex min-h-7 items-center gap-1.5 px-2 transition-colors duration-200 motion-reduce:animate-none"
+        className="text-muted-foreground hover:text-foreground hover:bg-accent/50 ease-standard animate-in fade-in-0 -ml-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-lg px-1.5 text-sm font-medium transition-colors duration-200 motion-reduce:animate-none"
       >
         <Globe className="size-3.5" strokeWidth={1.9} />
         {summary}

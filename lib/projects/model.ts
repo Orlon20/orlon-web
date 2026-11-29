@@ -12,7 +12,7 @@ export type LocalProject = {
 }
 
 export const PROJECT_NAME_MAX = 80
-export const PROJECT_INSTRUCTIONS_MAX = 4000
+export const PROJECT_INSTRUCTIONS_MAX = 8_000
 
 /** A name as stored: one line, trimmed, capped. Empty means invalid. */
 export function cleanProjectName(value: unknown): string {

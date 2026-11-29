@@ -102,16 +102,6 @@ export function ShapesIcon(props: NavIconProps) {
   )
 }
 
-export function PictureIcon(props: NavIconProps) {
-  return (
-    <Svg name="picture" {...props}>
-      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
-      <circle className="nav-part" data-part="sun" cx="9" cy="9" r="2" />
-    </Svg>
-  )
-}
-
 /**
  * Lucide's box, drawn as is. On hover the icon engine turns it a quarter in
  * perspective (redrawn as lines each frame), so it stays this flat icon.

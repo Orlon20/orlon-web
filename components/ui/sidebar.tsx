@@ -229,6 +229,7 @@ function Sidebar({
     )
   }
 
+  const offscreen = collapsible === "offcanvas" && state === "collapsed"
   return (
     <div
       className="group peer text-sidebar-foreground hidden md:block"
@@ -264,6 +265,8 @@ function Sidebar({
           className
         )}
         {...props}
+        inert={offscreen || props.inert}
+        aria-hidden={offscreen ? true : props["aria-hidden"]}
       >
         <div
           data-sidebar="sidebar"

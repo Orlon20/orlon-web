@@ -44,6 +44,7 @@ const AUTH = new Set([
   "auth_required",
   "sign_in_required",
   "not_signed_in",
+  "signed_out",
   "session_expired",
   "unauthorized",
 ])
@@ -201,8 +202,10 @@ export function normalizeError({
     return {
       ...base,
       category: "auth",
-      title: "Sign in to continue",
-      message: "This needs an account. Sign in and send your request again.",
+      title: surface === "image" ? "Sign in to create images" : "Sign in to continue",
+      message: surface === "image"
+        ? "Sign in to Orlon, then send your image prompt again."
+        : "This needs an account. Sign in and send your request again.",
       retry: false,
       retryAfterMs: 0,
       action: "signin",
@@ -277,9 +280,10 @@ export function normalizeError({
     return {
       ...base,
       category: "connection",
-      title: "The answer stopped",
-      message:
-        "The connection went quiet before the answer finished. Try again.",
+      title: surface === "3d" ? "The 3D build stopped" : "The answer stopped",
+      message: surface === "3d"
+        ? "The connection ended before the model was ready. Try again."
+        : "The connection went quiet before the answer finished. Try again.",
       retry,
       retryAfterMs: 0,
     }

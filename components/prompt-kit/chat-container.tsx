@@ -26,7 +26,7 @@ function ChatContainerRoot({
   return (
     <StickToBottom
       className={cn(
-        "chat-scrollbar-hidden flex [scrollbar-width:none] overflow-y-auto [&::-webkit-scrollbar]:hidden",
+        "chat-scrollbar-hidden flex overflow-hidden",
         className
       )}
       // Content that grows after a send (an optimistic bubble or a streaming

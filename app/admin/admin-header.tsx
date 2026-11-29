@@ -22,7 +22,7 @@ export function AdminHeader() {
     SECTIONS.find(([href]) => pathname.startsWith(href))?.[1] ?? "Overview"
 
   return (
-    <header className="bg-background/85 supports-[backdrop-filter]:bg-background/70 sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-5">
+    <header className="bg-background/85 supports-[backdrop-filter]:bg-background/70 border-border/50 sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:rounded-t-2xl md:px-5">
       <SidebarTrigger
         className="-ml-0.5 size-9"
         aria-label="Toggle admin menu"
@@ -37,17 +37,19 @@ export function AdminHeader() {
         />
         <span className="truncate font-medium">{section}</span>
       </div>
-      <AdminAppearance />
-      <a
-        href="https://orlon.org"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Open the Orlon site in a new tab"
-        className="text-muted-foreground hover:text-foreground hover:bg-accent/60 focus-visible:ring-ring ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
-      >
-        <span className="hidden sm:inline">View site</span>
-        <ArrowUpRight className="size-3.5" strokeWidth={1.8} />
-      </a>
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <AdminAppearance />
+        <a
+          href="https://orlon.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open the Orlon site in a new tab"
+          className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+        >
+          <span className="hidden sm:inline">View site</span>
+          <ArrowUpRight className="size-3.5" strokeWidth={1.8} />
+        </a>
+      </div>
     </header>
   )
 }

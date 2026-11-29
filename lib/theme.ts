@@ -13,6 +13,9 @@ export const THEME_IDS = [
   "forest",
   "mocha",
   "paper",
+  "aurora",
+  "nebula",
+  "tide",
 ] as const
 
 export type ThemeId = (typeof THEME_IDS)[number]
@@ -41,12 +44,14 @@ export type ThemePalette = {
 export type ThemeOption = {
   id: ThemeId
   name: string
+  /** Shown with a small "animated" mark in the picker. */
+  animated?: boolean
   hint: string
   kind: ThemeKind
   palette: ThemePalette
 }
 
-export const DEFAULT_THEME: ThemeId = "dark"
+export const DEFAULT_THEME: ThemeId = "amoled"
 export const DEFAULT_ACCENT: AccentId = "neutral"
 export const THEME_STORAGE_KEY = "theme"
 export const ACCENT_STORAGE_KEY = "orlon-accent"
@@ -98,7 +103,8 @@ if(theme!=="system"&&!valid(theme)){
     }
   }catch(e){}
 }
-if(!theme||theme==="system")theme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+if(!theme)theme="amoled";
+else if(theme==="system")theme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
 if(valid(theme)){root.classList.remove.apply(root.classList,themes);root.classList.add(theme)}
 var accent=read("orlon-accent");
 if(accents.indexOf(accent)<0){
@@ -156,6 +162,27 @@ const MOCHA: ThemePalette = {
   bubble: "#372a21",
   line: "#4a3a2e",
   composer: "#211913",
+}
+const AURORA: ThemePalette = {
+  bg: "#070c0f",
+  side: "#0a1114",
+  bubble: "#132428",
+  line: "#1e3a3d",
+  composer: "#0c1518",
+}
+const NEBULA: ThemePalette = {
+  bg: "#0a0812",
+  side: "#0d0a17",
+  bubble: "#1d1730",
+  line: "#2c2447",
+  composer: "#100c1c",
+}
+const TIDE: ThemePalette = {
+  bg: "#050c12",
+  side: "#081119",
+  bubble: "#0f2333",
+  line: "#17364d",
+  composer: "#0a1620",
 }
 const PAPER: ThemePalette = {
   bg: "#faf7f1",
@@ -229,6 +256,30 @@ export const THEMES: readonly ThemeOption[] = [
     kind: "dark",
     palette: MOCHA,
   },
+  {
+    id: "aurora",
+    name: "Aurora",
+    hint: "Slow light over a cold sky",
+    kind: "dark",
+    palette: AURORA,
+    animated: true,
+  },
+  {
+    id: "nebula",
+    name: "Nebula",
+    hint: "Violet drift, very slow",
+    kind: "dark",
+    palette: NEBULA,
+    animated: true,
+  },
+  {
+    id: "tide",
+    name: "Tide",
+    hint: "Deep water, gently moving",
+    kind: "dark",
+    palette: TIDE,
+    animated: true,
+  },
 ]
 
 export const ACCENTS: readonly {
@@ -277,17 +328,18 @@ export function applyAccent(accent: AccentId) {
   }
 }
 
-let transitionTimer: number | null = null
+let transitionFrame: number | null = null
 
-/** A short, scoped colour transition for theme and accent changes. */
+/** Suppresses per-element transitions for one paint so theme swaps feel instant. */
 export function beginThemeTransition() {
   if (typeof window === "undefined") return
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
   const root = document.documentElement
   root.classList.add("theme-changing")
-  if (transitionTimer !== null) window.clearTimeout(transitionTimer)
-  transitionTimer = window.setTimeout(() => {
-    root.classList.remove("theme-changing")
-    transitionTimer = null
-  }, 160)
+  if (transitionFrame !== null) window.cancelAnimationFrame(transitionFrame)
+  transitionFrame = window.requestAnimationFrame(() => {
+    transitionFrame = window.requestAnimationFrame(() => {
+      root.classList.remove("theme-changing")
+      transitionFrame = null
+    })
+  })
 }

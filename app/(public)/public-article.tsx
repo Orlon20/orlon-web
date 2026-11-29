@@ -46,7 +46,7 @@ export function PublicArticle({
               <li key={section.id}>
                 <a
                   href={`#${section.id}`}
-                  className="text-muted-foreground hover:border-foreground/40 hover:text-foreground focus-visible:ring-ring -ml-px block border-l border-transparent py-1.5 pl-3 text-[11.5px] leading-4 transition-colors outline-none focus-visible:ring-[3px]"
+                  className="text-muted-foreground hover:border-foreground/40 hover:text-foreground focus-visible:ring-ring -ml-px block border-l border-transparent py-1.5 pl-3 text-[12px] leading-4 transition-colors outline-none focus-visible:ring-[3px]"
                 >
                   {section.title}
                 </a>

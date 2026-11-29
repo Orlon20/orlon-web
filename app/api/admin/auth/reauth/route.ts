@@ -15,7 +15,6 @@ import { sameOrigin } from "@/lib/admin/request"
 import { rotateAdminSession } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
 import { verifyAdminMfaCode } from "@/lib/admin/verify"
-import { isSecureRequest } from "@/lib/orlon/session"
 
 export const dynamic = "force-dynamic"
 

@@ -4,6 +4,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
+  normalizeLooseUiBlocks,
   normalizeMath,
   prepareMarkdown,
   stabilizeStreamingTail,
@@ -74,6 +75,11 @@ test("math is held until its delimiter closes", () => {
 test("currency is never treated as math", () => {
   const rendered = prepareMarkdown("It costs $5 and $10 today.", [], true)
   assert.ok(rendered.includes("\\$5"), rendered)
+  assert.equal(
+    prepareMarkdown("Pricing: $3/$15 per million, $3-$15, ($10), $5/mo, $100+.", [], false),
+    "Pricing: \\$3/\\$15 per million, \\$3-\\$15, (\\$10), \\$5/mo, \\$100+."
+  )
+  assert.equal(prepareMarkdown("Fraction $1/2$ and sum $2+2$", [], false), "Fraction $1/2$ and sum $2+2$")
 })
 
 test("literal markdown inside code stays literal", () => {
@@ -86,4 +92,43 @@ test("emphasis closes early so it already renders as it will finish", () => {
   assert.equal(stabilizeStreamingTail("Some *ita"), "Some *ita*")
   assert.equal(stabilizeStreamingTail("Here is **"), "Here is ")
   assert.equal(stabilizeStreamingTail("**bold*"), "**bold**")
+})
+
+test("a UI spec written as loose key:value lines becomes a real block", () => {
+  const input = [
+    "Help me write a welcome message for new team members",
+    "",
+    "v:1",
+    "type:draft",
+    "title:Welcome Message for New Team Members",
+    "body:Welcome to the team! We are thrilled to have you join us.",
+  ].join("\n")
+  const out = normalizeLooseUiBlocks(input)
+  assert.match(out, /```orlon-ui/)
+  assert.match(out, /"type":"draft"/)
+  assert.match(out, /"v":1/)
+  // The prose above it is untouched.
+  assert.match(out, /^Help me write a welcome message/)
+})
+
+test("loose spec handling leaves real prose and code alone", () => {
+  // Ordinary prose that happens to mention v:1 but names no UI type.
+  const prose = "Here is the version: v:1 and nothing else."
+  assert.equal(normalizeLooseUiBlocks(prose), prose)
+
+  // A fenced code block is never rewritten.
+  const fenced = ["```", "v:1", "type:draft", "body:not a spec", "```"].join("\n")
+  assert.equal(normalizeLooseUiBlocks(fenced), fenced)
+})
+
+test("loose UI blocks validate structured fields and preserve adjacent prose", () => {
+  const input = 'v : 1\ntype:choices\noptions:["Keep","Change"]\nContinue below.'
+  assert.match(normalizeLooseUiBlocks(input), /"options":\["Keep","Change"\]/)
+  assert.match(normalizeLooseUiBlocks(input), /```\n\nContinue below\.$/)
+
+  const invalid = 'v:1\ntype:choices\noptions:["One option"]'
+  assert.equal(normalizeLooseUiBlocks(invalid), invalid)
+
+  const wrapped = ["````md", "```", "v:1", "type:draft", "body:Literal code", "````"].join("\n")
+  assert.equal(normalizeLooseUiBlocks(wrapped), wrapped)
 })

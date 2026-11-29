@@ -50,7 +50,6 @@ export function ButtonSearch({
         isSelected && "border-ring/40 bg-accent dark:bg-accent"
       )}
       onClick={handleClick}
-      data-icon-motion="globe"
     >
       <GlobeIcon className="size-4" />
       <span className="hidden md:block">Search</span>

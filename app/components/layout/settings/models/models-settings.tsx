@@ -2,6 +2,7 @@
 
 import { useModel } from "@/lib/model-store/provider"
 import { ModelConfig } from "@/lib/models/types"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { PROVIDERS } from "@/lib/providers"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import {
@@ -19,6 +20,7 @@ type FavoriteModelItem = ModelConfig & {
 }
 
 export function ModelsSettings() {
+  const signedIn = useOrlonAccount().account.state === "signedIn"
   const { models } = useModel()
   const { isModelHidden } = useUserPreferences()
   const [searchQuery, setSearchQuery] = useState("")
@@ -85,7 +87,7 @@ export function ModelsSettings() {
   }
 
   const toggleFavorite = (modelId: string) => {
-    if (!currentFavoriteModels || !Array.isArray(currentFavoriteModels)) {
+    if (!signedIn || !currentFavoriteModels || !Array.isArray(currentFavoriteModels)) {
       return
     }
 
@@ -174,7 +176,7 @@ export function ModelsSettings() {
                         onClick={() => removeFavorite(model.id)}
                         type="button"
                         disabled={favoriteModels.length <= 1}
-                        className="text-muted-foreground rounded-md border p-1 opacity-0 transition-all group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="text-muted-foreground ease-standard rounded-md border p-1 opacity-0 transition-[opacity,background-color,color] duration-(--duration-hover) group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
                         title={
                           favoriteModels.length <= 1
                             ? "At least one favorite model is required"

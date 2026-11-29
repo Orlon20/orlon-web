@@ -120,3 +120,14 @@ test("the pipeline's own stream failure uses the same specific message", () => {
   assert.equal(error.category, "provider")
   assert.match(error.message, /choose another model/i)
 })
+
+test("the image worker's signed-out response prompts sign-in without offering a retry", () => {
+  const error = normalizeError({
+    surface: "image",
+    requestId: "guest-image",
+    code: "signed_out",
+  })
+  assert.equal(error.title, "Sign in to create images")
+  assert.equal(error.action, "signin")
+  assert.equal(error.retry, false)
+})

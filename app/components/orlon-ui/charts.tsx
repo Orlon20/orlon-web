@@ -356,7 +356,7 @@ export function Chart({ spec }: { spec: ChartSpec }) {
   const round = spec.kind === "pie" || spec.kind === "donut"
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           {spec.title && <p className="text-sm font-medium">{spec.title}</p>}
           <p className="text-muted-foreground text-xs">
@@ -364,11 +364,11 @@ export function Chart({ spec }: { spec: ChartSpec }) {
           </p>
         </div>
         {!round && spec.series.length > 1 && (
-          <ul className="text-muted-foreground flex shrink-0 flex-wrap gap-3 text-xs">
+          <ul className="text-muted-foreground flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="Chart series">
             {spec.series.map((s, i) => (
               <li key={i} className="flex items-center gap-1.5">
                 <span
-                  className="size-2 rounded-full"
+                  className="size-2 shrink-0 rounded-full"
                   style={{ background: COLORS[i % COLORS.length] }}
                 />
                 {s.name}

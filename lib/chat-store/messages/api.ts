@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import type { Message as MessageAISDK } from "ai"
 import { readFromIndexedDB, writeToIndexedDB } from "../persist"
+import { onePerId } from "./dedupe"
 
 export interface ExtendedMessageAISDK extends MessageAISDK {
   message_group_id?: string
@@ -155,7 +156,7 @@ export async function cacheMessages(
   chatId: string,
   messages: MessageAISDK[]
 ): Promise<void> {
-  await writeToIndexedDB("messages", { id: chatId, messages })
+  await writeToIndexedDB("messages", { id: chatId, messages: onePerId(messages) })
 }
 
 export async function addMessage(
@@ -164,7 +165,7 @@ export async function addMessage(
 ): Promise<void> {
   await insertMessageToDb(chatId, message)
   const current = await getCachedMessages(chatId)
-  const updated = [...current, message]
+  const updated = onePerId([...current, message])
 
   await writeToIndexedDB("messages", { id: chatId, messages: updated })
 }
@@ -173,8 +174,9 @@ export async function setMessages(
   chatId: string,
   messages: MessageAISDK[]
 ): Promise<void> {
-  await insertMessagesToDb(chatId, messages)
-  await writeToIndexedDB("messages", { id: chatId, messages })
+  const unique = onePerId(messages)
+  await insertMessagesToDb(chatId, unique)
+  await writeToIndexedDB("messages", { id: chatId, messages: unique })
 }
 
 export async function clearMessagesCache(chatId: string): Promise<void> {

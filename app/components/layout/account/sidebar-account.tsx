@@ -26,6 +26,7 @@ import {
 import { GUEST_OWNER, switchLocalOwner } from "@/lib/chat-store/account-vault"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
+import { clearGuestChatId } from "@/lib/chat-store/new-chat"
 import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
 import { PRIVACY_URL, TERMS_URL } from "@/lib/orlon/terms"
 import { useUser } from "@/lib/user-store/provider"
@@ -41,7 +42,6 @@ import {
 } from "@phosphor-icons/react"
 import { FileText, Mail, ShieldCheck, User } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
 import type { AuthMode } from "./orlon-auth-dialog"
 
 type Variant = "sidebar" | "rail"
@@ -53,10 +53,10 @@ export type AccountSurfaces = {
   openAuth: (mode: AuthMode) => void
 }
 
-const ROW = `text-foreground/90 hover:bg-accent/50 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-6 ${NAV_TRANSITION}`
+const ROW = `text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-6 ${NAV_TRANSITION}`
 // The avatar's 30px box + 6px inset puts the account name on the same 50px
 // column as every nav label.
-const ACCOUNT_ROW = `text-foreground/85 hover:bg-accent/50 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 focus-visible:ring-inset flex h-11 w-full items-center gap-1.5 rounded-[10px] pr-3 pl-1.5 text-left outline-none focus-visible:ring-[3px] max-md:h-12 max-md:rounded-xl ${NAV_TRANSITION}`
+const ACCOUNT_ROW = `text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring/35 focus-visible:ring-inset flex h-11 w-full items-center gap-1.5 rounded-[10px] pr-3 pl-1.5 text-left outline-none focus-visible:ring-[3px] max-md:h-12 max-md:rounded-xl ${NAV_TRANSITION}`
 const ICON = NAV_ICON.className
 const STROKE = NAV_ICON.strokeWidth
 
@@ -99,8 +99,6 @@ function AccountMenu({
   const { account, profile, signOut } = useOrlonAccount()
   const { resetChats } = useChats()
   const { resetMessages } = useMessages()
-  const [menuOpen, setMenuOpen] = useState(false)
-
   if (account.state !== "signedIn") return null
   const { user } = account
   const name = profile?.name?.trim() || user.username
@@ -127,6 +125,7 @@ function AccountMenu({
       // ends. Waiting for the provider after sign-out races the reload, and
       // an interrupted switch can leave the account's chats visible.
       await switchLocalOwner(GUEST_OWNER)
+      clearGuestChatId()
       // Hide this account's chats immediately; the chat provider has already
       // vaulted them for this account, so signing back in restores them.
       await Promise.allSettled([resetChats(), resetMessages()])
@@ -142,14 +141,14 @@ function AccountMenu({
 
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
+      <DropdownMenu modal={false}>
         {variant === "sidebar" ? (
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               className={cn(
                 ACCOUNT_ROW,
-                "group/account data-[state=open]:bg-accent/45"
+                "group/account data-[state=open]:bg-accent"
               )}
               aria-label={`Account menu for ${name}`}
             >
@@ -179,7 +178,7 @@ function AccountMenu({
                 // inset, 30px avatar), so the avatar doesn't move on toggle.
                 className={cn(
                   RAIL_BUTTON,
-                  "group/account data-[state=open]:bg-accent/45 h-10 p-0"
+                  "group/account data-[state=open]:bg-accent h-10 p-0"
                 )}
                 aria-label={`Account menu for ${name}`}
               >
@@ -358,10 +357,10 @@ function GuestMenu({
   onSignIn: () => void
   onSettings: () => void
 }) {
-  const guestAvatar = (size: string, icon: string) => (
-    <Avatar className={cn(size, "ease-standard")}>
+  const avatar = (
+    <Avatar className="size-[30px]">
       <AvatarFallback className="bg-border text-muted-icon">
-        <User className={icon} strokeWidth={STROKE} />
+        <User className="size-4" strokeWidth={STROKE} aria-hidden />
       </AvatarFallback>
     </Avatar>
   )
@@ -374,16 +373,16 @@ function GuestMenu({
             type="button"
             className={cn(
               ACCOUNT_ROW,
-              "group/account data-[state=open]:bg-accent/45"
+              "group/account data-[state=open]:bg-accent"
             )}
             aria-label="Guest account menu"
           >
-            {guestAvatar("size-[30px]", "size-4")}
+            {avatar}
             <span className="min-w-0 flex-1">
               <span className="text-foreground block truncate text-sm leading-5 max-md:text-[15px]">
                 Guest
               </span>
-              <span className="text-muted-foreground block truncate text-[11.5px] leading-4">
+              <span className="text-muted-foreground block truncate text-[12px] leading-4">
                 Not signed in
               </span>
             </span>
@@ -400,11 +399,11 @@ function GuestMenu({
               type="button"
               className={cn(
                 RAIL_BUTTON,
-                "group/account data-[state=open]:bg-accent/45 justify-center pl-0"
+                "group/account data-[state=open]:bg-accent justify-center pl-0"
               )}
               aria-label="Guest account menu"
             >
-              {guestAvatar("size-[30px]", "size-4")}
+              {avatar}
             </button>
           </DropdownMenuTrigger>
         </RailTip>

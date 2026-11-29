@@ -135,11 +135,9 @@ export function ProjectFormDialog({
             <span className="text-muted-foreground text-xs font-medium">
               Instructions <span className="font-normal">(optional)</span>
             </span>
-            {left < 400 && (
-              <span className="text-muted-foreground text-[11px] tabular-nums">
-                {left} left
-              </span>
-            )}
+            <span className="text-muted-foreground text-[11px] tabular-nums">
+              {left.toLocaleString()} left
+            </span>
           </span>
           <textarea
             value={instructions}

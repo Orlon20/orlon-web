@@ -183,7 +183,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
                         key={item.key}
                         className={cn(
                           "flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 text-[10px] leading-4 transition-colors",
-                          checked && "bg-accent/40"
+                          checked && "bg-selected"
                         )}
                       >
                         <Checkbox

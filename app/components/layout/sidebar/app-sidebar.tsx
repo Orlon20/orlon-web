@@ -11,6 +11,7 @@ import {
   type AccountSurfaces,
 } from "@/app/components/layout/account/sidebar-account"
 import { UsageDialog } from "@/app/components/layout/account/usage-dialog"
+import { OrlonCodeDialog } from "@/app/components/layout/orlon-code-dialog"
 import type { SettingsTab } from "@/app/components/layout/settings/settings-content"
 import { SettingsDialog } from "@/app/components/layout/settings/settings-trigger"
 import { OrlonIcon } from "@/components/icons/orlon"
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/tooltip"
 import { useEdgeSwipeOpen } from "@/components/ui/use-drawer-swipe"
 import { useChats } from "@/lib/chat-store/chats/provider"
+import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { useChatSession } from "@/lib/chat-store/session/provider"
 import { APP_NAME } from "@/lib/config"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
@@ -39,12 +41,14 @@ import {
   ChevronDown,
   FolderOpen,
   MessageCircle,
+  Plus,
   Search,
+  SquareTerminal,
   X,
 } from "lucide-react"
 import Link from "next/link"
-import { useParams, usePathname } from "next/navigation"
-import { useEffect, useId, useMemo, useState } from "react"
+import { useParams, usePathname, useSearchParams } from "next/navigation"
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
 import { CompassIcon, ShapesIcon, SquarePenIcon } from "./nav-icons"
@@ -64,7 +68,7 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // and selected surfaces match the composer's quiet controls: a flat fill, a
 // small radius, no outline. Rows are 40px on desktop (the same vertical
 // rhythm as the collapsed rail) and stay 44px on touch.
-const SIDEBAR_ROW = `text-foreground/90 hover:bg-accent/50 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
+const SIDEBAR_ROW = `text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
   "text-muted-foreground px-3 pt-3 pb-1.5 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
@@ -76,7 +80,7 @@ const ICON = NAV_ICON
 const MOBILE_LAYER = "bg-card border border-input shadow-xs"
 
 // Sidebar and rail icon buttons share the nav rows' shape and surfaces.
-const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent/50 active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:text-foreground focus-visible:ring-ring/35 inline-flex size-9 items-center justify-center rounded-[9px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
+const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-ring/35 inline-flex size-9 items-center justify-center rounded-[10px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
 
 function NavLink({
   href,
@@ -116,10 +120,20 @@ function CreateSection({
   const isInCreate = pathname.startsWith("/create")
   // Each page mounts its own sidebar, so a Create page starts expanded.
   const [isOpen, setIsOpen] = useState(isInCreate)
+  const [orlonCodeOpen, setOrlonCodeOpen] = useState(false)
   const panelId = useId()
 
   return (
     <div>
+      <button
+        type="button"
+        onClick={() => setOrlonCodeOpen(true)}
+        aria-haspopup="dialog"
+        className={SIDEBAR_ROW}
+      >
+        <SquareTerminal {...ICON} />
+        <span className="truncate">Orlon Code</span>
+      </button>
       <button
         type="button"
         className={SIDEBAR_ROW}
@@ -180,6 +194,8 @@ function CreateSection({
           </div>
         </div>
       </div>
+
+      <OrlonCodeDialog open={orlonCodeOpen} onOpenChange={setOrlonCodeOpen} />
     </div>
   )
 }
@@ -188,31 +204,29 @@ function CreateSection({
  * Phones: the upper navigation, under the drawer's search field.
  *
  * One full-width New chat row, then Discover and Create side by side, then
- * Saved and Projects when they apply. Create opens its three tools inline, so
+ * Saved and Projects when they apply. Create opens its tools inline, so
  * the chat list moves down naturally instead of a menu covering it.
  */
 function MobileShortcuts({
   pathname,
-  signedIn,
   onNavigate,
 }: {
   pathname: string
-  signedIn: boolean
   onNavigate: () => void
 }) {
   // Starts closed everywhere; on a Create page the button is highlighted instead.
-  const [createOpen, setCreateOpen] = useState(false)
+  const [createOpen, setCreateOpen] = useState(() => pathname.startsWith("/create/"))
   const panelId = useId()
   const inCreate = pathname.startsWith("/create")
 
   // One control shape for the whole block: the composer's surface (card, input
   // border, soft shadow), a 44px target and one radius.
   const control =
-    "ease-standard text-foreground/90 hover:bg-accent/50 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 flex h-11 min-w-0 items-center gap-2.5 rounded-xl border border-input bg-card px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
+    "ease-standard text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring/35 flex h-11 min-w-0 items-center gap-2.5 rounded-xl border border-input bg-card px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
   const on =
     "bg-selected hover:bg-selected border-transparent text-foreground [&>svg]:text-foreground"
   const open =
-    "bg-accent/50 hover:bg-accent/60 text-foreground [&>svg]:text-foreground"
+    "bg-selected hover:bg-accent text-foreground [&>svg]:text-foreground"
 
   const secondary = [
     {
@@ -220,34 +234,18 @@ function MobileShortcuts({
       label: "Saved",
       icon: <Bookmark {...ICON} />,
       active: pathname === "/saved",
-      show: isNavVisible("saved", signedIn),
     },
     {
       href: "/projects",
       label: "Projects",
       icon: <FolderOpen {...ICON} />,
       active: pathname === "/projects" || pathname.startsWith("/p/"),
-      show: isNavVisible("projects", signedIn),
     },
-  ].filter((l) => l.show)
+  ]
 
   return (
-    <div className="flex flex-col gap-1.5 pt-1.5">
-      {/* Destinations first, as a row of equal tiles. */}
-      <div className="grid grid-cols-2 gap-1.5">
-        <Link
-          href="/discover"
-          onClick={onNavigate}
-          aria-current={pathname === "/discover" ? "page" : undefined}
-          className={cn(
-            control,
-            "justify-center px-2 font-normal",
-            pathname === "/discover" && on
-          )}
-        >
-          <CompassIcon {...ICON} />
-          <span className="truncate">Discover</span>
-        </Link>
+    <div className="flex flex-col">
+      <div className="mb-2 grid grid-cols-2 gap-2">
         {secondary.map((l) => (
           <Link
             key={l.href}
@@ -256,43 +254,55 @@ function MobileShortcuts({
             aria-current={l.active ? "page" : undefined}
             className={cn(
               control,
-              "justify-center px-2 font-normal",
+              "justify-center px-2 text-sm font-medium",
               l.active && on
             )}
           >
             {l.icon}
-            <span className="truncate">{l.label}</span>
+            <span>{l.label}</span>
           </Link>
         ))}
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Link
+          href="/discover"
+          onClick={onNavigate}
+          aria-current={pathname === "/discover" ? "page" : undefined}
+          className={cn(
+            control,
+            "h-12 justify-center gap-1.5 px-1.5 text-sm font-medium",
+            pathname === "/discover" && on
+          )}
+        >
+          <CompassIcon {...ICON} />
+          <span className="truncate">Discover</span>
+        </Link>
+        <button
+          type="button"
+          aria-expanded={createOpen}
+          aria-controls={panelId}
+          onClick={() => setCreateOpen((o) => !o)}
+          className={cn(
+            control,
+            "h-12 justify-center gap-1.5 px-1.5 text-sm font-medium",
+            inCreate ? on : createOpen && open
+          )}
+        >
+          <ShapesIcon {...ICON} />
+          <span className="truncate">Create</span>
+          <span className="grid shrink-0 place-items-center">
+            <ChevronDown
+              className={cn(
+                "text-muted-icon ease-standard size-3.5 transition-transform duration-(--duration-dropdown)",
+                createOpen && "rotate-180"
+              )}
+              strokeWidth={1.8}
+            />
+          </span>
+        </button>
+      </div>
 
-      {/* Create closes the group as a full-width row, with its tools opening
-          inline beneath it: the chat list moves down instead of a menu
-          covering it. */}
-      <button
-        type="button"
-        aria-expanded={createOpen}
-        aria-controls={panelId}
-        onClick={() => setCreateOpen((o) => !o)}
-        className={cn(
-          control,
-          "w-full",
-          inCreate ? on : createOpen && open
-        )}
-      >
-        <ShapesIcon {...ICON} />
-        <span className="flex-1 truncate text-left">Create</span>
-        <span className="grid shrink-0 place-items-center">
-          <ChevronDown
-            className={cn(
-              "text-muted-icon ease-standard size-3.5 transition-transform duration-(--duration-dropdown)",
-              createOpen && "rotate-180"
-            )}
-            strokeWidth={1.8}
-          />
-        </span>
-      </button>
-
+      {/* Inline, not a menu: the rows push the chat list down as they open. */}
       <div
         id={panelId}
         className={cn(
@@ -304,7 +314,7 @@ function MobileShortcuts({
         <div className="min-h-0 overflow-hidden">
           <div
             className={cn(
-              "ease-standard flex flex-col transition-opacity duration-(--duration-dropdown)",
+              "ease-standard flex flex-col gap-0.5 pt-2 transition-opacity duration-(--duration-dropdown)",
               createOpen ? "opacity-100" : "opacity-0"
             )}
           >
@@ -317,7 +327,7 @@ function MobileShortcuts({
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "ease-standard text-foreground/85 hover:bg-accent/50 hover:text-foreground active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 flex h-10 items-center gap-2.5 rounded-lg pr-3 pl-3.5 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
+                    "ease-standard text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring/35 flex h-10 items-center gap-2.5 rounded-lg pr-3 pl-3.5 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
                     active && "text-foreground [&>svg]:text-foreground"
                   )}
                 >
@@ -360,7 +370,7 @@ function ProjectsSection() {
               href={`/p/${p.id}`}
               aria-current={pathname === `/p/${p.id}` ? "page" : undefined}
               className={cn(
-                "text-foreground/90 hover:bg-accent/50 hover:text-foreground focus-visible:bg-accent/50 focus-visible:ring-ring/35 flex h-8 items-center gap-3 rounded-[10px] pr-3 pl-3 text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6",
+                "text-foreground/90 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:ring-ring/35 flex h-8 items-center gap-3 rounded-[10px] pr-3 pl-3 text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6",
                 NAV_TRANSITION,
                 active && "bg-selected hover:bg-selected text-foreground"
               )}
@@ -377,7 +387,7 @@ function ProjectsSection() {
           <Link
             href="/projects"
             className={cn(
-              "text-muted-foreground hover:text-foreground hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-ring/35 flex h-8 items-center rounded-[10px] pr-3 pl-[42px] text-[0.8125rem] outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-10 max-md:rounded-xl",
+              "text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring/35 flex h-8 items-center rounded-[10px] pr-3 pl-[42px] text-[0.8125rem] outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-10 max-md:rounded-xl",
               NAV_TRANSITION
             )}
           >
@@ -392,12 +402,17 @@ function ProjectsSection() {
 function ChatHistory({
   currentChatId,
   query = "",
+  searchInput,
+  searchResults,
 }: {
   currentChatId: string
   query?: string
+  searchInput: RefObject<HTMLInputElement | null>
+  searchResults: RefObject<HTMLElement | null>
 }) {
   const { chats, pinnedChats, isLoading } = useChats()
   const { projects } = useProjects()
+  const signedIn = useOrlonAccount().account.state === "signedIn"
   const groups = useMemo(() => groupChatsByDate(chats, "") ?? [], [chats])
   const needle = query.trim().toLowerCase()
   const matches = useMemo(
@@ -415,8 +430,21 @@ function ChatHistory({
   // Searching: one flat list of matching titles, filtered as you type.
   if (needle) {
     return (
-      <section aria-label="Search results" aria-live="polite">
-        <h3 className={SIDEBAR_LABEL}>
+      <section
+        ref={searchResults}
+        aria-label="Search results"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
+          const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href^="/c/"]'))
+          const index = links.findIndex((link) => link === event.target)
+          if (index < 0) return
+          const next = event.key === "ArrowUp" ? index - 1 : index + 1
+          event.preventDefault()
+          if (next < 0) searchInput.current?.focus({ preventScroll: true })
+          else links[next]?.focus()
+        }}
+      >
+        <h3 className={SIDEBAR_LABEL} aria-live="polite">
           {matches.length
             ? `${matches.length} ${matches.length === 1 ? "chat" : "chats"}`
             : "No matching chats"}
@@ -443,23 +471,27 @@ function ChatHistory({
             quiet centered empty state from the native drawer language. */}
         <div className="hidden px-3 pt-0.5 pb-2 md:block">
           <p className="text-muted-foreground text-[0.875rem] leading-5">
-            No chats yet
+            {signedIn ? "No chats yet" : "Sign in to sync chats"}
           </p>
           <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
-            Your chats will appear here.
+            {signedIn
+              ? "Your chats will appear here."
+              : "Keep your conversations across devices."}
           </p>
         </div>
-        <div className="flex flex-col items-center px-4 pt-9 pb-12 text-center md:hidden">
+        <div className="flex flex-col items-center px-4 pt-[clamp(2rem,14dvh,7.5rem)] pb-8 text-center md:hidden">
           <MessageCircle
-            className="text-muted-icon size-8"
-            strokeWidth={1.5}
+            className="text-muted-icon size-6"
+            strokeWidth={1.8}
             aria-hidden="true"
           />
           <p className="text-foreground mt-4 text-[1rem] font-medium">
-            No chats yet
+            {signedIn ? "No chats yet" : "Sign in to sync chats"}
           </p>
           <p className="text-muted-foreground mt-1 text-[0.875rem] leading-5">
-            Your chats will appear here.
+            {signedIn
+              ? "Your chats will appear here."
+              : "Keep your conversations across devices."}
           </p>
         </div>
       </section>
@@ -509,6 +541,8 @@ export function AppSidebar() {
   // Phones search the list in place. A search belongs to the page it was
   // typed on, so navigating (or closing the drawer) clears it.
   const [search, setSearch] = useState({ text: "", path: pathname })
+  const searchInput = useRef<HTMLInputElement>(null)
+  const searchResults = useRef<HTMLElement>(null)
   const query = search.path === pathname ? search.text : ""
   const setQuery = (text: string) => setSearch({ text, path: pathname })
 
@@ -516,6 +550,7 @@ export function AppSidebar() {
   useEffect(() => {
     setOpenMobile(false)
   }, [pathname, setOpenMobile])
+
 
   const closeMobile = () => {
     if (isMobile) {
@@ -540,6 +575,23 @@ export function AppSidebar() {
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>()
   const [usageOpen, setUsageOpen] = useState(false)
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
+
+  // A link from outside the app (the landing page, a shared page, an email)
+  // opens the real sign-in dialog by arriving at /?signin=login. The
+  // parameter is consumed once and removed, so a reload does not reopen it.
+  const searchParams = useSearchParams()
+  useEffect(() => {
+    const requested = searchParams?.get("signin")
+    if (requested !== "login" && requested !== "signup") return
+    setAuthMode(requested)
+    const url = new URL(window.location.href)
+    url.searchParams.delete("signin")
+    window.history.replaceState(
+      window.history.state,
+      "",
+      url.pathname + url.search + url.hash
+    )
+  }, [searchParams])
 
   const openFromSidebar = (show: () => void) => {
     if (!isMobile) return show()
@@ -601,16 +653,44 @@ export function AppSidebar() {
         // A flat panel: the surface and the rail do the separating, so no
         // outer border, rounding or shadow is needed. Phones get the same
         // surface as desktop (the mobile sheet's own defaults are overridden).
-        className="bg-sidebar border-0 shadow-[inset_-1px_0_0_var(--sidebar-border)] select-none md:overflow-hidden md:rounded-r-2xl"
+        className="bg-sidebar select-none md:border-none"
       >
-        <SidebarHeader className="gap-0 p-2 pb-0.5">
+        <SidebarHeader className="gap-0 p-2 pb-0.5 max-md:px-4 max-md:pt-3">
           {isMobile ? (
-            // Phones: a search field and a close button, like a native drawer.
-            <div className="flex h-12 items-center gap-1.5">
+            <div className="flex flex-col gap-4">
+              <div className="flex h-12 items-center justify-between">
+                <Link
+                  href="/home"
+                  onClick={() => closeMobile()}
+                  aria-label={`${APP_NAME} home`}
+                  className="text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+                >
+                  <OrlonIcon className="h-auto w-[26px]" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-10 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+                  aria-label="Close sidebar"
+                >
+                  <X className="size-[18px]" strokeWidth={1.8} />
+                </button>
+              </div>
+              <NavLink
+                href="/"
+                icon={<Plus {...ICON} />}
+                label="New chat"
+                className="bg-card text-foreground hover:bg-accent border-input min-w-0 rounded-[14px] border font-medium max-md:h-12 max-md:rounded-[14px] [&>svg]:text-foreground"
+                active={false}
+                onNavigate={() => {
+                  triggerNewChat({ signedIn })
+                  closeMobile()
+                }}
+              />
               <label
                 className={cn(
                   MOBILE_LAYER,
-                  "focus-within:border-ring/60 ease-standard relative flex h-11 min-w-0 flex-1 items-center rounded-full transition-colors duration-(--duration-hover)"
+                  "focus-within:border-ring/60 ease-standard relative flex h-12 w-full shrink-0 items-center rounded-full transition-colors duration-(--duration-hover)"
                 )}
               >
                 <Search
@@ -619,9 +699,17 @@ export function AppSidebar() {
                 />
                 <input
                   type="search"
+                  ref={searchInput}
                   value={query}
                   onChange={(e) => setQuery(e.target.value.slice(0, 100))}
                   onKeyDown={(e) => {
+                    if (e.key === "ArrowDown" && query.trim()) {
+                      const match = searchResults.current?.querySelector<HTMLAnchorElement>('a[href^="/c/"]')
+                      if (match) {
+                        e.preventDefault()
+                        match.focus()
+                      }
+                    }
                     if (e.key === "Escape" && query) {
                       e.stopPropagation()
                       setQuery("")
@@ -631,40 +719,30 @@ export function AppSidebar() {
                   aria-label="Search chats"
                   enterKeyHint="search"
                   autoComplete="off"
-                  className="placeholder:text-muted-foreground h-full w-full min-w-0 bg-transparent pr-10 pl-[44px] text-[1rem] outline-none [&::-webkit-search-cancel-button]:hidden"
+                  className="placeholder:text-muted-foreground h-full w-full min-w-0 bg-transparent pr-10 pl-10 text-base outline-none [&::-webkit-search-cancel-button]:hidden"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery("")}
                     aria-label="Clear search"
-                    className="text-muted-icon hover:text-foreground hover:bg-accent/50 active:bg-accent/75 focus-visible:ring-ring/35 absolute right-2 grid size-7 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+                    className="text-muted-icon hover:text-foreground hover:bg-accent active:bg-selected focus-visible:ring-ring/35 absolute right-2 grid size-7 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
                   >
                     <X className="size-3.5" strokeWidth={2} />
                   </button>
                 )}
               </label>
-              <button
-                type="button"
-                onClick={handleClose}
-                // A quiet glyph: the 44px target stays, the surface does not.
-                className="text-muted-icon hover:text-foreground hover:bg-accent/50 active:bg-accent/75 focus-visible:bg-accent/50 focus-visible:ring-ring/35 ease-standard grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
-                aria-label="Close sidebar"
-              >
-                <X className="size-[18px]" strokeWidth={2} />
-              </button>
             </div>
           ) : (
             <div className="flex h-10 items-center justify-between">
               <Link
-                href="/"
-                onClick={closeMobile}
+                href="/home"
+                onClick={() => closeMobile()}
                 aria-label={`${APP_NAME} home`}
-                // Mark only: a 40px target whose 22px logo is centred on the
-                // nav icons' column (29px from the sidebar edge).
-                className="text-foreground hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-ring/35 ease-standard ml-0.5 grid size-10 place-items-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                // Align the logo with the icons below it.
+                className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring/35 ease-standard ml-0.5 grid size-10 place-items-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
               >
-                <OrlonIcon className="h-auto w-[22px] shrink-0" />
+                <OrlonIcon className="h-auto w-[26px] shrink-0" />
               </Link>
 
               <div className="flex items-center gap-0.5">
@@ -712,26 +790,26 @@ export function AppSidebar() {
           aria-label="Main"
           // Steps aside while searching so results sit right under the field.
           hidden={searching}
-          className="flex shrink-0 flex-col gap-px px-2 pb-1.5"
+          className="flex shrink-0 flex-col gap-px px-2 pb-1.5 max-md:px-4 max-md:pt-3.5"
         >
-          <NavLink
-            href="/"
-            icon={<SquarePenIcon {...ICON} />}
-            label="New chat"
-            // Phones get one full-width bordered row, matching the pair
-            // underneath: the plus sits left, the label in medium weight.
-            className="bg-accent/25 text-foreground hover:bg-accent/50 [&>svg]:text-foreground font-medium max-md:h-11 max-md:gap-2.5 max-md:rounded-xl max-md:border max-md:border-input max-md:bg-card max-md:px-3 max-md:shadow-xs max-md:hover:bg-accent/50"
-            active={false}
-            onNavigate={closeMobile}
-          />
           {isMobile ? (
             <MobileShortcuts
               pathname={pathname}
-              signedIn={signedIn}
               onNavigate={closeMobile}
             />
           ) : (
             <>
+              <NavLink
+                href="/"
+                icon={<SquarePenIcon {...ICON} />}
+                label="New chat"
+                className="bg-card text-foreground hover:bg-accent border-border/70 mb-1 rounded-[10px] border font-medium shadow-2xs active:scale-[0.985] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] [&>svg]:text-foreground"
+                active={false}
+                onNavigate={() => {
+                  triggerNewChat({ signedIn })
+                  closeMobile()
+                }}
+              />
               <NavLink
                 href="/discover"
                 icon={<CompassIcon {...ICON} />}
@@ -765,13 +843,15 @@ export function AppSidebar() {
         </nav>
 
         <SidebarContent className="relative min-h-0 gap-0 overflow-hidden">
-          <ScrollArea className="orlon-edge-fade-y h-full [&_[data-slot=scroll-area-viewport]>div]:!block">
-            <div className="px-2 pb-3">
+          <ScrollArea className={cn("h-full [&_[data-slot=scroll-area-viewport]>div]:!block", !isMobile && "orlon-edge-fade-y")}>
+            <div className="px-2 pb-3 max-md:px-1">
               {/* Inset to the rows' text so it separates without boxing. */}
-              <div aria-hidden="true" className="bg-border/45 mx-3 h-px" />
+              <div aria-hidden="true" className="bg-border/45 mx-3 hidden h-px md:block" />
               <ChatHistory
                 currentChatId={currentChatId}
                 query={searching ? query : ""}
+                searchInput={searchInput}
+                searchResults={searchResults}
               />
             </div>
           </ScrollArea>

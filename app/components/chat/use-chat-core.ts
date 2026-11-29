@@ -12,10 +12,19 @@ import {
 import { linkConversation } from "@/lib/chat-store/chats/links"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { cacheMessages } from "@/lib/chat-store/messages/api"
+import { onePerId } from "@/lib/chat-store/messages/dedupe"
 import { MESSAGE_MAX_LENGTH, SYSTEM_PROMPT_DEFAULT } from "@/lib/config"
+import { imageApi } from "@/lib/create-image/api"
+import { CHAT_IMAGE, chatImageOf } from "@/lib/create-image/chat"
+import { imageIntent } from "@/lib/create-image/intent"
+import { csrfToken } from "@/lib/fetch"
 import { Attachment } from "@/lib/file-handling"
+import { isAdultConfirmed } from "@/lib/orlon/adult"
+import { isOrlonImage, prepareOrlonAttachments } from "@/lib/orlon/attachments"
+import { updateLocalMemoriesFromTurn } from "@/lib/orlon/client-memory"
 import { useModel } from "@/lib/model-store/provider"
 import { conversationOf } from "@/lib/orlon/chat-annotations"
+import { DISCOVER_DRAFT_KEY } from "@/lib/orlon/discover-assist"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { API_ROUTE_CHAT } from "@/lib/routes"
 import { supportsThinkingEffort } from "@/lib/thinking-effort/config"
@@ -68,6 +77,8 @@ type UseChatCoreProps = {
   onReplyFinished?: (chatId: string) => void
 }
 
+type ImageRequest = { imageMode: true; remixId?: string; referenceId?: string }
+
 /** A dead connection has no error event: notice when the stream goes quiet.
  * These are deliberately longer than the server's own model-stall limits so
  * the server gets the first chance to recover. */
@@ -96,6 +107,7 @@ export function useChatCore({
 }: UseChatCoreProps) {
   // State management
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [pendingMessage, setPendingMessage] = useState<Message | null>(null)
   const [hasDialogAuth, setHasDialogAuth] = useState(false)
   const [enableSearch, setEnableSearch] = useState(false)
   // How hard Orlon searches: "auto" lets it decide. Deep Research is a
@@ -104,6 +116,21 @@ export function useChatCore({
   // Shown in the conversation, with a retry where one makes sense. A toast
   // alone left failures visible only in the console.
   const [chatError, setChatError] = useState<ChatError | null>(null)
+  // The pending turn is making a picture. The status line says so, because a
+  // generation takes longer than a reply and otherwise reads as a stall.
+  const [pendingImage, setPendingImage] = useState(false)
+  // A problem with what was typed, shown in the conversation's own inline
+  // notice above the composer. A floating toast for "that message is too long"
+  // appears over whatever the person is looking at, and on a narrow window it
+  // covers the sidebar. Nothing is sent, so there is nothing to retry.
+  const noteIssue = useCallback((raw: string) => {
+    setChatError({
+      ...describeChatError({ phase: "send", raw }),
+      retry: null,
+      scope: "send",
+    })
+  }, [])
+
   // The reply's own retry, set once useChat exists (used from the error toast).
   const retryWithRef = useRef<(depth: SearchDepth) => void>(() => {})
   const reloadRef = useRef<() => void>(() => {})
@@ -117,14 +144,23 @@ export function useChatCore({
 
   const { models } = useModel()
   const { acceptTerms } = useTermsAcceptance()
+  const activeModel = models.find((model) => model.id === selectedModel)
   // Only send the chosen level when the selected model can use it.
-  const thinkingEffortSupported = supportsThinkingEffort(
-    models.find((model) => model.id === selectedModel)
+  const thinkingEffortSupported = supportsThinkingEffort(activeModel)
+  // Uncensored models are adult-only and the server refuses every turn that
+  // does not carry the confirmation. It is read at send time, not captured
+  // once, because the person may confirm in another tab.
+  const uncensoredModel = activeModel?.uncensored === true
+  const adultConfirmation = useCallback(
+    () => uncensoredModel && isAdultConfirmed(),
+    [uncensoredModel]
   )
 
   // Refs and derived state
   const hasSentFirstMessageRef = useRef(false)
   const reloadingRef = useRef(false)
+  const previousImageRequest = useRef<{ prompt: string; options: ImageRequest } | null>(null)
+  const activeImageJob = useRef<string | null>(null)
   const abortSubmitRef = useRef(false)
   const prevChatIdRef = useRef<string | null>(chatId)
   const routeChatIdRef = useRef<string | null>(chatId)
@@ -141,6 +177,7 @@ export function useChatCore({
   // Search params handling
   const searchParams = useSearchParams()
   const prompt = searchParams.get("prompt")
+  const discoverHandoff = searchParams.get("from") === "discover"
 
   // Chats operations
   const { updateTitle } = useChats()
@@ -156,6 +193,50 @@ export function useChatCore({
     clearAutoRetry()
     setChatError(null)
   }, [clearAutoRetry])
+
+  const fetchChat = useCallback<typeof fetch>(async (resource, options) => {
+    const raw = options?.body
+    if (typeof raw !== "string") return fetch(resource, options)
+
+    // Every chat request carries the CSRF token. The server decides on its own
+    // whether a turn is a picture request (the same shared classifier the
+    // client uses), and it can only do that if the token is already there when
+    // it forwards the request to the image service. It is one small header and
+    // it makes server-side routing possible at all.
+    if (!csrfToken()) await fetch("/api/csrf", { signal: options?.signal })
+    const headers = new Headers(options?.headers)
+    const token = csrfToken()
+    if (token) headers.set("x-csrf-token", token)
+
+    // A generated picture is not context for the next turn: its annotation
+    // would be replayed to the model as if it were part of the conversation.
+    let body = raw
+    if (raw.includes(CHAT_IMAGE)) {
+      const parsed = JSON.parse(raw) as { messages?: Message[] }
+      for (const message of parsed.messages ?? []) {
+        message.annotations = message.annotations?.filter(
+          (annotation) =>
+            !annotation || typeof annotation !== "object" || !("type" in annotation) || annotation.type !== CHAT_IMAGE
+        )
+      }
+      body = JSON.stringify(parsed)
+    }
+
+    let imageJob: string | null = null
+    if (raw.includes('"imageMode":true')) {
+      try {
+        imageJob = (JSON.parse(raw) as { imageJobId?: string }).imageJobId ?? null
+      } catch {
+        imageJob = null
+      }
+    }
+    activeImageJob.current = imageJob
+    try {
+      return await fetch(resource, { ...options, headers, body })
+    } finally {
+      activeImageJob.current = null
+    }
+  }, [])
 
   /** Keep the first error for a request; never stack duplicates. */
   const applyError = useCallback((next: ChatError) => {
@@ -225,6 +306,7 @@ export function useChatCore({
       const requestId = retryKey || newErrorReference()
       const described = describeChatError({
         phase: "reply",
+        surface: previousImageRequest.current ? "image" : "chat",
         raw: errorMsg,
         code: errorCode,
         status: errorStatus,
@@ -233,6 +315,7 @@ export function useChatCore({
       })
 
       if (
+        !previousImageRequest.current &&
         canAutoRetry(described) &&
         retryKey &&
         !autoRetriedRef.current &&
@@ -282,6 +365,7 @@ export function useChatCore({
     append,
   } = useChat({
     api: API_ROUTE_CHAT,
+    fetch: fetchChat,
     // Merged into every request, so "today" means the person's today.
     // The project rides along too, so its instructions apply to every turn.
     body: {
@@ -332,15 +416,28 @@ export function useChatCore({
 
   const stopGeneration = useCallback(() => {
     abortSubmitRef.current = true
+    if (activeImageJob.current) void imageApi.stop(activeImageJob.current)
     stop()
   }, [stop])
 
   // Handle search params on mount
   useEffect(() => {
-    if (prompt && typeof window !== "undefined") {
-      requestAnimationFrame(() => setInput(prompt))
-    }
-  }, [prompt, setInput])
+    const frame = requestAnimationFrame(() => {
+      if (discoverHandoff) {
+        try {
+          const draft = sessionStorage.getItem(DISCOVER_DRAFT_KEY)
+          sessionStorage.removeItem(DISCOVER_DRAFT_KEY)
+          if (draft) setInput(draft)
+        } catch {}
+        const url = new URL(window.location.href)
+        url.searchParams.delete("from")
+        window.history.replaceState(null, "", url)
+      } else if (prompt) {
+        setInput(prompt)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [discoverHandoff, prompt, setInput])
 
   // Saves the whole conversation once a reply settles (finished, stopped or
   // failed), under the chat it belongs to. One complete write, so a new
@@ -367,13 +464,36 @@ export function useChatCore({
   useLayoutEffect(() => {
     const previousRoute = routeChatIdRef.current
     routeChatIdRef.current = chatId
-    if (previousRoute !== null && chatId === null && messages.length > 0) {
+    if (previousRoute !== null && chatId === null) {
+      activeChatIdRef.current = null
+      prevChatIdRef.current = null
+      hasSentFirstMessageRef.current = false
+      setPendingMessage(null)
+      clearChatError()
+      if (messages.length > 0) setMessages([])
+    }
+  }, [chatId, clearChatError, messages.length, setMessages])
+
+  // Also reset when the person clicks "New chat" while already on `/`
+  // (for example, a guest whose address stayed on `/` after their first send).
+  useEffect(() => {
+    const onNewChat = () => {
+      stopGeneration()
+      activeChatIdRef.current = null
+      prevChatIdRef.current = null
+      routeChatIdRef.current = null
+      hasSentFirstMessageRef.current = false
+      setIsSubmitting(false)
+      setPendingMessage(null)
+      clearChatError()
       setMessages([])
     }
-  }, [chatId, messages.length, setMessages])
+    window.addEventListener("orlon:new-chat", onNewChat)
+    return () => window.removeEventListener("orlon:new-chat", onNewChat)
+  }, [clearChatError, setMessages, stopGeneration])
 
   // Submit action
-  const submit = useCallback(async (): Promise<boolean> => {
+  const submit = useCallback(async (imageRequest?: ImageRequest): Promise<boolean> => {
     if (isSubmitting || status === "submitted" || status === "streaming") {
       return false
     }
@@ -382,6 +502,13 @@ export function useChatCore({
     autoRetriedRef.current = false
     setChatError(null)
     const attemptId = newErrorReference()
+    if (imageRequest && (!input.trim() || files.length > 1 || files.some((file) => !isOrlonImage(file)))) {
+      noteIssue("Describe your image and attach at most one JPEG, PNG or WebP.")
+      return false
+    }
+    previousImageRequest.current = imageRequest
+      ? { prompt: input, options: imageRequest }
+      : null
 
     // Checked before anything is sent or cleared: an oversized message keeps
     // its text in the composer, and no empty chat is created for it.
@@ -405,7 +532,7 @@ export function useChatCore({
     // The message appears before the guest/usage checks. The composer can
     // then move with the new message already on screen instead of dropping
     // onto an empty conversation for the length of a network round trip.
-    const optimisticId = `optimistic-${Date.now().toString()}`
+    const optimisticId = generateUUID()
     const optimisticAttachments =
       files.length > 0 ? createOptimisticAttachments(files) : []
 
@@ -419,7 +546,7 @@ export function useChatCore({
     }
 
     const submittedFiles = [...files]
-    setMessages((prev) => [...prev, optimisticMessage])
+    setPendingMessage(optimisticMessage)
     setInput("")
     setFiles([])
     hasSentFirstMessageRef.current = true
@@ -431,7 +558,6 @@ export function useChatCore({
     try {
       const uid = await getOrCreateGuestUserId(user)
       if (abortSubmitRef.current) {
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
         setInput(input)
         if (submittedFiles.length) setFiles(submittedFiles)
@@ -439,7 +565,6 @@ export function useChatCore({
       }
 
       if (!uid) {
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
         setInput(input)
         if (submittedFiles.length) setFiles(submittedFiles)
@@ -453,9 +578,8 @@ export function useChatCore({
         return false
       }
 
-      const allowed = await checkLimitsAndNotify(uid)
+      const allowed = Boolean(imageRequest) || await checkLimitsAndNotify(uid)
       if (!allowed || abortSubmitRef.current) {
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
         setInput(input)
         if (submittedFiles.length) setFiles(submittedFiles)
@@ -467,7 +591,6 @@ export function useChatCore({
         input.trim() || submittedFiles[0]?.name || "New chat"
       )
       if (!currentChatId || abortSubmitRef.current) {
-        setMessages((prev) => prev.filter((msg) => msg.id !== optimisticId))
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
         if (!currentChatId) {
           setInput(input)
@@ -487,9 +610,13 @@ export function useChatCore({
 
       let attachments: Attachment[] | null = []
       if (submittedFiles.length > 0) {
-        attachments = await handleFileUploads(uid, currentChatId)
+        if (imageRequest) {
+          const prepared = await prepareOrlonAttachments(submittedFiles)
+          attachments = prepared.attachments.length ? prepared.attachments : null
+        } else {
+          attachments = await handleFileUploads(uid, currentChatId)
+        }
         if (attachments === null || abortSubmitRef.current) {
-          setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
           cleanupOptimisticAttachments(
             optimisticMessage.experimental_attachments
           )
@@ -509,40 +636,43 @@ export function useChatCore({
       }
 
       if (abortSubmitRef.current) {
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
         return false
       }
 
       activeChatIdRef.current = currentChatId
+      const localMemories = updateLocalMemoriesFromTurn(
+        optimisticMessage.content,
+        isAuthenticated ? uid : "guest"
+      )
       const options = {
         body: {
           chatId: currentChatId,
           userId: uid,
           model: selectedModel,
           isAuthenticated,
+          ...(localMemories.length ? { localMemories } : {}),
+          ...(imageRequest && { ...imageRequest, imageJobId: optimisticId }),
+          ...(adultConfirmation() ? { quark_adult: true } : {}),
           systemPrompt: systemPrompt || SYSTEM_PROMPT_DEFAULT,
           enableSearch,
           thinkingEffort: thinkingEffortSupported ? getThinkingEffort() : null,
         },
-        experimental_attachments: attachments || undefined,
       }
 
-      // Swap the placeholder for the real message in one go: remove it,
-      // then wait until useChat has added the real one (it prepares
-      // attachments first), so the list is never briefly empty and the
-      // home greeting never flashes back.
-      setMessages((prev) => prev.filter((msg) => msg.id !== optimisticId))
-      reachedSend = true
-      await handleSubmit(undefined, options)
-      cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
-      cacheAndAddMessage({
+      const message = {
         ...optimisticMessage,
-        experimental_attachments:
-          attachments && attachments.length > 0
-            ? attachments
-            : optimisticMessage.experimental_attachments,
+        experimental_attachments: attachments?.length ? attachments : undefined,
+      }
+      setPendingImage(Boolean(imageRequest))
+      setPendingMessage(message)
+      reachedSend = true
+      void append(message, options).catch((error) => {
+        setPendingMessage(null)
+        handleError(error)
       })
+      cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
+      void cacheAndAddMessage(message)
       clearDraft()
 
       if (messages.length > 0) {
@@ -550,7 +680,6 @@ export function useChatCore({
       }
       return true
     } catch (error) {
-      setMessages((prev) => prev.filter((msg) => msg.id !== optimisticId))
       cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
       if (abortSubmitRef.current) return false
 
@@ -618,6 +747,7 @@ export function useChatCore({
       }
       return false
     } finally {
+      if (!reachedSend) setPendingMessage(null)
       setIsSubmitting(false)
     }
   }, [
@@ -625,7 +755,6 @@ export function useChatCore({
     files,
     createOptimisticAttachments,
     input,
-    setMessages,
     setInput,
     setFiles,
     checkLimitsAndNotify,
@@ -633,11 +762,13 @@ export function useChatCore({
     ensureChatExists,
     handleFileUploads,
     selectedModel,
+    adultConfirmation,
     thinkingEffortSupported,
     isAuthenticated,
     systemPrompt,
     enableSearch,
-    handleSubmit,
+    append,
+    handleError,
     cacheAndAddMessage,
     clearDraft,
     messages.length,
@@ -647,16 +778,15 @@ export function useChatCore({
     clearAutoRetry,
     acceptTerms,
     applyError,
+    noteIssue,
   ])
 
   const submitEdit = useCallback(
     async (messageId: string, newContent: string) => {
+      previousImageRequest.current = null
       // Block edits while sending/streaming
       if (isSubmitting || status === "submitted" || status === "streaming") {
-        toast({
-          title: "Please wait until the current message finishes sending.",
-          status: "error",
-        })
+        noteIssue("Please wait until the current message finishes sending.")
         return
       }
 
@@ -667,7 +797,7 @@ export function useChatCore({
       if (!newContent.trim()) return
 
       if (!chatId) {
-        toast({ title: "Missing chat.", status: "error" })
+        noteIssue("This chat could not be found. Start a new chat.")
         return
       }
 
@@ -676,7 +806,7 @@ export function useChatCore({
         (m) => String(m.id) === String(messageId)
       )
       if (editIndex === -1) {
-        toast({ title: "Message not found", status: "error" })
+        noteIssue("That message could not be found.")
         return
       }
 
@@ -688,10 +818,9 @@ export function useChatCore({
       }
 
       if (newContent.length > MESSAGE_MAX_LENGTH) {
-        toast({
-          title: `The message you submitted was too long, please submit something shorter. (Max ${MESSAGE_MAX_LENGTH} characters)`,
-          status: "error",
-        })
+        noteIssue(
+          `That message is too long. Keep it under ${MESSAGE_MAX_LENGTH.toLocaleString()} characters.`
+        )
         return
       }
 
@@ -723,7 +852,7 @@ export function useChatCore({
         const uid = await getOrCreateGuestUserId(user)
         if (!uid) {
           setMessages(originalMessages)
-          toast({ title: "Please sign in and try again.", status: "error" })
+          noteIssue("Please sign in and try again.")
           return
         }
 
@@ -748,6 +877,7 @@ export function useChatCore({
             userId: uid,
             model: selectedModel,
             isAuthenticated,
+            ...(adultConfirmation() ? { quark_adult: true } : {}),
             systemPrompt: systemPrompt || SYSTEM_PROMPT_DEFAULT,
             enableSearch,
             thinkingEffort: thinkingEffortSupported
@@ -798,6 +928,7 @@ export function useChatCore({
       checkLimitsAndNotify,
       ensureChatExists,
       selectedModel,
+      adultConfirmation,
       thinkingEffortSupported,
       isAuthenticated,
       systemPrompt,
@@ -810,6 +941,7 @@ export function useChatCore({
       status,
       clearAutoRetry,
       acceptTerms,
+      noteIssue,
     ]
   )
 
@@ -820,11 +952,15 @@ export function useChatCore({
         return false
       }
 
+      // A suggested search can also be a request to draw something.
+      const imageRequest = imageIntent(suggestion).kind !== "none" ? { imageMode: true } as const : undefined
+      previousImageRequest.current = imageRequest ? { prompt: suggestion, options: imageRequest } : null
+      abortSubmitRef.current = false
       clearAutoRetry()
       setChatError(null)
       acceptTerms()
       setIsSubmitting(true)
-      const optimisticId = `optimistic-${Date.now().toString()}`
+      const optimisticId = generateUUID()
       const optimisticMessage = {
         id: optimisticId,
         content: suggestion,
@@ -832,28 +968,20 @@ export function useChatCore({
         createdAt: new Date(),
       }
 
-      setMessages((prev) => [...prev, optimisticMessage])
+      setPendingMessage(optimisticMessage)
+      let reachedSend = false
 
       try {
         const uid = await getOrCreateGuestUserId(user)
 
-        if (!uid) {
-          setMessages((prev) => prev.filter((msg) => msg.id !== optimisticId))
-          return false
-        }
+        if (!uid || abortSubmitRef.current) return false
 
-        const allowed = await checkLimitsAndNotify(uid)
-        if (!allowed) {
-          setMessages((prev) => prev.filter((m) => m.id !== optimisticId))
-          return false
-        }
+        const allowed = Boolean(imageRequest) || await checkLimitsAndNotify(uid)
+        if (!allowed || abortSubmitRef.current) return false
 
         const currentChatId = await ensureChatExists(uid, suggestion)
 
-        if (!currentChatId) {
-          setMessages((prev) => prev.filter((msg) => msg.id !== optimisticId))
-          return false
-        }
+        if (!currentChatId || abortSubmitRef.current) return false
 
         prevChatIdRef.current = currentChatId
         activeChatIdRef.current = currentChatId
@@ -864,26 +992,23 @@ export function useChatCore({
             userId: uid,
             model: selectedModel,
             isAuthenticated,
+            ...(adultConfirmation() ? { quark_adult: true } : {}),
             systemPrompt: SYSTEM_PROMPT_DEFAULT,
+            ...(imageRequest && { ...imageRequest, imageJobId: optimisticId }),
             thinkingEffort: thinkingEffortSupported
               ? getThinkingEffort()
               : null,
           },
         }
 
-        // The placeholder leaves before the real message goes in, so the
-        // request and the stream both start from one consistent list.
-        setMessages((prev) => prev.filter((msg) => msg.id !== optimisticId))
-        void append(
-          {
-            role: "user",
-            content: suggestion,
-          },
-          options
-        )
+        reachedSend = true
+        void append(optimisticMessage, options).catch((error) => {
+          setPendingMessage(null)
+          handleError(error)
+        })
+        void cacheAndAddMessage(optimisticMessage)
         return true
       } catch (error) {
-        setMessages((prev) => prev.filter((msg) => msg.id !== optimisticId))
         setChatError({
           ...describeChatError({
             phase: "reply",
@@ -895,18 +1020,21 @@ export function useChatCore({
         })
         return false
       } finally {
+        if (!reachedSend) setPendingMessage(null)
         setIsSubmitting(false)
       }
     },
     [
       ensureChatExists,
       selectedModel,
+      adultConfirmation,
       thinkingEffortSupported,
       user,
       append,
+      handleError,
       checkLimitsAndNotify,
       isAuthenticated,
-      setMessages,
+      cacheAndAddMessage,
       isSubmitting,
       status,
       clearAutoRetry,
@@ -935,12 +1063,21 @@ export function useChatCore({
         return false
       }
 
+      const history = messagesRef.current
+      const lastUser = history.findLast((message) => message.role === "user")
+      const lastImage = chatImageOf(history.at(-1)?.annotations)
+      const pending = previousImageRequest.current
+      const imageRequest = pending && pending.prompt === lastUser?.content
+        ? pending.options
+        : lastImage ? { imageMode: true } as const : undefined
       const options = {
         body: {
-          chatId,
+          chatId: chatId ?? activeChatIdRef.current,
           userId: uid,
           model: selectedModel,
           isAuthenticated,
+          ...(imageRequest && { ...imageRequest, imageJobId: generateUUID() }),
+          ...(adultConfirmation() ? { quark_adult: true } : {}),
           systemPrompt: systemPrompt || SYSTEM_PROMPT_DEFAULT,
           thinkingEffort: thinkingEffortSupported ? getThinkingEffort() : null,
         },
@@ -957,6 +1094,7 @@ export function useChatCore({
     user,
     chatId,
     selectedModel,
+    adultConfirmation,
     thinkingEffortSupported,
     isAuthenticated,
     systemPrompt,
@@ -980,6 +1118,7 @@ export function useChatCore({
           userId: uid,
           model: selectedModel,
           isAuthenticated,
+          ...(adultConfirmation() ? { quark_adult: true } : {}),
           systemPrompt: systemPrompt || SYSTEM_PROMPT_DEFAULT,
           thinkingEffort: thinkingEffortSupported ? getThinkingEffort() : null,
           searchDepth: depth,
@@ -994,6 +1133,7 @@ export function useChatCore({
       reload,
       chatId,
       selectedModel,
+      adultConfirmation,
       isAuthenticated,
       systemPrompt,
       thinkingEffortSupported,
@@ -1062,15 +1202,44 @@ export function useChatCore({
     [setInput, setDraftValue]
   )
 
+  // The SDK creates the network message asynchronously. Keep its preview
+  // visible under the same ID until the SDK takes over that bubble.
+  //
+  // The list is also collapsed to one entry per id. A turn can briefly exist
+  // twice under one id — the composer's preview and the SDK's copy — and a
+  // conversation that renders the same message twice reads as if Enter sent it
+  // twice. Collapsing here fixes the view whether or not a write was involved.
+  const visibleMessages = useMemo(() => {
+    const list =
+      !pendingMessage || messages.some((message) => message.id === pendingMessage.id)
+        ? messages
+        : [...messages, pendingMessage]
+    return onePerId(list)
+  }, [messages, pendingMessage])
+
+  useEffect(() => {
+    if (pendingMessage && visibleMessages === messages) {
+      setPendingMessage(null)
+      setPendingImage(false)
+    }
+  }, [messages, pendingMessage, visibleMessages])
+
+  // A picture that never arrives (a failure, a stop) must not leave the status
+  // line claiming it is still drawing.
+  useEffect(() => {
+    if (!pendingMessage && status === "ready") setPendingImage(false)
+  }, [pendingMessage, status])
+
   return {
     // Chat state
-    messages,
+    messages: visibleMessages,
     input,
     handleSubmit,
     status,
     error,
     chatError,
     clearChatError,
+    pendingImage,
     reload,
     stop: stopGeneration,
     setMessages,

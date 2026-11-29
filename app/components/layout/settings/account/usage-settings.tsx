@@ -35,10 +35,12 @@ function Meter({
   label,
   period,
   index,
+  count = false,
 }: {
   label: string
   period: UsagePeriod
   index: number
+  count?: boolean
 }) {
   const reduce = useReducedMotion()
   const percent =
@@ -51,7 +53,11 @@ function Meter({
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-[15px]">{label}</span>
         <span className="text-muted-foreground text-sm tabular-nums">
-          {percent === null ? "Unavailable" : `${percent}% used`}
+          {percent === null
+            ? "Unavailable"
+            : count && period.spent !== null && period.limit !== null && period.limit > 0
+              ? `${period.spent.toLocaleString()} of ${period.limit.toLocaleString()} used`
+              : `${percent}% used`}
         </span>
       </div>
       <div
@@ -86,7 +92,7 @@ function Meter({
 }
 
 /** Live allowances from Orlon; rows the server doesn't report are omitted. */
-export function UsageSettings() {
+export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
   const { account } = useOrlonAccount()
   const { data, isLoading } = useOrlonUsage(true)
   const showSkeleton = useDelayedLoading(isLoading)
@@ -110,8 +116,11 @@ export function UsageSettings() {
     )
   }
 
+  const showBank = signedIn && data.signedIn
+  const canRedeem = showBank && data.bankedResets > 0
+
   const redeem = async () => {
-    if (redeeming) return
+    if (redeeming || !canRedeem) return
     setRedeeming(true)
     try {
       const response = await fetchClient("/api/orlon/usage/redeem", {
@@ -150,15 +159,15 @@ export function UsageSettings() {
 
       {shown(pictures) && (
         <Group label="Pictures" index={1}>
-          <Meter label={picturesLabel} period={pictures} index={3} />
+          <Meter label={picturesLabel} period={pictures} index={3} count />
         </Group>
       )}
 
-      {signedIn && data.bankedResets > 0 && (
+      {showBank && (
         <Group
           label="Banked resets"
           index={2}
-          footer="Restores today's and this week's chat and picture allowances once. Your plan stays the same."
+          footer="Each reset restores your daily and weekly allowances."
         >
           <div className="flex items-center justify-between gap-4 px-4 py-3">
             <span className="flex items-center gap-3">
@@ -171,7 +180,7 @@ export function UsageSettings() {
                 </span>
               </span>
             </span>
-            {!confirming && (
+            {canRedeem && !confirming && (
               <Button
                 size="sm"
                 variant="outline"
@@ -183,7 +192,7 @@ export function UsageSettings() {
             )}
           </div>
           <AnimatePresence initial={false}>
-            {confirming && (
+            {confirming && canRedeem && (
               <motion.div
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
@@ -232,7 +241,8 @@ export function UsageSettings() {
       <Group index={3}>
         <Link
           href="/upgrade"
-          className="group/more hover:bg-accent/50 flex min-h-12 items-center justify-between gap-3 px-4 text-[15px] transition-colors duration-(--duration-hover)"
+          onNavigate={onNavigate}
+          className="group/more hover:bg-accent flex min-h-12 items-center justify-between gap-3 px-4 text-[15px] transition-colors duration-(--duration-hover)"
         >
           <span>
             Need more room?{" "}

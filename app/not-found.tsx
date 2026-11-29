@@ -1,16 +1,11 @@
-import { LayoutApp } from "@/app/components/layout/layout-app"
-import { NotFoundView } from "@/app/components/layout/not-found-view"
-import { MessagesProvider } from "@/lib/chat-store/messages/provider"
+import { NotFoundContent } from "@/components/layout/not-found-content"
 import type { Metadata } from "next"
 
 export const metadata: Metadata = { title: "Page not found" }
 
+/**
+ * Root 404 page styled to match Orlon's app workspace directly.
+ */
 export default function NotFound() {
-  return (
-    <MessagesProvider>
-      <LayoutApp>
-        <NotFoundView />
-      </LayoutApp>
-    </MessagesProvider>
-  )
+  return <NotFoundContent />
 }

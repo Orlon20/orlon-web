@@ -6,6 +6,7 @@ export default defineConfig([
   ...nextVitals,
   ...nextTypeScript,
   {
+    files: ["**/*.{js,jsx,mjs,ts,tsx,mts,cts}"],
     rules: {
       // Stricter React Hooks rules introduced by eslint-config-next 16.
       // The existing UI predates these rules; keep them visible as warnings
@@ -16,12 +17,17 @@ export default defineConfig([
       "react-hooks/static-components": "warn",
       "react-hooks/purity": "warn",
       // Pre-existing style issues, not security findings.
-      "@typescript-eslint/no-explicit-any": "warn",
       "react/no-unescaped-entities": "warn",
     },
   },
+  {
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    rules: { "@typescript-eslint/no-explicit-any": "warn" },
+  },
   globalIgnores([
     ".next/**",
+    ".open-next/**",
+    ".wrangler/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

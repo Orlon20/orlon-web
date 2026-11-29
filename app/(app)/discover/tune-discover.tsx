@@ -26,15 +26,13 @@ import {
 } from "@/lib/orlon/discover"
 import { cn } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Check, Loader2, Plus, X } from "lucide-react"
+import { ChevronDown, Loader2, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useId, useState } from "react"
 
 const LIMITS = { interests: 12, skills: 15, goals: 300, categories: 8 } as const
 
-// The form reads like settings: related fields share a card.
 const SECTIONS = [
-  { title: "About you", keys: ["topics"] },
   { title: "What to show", keys: ["cats", "level", "edu"] },
   { title: "Where and pay", keys: ["where", "pay"] },
   { title: "Eligibility", keys: ["age"] },
@@ -117,7 +115,7 @@ function TagInput({
     if (next.length !== value.length) onChange(next)
   }
   return (
-    <div className="bg-card border-input focus-within:border-ring/60 flex min-h-11 flex-wrap items-center gap-1.5 rounded-2xl border px-2 py-1.5 transition-colors duration-(--duration-hover)">
+    <div className="bg-background border-input focus-within:border-ring/60 flex min-h-10 min-w-0 flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1.5 transition-colors duration-(--duration-hover)">
       <AnimatePresence initial={false}>
         {value.map((tag) => (
           <motion.span
@@ -315,54 +313,36 @@ function TuneForm({
           : p.categories
     )
 
-  const blocks: React.ReactNode[] = [
-    <Field
-      key="topics"
-      label="What you're into"
-      hint="Recommendations match at least one of these."
-    >
-      <SubField label="Interests">
-        <TagInput
-          label="Interests"
-          value={p.interests}
-          onChange={(v) => set("interests", v)}
-          max={LIMITS.interests}
-          placeholder="Climate, design, AI…"
+  const about = (
+    <div className="bg-card border-border/70 flex flex-col gap-3.5 rounded-xl border p-3.5">
+      <SubField label="What are you looking for?">
+        <textarea
+          value={p.goals}
+          maxLength={LIMITS.goals}
+          onChange={(event) => set("goals", event.target.value)}
+          rows={2}
+          aria-label="Goal"
+          placeholder="A paid summer internship in design"
+          className="bg-background border-input focus:border-ring/60 placeholder:text-muted-foreground [field-sizing:content] max-h-36 min-h-[4.5rem] w-full resize-none rounded-xl border px-3 py-2 text-base leading-5 transition-colors outline-none md:text-sm"
         />
-      </SubField>
-      <SubField label="Skills">
-        <TagInput
-          label="Skills"
-          value={p.skills}
-          onChange={(v) => set("skills", v)}
-          max={LIMITS.skills}
-          placeholder="Python, writing, Figma…"
-        />
-      </SubField>
-      <SubField label="Goal">
-        <div className="flex flex-col gap-1">
-          <textarea
-            value={p.goals}
-            maxLength={LIMITS.goals}
-            onChange={(e) => set("goals", e.target.value)}
-            rows={3}
-            aria-label="Goal"
-            placeholder="A paid summer internship in design"
-            className="bg-card border-input focus:border-ring/60 placeholder:text-muted-foreground [field-sizing:content] max-h-40 min-h-[5.25rem] w-full resize-none rounded-2xl border px-3.5 py-2.5 text-base leading-6 transition-colors outline-none md:text-sm"
-          />
-          <span
-            className={cn(
-              "self-end px-1 text-[11px] tabular-nums transition-colors",
-              p.goals.length > LIMITS.goals * 0.9
-                ? "text-foreground"
-                : "text-muted-foreground/70"
-            )}
-          >
+        {p.goals.length >= LIMITS.goals * 0.8 && (
+          <span className="text-muted-foreground self-end text-xs tabular-nums">
             {p.goals.length}/{LIMITS.goals}
           </span>
-        </div>
+        )}
       </SubField>
-    </Field>,
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SubField label="Interests">
+          <TagInput label="Interests" value={p.interests} onChange={(value) => set("interests", value)} max={LIMITS.interests} placeholder="Climate, design, AI" />
+        </SubField>
+        <SubField label="Skills">
+          <TagInput label="Skills" value={p.skills} onChange={(value) => set("skills", value)} max={LIMITS.skills} placeholder="Python, writing, Figma" />
+        </SubField>
+      </div>
+    </div>
+  )
+
+  const blocks: React.ReactNode[] = [
     categories.length > 0 && (
       <Field
         key="cats"
@@ -442,8 +422,8 @@ function TuneForm({
     </Field>,
     <Field
       key="pay"
-      label="Money"
-      hint="Listings that state a lower amount are left out."
+      label="Budget and pay"
+      hint="Skip listings with stated pay below your minimum."
     >
       <div className="bg-card border-input focus-within:border-ring/60 flex h-11 items-center gap-2 rounded-2xl border px-3.5 transition-colors">
         <span className="text-muted-foreground text-sm">Minimum</span>
@@ -459,7 +439,7 @@ function TuneForm({
           className="min-w-0 flex-1 bg-transparent text-right text-base tabular-nums outline-none md:text-sm"
         />
       </div>
-      <label className="hover:bg-accent/40 -mx-1 flex cursor-pointer items-center justify-between gap-3 rounded-xl px-1 py-1.5">
+      <label className="hover:bg-accent -mx-1 flex cursor-pointer items-center justify-between gap-3 rounded-xl px-1 py-1.5">
         <span className="text-sm">Free to join only</span>
         <Switch
           checked={p.cost === "free"}
@@ -489,43 +469,37 @@ function TuneForm({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] overflow-y-auto px-5 pt-1 pb-6 md:px-6">
         <div className="flex flex-col gap-4">
-          {SECTIONS.map((section, i) => {
-            const items = blocks.filter(
-              (b) =>
-                b &&
-                typeof b === "object" &&
-                "key" in b &&
-                section.keys.includes(String(b.key))
-            )
-            if (!items.length) return null
-            return (
-              <motion.section
-                key={section.title}
-                aria-label={section.title}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.26,
-                  ease: EASE_STANDARD,
-                  delay: 0.04 + i * 0.05,
-                }}
-                className="flex flex-col gap-2"
-              >
-                <h3 className="text-muted-foreground px-1 text-[13px] font-medium">
-                  {section.title}
-                </h3>
-                <div className="bg-muted/30 border-border/50 flex flex-col gap-4 rounded-2xl border p-3.5">
-                  {items}
-                </div>
-              </motion.section>
-            )
-          })}
-          <div className="border-border/60 flex flex-col gap-1 border-t pt-4">
-            <label className="hover:bg-accent/40 -mx-1 flex cursor-pointer items-center justify-between gap-3 rounded-xl px-1 py-1.5">
+          {about}
+          <details className="bg-card border-border/70 group/matching rounded-xl border">
+            <summary className="focus-visible:ring-ring hover:bg-accent flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden">
+              <span>
+                Matching preferences
+                <span className="text-muted-foreground block text-xs font-normal">Categories, location, pay and eligibility</span>
+              </span>
+              <ChevronDown aria-hidden className="text-muted-icon size-4 shrink-0 transition-transform group-open/matching:rotate-180 motion-reduce:transition-none" />
+            </summary>
+            <div className="divide-border/60 border-border/60 divide-y border-t px-3.5">
+              {SECTIONS.map((section) => {
+                const items = blocks.filter(
+                  (item) => item && typeof item === "object" && "key" in item &&
+                    section.keys.includes(String(item.key))
+                )
+                if (!items.length) return null
+                return (
+                  <section key={section.title} aria-label={section.title} className="flex flex-col gap-3 py-3.5">
+                    <h3 className="text-foreground text-sm font-semibold">{section.title}</h3>
+                    {items}
+                  </section>
+                )
+              })}
+            </div>
+          </details>
+          <div className="flex flex-col gap-1 px-1">
+            <label className="hover:bg-accent -mx-1 flex cursor-pointer items-center justify-between gap-3 rounded-xl px-1 py-1.5">
               <span>
                 <span className="block text-sm">Pause personalisation</span>
                 <span className="text-muted-foreground block text-xs">
-                  Shows the general mix. Nothing is erased.
+                  Show the general feed until you turn this back on.
                 </span>
               </span>
               <Switch
@@ -543,7 +517,7 @@ function TuneForm({
                   className="flex items-center justify-between gap-3 py-1.5"
                 >
                   <span className="text-sm">
-                    Clear your whole Discover profile?
+                    Clear your Discover preferences?
                   </span>
                   <span className="flex gap-2">
                     <Button
@@ -579,7 +553,7 @@ function TuneForm({
                   onClick={() => setConfirmClear(true)}
                   className="text-muted-foreground hover:text-destructive self-start py-1.5 text-sm transition-colors"
                 >
-                  Clear everything
+                  Clear preferences
                 </motion.button>
               )}
             </AnimatePresence>
@@ -595,30 +569,16 @@ function TuneForm({
         >
           Cancel
         </Button>
-        {dirty ? (
-          <Button
-            className="min-w-28 rounded-full max-md:h-11 max-md:flex-1 max-md:text-[15px]"
-            onClick={save}
-            disabled={saving !== null}
-          >
-            {saving === "save" ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <>
-                <Check className="size-4" strokeWidth={2} />
-                Save
-              </>
-            )}
-          </Button>
-        ) : (
-          <span
-            aria-live="polite"
-            className="text-muted-foreground inline-flex h-9 items-center gap-1.5 px-2 text-sm"
-          >
-            <Check className="size-4" strokeWidth={2} />
-            Saved
-          </span>
-        )}
+        <Button
+          type="button"
+          className="rounded-full max-md:h-11"
+          onClick={save}
+          disabled={!dirty || saving !== null}
+          aria-busy={saving === "save" || undefined}
+        >
+          {saving === "save" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
+          Save preferences
+        </Button>
       </div>
     </div>
   )
@@ -652,21 +612,19 @@ export function TuneDiscover({
         {isMobile ? (
           <>
             <DrawerTitle className="text-lg leading-6 font-semibold tracking-tight">
-              Tune Discover
+              Personalise Discover
             </DrawerTitle>
             <DrawerDescription className="text-muted-foreground mt-0.5 text-[13px] leading-5">
-              Tell Orlon what you&apos;re into. &ldquo;For you&rdquo; matches
-              real listings and explains why.
+              Set what matters to you. Discover uses it to rank your For you feed.
             </DrawerDescription>
           </>
         ) : (
           <>
             <DialogTitle className="text-lg leading-6 font-semibold tracking-tight">
-              Tune Discover
+              Personalise Discover
             </DialogTitle>
             <DialogDescription className="text-muted-foreground mt-1 text-sm">
-              Tell Orlon what you&apos;re into. &ldquo;For you&rdquo; ranks real
-              listings against it and explains each match.
+              Set what matters to you. Discover uses it to rank your For you feed.
             </DialogDescription>
           </>
         )}
@@ -675,7 +633,7 @@ export function TuneDiscover({
         <button
           type="button"
           onClick={() => onOpenChange(false)}
-          aria-label="Close Tune Discover"
+          aria-label="Close personalisation"
           className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring -mt-0.5 -mr-1 grid size-9 shrink-0 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
         >
           <X className="size-[18px]" strokeWidth={1.8} />
@@ -730,58 +688,10 @@ export function TuneDiscover({
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[86dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[600px]">
+      <DialogContent className="flex max-h-[86dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[540px]">
         {header}
         {body}
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** The home card that invites someone to personalise. */
-export function PersonaliseCard({
-  signedIn,
-  onTune,
-  onSignIn,
-}: {
-  signedIn: boolean
-  onTune: () => void
-  onSignIn: () => void
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: EASE_STANDARD }}
-      className="bg-card border-border/60 relative flex flex-col gap-4 overflow-hidden rounded-2xl border p-4 sm:flex-row sm:items-center sm:p-5"
-    >
-      <div
-        aria-hidden
-        className="from-foreground/[0.05] pointer-events-none absolute inset-0 bg-linear-to-r to-transparent"
-      />
-      <span className="bg-foreground text-background relative grid size-11 shrink-0 place-items-center rounded-2xl">
-        <CompassIcon className="size-5" strokeWidth={1.8} />
-      </span>
-      <div className="relative min-w-0 flex-1">
-        <p className="text-[15px] font-medium">Make Discover yours</p>
-        <p className="text-muted-foreground text-[13px] leading-5">
-          Add your interests, skills and goals, and &ldquo;For you&rdquo; picks
-          real listings that fit, with the reason for each.
-        </p>
-      </div>
-      <Button
-        className="relative shrink-0 rounded-full px-4"
-        onClick={signedIn ? onTune : onSignIn}
-      >
-        {signedIn ? (
-          <>
-            <Plus className="size-4" strokeWidth={2} />
-            Personalise
-          </>
-        ) : (
-          "Sign in to personalise"
-        )}
-      </Button>
-    </motion.div>
   )
 }

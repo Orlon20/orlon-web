@@ -1068,22 +1068,22 @@ export class Viewport {
 
   /* ---------- Parts ---------- */
   private geometryOf(p) {
-    const {
-        name,
-        position,
-        rotation,
-        scale,
-        color,
-        material,
-        metalness,
-        roughness,
-        opacity,
-        emissive,
-        ...shape
-      } = p,
-      key =
-        DETAIL +
-        JSON.stringify(p.type === "blob" ? { ...shape, color } : shape)
+    const shape = Object.fromEntries(
+        Object.entries(p).filter(
+          ([k]) =>
+            k !== "name" &&
+            k !== "position" &&
+            k !== "rotation" &&
+            k !== "scale" &&
+            k !== "material" &&
+            k !== "metalness" &&
+            k !== "roughness" &&
+            k !== "opacity" &&
+            k !== "emissive" &&
+            (p.type === "blob" || k !== "color")
+        )
+      ),
+      key = DETAIL + JSON.stringify(shape)
     if (!this.shapes.has(key)) {
       const g = buildGeometry(p)
       if (!g) return null

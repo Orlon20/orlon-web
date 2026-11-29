@@ -1,5 +1,5 @@
 import { webFetch } from "@/lib/orlon/legacy-web"
-import { fail, json } from "@/lib/orlon/route-utils"
+import { fail, json, readBoundedText } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
   deviceCookie,
@@ -77,8 +77,9 @@ async function forward(request: Request, parts: string[]) {
 
   let body: string | undefined
   if (request.method === "POST" || request.method === "PUT") {
-    body = await request.text()
-    if (body.length > 8000) return fail(413, "That request is too large.")
+    const text = await readBoundedText(request, 8000)
+    if (text === null) return fail(413, "That request is too large.")
+    body = text
   }
 
   const init: RequestInit = {
@@ -134,6 +135,7 @@ async function forward(request: Request, parts: string[]) {
         "Content-Type": type,
         "Cache-Control": "public, max-age=604800",
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
       },
     })
   }

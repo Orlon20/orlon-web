@@ -40,24 +40,24 @@ export const defaultPreferences: UserPreferences = {
 }
 
 // Helper functions to convert between API format (snake_case) and frontend format (camelCase)
-export function convertFromApiFormat(apiData: any): UserPreferences {
+export function convertFromApiFormat(apiData: Record<string, unknown>): UserPreferences {
   const theme = isThemeId(apiData?.theme) ? apiData.theme : undefined
   const accent = isAccentId(apiData?.accent) ? apiData.accent : undefined
   return {
-    layout: apiData.layout || "fullscreen",
-    promptSuggestions: apiData.prompt_suggestions ?? true,
-    showToolInvocations: apiData.show_tool_invocations ?? true,
-    showConversationPreviews: apiData.show_conversation_previews ?? true,
+    layout: apiData.layout === "sidebar" ? "sidebar" : "fullscreen",
+    promptSuggestions: typeof apiData.prompt_suggestions === "boolean" ? apiData.prompt_suggestions : true,
+    showToolInvocations: typeof apiData.show_tool_invocations === "boolean" ? apiData.show_tool_invocations : true,
+    showConversationPreviews: typeof apiData.show_conversation_previews === "boolean" ? apiData.show_conversation_previews : true,
     dismissKeyboardAfterSend: apiData.dismiss_keyboard_after_send === true,
-    multiModelEnabled: apiData.multi_model_enabled ?? false,
-    hiddenModels: apiData.hidden_models || [],
+    multiModelEnabled: typeof apiData.multi_model_enabled === "boolean" ? apiData.multi_model_enabled : false,
+    hiddenModels: Array.isArray(apiData.hidden_models) ? (apiData.hidden_models as string[]) : [],
     ...(theme ? { theme } : {}),
     ...(accent ? { accent } : {}),
   }
 }
 
 export function convertToApiFormat(preferences: Partial<UserPreferences>) {
-  const apiData: any = {}
+  const apiData: Record<string, unknown> = {}
   if (preferences.layout !== undefined) apiData.layout = preferences.layout
   if (preferences.promptSuggestions !== undefined)
     apiData.prompt_suggestions = preferences.promptSuggestions

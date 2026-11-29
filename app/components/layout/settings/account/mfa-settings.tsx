@@ -124,7 +124,7 @@ export function MfaSettings() {
       Retry
     </Button>
   ) : showSkeleton ? (
-    <span className="bg-muted h-5 w-16 shrink-0 animate-pulse rounded-full" />
+    <span className="bg-muted/60 skeleton-in h-5 w-16 shrink-0 rounded-full" />
   ) : unavailable ? null : (
     <Button
       type="button"
