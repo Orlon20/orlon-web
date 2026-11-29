@@ -130,6 +130,7 @@ function AccountMenu({
       // vaulted them for this account, so signing back in restores them.
       await Promise.allSettled([resetChats(), resetMessages()])
       await signOut()
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- sign-out navigation
       window.location.assign("/")
     } catch (error) {
       toast({

@@ -10,7 +10,6 @@ const { buildSystemPrompt, buildOrlonInstructions } = await import(
 )
 const { CORE, FORMAT } = await import("../lib/prompt/modules.ts")
 const { adaptiveDecision } = await import("../lib/orlon-ui/adaptive-router.ts")
-const { triggerNewChat } = await import("../lib/chat-store/new-chat.ts")
 
 test("anti-sycophancy rules are present in both CORE/FORMAT and Orlon worker instructions", () => {
   assert.match(CORE, /Never agree with a user's premise or correction just to be polite/i)

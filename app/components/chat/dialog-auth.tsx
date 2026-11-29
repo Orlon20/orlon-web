@@ -79,6 +79,7 @@ export function DialogAuth({ open, setOpen }: DialogAuthProps) {
             onClick={handleSignInWithGoogle}
             disabled={isLoading}
           >
+            {/* eslint-disable-next-line @next/next/no-img-element -- external favicon */}
             <img
               src="https://www.google.com/favicon.ico"
               alt="Google logo"

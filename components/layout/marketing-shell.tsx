@@ -37,7 +37,6 @@ export function MarketingShell({
         .filter(Boolean)
         .join(" ")}
     >
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- site and app are separate trees; this must be a full load */}
       <a
         href="#site-main"
         className="bg-foreground text-background focus-visible:ring-ring sr-only rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-(--z-skip) focus:outline-none focus-visible:ring-[3px]"
