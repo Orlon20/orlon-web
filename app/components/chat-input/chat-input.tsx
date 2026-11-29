@@ -379,6 +379,19 @@ export function ChatInput({
     return () => window.removeEventListener("orlon:compose", onCompose)
   }, [onValueChange])
 
+  useEffect(() => {
+    if (!canFocusUnprompted()) return
+    const active = document.activeElement
+    if (
+      active &&
+      active !== document.body &&
+      active !== document.documentElement
+    ) {
+      return
+    }
+    textareaRef.current?.focus({ preventScroll: true })
+  }, [])
+
   useMemo(() => {
     if (!hasSearchSupport && enableSearch) {
       setEnableSearch?.(false)

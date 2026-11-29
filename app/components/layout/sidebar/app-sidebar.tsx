@@ -40,8 +40,6 @@ import {
   Bookmark,
   ChevronDown,
   FolderOpen,
-  MessageCircle,
-  Plus,
   Search,
   SquareTerminal,
   X,
@@ -74,10 +72,6 @@ const SIDEBAR_LABEL =
   "text-muted-foreground px-3 pt-3 pb-1.5 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
 
 const ICON = NAV_ICON
-
-// Phones: controls use the composer's surface (card, input border, soft
-// shadow) on the chat page's background, so the sidebar matches the app.
-const MOBILE_LAYER = "bg-card border border-input shadow-xs"
 
 // Sidebar and rail icon buttons share the nav rows' shape and surfaces.
 const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-ring inline-flex size-9 items-center justify-center rounded-[10px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
@@ -209,9 +203,11 @@ function CreateSection({
  */
 function MobileShortcuts({
   pathname,
+  signedIn,
   onNavigate,
 }: {
   pathname: string
+  signedIn: boolean
   onNavigate: () => void
 }) {
   // Starts closed everywhere; on a Create page the button is highlighted instead.
@@ -219,88 +215,86 @@ function MobileShortcuts({
   const panelId = useId()
   const inCreate = pathname.startsWith("/create")
 
-  // One control shape for the whole block: the composer's surface (card, input
-  // border, soft shadow), a 44px target and one radius.
-  const control =
-    "ease-standard text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-11 min-w-0 items-center gap-2.5 rounded-xl border border-input bg-card px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
+  const row =
+    "ease-standard text-foreground/90 hover:bg-accent/70 hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10.5 w-full items-center gap-3 rounded-xl px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
   const on =
-    "bg-selected hover:bg-selected border-transparent text-foreground [&>svg]:text-foreground"
+    "bg-selected hover:bg-selected text-foreground [&>svg]:text-foreground"
   const open =
-    "bg-selected hover:bg-accent text-foreground [&>svg]:text-foreground"
-
-  const secondary = [
-    {
-      href: "/saved",
-      label: "Saved",
-      icon: <Bookmark {...ICON} />,
-      active: pathname === "/saved",
-    },
-    {
-      href: "/projects",
-      label: "Projects",
-      icon: <FolderOpen {...ICON} />,
-      active: pathname === "/projects" || pathname.startsWith("/p/"),
-    },
-  ]
+    "bg-accent/70 text-foreground [&>svg]:text-foreground"
 
   return (
-    <div className="flex flex-col">
-      <div className="mb-2 grid grid-cols-2 gap-2">
-        {secondary.map((l) => (
-          <Link
-            key={l.href}
-            href={l.href}
-            onClick={onNavigate}
-            aria-current={l.active ? "page" : undefined}
-            className={cn(
-              control,
-              "justify-center px-2 text-sm font-medium",
-              l.active && on
-            )}
-          >
-            {l.icon}
-            <span>{l.label}</span>
-          </Link>
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Link
-          href="/discover"
-          onClick={onNavigate}
-          aria-current={pathname === "/discover" ? "page" : undefined}
-          className={cn(
-            control,
-            "h-12 justify-center gap-1.5 px-1.5 text-sm font-medium",
-            pathname === "/discover" && on
-          )}
-        >
-          <CompassIcon {...ICON} />
-          <span className="truncate">Discover</span>
-        </Link>
-        <button
-          type="button"
-          aria-expanded={createOpen}
-          aria-controls={panelId}
-          onClick={() => setCreateOpen((o) => !o)}
-          className={cn(
-            control,
-            "h-12 justify-center gap-1.5 px-1.5 text-sm font-medium",
-            inCreate ? on : createOpen && open
-          )}
-        >
+    <div className="flex flex-col gap-0.5">
+      <Link
+        href="/"
+        onClick={() => {
+          triggerNewChat({ signedIn })
+          onNavigate()
+        }}
+        className={cn(
+          row,
+          "bg-secondary/75 hover:bg-accent mb-1 text-foreground [&>svg]:text-foreground"
+        )}
+      >
+        <SquarePenIcon {...ICON} />
+        <span>New chat</span>
+      </Link>
+      <Link
+        href="/discover"
+        onClick={onNavigate}
+        aria-current={pathname === "/discover" ? "page" : undefined}
+        className={cn(row, pathname === "/discover" && on)}
+      >
+        <CompassIcon {...ICON} />
+        <span className="truncate">Discover</span>
+      </Link>
+      <Link
+        href="/saved"
+        onClick={onNavigate}
+        aria-current={pathname === "/saved" ? "page" : undefined}
+        className={cn(row, pathname === "/saved" && on)}
+      >
+        <Bookmark {...ICON} />
+        <span className="truncate">Saved</span>
+      </Link>
+      <Link
+        href="/projects"
+        onClick={onNavigate}
+        aria-current={
+          pathname === "/projects" || pathname.startsWith("/p/")
+            ? "page"
+            : undefined
+        }
+        className={cn(
+          row,
+          (pathname === "/projects" || pathname.startsWith("/p/")) && on
+        )}
+      >
+        <FolderOpen {...ICON} />
+        <span className="truncate">Projects</span>
+      </Link>
+      <button
+        type="button"
+        aria-expanded={createOpen}
+        aria-controls={panelId}
+        onClick={() => setCreateOpen((o) => !o)}
+        className={cn(
+          row,
+          "justify-between",
+          inCreate ? on : createOpen && open
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-3 [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon">
           <ShapesIcon {...ICON} />
           <span className="truncate">Create</span>
-          <span className="grid shrink-0 place-items-center">
-            <ChevronDown
-              className={cn(
-                "text-muted-icon ease-standard size-3.5 transition-transform duration-(--duration-dropdown)",
-                createOpen && "rotate-180"
-              )}
-              strokeWidth={1.8}
-            />
-          </span>
-        </button>
-      </div>
+        </span>
+        <ChevronDown
+          className={cn(
+            "text-muted-icon ease-standard size-4 shrink-0 transition-transform duration-(--duration-dropdown)",
+            createOpen && "rotate-180"
+          )}
+          strokeWidth={1.8}
+        />
+      </button>
 
       {/* Inline, not a menu: the rows push the chat list down as they open. */}
       <div
@@ -314,7 +308,7 @@ function MobileShortcuts({
         <div className="min-h-0 overflow-hidden">
           <div
             className={cn(
-              "ease-standard flex flex-col gap-0.5 pt-2 transition-opacity duration-(--duration-dropdown)",
+              "ease-standard flex flex-col gap-0.5 pt-1 pl-3 transition-opacity duration-(--duration-dropdown)",
               createOpen ? "opacity-100" : "opacity-0"
             )}
           >
@@ -327,8 +321,8 @@ function MobileShortcuts({
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "ease-standard text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10 items-center gap-2.5 rounded-lg pr-3 pl-3.5 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
-                    active && "text-foreground [&>svg]:text-foreground"
+                    "ease-standard text-foreground/80 hover:bg-accent/70 hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10 items-center gap-3 rounded-xl px-3 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[17px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
+                    active && "bg-selected text-foreground [&>svg]:text-foreground"
                   )}
                 >
                   <Icon {...ICON} />
@@ -404,11 +398,13 @@ function ChatHistory({
   query = "",
   searchInput,
   searchResults,
+  onSignIn,
 }: {
   currentChatId: string
   query?: string
   searchInput: RefObject<HTMLInputElement | null>
   searchResults: RefObject<HTMLElement | null>
+  onSignIn?: () => void
 }) {
   const { chats, pinnedChats, isLoading } = useChats()
   const { projects } = useProjects()
@@ -479,20 +475,24 @@ function ChatHistory({
               : "Keep your conversations across devices."}
           </p>
         </div>
-        <div className="flex flex-col items-center px-4 pt-[clamp(2rem,14dvh,7.5rem)] pb-8 text-center md:hidden">
-          <MessageCircle
-            className="text-muted-icon size-6"
-            strokeWidth={1.8}
-            aria-hidden="true"
-          />
-          <p className="text-foreground mt-4 text-[1rem] font-medium">
+        <div className="mx-2.5 mt-1.5 rounded-xl bg-muted/40 p-4 md:hidden">
+          <p className="text-foreground text-sm font-medium">
             {signedIn ? "No chats yet" : "Sign in to sync chats"}
           </p>
-          <p className="text-muted-foreground mt-1 text-[0.875rem] leading-5">
+          <p className="text-muted-foreground mt-1 text-[0.8125rem] leading-5">
             {signedIn
               ? "Your chats will appear here."
               : "Keep your conversations across devices."}
           </p>
+          {!signedIn && onSignIn && (
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="bg-foreground text-background hover:bg-foreground/90 focus-visible:ring-ring mt-3.5 inline-flex h-8.5 items-center rounded-full px-4 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
+            >
+              Sign in
+            </button>
+          )}
         </div>
       </section>
     )
@@ -656,46 +656,30 @@ export function AppSidebar() {
         // surface as desktop (the mobile sheet's own defaults are overridden).
         className="bg-sidebar select-none md:border-none"
       >
-        <SidebarHeader className="gap-0 p-2 pb-0.5 max-md:px-4 max-md:pt-3">
+        <SidebarHeader className="gap-0 p-2 pb-0.5 max-md:px-3 max-md:pt-2.5 max-md:pb-1">
           {isMobile ? (
-            <div className="flex flex-col gap-4">
-              <div className="flex h-12 items-center justify-between">
+            <div className="flex flex-col gap-2.5">
+              <div className="flex h-10 items-center justify-between px-1">
                 <Link
                   href="/home"
                   onClick={() => closeMobile()}
                   aria-label={`${APP_NAME} home`}
-                  className="text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+                  className="text-foreground hover:bg-accent focus-visible:ring-ring grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
                 >
-                  <OrlonIcon className="h-auto w-[26px]" />
+                  <OrlonIcon className="h-auto w-[24px]" />
                 </Link>
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-10 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+                  className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
                   aria-label="Close sidebar"
                 >
                   <X className="size-[18px]" strokeWidth={1.8} />
                 </button>
               </div>
-              <NavLink
-                href="/"
-                icon={<Plus {...ICON} />}
-                label="New chat"
-                className="bg-card text-foreground hover:bg-accent border-input min-w-0 rounded-[14px] border font-medium max-md:h-12 max-md:rounded-[14px] [&>svg]:text-foreground"
-                active={false}
-                onNavigate={() => {
-                  triggerNewChat({ signedIn })
-                  closeMobile()
-                }}
-              />
-              <label
-                className={cn(
-                  MOBILE_LAYER,
-                  "focus-within:border-ring/60 ease-standard relative flex h-12 w-full shrink-0 items-center rounded-full transition-colors duration-(--duration-hover)"
-                )}
-              >
+              <label className="bg-muted/65 focus-within:bg-muted focus-within:ring-ring/40 ease-standard relative flex h-10 w-full shrink-0 items-center rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-1">
                 <Search
-                  className="text-muted-icon pointer-events-none absolute left-3 size-[18px]"
+                  className="text-muted-icon pointer-events-none absolute left-3 size-4"
                   strokeWidth={1.8}
                 />
                 <input
@@ -720,7 +704,7 @@ export function AppSidebar() {
                   aria-label="Search chats"
                   enterKeyHint="search"
                   autoComplete="off"
-                  className="placeholder:text-muted-foreground h-full w-full min-w-0 bg-transparent pr-10 pl-10 text-base outline-none [&::-webkit-search-cancel-button]:hidden"
+                  className="placeholder:text-muted-foreground h-full w-full min-w-0 bg-transparent pr-9 pl-9 text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
                 />
                 {query && (
                   <button
@@ -791,11 +775,12 @@ export function AppSidebar() {
           aria-label="Main"
           // Steps aside while searching so results sit right under the field.
           hidden={searching}
-          className="flex shrink-0 flex-col gap-px px-2 pb-1.5 max-md:px-4 max-md:pt-3.5"
+          className="flex shrink-0 flex-col gap-px px-2 pb-1.5 max-md:px-3 max-md:pt-1.5 max-md:pb-2"
         >
           {isMobile ? (
             <MobileShortcuts
               pathname={pathname}
+              signedIn={signedIn}
               onNavigate={closeMobile}
             />
           ) : (
@@ -845,21 +830,22 @@ export function AppSidebar() {
 
         <SidebarContent className="relative min-h-0 gap-0 overflow-hidden">
           <ScrollArea className={cn("h-full [&_[data-slot=scroll-area-viewport]>div]:!block", !isMobile && "orlon-edge-fade-y")}>
-            <div className="px-2 pb-3 max-md:px-1">
+            <div className="px-2 pb-3 max-md:px-1.5">
               {/* Inset to the rows' text so it separates without boxing. */}
-              <div aria-hidden="true" className="bg-border/45 mx-3 hidden h-px md:block" />
+              <div aria-hidden="true" className="bg-border/45 mx-3 h-px max-md:mx-2.5" />
               <ChatHistory
                 currentChatId={currentChatId}
                 query={searching ? query : ""}
                 searchInput={searchInput}
                 searchResults={searchResults}
+                onSignIn={() => surfaces.openAuth("login")}
               />
             </div>
           </ScrollArea>
         </SidebarContent>
 
-        <SidebarFooter className="gap-0 px-2 pt-1 pb-2.5">
-          <div aria-hidden="true" className="bg-border/45 mx-3 mb-1 h-px" />
+        <SidebarFooter className="gap-0 px-2 pt-1 pb-2.5 max-md:px-3">
+          <div aria-hidden="true" className="bg-border/45 mx-3 mb-1.5 h-px max-md:mx-1" />
           <SidebarAccount surfaces={surfaces} />
         </SidebarFooter>
       </Sidebar>

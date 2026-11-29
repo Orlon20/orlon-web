@@ -201,7 +201,7 @@ function Sidebar({
           className={cn(
             // Phones: the chat page's own background, so the controls on it
             // read like the composer and header buttons.
-            "bg-background text-sidebar-foreground shadow-dialog w-(--sidebar-width) max-w-[calc(100vw-3rem)] touch-pan-y gap-0 overflow-hidden rounded-r-2xl border-none p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none [&>button]:hidden",
+            "bg-background text-sidebar-foreground shadow-dialog w-(--sidebar-width) max-w-[calc(100vw-3rem)] touch-pan-y gap-0 overflow-hidden rounded-r-2xl border-y-0 border-l-0 border-r border-border/75 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none [&>button]:hidden",
             "data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=closed]:duration-(--duration-dialog) data-[state=open]:duration-(--duration-drawer) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none",
             className
           )}
