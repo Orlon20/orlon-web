@@ -87,7 +87,7 @@ export function MarketingShell({
               href="/"
               className="bg-foreground text-background hover:bg-foreground/90 focus-visible:ring-ring group inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-[3px]"
             >
-              Open Orlon
+              Open Orlon Chat
               <ArrowUpRight
                 aria-hidden
                 className="ease-standard size-3.5 transition-transform duration-(--duration-hover) group-hover:-translate-y-px group-hover:translate-x-px"

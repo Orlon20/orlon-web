@@ -1,6 +1,7 @@
 "use client"
 
 import { OrlonIcon, OrlonWordmark } from "@/components/icons/orlon"
+import { PlatformIcon } from "@/components/marketing/platform-icon"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,14 +11,11 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { CODE_BUILDS } from "@/lib/code-platform"
 import { EASE_STANDARD } from "@/lib/motion"
 import { ArrowUpRight, ChevronDown, Download, Menu, X } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState } from "react"
-
-const WINDOWS_EXE_URL = "/api/orlon/code-download/orlon-code-win-x64.exe"
-const LINUX_APPIMAGE_URL =
-  "/api/orlon/code-download/orlon-code-linux-x86_64.AppImage"
 
 const FOOTER_LINK =
   "inline-flex min-h-11 items-center text-sm text-white/70 transition-colors duration-(--duration-hover) hover:text-white"
@@ -97,54 +95,38 @@ export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent
                   sideOffset={10}
-                  className="w-60 rounded-2xl border-white/12 bg-[#0c0c0e]/95 p-2 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+                  className="w-64 rounded-2xl border-white/12 bg-[#0c0c0e]/95 p-2 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl"
                 >
-                  <DropdownMenuItem
-                    asChild
-                    className="cursor-pointer rounded-xl px-3 py-3 focus:bg-white/[0.08] focus:text-white"
-                  >
-                    <a
-                      href={WINDOWS_EXE_URL}
-                      download
-                      className="flex items-center justify-between gap-4"
+                  {CODE_BUILDS.map((build) => (
+                    <DropdownMenuItem
+                      key={build.id}
+                      asChild
+                      className="cursor-pointer rounded-xl px-3 py-2.5 focus:bg-white/[0.08] focus:text-white"
                     >
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-white">
-                          Windows
+                      <a
+                        href={build.href}
+                        download={build.filename}
+                        className="flex items-center gap-3"
+                      >
+                        <PlatformIcon
+                          platform={build.id}
+                          className="size-4 shrink-0 text-white/80"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-white">
+                            {build.label}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-white/65">
+                            {build.format}
+                          </span>
                         </span>
-                        <span className="mt-0.5 block text-xs text-white/65">
-                          64-bit installer (.exe)
-                        </span>
-                      </span>
-                      <Download
-                        className="size-4 shrink-0 text-white/50"
-                        strokeWidth={1.8}
-                      />
-                    </a>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    asChild
-                    className="cursor-pointer rounded-xl px-3 py-3 focus:bg-white/[0.08] focus:text-white"
-                  >
-                    <a
-                      href={LINUX_APPIMAGE_URL}
-                      download
-                      className="flex items-center justify-between gap-4"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-white">
-                          Linux
-                        </span>
-                        <span className="mt-0.5 block text-xs text-white/65">
-                          AppImage (x86_64)
-                        </span>
-                      </span>
-                      <Download
-                        className="size-4 shrink-0 text-white/50"
-                        strokeWidth={1.8}
-                      />
-                    </a>
-                  </DropdownMenuItem>
+                        <Download
+                          className="size-4 shrink-0 text-white/50"
+                          strokeWidth={1.8}
+                        />
+                      </a>
+                    </DropdownMenuItem>
+                  ))}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             </DropdownMenuContent>
@@ -167,7 +149,7 @@ export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
             href="/"
             className="ease-standard group inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13.5px] font-medium text-black transition-[background-color,transform] duration-(--duration-hover) hover:bg-white/90 active:scale-[0.98]"
           >
-            Open Orlon
+            Open Orlon Chat
             <ArrowUpRight
               aria-hidden
               className="ease-standard size-3.5 transition-transform duration-(--duration-hover) group-hover:-translate-y-px group-hover:translate-x-px"
@@ -218,7 +200,7 @@ export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
                 href="/"
                 className="mt-2 rounded-lg bg-white px-3 py-2.5 text-center font-medium text-black"
               >
-                Open Orlon
+                Open Orlon Chat
               </a>
             </nav>
           </motion.div>
@@ -294,19 +276,20 @@ export function SiteFooter() {
           <nav aria-label="Resources" className="lg:col-span-2">
             <p className={FOOTER_HEADING}>Resources</p>
             <ul className="mt-2 space-y-1">
-              <li>
-                <a href={WINDOWS_EXE_URL} download className={FOOTER_LINK}>
-                  Windows
-                </a>
-              </li>
-              <li>
-                <a href={LINUX_APPIMAGE_URL} download className={FOOTER_LINK}>
-                  Linux
-                </a>
-              </li>
+              {CODE_BUILDS.map((build) => (
+                <li key={build.id}>
+                  <a
+                    href={build.href}
+                    download={build.filename}
+                    className={FOOTER_LINK}
+                  >
+                    {build.label}
+                  </a>
+                </li>
+              ))}
               <li>
                 <a href="/home#announcements" className={FOOTER_LINK}>
-                  Announcements
+                  Releases
                 </a>
               </li>
             </ul>

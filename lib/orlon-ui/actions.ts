@@ -62,6 +62,23 @@ export function listenForSubmissions(send: (text: string) => Promise<boolean>) {
   }
 }
 
+/** Prefills the composer draft with text (e.g. a selected quote) and focuses it. */
+export function quoteToComposer(text: string) {
+  if (!text.trim() || typeof window === "undefined") return
+  window.dispatchEvent(
+    new CustomEvent("orlon:draft", { detail: { text: text.slice(0, MAX) } })
+  )
+}
+
+export function listenForComposerDraft(apply: (text: string) => void) {
+  const onDraft = (event: Event) => {
+    const text = (event as CustomEvent<{ text?: string }>).detail?.text
+    if (typeof text === "string" && text.trim()) apply(text)
+  }
+  window.addEventListener("orlon:draft", onDraft)
+  return () => window.removeEventListener("orlon:draft", onDraft)
+}
+
 /** Puts text in the composer for the person to finish (never sends). */
 export function composeInChat(text: string) {
   window.dispatchEvent(

@@ -27,19 +27,12 @@ import {
   CircleAlert,
   CircleCheck,
   Copy,
-  Feather,
-  Gem,
   Layers,
   Loader2,
-  Sparkles,
-  Zap,
 } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BillingEmailDialog } from "./billing-email-dialog"
-
-const ICONS = { free: Feather, go: Zap, plus: Sparkles, pro: Gem } as const
-const ICON = { className: "size-4 shrink-0", strokeWidth: 1.8 } as const
 const INHERITED = /^everything in /i
 
 type Checkout =
@@ -102,7 +95,7 @@ function CellValue({
 }
 
 const BUTTON_BASE =
-  "h-9 w-full rounded-full px-3.5 text-[13px] shadow-none transition-[color,background-color,border-color,box-shadow,opacity,transform] active:scale-[0.99] motion-reduce:active:scale-100"
+  "h-9 w-full rounded-[8px] px-3.5 text-[13px] font-medium shadow-none transition-[color,background-color,border-color,opacity] duration-150"
 
 function PlanActionButton({
   action,
@@ -169,7 +162,10 @@ function PlanActionButton({
     return (
       <Button
         variant={action.primary ? "default" : "outline"}
-        className={BUTTON_BASE}
+        className={cn(
+          BUTTON_BASE,
+          !action.primary && "bg-muted/45 hover:bg-muted/75 border-border/80"
+        )}
         onClick={() => onAuth(action.kind === "signup" ? "signup" : "login")}
       >
         {action.label}
@@ -180,7 +176,10 @@ function PlanActionButton({
   return (
     <Button
       variant={action.primary ? "default" : "outline"}
-      className={BUTTON_BASE}
+      className={cn(
+        BUTTON_BASE,
+        !action.primary && "bg-muted/45 hover:bg-muted/75 border-border/80"
+      )}
       asChild
       aria-busy={action.pending || undefined}
     >
@@ -233,7 +232,7 @@ export function UpgradeView({
   )
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const [billingOpen, setBillingOpen] = useState(false)
-  const [compareOpen, setCompareOpen] = useState(false)
+  const [compareOpen, setCompareOpen] = useState(true)
   const [comparePlan, setComparePlan] = useState<string | null>(null)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
   const [checkout, setCheckout] = useState<Checkout>({ state: "idle" })
@@ -471,18 +470,24 @@ export function UpgradeView({
       </>
     ) : null
 
+function formatPerk(perk: string): string {
+  if (/^even longer answers$/i.test(perk)) return "Extended context & detailed answers"
+  if (/^longer answers$/i.test(perk)) return "Longer, structured answers"
+  return perk
+}
+
   return (
-    <div className="text-foreground w-full">
+    <div className="bg-background text-foreground w-full">
       <section
         aria-labelledby="upgrade-title"
-        className="@container/upgrade mx-auto w-full max-w-[1120px] px-4 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+1rem)] pb-[calc(3rem+env(safe-area-inset-bottom))] md:px-6 md:pt-[calc(var(--spacing-app-header)+1.75rem)]"
+        className="@container/upgrade mx-auto w-full max-w-[1200px] px-4 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.75rem)] pb-[calc(3rem+env(safe-area-inset-bottom))] md:px-6 md:pt-[calc(var(--spacing-app-header)+1.25rem)]"
       >
         <div className="mx-auto max-w-xl text-center">
-          <h1 id="upgrade-title" className="text-2xl leading-tight font-medium tracking-tight text-balance md:text-[32px]">
+          <h1 id="upgrade-title" className="text-2xl leading-tight font-semibold tracking-tight text-balance md:text-[32px]">
             Plans and pricing
           </h1>
-          <p className="text-muted-foreground mt-2 text-sm leading-5 text-balance">
-            Compare model access and usage. Paid plans are monthly memberships on Ko-fi.
+          <p className="text-muted-foreground mt-1.5 text-[13px] leading-5 text-balance">
+            Orlon Chat, Orlon Code, Deep Research, Discover, and creative tools. Paid plans are monthly memberships on Ko-fi.
           </p>
         </div>
 
@@ -524,7 +529,7 @@ export function UpgradeView({
         {isLoading ? (
           // Card-shaped placeholders: a slow catalog never reads as a gap.
           <div
-            className="mt-5 grid gap-3 @min-[30rem]/upgrade:grid-cols-2 @min-[62rem]/upgrade:grid-cols-4 md:mt-7 md:gap-4"
+            className="mt-6 grid gap-3 @min-[30rem]/upgrade:grid-cols-2 @min-[52rem]/upgrade:grid-cols-4 md:mt-8 md:gap-3.5"
             aria-busy="true"
             aria-label="Loading plans"
           >
@@ -582,17 +587,11 @@ export function UpgradeView({
             </Button>
           </div>
         ) : (
-          <div className="mt-5 grid gap-3 @min-[30rem]/upgrade:grid-cols-2 @min-[62rem]/upgrade:grid-cols-4 md:mt-7 md:gap-4">
+          <div className="mt-6 grid gap-3 @min-[30rem]/upgrade:grid-cols-2 @min-[52rem]/upgrade:grid-cols-4 md:mt-7">
             {plans.map((plan) => {
-              const Icon = ICONS[plan.id]
-              // The badge marks the plan the page is actually recommending in
-              // this state. For a Pro member, or an unavailable Plus checkout,
-              // it would be a downgrade or a dead end.
               const recommended = plan.id === "plus" && primaryPlanId === "plus"
               const isCurrent = plan.id === effectiveCurrentPlan
               const action = planAction(plan, actionState)
-              // "Everything in Go" is a stated inheritance, not a feature of
-              // its own: it reads as a line above the plan's own perks.
               const inherited = plan.perks.find((perk) => INHERITED.test(perk))
               const perks = plan.perks.filter((perk) => !INHERITED.test(perk))
               return (
@@ -600,43 +599,40 @@ export function UpgradeView({
                   key={plan.id}
                   aria-labelledby={`plan-${plan.id}`}
                   className={cn(
-                    "bg-card relative flex min-w-0 flex-col rounded-2xl border p-4 sm:p-5",
-                    recommended ? "border-foreground/30" : "border-border/75"
+                    "relative flex min-w-0 flex-col rounded-[11px] border p-5 transition-colors duration-150",
+                    recommended
+                      ? "border-foreground/35 bg-card"
+                      : "border-border/60 bg-card/55 hover:border-border/90"
                   )}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="bg-selected text-muted-icon grid size-8 shrink-0 place-items-center rounded-lg">
-                        <Icon {...ICON} strokeWidth={1.9} />
-                      </span>
-                      <h2
-                        id={`plan-${plan.id}`}
-                        className="text-base leading-5 font-semibold tracking-tight"
-                      >
-                        {plan.name}
-                      </h2>
-                    </div>
+                  <div className="flex min-h-6 items-center justify-between gap-2">
+                    <h2
+                      id={`plan-${plan.id}`}
+                      className="truncate text-[15px] leading-5 font-semibold tracking-tight"
+                    >
+                      {plan.name}
+                    </h2>
                     {(isCurrent || recommended) && (
                       <span
                         className={cn(
-                          "mt-0.5 inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10px] font-medium",
+                          "inline-flex h-5 shrink-0 items-center rounded-[6px] px-2 text-[11px] font-medium whitespace-nowrap",
                           isCurrent
-                            ? "bg-muted text-foreground/75"
-                            : "border-border/80 bg-accent text-foreground/90 border"
+                            ? "bg-muted text-foreground/80"
+                            : "bg-foreground text-background"
                         )}
                       >
                         {isCurrent ? "Your plan" : "Recommended"}
                       </span>
                     )}
                   </div>
-                  <p className="text-muted-foreground mt-3 text-sm leading-5 text-pretty @min-[30rem]/upgrade:min-h-10">
+                  <p className="text-muted-foreground mt-2 min-h-9 text-[13px] leading-4.5 text-pretty">
                     {plan.tagline}
                   </p>
-                  <p className="mt-3 flex min-h-8 items-baseline gap-1.5">
-                    <span className="text-[30px] leading-none font-semibold tracking-tight tabular-nums">
+                  <p className="mt-4 flex min-h-9 items-baseline gap-1.5">
+                    <span className="text-[34px] leading-none font-semibold tracking-tight tabular-nums">
                       ${plan.price ?? "0"}
                     </span>
-                    <span className="text-muted-foreground text-[13px]">
+                    <span className="text-muted-foreground text-xs">
                       {plan.price ? `/${data?.period ?? "month"}` : "forever"}
                     </span>
                   </p>
@@ -647,9 +643,9 @@ export function UpgradeView({
                       onCheckout={() => startCheckout(plan.id)}
                     />
                   </div>
-                  <div className="border-border/65 mt-4 flex flex-1 flex-col border-t pt-4">
+                  <div className="border-border/60 mt-5 flex flex-1 flex-col border-t pt-4">
                     {inherited && (
-                      <p className="text-muted-foreground mb-2.5 flex items-center gap-1.5 text-[11px] leading-4">
+                      <p className="text-muted-foreground mb-2.5 flex items-center gap-1.5 text-xs leading-4">
                         <Layers
                           className="size-3.5 shrink-0"
                           strokeWidth={1.8}
@@ -667,7 +663,7 @@ export function UpgradeView({
                             className="text-muted-icon mt-0.5 size-3.5 shrink-0"
                             strokeWidth={1.8}
                           />
-                          <span className="text-pretty">{perk}</span>
+                          <span className="text-pretty">{formatPerk(perk)}</span>
                         </li>
                       ))}
                     </ul>
@@ -760,14 +756,14 @@ export function UpgradeView({
         )}
 
         {comparison.length > 0 && (
-          <section className="mx-auto mt-9 max-w-4xl md:mt-10">
-            <h2 className="text-center text-base font-semibold tracking-tight">
+          <section className="border-border/60 mt-10 border-t pt-9 md:mt-12 md:pt-10">
+            <h2 className="text-base font-semibold tracking-tight">
               Compare plans
             </h2>
-            <p className="text-muted-foreground mt-1 text-center text-[13px]">
-              Every feature, side by side.
+            <p className="text-muted-foreground mt-1 text-[13px]">
+              Every capability and allowance across Orlon, side by side.
             </p>
-            <div className="border-border/70 mt-3 overflow-hidden rounded-xl border">
+            <div className="border-border/60 mt-4 overflow-hidden rounded-[11px] border">
               <button
                 type="button"
                 aria-expanded={compareOpen}

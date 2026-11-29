@@ -18,8 +18,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import SpotlightCard from "@/components/ui/spotlight-card"
-import { EASE_STANDARD } from "@/lib/motion"
 import type { LocalProject } from "@/lib/projects/model"
 import { useProjects } from "@/lib/projects/provider"
 import { cn } from "@/lib/utils"
@@ -31,8 +29,6 @@ import {
   SquarePen,
   Trash2,
 } from "lucide-react"
-import { motion } from "motion/react"
-import { useTheme } from "next-themes"
 import Link from "next/link"
 import { useState } from "react"
 
@@ -58,56 +54,30 @@ export function whenOf(iso: string) {
 function ProjectCard({
   project,
   count,
-  index,
   onEdit,
   onDelete,
 }: {
   project: LocalProject
   count: number
-  index: number
   onEdit: () => void
   onDelete: () => void
 }) {
-  const { resolvedTheme } = useTheme()
   return (
-    <motion.li
-      layout
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.98 }}
-      transition={{
-        duration: 0.32,
-        ease: EASE_STANDARD,
-        delay: Math.min(index, 10) * 0.035,
-      }}
-      className="group/card relative"
-    >
-      <SpotlightCard
-        as="div"
-        theme={resolvedTheme === "light" ? "light" : "dark"}
-        spotlightColor="var(--foreground)"
-        intensity={0.1}
-        spotlightSize={220}
-        softness={0.8}
-        borderGlow={0.35}
-        proximity={50}
-        smoothing={0.3}
-        grain={0.03}
-        className="hover:bg-accent ease-standard h-full !rounded-2xl !p-0 shadow-xs transition-[background-color,translate,scale] duration-(--duration-hover) hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] active:duration-(--duration-press) motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]"
-      >
+    <li className="group/card relative">
+      <div className="bg-card border-border/60 hover:bg-accent/50 hover:border-border ease-standard h-full rounded-xl border transition-colors duration-(--duration-hover)">
         <Link
           href={`/p/${project.id}`}
-          className="focus-visible:ring-ring flex h-full flex-col gap-3 rounded-2xl p-4 outline-none focus-visible:ring-[3px]"
+          className="focus-visible:ring-ring flex h-full flex-col gap-2.5 rounded-xl p-4 outline-none focus-visible:ring-[3px]"
         >
           <span className="flex items-center gap-3 pr-8">
-            <span className="bg-muted text-foreground/80 ease-standard grid size-10 shrink-0 place-items-center rounded-xl transition-transform duration-(--duration-hover) group-hover/card:scale-105 motion-reduce:group-hover/card:scale-100">
+            <span className="bg-muted/80 text-foreground/80 border-border/50 grid size-9 shrink-0 place-items-center rounded-lg border">
               <FolderOpen {...ICON} data-icon-motion="folder-open" />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-[0.9375rem] font-medium">
+              <span className="text-foreground block truncate text-sm leading-tight font-medium">
                 {project.name}
               </span>
-              <span className="text-muted-foreground block text-[0.8125rem] tabular-nums">
+              <span className="text-muted-foreground mt-0.5 block text-xs tabular-nums">
                 {count} {count === 1 ? "chat" : "chats"} ·{" "}
                 {whenOf(project.updated_at)}
               </span>
@@ -115,16 +85,16 @@ function ProjectCard({
           </span>
           <span
             className={cn(
-              "line-clamp-2 min-h-10 text-[0.875rem] leading-5",
+              "line-clamp-2 min-h-10 text-[13px] leading-5",
               project.instructions
-                ? "text-foreground/70"
+                ? "text-foreground/75"
                 : "text-muted-foreground/70"
             )}
           >
             {project.instructions || "No instructions yet."}
           </span>
         </Link>
-      </SpotlightCard>
+      </div>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button
@@ -147,7 +117,7 @@ function ProjectCard({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </motion.li>
+    </li>
   )
 }
 
@@ -244,13 +214,12 @@ export function ProjectsView() {
         </button>
       </div>
 
-      <ul className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {projects.map((project, i) => (
+      <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {projects.map((project) => (
           <ProjectCard
             key={project.id}
             project={project}
             count={chatCounts.get(project.id) ?? 0}
-            index={i}
             onEdit={() => setForm({ project, n: Date.now() })}
             onDelete={() => {
               setDeleting(project)

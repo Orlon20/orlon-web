@@ -114,12 +114,12 @@ function ModelEditDialog({
       <DialogContent className="gap-0 rounded-lg p-5 sm:max-w-[440px]">
         <DialogHeader className="mb-3">
           <DialogTitle className="text-[15px]">Edit model</DialogTitle>
-          <DialogDescription className="text-[11px]">
+          <DialogDescription className="text-xs">
             {model.name} · <span className="font-mono">{model.id}</span>
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={save} className="flex flex-col gap-3">
-          <label className="grid gap-1.5 text-[11px]">
+          <label className="grid gap-1.5 text-xs">
             <span className="text-muted-foreground">Display name</span>
             <Input
               value={name}
@@ -129,7 +129,7 @@ function ModelEditDialog({
               required
             />
           </label>
-          <label className="grid gap-1.5 text-[11px]">
+          <label className="grid gap-1.5 text-xs">
             <span className="text-muted-foreground">Description</span>
             <Input
               value={description}
@@ -139,7 +139,7 @@ function ModelEditDialog({
             />
           </label>
           <div className="grid grid-cols-2 gap-2.5">
-            <label className="grid gap-1.5 text-[11px]">
+            <label className="grid gap-1.5 text-xs">
               <span className="text-muted-foreground">Input $ / 1M</span>
               <Input
                 type="number"
@@ -151,7 +151,7 @@ function ModelEditDialog({
                 required
               />
             </label>
-            <label className="grid gap-1.5 text-[11px]">
+            <label className="grid gap-1.5 text-xs">
               <span className="text-muted-foreground">Output $ / 1M</span>
               <Input
                 type="number"
@@ -165,14 +165,14 @@ function ModelEditDialog({
             </label>
           </div>
           <div className="flex flex-wrap gap-4 pt-0.5">
-            <label className="flex items-center gap-2 text-[11px]">
+            <label className="flex items-center gap-2 text-xs">
               <Checkbox
                 checked={vision}
                 onCheckedChange={(value) => setVision(value === true)}
               />
               Sees images
             </label>
-            <label className="flex items-center gap-2 text-[11px]">
+            <label className="flex items-center gap-2 text-xs">
               <Checkbox
                 checked={reasoning}
                 onCheckedChange={(value) => setReasoning(value === true)}
@@ -180,7 +180,7 @@ function ModelEditDialog({
               Reasoning
             </label>
           </div>
-          <div className="border-border/50 bg-muted/40 rounded-md border px-2.5 py-2 text-[10px] leading-4">
+          <div className="border-border/50 bg-muted/40 rounded-md border px-2.5 py-2 text-xs leading-4">
             <p className="font-medium">Provider: {model.provider || "—"}</p>
             <p className="text-muted-foreground mt-0.5">
               Provider credentials and endpoints stay in the deployment. The
@@ -190,7 +190,7 @@ function ModelEditDialog({
           <p
             role="alert"
             className={cn(
-              "text-destructive min-h-4 text-[10px]",
+              "text-destructive min-h-4 text-xs",
               !action.isError && "opacity-0"
             )}
           >
@@ -265,7 +265,7 @@ function PendingModels({
           <Button
             variant="outline"
             size="sm"
-            className="h-7 rounded-full px-2 text-[10px]"
+            className="h-7 rounded-full px-2 text-xs"
             onClick={onCheck}
             disabled={checking}
           >
@@ -291,10 +291,10 @@ function PendingModels({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search discovered models"
-            className="h-7 rounded-full pl-7 text-[10px]"
+            className="h-7 rounded-full pl-7 text-xs"
           />
         </label>
-        <span className="text-muted-foreground text-[10px] tabular-nums">
+        <span className="text-muted-foreground text-xs tabular-nums">
           {loading
             ? "Checking…"
             : `${models.length} waiting${search ? ` of ${updated}` : ""}`}
@@ -303,7 +303,7 @@ function PendingModels({
           <button
             type="button"
             onClick={() => setShowAll((value) => !value)}
-            className="text-muted-foreground hover:text-foreground text-[10px] font-medium"
+            className="text-muted-foreground hover:text-foreground text-xs font-medium"
           >
             {showAll ? "Show less" : `Show all ${models.length}`}
           </button>
@@ -311,12 +311,12 @@ function PendingModels({
       </div>
 
       {error ? (
-        <div className="flex items-center gap-2 px-3.5 py-3 text-[11px]">
+        <div className="flex items-center gap-2 px-3.5 py-3 text-xs">
           <p className="text-destructive min-w-0 flex-1">{error.message}</p>
           <Button
             variant="outline"
             size="sm"
-            className="h-7 rounded-full px-2 text-[10px]"
+            className="h-7 rounded-full px-2 text-xs"
             onClick={onCheck}
           >
             Try again
@@ -333,7 +333,7 @@ function PendingModels({
           ))}
         </div>
       ) : visible.length === 0 ? (
-        <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
+        <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
           {models.length
             ? "No discovered model matches this search."
             : "No new public models. Check again after the next OpenRouter release."}
@@ -352,25 +352,25 @@ function PendingModels({
                     <p className="truncate text-[12px] font-medium">
                       {model.name}
                     </p>
-                    <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[9px]">
+                    <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-xs">
                       {model.provider || model.id.split("/")[0]}
                     </span>
                     {model.vision && (
-                      <span className="text-muted-foreground text-[9px]">
+                      <span className="text-muted-foreground text-xs">
                         Vision
                       </span>
                     )}
                     {model.reasoning && (
-                      <span className="text-muted-foreground text-[9px]">
+                      <span className="text-muted-foreground text-xs">
                         Reasoning
                       </span>
                     )}
                     {model.free && <Chip tone="success">Free</Chip>}
                   </div>
-                  <p className="text-muted-foreground mt-0.5 truncate font-mono text-[9px]">
+                  <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">
                     {model.id}
                   </p>
-                  <p className="text-muted-foreground mt-0.5 text-[9px] tabular-nums">
+                  <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
                     {moneyPerMillion(model.in)} in /{" "}
                     {moneyPerMillion(model.out)} out
                     {model.context
@@ -389,7 +389,7 @@ function PendingModels({
                       }))
                     }
                     className={cn(
-                      "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-2",
+                      "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2",
                       (unlimitedMap[model.id] ?? model.unlimited)
                         ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
                         : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
@@ -415,11 +415,11 @@ function PendingModels({
                       label: TIER_LABEL[option],
                     }))}
                     aria-label={`Plan for ${model.name}`}
-                    className="h-7 w-auto rounded-full px-2.5 text-[10px]"
+                    className="h-7 w-auto rounded-full px-2.5 text-xs"
                   />
                   <Button
                     size="sm"
-                    className="h-7 rounded-full px-2.5 text-[10px]"
+                    className="h-7 rounded-full px-2.5 text-xs"
                     onClick={() =>
                       void onApprove(
                         model,
@@ -436,7 +436,7 @@ function PendingModels({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="text-muted-foreground hover:text-destructive h-7 rounded-full px-2 text-[10px]"
+                    className="text-muted-foreground hover:text-destructive h-7 rounded-full px-2 text-xs"
                     onClick={() => void onDismiss(model)}
                     disabled={busy}
                     aria-label={`Dismiss ${model.name}`}
@@ -450,7 +450,7 @@ function PendingModels({
         </div>
       )}
 
-      <div className="border-border/40 text-muted-foreground flex items-center gap-1.5 border-t px-3.5 py-2 text-[9px]">
+      <div className="border-border/40 text-muted-foreground flex items-center gap-1.5 border-t px-3.5 py-2 text-xs">
         <Download className="size-3" strokeWidth={1.8} />
         {data?.autoSynced
           ? "OpenRouter auto-sync is on. Approval still controls the public plan and catalogue entry."
@@ -652,7 +652,7 @@ export default function ModelsPage() {
         title="Models"
         description="What people can use, which plan it belongs to, and what it costs."
       >
-        <div className="flex items-center gap-1.5 text-[10px]">
+        <div className="flex items-center gap-1.5 text-xs">
           <Chip>{counts.live} live</Chip>
           <Chip tone={counts.off ? "warning" : "default"}>
             {counts.off} off
@@ -688,10 +688,10 @@ export default function ModelsPage() {
             { value: "off", label: "Turned off" },
             { value: "removed", label: "Removed" },
           ]}
-          className="w-auto rounded-full px-3 text-[11px]"
+          className="w-auto rounded-full px-3 text-xs"
           aria-label="Filter models"
         />
-        <p className="text-muted-foreground ml-auto text-[10px]">
+        <p className="text-muted-foreground ml-auto text-xs">
           {config.data ? `${models.length} shown` : "Loading"}
         </p>
       </div>
@@ -710,10 +710,10 @@ export default function ModelsPage() {
       )}
 
       {message && (
-        <p className="text-muted-foreground text-[10px]">{message}</p>
+        <p className="text-muted-foreground text-xs">{message}</p>
       )}
       {action.isError && (
-        <p className="text-destructive text-[10px]">{action.error.message}</p>
+        <p className="text-destructive text-xs">{action.error.message}</p>
       )}
 
       {config.isPending ? (
@@ -746,16 +746,16 @@ export default function ModelsPage() {
                       <p className="truncate text-[12px] font-medium">
                         {model.name}
                       </p>
-                      <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[9px]">
+                      <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-xs">
                         {model.provider || model.id.split("/")[0]}
                       </span>
                       {model.vision && (
-                        <span className="text-muted-foreground text-[9px]">
+                        <span className="text-muted-foreground text-xs">
                           Vision
                         </span>
                       )}
                       {model.reasoning && (
-                        <span className="text-muted-foreground text-[9px]">
+                        <span className="text-muted-foreground text-xs">
                           Reasoning
                         </span>
                       )}
@@ -770,11 +770,11 @@ export default function ModelsPage() {
                         <Chip tone="warning">Off</Chip>
                       )}
                     </div>
-                    <p className="text-muted-foreground mt-0.5 truncate font-mono text-[9px]">
+                    <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">
                       {model.id}
                     </p>
                   </div>
-                  <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-[10px] tabular-nums">
+                  <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
                     <span title="Input / output per million tokens">
                       {moneyPerMillion(model.in)} / {moneyPerMillion(model.out)}
                     </span>
@@ -784,7 +784,7 @@ export default function ModelsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 rounded-full px-2.5 text-[10px]"
+                        className="h-7 rounded-full px-2.5 text-xs"
                         onClick={() => restore(model)}
                         disabled={action.isPending}
                       >
@@ -799,7 +799,7 @@ export default function ModelsPage() {
                           onClick={() => void toggleUnlimited(model)}
                           title="Exclude this model from usage limits"
                           className={cn(
-                            "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                            "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                             unlimited
                               ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
                               : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
@@ -816,12 +816,12 @@ export default function ModelsPage() {
                           }))}
                           disabled={action.isPending}
                           aria-label={`Access for ${model.name}`}
-                          className="h-7 w-auto rounded-full px-2.5 text-[10px]"
+                          className="h-7 w-auto rounded-full px-2.5 text-xs"
                         />
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 rounded-full px-2.5 text-[10px]"
+                          className="h-7 rounded-full px-2.5 text-xs"
                           onClick={() => setEditing(model)}
                           disabled={action.isPending}
                         >
@@ -843,7 +843,7 @@ export default function ModelsPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="text-muted-foreground hover:text-destructive h-7 rounded-full px-2 text-[10px]"
+                            className="text-muted-foreground hover:text-destructive h-7 rounded-full px-2 text-xs"
                             disabled={action.isPending}
                           >
                             Remove
@@ -859,7 +859,7 @@ export default function ModelsPage() {
         </div>
       )}
 
-      <p className="text-muted-foreground text-[9px] leading-4">
+      <p className="text-muted-foreground text-xs leading-4">
         The list is read live from the owner API. New public models come from
         OpenRouter discovery; approving one writes it to Orlon immediately.
         Provider credentials and private endpoints stay in the deployment.

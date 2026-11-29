@@ -35,7 +35,10 @@ import {
   rememberGreeting,
   rememberTimezone,
 } from "@/lib/greetings"
-import { listenForSubmissions } from "@/lib/orlon-ui/actions"
+import {
+  listenForComposerDraft,
+  listenForSubmissions,
+} from "@/lib/orlon-ui/actions"
 import { CanvasProvider } from "@/lib/orlon-ui/canvas"
 import { useProjects } from "@/lib/projects/provider"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
@@ -300,6 +303,22 @@ export function Chat({
   // next message; the composer draft is left untouched.
   useEffect(() => listenForSubmissions(handleSuggestion), [handleSuggestion])
 
+  useEffect(
+    () =>
+      listenForComposerDraft((quoted) => {
+        const next = input.trim() ? `${quoted}${input}` : quoted
+        handleInputChange(next)
+        requestAnimationFrame(() => {
+          const target =
+            composerSurface.current?.querySelector<HTMLTextAreaElement>("textarea")
+          if (!target) return
+          target.focus()
+          target.setSelectionRange(next.length, next.length)
+        })
+      }),
+    [handleInputChange, input]
+  )
+
   // Copy last assistant reply (Mod+Shift+C) and focus composer (Shift+Esc).
   useKeyShortcut(
     (e) => (e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "c",
@@ -324,6 +343,77 @@ export function Chat({
   const isGenerating =
     isSubmitting || status === "submitted" || status === "streaming"
 
+  const [queuedMessages, setQueuedMessages] = useState<
+    { id: string; text: string }[]
+  >([])
+  const wasGeneratingRef = useRef(false)
+  const userStoppedRef = useRef(false)
+
+  const stopWithQueueReset = useCallback(() => {
+    userStoppedRef.current = true
+    stop()
+  }, [stop])
+
+  const enqueueMessage = useCallback(() => {
+    const trimmed = input.trim()
+    if (!trimmed || files.length > 0 || imageMode) return false
+    const id =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    setQueuedMessages((prev) => [...prev, { id, text: trimmed }])
+    handleInputChange("")
+    return true
+  }, [files.length, handleInputChange, imageMode, input])
+
+  const removeQueuedMessage = useCallback((id: string) => {
+    setQueuedMessages((prev) => prev.filter((item) => item.id !== id))
+  }, [])
+
+  const editQueuedMessage = useCallback(
+    (id: string) => {
+      setQueuedMessages((prev) => {
+        const target = prev.find((item) => item.id === id)
+        if (!target) return prev
+        const nextDraft = input.trim()
+          ? `${target.text}\n${input}`
+          : target.text
+        handleInputChange(nextDraft)
+        return prev.filter((item) => item.id !== id)
+      })
+      requestAnimationFrame(() => {
+        composerSurface.current
+          ?.querySelector<HTMLTextAreaElement>("textarea")
+          ?.focus()
+      })
+    },
+    [handleInputChange, input]
+  )
+
+  useEffect(() => {
+    if (status === "submitted" || status === "streaming") {
+      wasGeneratingRef.current = true
+      return
+    }
+    if (status === "error") {
+      wasGeneratingRef.current = false
+      userStoppedRef.current = false
+      return
+    }
+    if (status === "ready" && !isSubmitting && queuedMessages.length > 0) {
+      if (userStoppedRef.current) {
+        userStoppedRef.current = false
+        wasGeneratingRef.current = false
+        return
+      }
+      if (!wasGeneratingRef.current) return
+      wasGeneratingRef.current = false
+      const [next, ...rest] = queuedMessages
+      setQueuedMessages(rest)
+      void handleSuggestion(next.text)
+    }
+  }, [handleSuggestion, isSubmitting, queuedMessages, status])
+
   // Memoize the chat input props
   const chatInputProps = useMemo(
     () => ({
@@ -342,10 +432,14 @@ export function Chat({
       onSelectModel: handleModelChange,
       selectedModel,
       isUserAuthenticated: isAuthenticated,
-      stop,
+      stop: stopWithQueueReset,
       status,
       setEnableSearch,
       enableSearch,
+      queuedMessages,
+      onQueueMessage: enqueueMessage,
+      onRemoveQueued: removeQueuedMessage,
+      onEditQueued: editQueuedMessage,
     }),
     [
       input,
@@ -363,10 +457,14 @@ export function Chat({
       handleModelChange,
       selectedModel,
       isAuthenticated,
-      stop,
+      stopWithQueueReset,
       status,
       setEnableSearch,
       enableSearch,
+      queuedMessages,
+      enqueueMessage,
+      removeQueuedMessage,
+      editQueuedMessage,
     ]
   )
 
@@ -621,7 +719,7 @@ export function Chat({
                 as="h1"
                 text={stableGreeting}
                 delay={32}
-                className="max-w-[21rem] justify-center text-center text-[26px] leading-[1.2] font-medium tracking-[-0.02em] text-balance max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:max-w-[23rem] min-[400px]:text-[28px] md:mb-5 md:max-w-[34rem] md:text-[24px] md:leading-[1.3] @min-[80rem]/main:mb-6 @min-[80rem]/main:max-w-[40rem] @min-[80rem]/main:text-[26px]"
+                className="max-w-[22rem] text-center text-[24px] leading-[1.25] font-semibold tracking-[-0.02em] max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-6 @min-[80rem]/main:max-w-[40rem]"
               />
             </motion.div>
           ) : (

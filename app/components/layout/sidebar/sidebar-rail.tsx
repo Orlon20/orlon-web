@@ -5,7 +5,6 @@ import {
   SidebarAccount,
   type AccountSurfaces,
 } from "@/app/components/layout/account/sidebar-account"
-import { OrlonCodePopout } from "@/app/components/layout/orlon-code-dialog"
 import { OrlonIcon } from "@/components/icons/orlon"
 import {
   DropdownMenu,
@@ -202,16 +201,20 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
-          <OrlonCodePopout>
-            <button
-              type="button"
-              aria-label="Orlon Code"
-              title="Orlon Code"
-              className={RAIL_BUTTON}
-            >
-              <SquareTerminal {...NAV_ICON} />
-            </button>
-          </OrlonCodePopout>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href="/home#orlon-code"
+                aria-label="Orlon Code"
+                className={RAIL_BUTTON}
+              >
+                <SquareTerminal {...NAV_ICON} />
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={8}>
+              Orlon Code
+            </TooltipContent>
+          </Tooltip>
           <RailCreateMenu pathname={pathname} />
         </nav>
         {mounted && (

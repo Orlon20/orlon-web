@@ -62,7 +62,7 @@ export function nextKeyboardState(
     | { type: "focus"; editable: boolean; touch: boolean }
     | { type: "tap-focused"; touch: boolean }
     | { type: "blur"; shrunk: boolean; editableFocused: boolean }
-    | { type: "resize"; shrunk: boolean; editableFocused: boolean }
+    | { type: "resize"; shrunk: boolean; editableFocused: boolean; settled?: boolean }
 ): KeyboardState {
   switch (event.type) {
     case "focus":
@@ -96,7 +96,7 @@ export function nextKeyboardState(
       // Growing back while still focused: the keyboard was dismissed
       // (Android back gesture). While still "opening" the keyboard simply
       // hasn't arrived yet, so wait for it.
-      if (state === "closing") return "closed"
+      if (state === "closing") return event.settled === false ? "closing" : "closed"
       if (!event.editableFocused) return "closed"
       return state === "open" ? "closed" : state
   }
@@ -142,12 +142,14 @@ export function installViewport() {
       nextKeyboardState(state, {
         type: "resize",
         shrunk: full - height > KEYBOARD_MIN_PX,
+        settled: full - height <= 24,
         editableFocused: isTouchUI() && isEditable(document.activeElement),
       })
     )
   }
   const schedule = () => {
-    if (!frame) frame = requestAnimationFrame(measure)
+    if (frame) cancelAnimationFrame(frame)
+    measure()
   }
 
   const onFocusIn = (e: FocusEvent) =>

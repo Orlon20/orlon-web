@@ -876,7 +876,7 @@ export function Create3DView() {
                 as="h1"
                 text="What would you like to build?"
                 delay={28}
-                className="max-w-[22rem] justify-center text-center text-[22px] leading-8 font-medium tracking-tight text-balance max-md:transition-opacity max-md:duration-200 max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:text-2xl md:mb-6 md:max-w-none md:text-2xl"
+                className="max-w-[22rem] text-center text-[24px] leading-[1.25] font-medium tracking-[-0.02em] max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-6 md:max-w-none"
               />
             </div>
             <ComposerDock

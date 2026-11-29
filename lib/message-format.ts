@@ -153,6 +153,13 @@ export function normalizeCitations(markdown: string): string {
       return part
         .replace(/【\s*(?:sources?\s*)?(\d{1,2})(?:†[^】]*)?\s*】/gi, "[$1]")
         .replace(/\[\s*sources?\s+(\d{1,2})\s*\]/gi, "[$1]")
+        .replace(
+          /\(\s*sources?\s*((?:\[\d{1,2}\](?:\s*(?:,|and|&)\s*(?:sources?\s*)?)*)+)\)/gi,
+          (_, group: string) =>
+            (group.match(/\[\d{1,2}\]/g) ?? []).join("")
+        )
+        .replace(/\(\s*sources?\s*\)/gi, "")
+        .replace(/\bsources?\s+(\[\d{1,2}\])/gi, "$1")
     })
     .join("")
 }

@@ -11,7 +11,6 @@ import {
   type AccountSurfaces,
 } from "@/app/components/layout/account/sidebar-account"
 import { UsageDialog } from "@/app/components/layout/account/usage-dialog"
-import { OrlonCodePopout } from "@/app/components/layout/orlon-code-dialog"
 import type { SettingsTab } from "@/app/components/layout/settings/settings-content"
 import { SettingsDialog } from "@/app/components/layout/settings/settings-trigger"
 import { OrlonIcon } from "@/components/icons/orlon"
@@ -36,6 +35,7 @@ import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useProjects } from "@/lib/projects/provider"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
+import { ArrowCircleUpIcon, CreditCardIcon } from "@phosphor-icons/react"
 import {
   ChevronDown,
   FolderOpen,
@@ -65,7 +65,7 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // and selected surfaces match the composer's quiet controls: a flat fill, a
 // small radius, no outline. Rows are 40px on desktop (the same vertical
 // rhythm as the collapsed rail) and stay 44px on touch.
-const SIDEBAR_ROW = `text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
+const SIDEBAR_ROW = `text-foreground/65 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
   "text-muted-foreground px-3 pt-3 pb-1.5 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
@@ -136,18 +136,14 @@ function CreateSection({
 
   return (
     <div onClick={resetCreateTimer}>
-      <OrlonCodePopout>
-        <button
-          type="button"
-          className={cn(
-            SIDEBAR_ROW,
-            "data-[state=open]:bg-accent data-[state=open]:text-foreground"
-          )}
-        >
-          <SquareTerminal {...ICON} />
-          <span className="truncate">Orlon Code</span>
-        </button>
-      </OrlonCodePopout>
+      <Link
+        href="/home#orlon-code"
+        onClick={onNavigate}
+        className={SIDEBAR_ROW}
+      >
+        <SquareTerminal {...ICON} />
+        <span className="truncate">Orlon Code</span>
+      </Link>
       <button
         type="button"
         className={SIDEBAR_ROW}
@@ -236,7 +232,7 @@ function MobileShortcuts({
   const inCreate = pathname.startsWith("/create")
 
   const row =
-    "ease-standard text-foreground/90 hover:bg-accent/70 hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10.5 w-full items-center gap-3 rounded-xl px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
+    "ease-standard text-foreground/65 hover:bg-accent/70 hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10.5 w-full items-center gap-3 rounded-xl px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
   const on =
     "bg-selected hover:bg-selected text-foreground [&>svg]:text-foreground"
 
@@ -331,7 +327,7 @@ function MobileShortcuts({
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "ease-standard text-foreground/80 hover:bg-accent/70 hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10 items-center gap-3 rounded-xl px-3 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[17px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
+                    "ease-standard text-foreground/65 hover:bg-accent/70 hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10 items-center gap-3 rounded-xl px-3 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[17px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
                     active && "bg-selected text-foreground [&>svg]:text-foreground"
                   )}
                 >
@@ -475,33 +471,58 @@ function ChatHistory({
         <h3 className={SIDEBAR_LABEL}>Chats</h3>
         {/* Desktop keeps the compact, left-aligned note. Phones get the
             quiet centered empty state from the native drawer language. */}
-        <div className="hidden px-3 pt-0.5 pb-2 md:block">
-          <p className="text-muted-foreground text-[0.875rem] leading-5">
-            {signedIn ? "No chats yet" : "Sign in to sync chats"}
-          </p>
-          <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
-            {signedIn
-              ? "Your chats will appear here."
-              : "Keep your conversations across devices."}
-          </p>
-        </div>
-        <div className="px-3 pt-1 pb-3 md:hidden">
-          <p className="text-foreground text-[0.875rem] font-medium">
-            {signedIn ? "No chats yet" : "Sign in to sync chats"}
-          </p>
-          <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
-            {signedIn
-              ? "Your chats will appear here."
-              : "Keep your conversations across devices."}
-          </p>
-          {!signedIn && onSignIn && (
+        <div className="hidden px-3 pt-1 pb-2 md:block">
+          {!signedIn && onSignIn ? (
             <button
               type="button"
               onClick={onSignIn}
-              className="bg-foreground text-background hover:bg-foreground/90 focus-visible:ring-ring mt-3 inline-flex h-8 items-center rounded-full px-3.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
+              className="group/sync focus-visible:ring-ring -mx-2 w-[calc(100%+1rem)] rounded-[10px] px-2 py-1.5 text-left transition-colors duration-(--duration-hover) hover:bg-accent/60 outline-none focus-visible:ring-[3px]"
             >
-              Sign in
+              <p className="text-foreground/90 group-hover/sync:text-foreground text-[0.875rem] leading-5 font-medium transition-colors">
+                Sign in to sync chats
+              </p>
+              <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
+                Keep your conversations across devices.
+              </p>
             </button>
+          ) : (
+            <div>
+              <p className="text-muted-foreground text-[0.875rem] leading-5">
+                {signedIn ? "No chats yet" : "Sign in to sync chats"}
+              </p>
+              <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
+                {signedIn
+                  ? "Your chats will appear here."
+                  : "Keep your conversations across devices."}
+              </p>
+            </div>
+          )}
+        </div>
+        <div className="px-3 pt-1 pb-3 md:hidden">
+          {!signedIn && onSignIn ? (
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="focus-visible:ring-ring -mx-2 w-[calc(100%+1rem)] rounded-[10px] px-2 py-1.5 text-left transition-colors hover:bg-accent/60 outline-none focus-visible:ring-[3px]"
+            >
+              <p className="text-foreground/90 text-[0.875rem] leading-5 font-medium">
+                Sign in to sync chats
+              </p>
+              <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
+                Keep your conversations across devices.
+              </p>
+            </button>
+          ) : (
+            <div>
+              <p className="text-foreground text-[0.875rem] font-medium">
+                {signedIn ? "No chats yet" : "Sign in to sync chats"}
+              </p>
+              <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
+                {signedIn
+                  ? "Your chats will appear here."
+                  : "Keep your conversations across devices."}
+              </p>
+            </div>
           )}
         </div>
       </section>
@@ -543,10 +564,21 @@ export function AppSidebar() {
   const edgeSwipe = useEdgeSwipeOpen({ onOpen: () => setOpenMobile(true) })
   // Seeded on the server, so account-only entries never flash on load and
   // update the moment someone signs in or out.
-  const signedIn = useOrlonAccount().account.state === "signedIn"
+  const { account } = useOrlonAccount()
+  const signedIn = account.state === "signedIn"
   const params = useParams<{ chatId?: string }>()
   const currentChatId = params?.chatId || ""
   const pathname = usePathname() || "/"
+  const plan = signedIn ? account.user.plan : null
+  const isPro = signedIn && plan === "pro"
+  const footerActionLabel = !signedIn
+    ? "Explore plans"
+    : isPro
+      ? "Manage subscription"
+      : plan === "plus"
+        ? "Upgrade to Pro"
+        : "Upgrade plan"
+  const showFooterAction = isPro || pathname !== "/upgrade"
 
   // Phones search the list in place. A search belongs to the page it was
   // typed on, so navigating (or closing the drawer) clears it.
@@ -839,6 +871,34 @@ export function AppSidebar() {
         </SidebarContent>
 
         <SidebarFooter className="gap-0 px-2 pt-1 pb-2.5 max-md:px-3">
+          {showFooterAction &&
+            (isPro ? (
+              <button
+                type="button"
+                onClick={() => surfaces.openSettings("subscription")}
+                className="text-foreground/85 hover:bg-accent hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] font-normal transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
+              >
+                <CreditCardIcon
+                  className="text-muted-icon size-[18px] shrink-0"
+                  weight="regular"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{footerActionLabel}</span>
+              </button>
+            ) : (
+              <Link
+                href="/upgrade"
+                onClick={() => closeMobile()}
+                className="text-foreground/85 hover:bg-accent hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-10 items-center gap-3 rounded-[10px] px-3 text-[0.9375rem] font-normal transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
+              >
+                <ArrowCircleUpIcon
+                  className="text-muted-icon size-[18px] shrink-0"
+                  weight="regular"
+                  aria-hidden="true"
+                />
+                <span className="truncate">{footerActionLabel}</span>
+              </Link>
+            ))}
           <div aria-hidden="true" className="bg-border/45 mx-3 mb-1.5 h-px max-md:mx-1" />
           <SidebarAccount surfaces={surfaces} />
         </SidebarFooter>

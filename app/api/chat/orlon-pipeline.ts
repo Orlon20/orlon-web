@@ -128,7 +128,10 @@ function attachmentsOf(message: IncomingMessage) {
     } else if (
       !a.contentType ||
       a.contentType.startsWith("text/") ||
-      a.contentType === "application/json"
+      a.contentType === "application/json" ||
+      a.contentType === "application/xml" ||
+      a.contentType === "application/javascript" ||
+      a.contentType === "application/typescript"
     ) {
       const text = decodeDataUrl(a.url)
       if (text?.trim())
@@ -348,7 +351,8 @@ export async function orlonPipelineStream(
   const ask = (
     conversation: string | undefined,
     depth: ResearchDepth | undefined,
-    body = baseBody
+    body = baseBody,
+    cookieHeader = cookie
   ) => {
     // The first event should arrive immediately. A hung binding or origin is
     // cut after 30s; the timer is cleared when the response headers land, so
@@ -358,7 +362,7 @@ export async function orlonPipelineStream(
     const timer = setTimeout(() => headerTimeout.abort(), 30_000)
     return webFetch(`/api/chat/stream`, {
       method: "POST",
-      headers: headers(cookie, false),
+      headers: headers(cookieHeader, false),
       body: JSON.stringify({
         ...body,
         ...(conversation ? { conversation_id: conversation } : {}),
@@ -394,6 +398,22 @@ export async function orlonPipelineStream(
       ...(retryInstructions ? { instructions: retryInstructions } : {}),
     }
     const retry = await ask(undefined, options.depth, retryBody).catch(
+      () => null
+    )
+    if (retry) upstream = retry
+  }
+
+  if (!cookies(request).signedIn && upstream.status === 409) {
+    const retryInstructions = [options.instructions?.trim(), recapOf(messages, lastUserIndex)]
+      .filter(Boolean)
+      .join("\n\n")
+      .slice(0, 25_000)
+    const retryBody = {
+      ...baseBody,
+      ...(retryInstructions ? { instructions: retryInstructions } : {}),
+    }
+    const freshCookie = `orlon_device=${crypto.randomUUID()}`
+    const retry = await ask(undefined, options.depth, retryBody, freshCookie).catch(
       () => null
     )
     if (retry) upstream = retry

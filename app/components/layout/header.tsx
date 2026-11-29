@@ -5,6 +5,7 @@ import { HeaderSidebarTrigger } from "@/app/components/layout/header-sidebar-tri
 import { UserMenu } from "@/app/components/layout/user-menu"
 import { ProjectPill } from "@/app/components/projects/project-pill"
 import { useSidebar } from "@/components/ui/sidebar"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
@@ -14,11 +15,15 @@ import { DialogPublish } from "./dialog-publish"
 
 export function Header() {
   const { user } = useUser()
+  const { account } = useOrlonAccount()
   const { open: isSidebarOpen } = useSidebar()
   const pathname = usePathname()
   const showNewChat = !pathname.startsWith("/create/community")
 
   const isLoggedIn = !!user
+  const showUpgrade =
+    account.state === "signedIn" &&
+    (account.user.plan === null || account.user.plan === "free")
 
   // New chat and account live in the sidebar while it is open on desktop,
   // so the header copies step aside. Mobile always keeps them.
@@ -67,6 +72,14 @@ export function Header() {
             </div>
           ) : (
             <div className="pointer-events-auto flex flex-1 items-center justify-end gap-2">
+              {showUpgrade && (
+                <Link
+                  href="/upgrade"
+                  className="ease-standard border-border/70 bg-card/80 text-foreground hover:bg-accent hover:border-border focus-visible:ring-ring inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
+                >
+                  Upgrade
+                </Link>
+              )}
               <DialogPublish />
               <div className={duplicateControls}>
                 {/* Desktop starts new chats from the sidebar or its rail. */}

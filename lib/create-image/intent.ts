@@ -127,6 +127,13 @@ const DRAW_FIGURATIVE = new RegExp(
   "i"
 )
 
+/** Natural image-edit phrasings that only apply when an image is actually present. */
+const IMAGE_REF_EDIT =
+  /\b(?:turn\s+(?:the|this|that|it|him|her|them)\b|replace\b.{1,60}\bwith|swap\b|remove\b|erase\b|recolor\b|crop\b|blur\b|brighten\b|darken\b|make\s+(?:the|this|that|it|him|her|them)\b|add\s+(?:a|an|some|more)\b|put\s+(?:a|an)\b)/i
+
+const IMAGE_NON_VISUAL =
+  /\b(?:code|error|bug|function|script|equation|formula|math|answer|explain|solve|translate)\b/i
+
 /** Verbs that change something that already exists. */
 const EDIT_VERB =
   /\b(?:redesign|redraw|restyle|remix|rework|revise|recreate|edit|change|modify|update|tweak|adjust|improve|refine|iterate|redo|re-?do|regenerate|upscale|enhance|clean ?up)\b/i
@@ -240,7 +247,10 @@ export function imageIntent(
   // 5. Changing something already there: an edit verb, a degree ("warmer",
   //    "cleaner"), or "another version" — each needs a picture to act on.
   const asksForChange =
-    edit || ANOTHER.test(message) || EDIT_DEGREE.test(message)
+    edit ||
+    ANOTHER.test(message) ||
+    EDIT_DEGREE.test(message) ||
+    (hasImage && IMAGE_REF_EDIT.test(message) && !IMAGE_NON_VISUAL.test(message))
   if (hasSubject && asksForChange) {
     return {
       kind: "edit",

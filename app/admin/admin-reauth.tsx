@@ -88,13 +88,13 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
           if (!next && !busy) finish(false)
         }}
       >
-        <DialogContent className="gap-0 rounded-lg p-5 sm:max-w-[380px]">
+        <DialogContent className="gap-0 rounded-2xl p-6 sm:max-w-[380px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-[15px]">
+            <DialogTitle className="flex items-center gap-2 text-base">
               <ShieldCheck className="size-4" strokeWidth={1.8} />
               Confirm it’s you
             </DialogTitle>
-            <DialogDescription className="text-[12px] leading-5">
+            <DialogDescription className="text-[13px] leading-5">
               Enter your authenticator code to finish this change.
             </DialogDescription>
           </DialogHeader>
@@ -117,16 +117,16 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
             />
             <p
               role={error ? "alert" : undefined}
-              className="text-destructive mt-1.5 min-h-4 text-[11px] leading-4"
+              className="text-destructive mt-2 min-h-4 text-xs leading-4"
             >
               {error}
             </p>
-            <DialogFooter className="mt-2">
+            <DialogFooter className="mt-3">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-full px-3"
+                className="h-9 rounded-lg px-3.5 text-xs"
                 onClick={() => finish(false)}
                 disabled={busy}
               >
@@ -135,7 +135,7 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
               <Button
                 type="submit"
                 size="sm"
-                className="h-8 rounded-full px-3"
+                className="h-9 rounded-lg px-3.5 text-xs"
                 disabled={busy || code.length !== 6}
               >
                 {busy && <Loader2 className="size-3.5 animate-spin" />}

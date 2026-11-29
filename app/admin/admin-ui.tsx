@@ -66,7 +66,7 @@ export function Panel({
       )}
     >
       {(title || action) && (
-        <header className="border-border/50 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-3">
+        <header className="border-border/50 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-3.5 sm:px-5">
           <div className="min-w-0">
             {title && (
               <h2 className="text-sm font-semibold">
@@ -74,7 +74,7 @@ export function Panel({
               </h2>
             )}
             {hint && (
-              <p className="text-muted-foreground mt-0.5 text-xs leading-4">
+              <p className="text-muted-foreground mt-0.5 text-xs leading-4.5">
                 {hint}
               </p>
             )}
@@ -82,7 +82,7 @@ export function Panel({
           {action}
         </header>
       )}
-      <div className={cn(flush ? "" : "p-4", bodyClassName)}>{children}</div>
+      <div className={cn(flush ? "" : "p-4 sm:p-5", bodyClassName)}>{children}</div>
     </section>
   )
 }
@@ -98,13 +98,13 @@ export function Delta({
 }) {
   if (value === null) {
     return (
-      <span className="text-muted-foreground text-[10px] font-medium">New</span>
+      <span className="text-muted-foreground text-[11px] font-medium">New</span>
     )
   }
   const rounded = Math.round(value)
   if (Math.abs(rounded) < 1) {
     return (
-      <span className="text-muted-foreground inline-flex items-center gap-0.5 text-[10px] font-medium tabular-nums">
+      <span className="text-muted-foreground inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums">
         <Minus className="size-3" strokeWidth={2} />
         {label ?? "flat"}
       </span>
@@ -116,7 +116,7 @@ export function Delta({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-0.5 text-[10px] font-medium tabular-nums",
+        "inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums",
         good ? "text-success" : "text-destructive"
       )}
       title={label}
@@ -247,13 +247,13 @@ export function BarList({
 }) {
   const max = Math.max(1, ...items.map((item) => item.value))
   if (!items.length) {
-    return <p className="text-muted-foreground py-2 text-[11px]">{empty}</p>
+    return <p className="text-muted-foreground py-2 text-xs">{empty}</p>
   }
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {items.map((item) => (
         <div key={item.label}>
-          <div className="flex items-baseline justify-between gap-2 text-[11px]">
+          <div className="flex items-baseline justify-between gap-2 text-xs">
             <span className="min-w-0 truncate">{item.label}</span>
             <span className="text-muted-foreground shrink-0 tabular-nums">
               {item.detail ?? format(item.value)}
@@ -290,7 +290,7 @@ export function KeyValue({
   hint?: string
 }) {
   return (
-    <div className="border-border/40 flex items-baseline justify-between gap-3 border-b py-1.5 text-[11px] last:border-0">
+    <div className="border-border/40 flex items-baseline justify-between gap-3 border-b py-2 text-xs last:border-0">
       <span className="text-muted-foreground">{label}</span>
       <span className="min-w-0 truncate text-right font-medium tabular-nums">
         {value}
@@ -312,14 +312,14 @@ export function SectionLocked({
   return (
     <div className="space-y-4">
       <PageHead title={title} />
-      <div className="border-border/60 bg-card rounded-lg border px-4 py-8 text-center">
-        <span className="bg-accent text-muted-foreground mx-auto grid size-9 place-items-center rounded-full">
+      <div className="border-border/60 bg-card rounded-xl border px-5 py-10 text-center">
+        <span className="bg-accent text-muted-foreground mx-auto grid size-10 place-items-center rounded-full">
           <ChevronRight className="size-4" strokeWidth={1.8} />
         </span>
-        <p className="mt-3 text-[13px] font-medium">
+        <p className="mt-3 text-sm font-medium">
           This section isn’t in your access
         </p>
-        <p className="text-muted-foreground mx-auto mt-1 max-w-sm text-[11px] leading-5">
+        <p className="text-muted-foreground mx-auto mt-1 max-w-sm text-[13px] leading-5">
           {detail}
         </p>
         {children && <div className="mt-4 flex justify-center">{children}</div>}
@@ -383,7 +383,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center gap-1 rounded-full border px-1.5 text-[10px] font-medium whitespace-nowrap",
+        "inline-flex h-5.5 items-center gap-1 rounded-full border px-2 text-[11px] font-medium whitespace-nowrap",
         tone === "danger"
           ? "border-destructive/30 text-destructive"
           : tone === "warning"

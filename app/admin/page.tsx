@@ -58,7 +58,7 @@ function BudgetBar({
 }) {
   if (!budget || budget <= 0) {
     return (
-      <p className="text-muted-foreground mt-3 text-[10px] leading-4">
+      <p className="text-muted-foreground mt-3 text-xs leading-4">
         Set a daily spend alert in the owner API to track a budget here.
       </p>
     )
@@ -68,7 +68,7 @@ function BudgetBar({
   const over = used > budget
   return (
     <div className="border-border/50 mt-3 border-t pt-2.5">
-      <div className="flex items-baseline justify-between gap-2 text-[10px]">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="text-muted-foreground">Today&apos;s budget</span>
         <span
           className={cn(
@@ -262,12 +262,12 @@ export default function AdminOverviewPage() {
             />
             <div className="min-w-0 space-y-1">
               {(data.alerts ?? []).slice(0, 4).map((alert, index) => (
-                <p key={index} className="text-[11px] leading-4">
+                <p key={index} className="text-xs leading-4">
                   {alert.text}
                 </p>
               ))}
               {(data.alerts?.length ?? 0) > 4 && (
-                <p className="text-muted-foreground text-[10px]">
+                <p className="text-muted-foreground text-xs">
                   +{(data.alerts?.length ?? 0) - 4} more in the owner API
                 </p>
               )}
@@ -275,7 +275,7 @@ export default function AdminOverviewPage() {
                 data.alerts?.some((alert) => /report/i.test(alert.text)) && (
                   <Link
                     href="/admin/reports"
-                    className="text-foreground text-[10px] font-medium underline underline-offset-4"
+                    className="text-foreground text-xs font-medium underline underline-offset-4"
                   >
                     Open reports
                   </Link>
@@ -360,7 +360,7 @@ export default function AdminOverviewPage() {
           action={
             <Link
               href={goAnalytics("usage")}
-              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-[10px] font-medium"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs font-medium"
             >
               Details
               <ArrowRight className="size-3" strokeWidth={1.8} />
@@ -379,7 +379,7 @@ export default function AdminOverviewPage() {
               ["Peak", Math.max(0, ...chart.map((point) => point.current))],
             ].map(([label, value]) => (
               <div key={label}>
-                <p className="text-muted-foreground text-[10px]">{label}</p>
+                <p className="text-muted-foreground text-xs">{label}</p>
                 <p className="text-[13px] font-medium tabular-nums">
                   {formatNumber(value as number)}
                 </p>
@@ -403,7 +403,7 @@ export default function AdminOverviewPage() {
               const share = totalPlan ? (count / totalPlan) * 100 : 0
               return (
                 <div key={plan}>
-                  <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                  <div className="flex items-baseline justify-between gap-2 text-xs">
                     <span className="font-medium">{PLAN_LABEL[plan]}</span>
                     <span className="text-muted-foreground tabular-nums">
                       {formatNumber(count)}
@@ -483,7 +483,7 @@ export default function AdminOverviewPage() {
           action={
             <Link
               href="/admin/users"
-              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-[10px] font-medium"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs font-medium"
             >
               People
               <ArrowRight className="size-3" strokeWidth={1.8} />
@@ -527,7 +527,7 @@ export default function AdminOverviewPage() {
                     >
                       <td className="max-w-[13rem] px-3.5 py-2">
                         <p className="truncate font-medium">{model.name}</p>
-                        <p className="text-muted-foreground text-[11px]">
+                        <p className="text-muted-foreground text-xs">
                           {model.provider}
                         </p>
                       </td>
@@ -551,7 +551,7 @@ export default function AdminOverviewPage() {
               </table>
             </div>
           ) : (
-            <p className="text-muted-foreground px-3.5 py-6 text-center text-[11px]">
+            <p className="text-muted-foreground px-3.5 py-6 text-center text-xs">
               No model traffic in this period.
             </p>
           )}
@@ -571,15 +571,15 @@ export default function AdminOverviewPage() {
                   key={`${entry.t}-${index}`}
                   className="flex items-start justify-between gap-4 px-3.5 py-2"
                 >
-                  <p className="text-[11px] leading-4">{entry.what}</p>
-                  <span className="text-muted-foreground shrink-0 text-[10px]">
+                  <p className="text-xs leading-4">{entry.what}</p>
+                  <span className="text-muted-foreground shrink-0 text-xs">
                     {entry.t ? formatAgo(entry.t) : "—"}
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
+            <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
               Nothing has been changed from this console yet.
             </p>
           )}
@@ -587,20 +587,20 @@ export default function AdminOverviewPage() {
 
         <Panel title="Service" hint="Read-only deployment health">
           <div className="divide-border/40 divide-y">
-            <div className="flex items-center justify-between gap-3 py-1.5 text-[11px] first:pt-0 last:pb-0">
+            <div className="flex items-center justify-between gap-3 py-1.5 text-xs first:pt-0 last:pb-0">
               <span className="text-muted-foreground">Chat reply speed</span>
               <span className="tabular-nums">
                 {formatMs(now.latency.chat?.average)} avg ·{" "}
                 {formatMs(now.latency.chat?.p95)} p95
               </span>
             </div>
-            <div className="flex items-center justify-between gap-3 py-1.5 text-[11px]">
+            <div className="flex items-center justify-between gap-3 py-1.5 text-xs">
               <span className="text-muted-foreground">Suspended accounts</span>
               <span className="tabular-nums">
                 {formatNumber(data.suspended)}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-3 py-1.5 text-[11px] last:pb-0">
+            <div className="flex items-center justify-between gap-3 py-1.5 text-xs last:pb-0">
               <span className="text-muted-foreground">Backups</span>
               <Chip
                 tone={
@@ -619,7 +619,7 @@ export default function AdminOverviewPage() {
               </Chip>
             </div>
           </div>
-          <div className="border-border/40 mt-2 flex items-center gap-1.5 border-t pt-2 text-[10px]">
+          <div className="border-border/40 mt-2 flex items-center gap-1.5 border-t pt-2 text-xs">
             <Server
               className="text-muted-foreground size-3"
               strokeWidth={1.8}
@@ -635,7 +635,7 @@ export default function AdminOverviewPage() {
         </Panel>
       </div>
 
-      <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px]">
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <span className="inline-flex items-center gap-1">
           <Cpu className="size-3" strokeWidth={1.8} />
           Figures come from the live owner API.

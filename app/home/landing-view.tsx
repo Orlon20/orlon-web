@@ -1,15 +1,19 @@
 "use client"
 
+import { CodeReleaseDetails } from "./code-release-details"
 import { DownloadSplitButton } from "./download-split-button"
-import { DownloadCodeDropdown } from "@/components/marketing/download-code-dropdown"
+import { OrlonIcon } from "@/components/icons/orlon"
 import { SiteFooter, SiteHeader } from "@/components/marketing/site-chrome"
+import type { CodePlatform } from "@/lib/code-platform"
 import { EASE_STANDARD } from "@/lib/motion"
-import { ArrowUpRight } from "lucide-react"
+import { ArrowUpRight, Smartphone } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import Image from "next/image"
+import { useState } from "react"
 
 export function LandingView() {
   const reduce = useReducedMotion()
+  const [codePlatform, setCodePlatform] = useState<CodePlatform | null>(null)
 
   return (
     <div className="min-h-dvh w-full bg-black text-white selection:bg-white selection:text-black">
@@ -31,7 +35,7 @@ export function LandingView() {
       <main id="landing-main" className="overflow-x-clip">
         {/* Hero — the page's one claim, over the planet's limb. Locked to a
             single screen so the company statement starts on screen two. */}
-        <section className="relative isolate flex min-h-svh flex-col justify-center overflow-hidden pt-14 pb-[26svh] sm:pt-12 sm:pb-[36svh] lg:pt-14 lg:pb-[34svh]">
+        <section className="relative isolate flex min-h-svh flex-col justify-center overflow-hidden pt-12 pb-[22svh] sm:pt-12 sm:pb-[30svh] lg:pt-12 lg:pb-[28svh]">
           <div
             aria-hidden
             className="orlon-starfield pointer-events-none absolute inset-0 -z-10"
@@ -53,10 +57,14 @@ export function LandingView() {
             />
             <div className="absolute inset-0 bg-gradient-to-b from-black via-black/10 to-black" />
             <div className="absolute inset-x-0 top-0 h-[38%] bg-gradient-to-b from-black to-transparent sm:h-[40%]" />
-            <div className="absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-black via-black/50 to-transparent sm:h-[42%] sm:via-black/75" />
+            <div className="absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-black via-black/75 to-transparent sm:h-[46%] sm:via-black/80" />
             <div className="absolute inset-y-0 left-0 w-[18%] bg-gradient-to-r from-black to-transparent" />
             <div className="absolute inset-y-0 right-0 w-[18%] bg-gradient-to-l from-black to-transparent" />
           </div>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-28 bg-gradient-to-t from-black via-black/75 to-transparent sm:h-40"
+          />
 
           <div className="relative z-10 mx-auto w-full max-w-[1200px] px-5 sm:px-8">
             <motion.div
@@ -66,22 +74,28 @@ export function LandingView() {
               className="mx-auto max-w-4xl text-center"
             >
               <h1 className="text-[42px] leading-[1.02] font-semibold tracking-[-0.045em] text-white text-balance sm:text-[64px] lg:text-[84px]">
-                Tools for thinking and building.
+                One place. Every possibility.
               </h1>
               <p className="mx-auto mt-6 max-w-[34rem] text-[16px] leading-[1.6] text-white/70 text-pretty sm:text-[18px]">
                 Software that helps people learn, make things, and write code.
               </p>
 
-              <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
-                <a
-                  href="/"
-                  className="ease-standard group inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-medium text-black transition-[background-color,transform] duration-(--duration-hover) hover:bg-white/90 active:scale-[0.98]"
-                >
-                  Open Orlon
-                  <ArrowUpRight className="size-4" strokeWidth={2} />
-                </a>
-                <DownloadCodeDropdown />
+              <div className="mt-9 flex flex-wrap items-start justify-center gap-3">
+                <div className="flex flex-col items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
+                  <a
+                    href="/"
+                    className="ease-standard group inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-medium text-black transition-[background-color,transform] duration-(--duration-hover) hover:bg-white/90 active:scale-[0.98]"
+                  >
+                    <OrlonIcon className="h-3.5 w-auto shrink-0" />
+                    Open Orlon Chat
+                    <ArrowUpRight className="size-4" strokeWidth={2} />
+                  </a>
+                  <p className="text-xs leading-4 text-white/50">
+                    Web platform
+                  </p>
+                </div>
+                <DownloadSplitButton variant="secondary" align="center" />
               </div>
             </motion.div>
           </div>
@@ -90,7 +104,7 @@ export function LandingView() {
         {/* Company — editorial statement */}
         <section
           id="company"
-          className="scroll-mt-20 pt-20 pb-20 sm:pt-24 sm:pb-24"
+          className="scroll-mt-20 py-14 sm:py-20"
         >
           <div className="mx-auto w-full max-w-[1200px] px-5 sm:px-8">
             <p className="text-xs font-medium tracking-[0.16em] text-white/45 uppercase">
@@ -110,9 +124,9 @@ export function LandingView() {
         {/* Orlon Chat — copy left, live workspace right */}
         <section
           id="orlon-chat"
-          className="relative scroll-mt-20 py-20 sm:py-28"
+          className="relative scroll-mt-20 py-14 sm:py-20"
         >
-          <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-14">
+          <div className="mx-auto grid w-full max-w-[1200px] items-start gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-14">
             <div className="min-w-0 lg:col-span-5">
               <div className="flex items-center gap-3.5 sm:gap-4">
                 <Image
@@ -131,29 +145,35 @@ export function LandingView() {
                 Ask a question, search the web with sources, draft writing, or
                 generate images in one place.
               </p>
-              <div className="mt-8">
+              <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
                 <a
                   href="/"
                   className="ease-standard group inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-medium text-black transition-[background-color,transform] duration-(--duration-hover) hover:bg-white/90 active:scale-[0.98]"
                 >
-                  Open Orlon
+                  Open Orlon Chat
                   <ArrowUpRight className="size-4" strokeWidth={2} />
+                </a>
+                <a
+                  href="/downloads/orlon.apk"
+                  download="orlon.apk"
+                  className="ease-standard inline-flex items-center gap-1.5 text-sm font-medium text-white/65 transition-colors duration-(--duration-hover) hover:text-white"
+                >
+                  <Smartphone aria-hidden className="size-4" strokeWidth={1.8} />
+                  Get the Android app
                 </a>
               </div>
             </div>
 
             <div className="relative min-w-0 lg:col-span-7">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.09),transparent)] blur-2xl"
-              />
-              <div className="ease-standard overflow-hidden rounded-2xl border border-white/[0.12] bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_40px_120px_-40px_rgba(0,0,0,0.95)] transition-transform duration-500 hover:-translate-y-0.5">
+              <div className="ease-standard overflow-hidden rounded-2xl border border-white/[0.12] bg-white/[0.02] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-transform duration-500 hover:-translate-y-0.5">
                 {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Chat screenshot */}
                 <img
                   src="/landing/real-orlon-chat.png"
                   alt="Orlon Chat web workspace"
-                  className="aspect-[16/9] w-full rounded-xl bg-black object-contain"
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-[16/9] w-full rounded-xl bg-black object-cover object-top"
                 />
               </div>
             </div>
@@ -163,11 +183,11 @@ export function LandingView() {
         {/* Orlon Code — alternating layout: workspace left, copy right */}
         <section
           id="orlon-code"
-          className="relative scroll-mt-20 py-20 sm:py-28"
+          className="relative scroll-mt-20 py-14 sm:py-20"
         >
-          <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-14">
+          <div className="mx-auto grid w-full max-w-[1200px] items-start gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-14">
             <div className="min-w-0 lg:order-2 lg:col-span-5">
-              <div className="flex items-center gap-3.5 sm:gap-4">
+              <div className="flex flex-wrap items-center gap-3">
                 <Image
                   src="/orlon-code-icon.png"
                   alt=""
@@ -179,27 +199,36 @@ export function LandingView() {
                 <h2 className="text-[24px] leading-[1.05] font-semibold tracking-[-0.02em] text-white sm:text-[32px] lg:text-[36px]">
                   Orlon Code
                 </h2>
+                <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-white/65">
+                  Public Beta
+                </span>
               </div>
               <p className="mt-5 max-w-md text-[15.5px] leading-relaxed text-white/68">
                 A desktop app for your own codebases. Keep your files on your
                 machine, review changes, and run builds and tests locally.
               </p>
-              <div className="mt-8">
-                <DownloadSplitButton />
+              <div className="mt-7">
+                <DownloadSplitButton
+                  variant="secondary"
+                  selectedPlatform={codePlatform}
+                  onSelectPlatform={setCodePlatform}
+                />
               </div>
+              <CodeReleaseDetails
+                selectedPlatform={codePlatform}
+                onSelectPlatform={setCodePlatform}
+              />
             </div>
 
             <div className="relative min-w-0 lg:order-1 lg:col-span-7">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.08),transparent)] blur-2xl"
-              />
-              <div className="ease-standard overflow-hidden rounded-2xl border border-white/[0.12] bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_40px_120px_-40px_rgba(0,0,0,0.95)] transition-transform duration-500 hover:-translate-y-0.5">
+              <div className="ease-standard overflow-hidden rounded-2xl border border-white/[0.12] bg-white/[0.02] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-transform duration-500 hover:-translate-y-0.5">
                 {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
                 <img
                   src="/landing/real-orlon-code-auto.jpg"
-                  alt="Orlon Code desktop application running Orlon Auto"
-                  className="aspect-[16/9] w-full rounded-xl object-cover"
+                  alt="Orlon Code desktop application"
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-[16/9] w-full rounded-xl object-cover object-top"
                 />
               </div>
             </div>
@@ -209,7 +238,7 @@ export function LandingView() {
         {/* Announcements */}
         <section
           id="announcements"
-          className="scroll-mt-20 py-20 sm:py-24"
+          className="scroll-mt-20 py-14 sm:py-20"
         >
           <div className="mx-auto w-full max-w-[1200px] px-5 sm:px-8">
             <p className="text-xs font-medium tracking-[0.16em] text-white/45 uppercase">
@@ -222,10 +251,14 @@ export function LandingView() {
               >
                 <div>
                   <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
-                    Desktop · Windows &amp; Linux
+                    Desktop · Windows &amp; Linux · v1.0.2
                   </p>
                   <p className="mt-3 text-[20px] leading-snug font-medium tracking-[-0.02em] text-white sm:text-[22px]">
-                    Orlon Code is available for download
+                    Orlon Code 1.0.2
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-white/60">
+                    More free coding models, refined UI, improved diff visibility,
+                    clearer error messages, and stability fixes (building on 1.0.1).
                   </p>
                 </div>
                 <span className="mt-6 inline-flex items-center gap-1.5 text-sm text-white/60 transition-colors group-hover:text-white">
@@ -233,20 +266,25 @@ export function LandingView() {
                   <ArrowUpRight className="size-3.5" strokeWidth={2} />
                 </span>
               </a>
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
               <a
-                href="#orlon-chat"
+                href="/"
                 className="ease-standard group flex flex-col justify-between bg-[#060607] p-7 transition-colors duration-(--duration-hover) hover:bg-[#0c0c0e] sm:p-9"
               >
                 <div>
                   <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
-                    Web · Chat &amp; Create
+                    Web · Chat, Research &amp; Create
                   </p>
                   <p className="mt-3 text-[20px] leading-snug font-medium tracking-[-0.02em] text-white sm:text-[22px]">
-                    Orlon Chat with true-black AMOLED
+                    Orlon Web Platform
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-white/60">
+                    Deep Research, Discover opportunities, Projects, live tools,
+                    and adaptive dark and light themes.
                   </p>
                 </div>
                 <span className="mt-6 inline-flex items-center gap-1.5 text-sm text-white/60 transition-colors group-hover:text-white">
-                  Open Orlon
+                  Open Orlon Chat
                   <ArrowUpRight className="size-3.5" strokeWidth={2} />
                 </span>
               </a>
@@ -257,7 +295,7 @@ export function LandingView() {
         {/* Closing */}
         <section
           id="mission"
-          className="relative isolate scroll-mt-20 overflow-hidden py-24 sm:py-32"
+          className="relative isolate scroll-mt-20 overflow-hidden py-16 sm:py-24"
         >
           <div
             aria-hidden

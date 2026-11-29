@@ -34,7 +34,7 @@ import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import { dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
-import { Loader2, Mic, X } from "lucide-react"
+import { CornerDownRight, ListPlus, Loader2, Mic, X } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ButtonPlusMenu } from "./button-plus-menu"
 import { ButtonSearch } from "./button-search"
@@ -65,6 +65,10 @@ type ChatInputProps = {
   status?: "submitted" | "streaming" | "ready" | "error"
   setEnableSearch: (enabled: boolean) => void
   enableSearch: boolean
+  queuedMessages?: { id: string; text: string }[]
+  onQueueMessage?: () => boolean
+  onRemoveQueued?: (id: string) => void
+  onEditQueued?: (id: string) => void
 }
 
 export function ChatInput({
@@ -87,6 +91,10 @@ export function ChatInput({
   status,
   setEnableSearch,
   enableSearch,
+  queuedMessages,
+  onQueueMessage,
+  onRemoveQueued,
+  onEditQueued,
 }: ChatInputProps) {
   // The live catalog first (Orlon's models aren't in the static list).
   const { models: catalogModels } = useModel()
@@ -209,6 +217,13 @@ export function ChatInput({
       })
   }, [canSend, dismissAfterSend, isGenerating, isSubmitting, onSend, stop])
 
+  const canQueue =
+    isGenerating &&
+    Boolean(onQueueMessage) &&
+    !isOnlyWhitespace(value) &&
+    files.length === 0 &&
+    !imageMode
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (suggestion && !e.nativeEvent.isComposing) {
@@ -227,11 +242,16 @@ export function ChatInput({
         e.nativeEvent.isComposing ||
         !(enterToSend || e.ctrlKey || e.metaKey)
       ) return
+      if (canQueue && onQueueMessage) {
+        e.preventDefault()
+        onQueueMessage()
+        return
+      }
       if (!canSend || isGenerating || isSubmitting) return
       e.preventDefault()
       handleSend()
     },
-    [acceptPrediction, canSend, enterToSend, handleSend, isGenerating, isSubmitting, suggestion, value.length]
+    [acceptPrediction, canQueue, canSend, enterToSend, handleSend, isGenerating, isSubmitting, onQueueMessage, suggestion, value.length]
   )
 
   const handleFilesAdded = useCallback(
@@ -426,6 +446,44 @@ export function ChatInput({
           </kbd>
         </button>
       )}
+      {queuedMessages && queuedMessages.length > 0 && (
+        <div
+          aria-label="Queued messages"
+          className="mb-2 flex flex-col gap-1 px-1"
+        >
+          {queuedMessages.map((item) => (
+            <div
+              key={item.id}
+              className="border-border/60 bg-card/85 flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs"
+            >
+              <CornerDownRight
+                aria-hidden
+                className="text-muted-icon size-3.5 shrink-0"
+                strokeWidth={1.8}
+              />
+              <span className="text-muted-foreground shrink-0 font-medium">
+                Queued
+              </span>
+              <button
+                type="button"
+                onClick={() => onEditQueued?.(item.id)}
+                title="Edit queued message"
+                className="text-foreground/90 hover:text-foreground min-w-0 flex-1 truncate text-left transition-colors"
+              >
+                {item.text}
+              </button>
+              <button
+                type="button"
+                onClick={() => onRemoveQueued?.(item.id)}
+                aria-label="Cancel queued message"
+                className="text-muted-icon hover:bg-accent hover:text-foreground grid size-5 shrink-0 place-items-center rounded-md transition-colors"
+              >
+                <X className="size-3.5" strokeWidth={1.8} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <PromptInput
         className={cn(COMPOSER_SURFACE, isDragging && "ring-ring/40 ring-1")}
         maxHeight="min(200px, 28dvh)"
@@ -555,6 +613,21 @@ export function ChatInput({
                 )}
               </Button>
             </PromptInputAction>
+            {canQueue && onQueueMessage && (
+              <PromptInputAction tooltip="Queue next message (Enter)">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={COMPOSER_VOICE_BUTTON}
+                  type="button"
+                  aria-label="Queue next message"
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => onQueueMessage()}
+                >
+                  <ListPlus className="size-[18px]" strokeWidth={1.8} />
+                </Button>
+              </PromptInputAction>
+            )}
             <ComposerSendButton
               canSend={canSend && !isSubmitting}
               generating={isGenerating}

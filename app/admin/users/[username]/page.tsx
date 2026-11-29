@@ -59,7 +59,7 @@ function Card({
     >
       <h2 className="text-[13px] font-semibold tracking-tight">{title}</h2>
       {hint && (
-        <p className="text-muted-foreground mt-0.5 text-[11px] leading-5">
+        <p className="text-muted-foreground mt-0.5 text-xs leading-5">
           {hint}
         </p>
       )}
@@ -126,7 +126,7 @@ function PlanForm({ user }: { user: AdminUser }) {
         </label>
       </div>
       {user.planUntil && planOf(user) !== "free" && (
-        <p className="text-muted-foreground mt-2 text-[11px]">
+        <p className="text-muted-foreground mt-2 text-xs">
           Current plan ends {formatDate(user.planUntil)}.
         </p>
       )}
@@ -148,10 +148,10 @@ function PlanForm({ user }: { user: AdminUser }) {
           </Button>
         </AdminConfirm>
         {saved && (
-          <span className="text-muted-foreground text-[11px]">{saved}</span>
+          <span className="text-muted-foreground text-xs">{saved}</span>
         )}
         {action.isError && (
-          <span className="text-destructive text-[11px]">
+          <span className="text-destructive text-xs">
             {action.error.message}
           </span>
         )}
@@ -244,10 +244,10 @@ function AllowanceForm({ user }: { user: AdminUser }) {
           Save allowances
         </Button>
         {saved && (
-          <span className="text-muted-foreground text-[11px]">{saved}</span>
+          <span className="text-muted-foreground text-xs">{saved}</span>
         )}
         {action.isError && (
-          <span className="text-destructive text-[11px]">
+          <span className="text-destructive text-xs">
             {action.error.message}
           </span>
         )}
@@ -490,10 +490,10 @@ function AccessCard({ user }: { user: AdminUser }) {
         </AdminConfirm>
       </div>
       {message && (
-        <p className="text-muted-foreground mt-2 text-[11px]">{message}</p>
+        <p className="text-muted-foreground mt-2 text-xs">{message}</p>
       )}
       {action.isError && (
-        <p className="text-destructive mt-2 text-[11px]">
+        <p className="text-destructive mt-2 text-xs">
           {action.error.message}
         </p>
       )}
@@ -552,12 +552,12 @@ function SupportCard({ user }: { user: AdminUser }) {
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium">
+          <p className="flex items-center gap-1.5 text-xs font-medium">
             <TriangleAlert className="size-3.5" strokeWidth={1.8} />
             Warnings
           </p>
           {warnings.length > 0 ? (
-            <ul className="text-muted-foreground space-y-1 text-[10px] leading-4">
+            <ul className="text-muted-foreground space-y-1 text-xs leading-4">
               {warnings.slice(-4).map((entry, index) => (
                 <li key={entry.id || index}>
                   {entry.reason || "Warning"}
@@ -566,7 +566,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-[10px]">
+            <p className="text-muted-foreground text-xs">
               No warnings on this account.
             </p>
           )}
@@ -576,13 +576,13 @@ function SupportCard({ user }: { user: AdminUser }) {
               onChange={(event) => setWarning(event.target.value)}
               maxLength={240}
               placeholder="Reason shown to them"
-              className="h-8 text-[11px]"
+              className="h-8 text-xs"
               disabled={action.isPending}
             />
             <Button
               size="sm"
               variant="outline"
-              className="h-8 rounded-full px-3 text-[10px]"
+              className="h-8 rounded-full px-3 text-xs"
               disabled={!warning.trim() || action.isPending}
               onClick={() =>
                 run(
@@ -610,7 +610,7 @@ function SupportCard({ user }: { user: AdminUser }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 rounded-full px-2 text-[10px]"
+                  className="h-8 rounded-full px-2 text-xs"
                   disabled={action.isPending}
                 >
                   Clear
@@ -621,7 +621,7 @@ function SupportCard({ user }: { user: AdminUser }) {
         </div>
 
         <div className="space-y-2">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium">
+          <p className="flex items-center gap-1.5 text-xs font-medium">
             <StickyNote className="size-3.5" strokeWidth={1.8} />
             Private note
           </p>
@@ -631,13 +631,13 @@ function SupportCard({ user }: { user: AdminUser }) {
             maxLength={500}
             rows={2}
             placeholder="Only visible in the console"
-            className="border-input bg-background focus-visible:ring-ring w-full resize-y rounded-lg border px-2.5 py-1.5 text-[11px] outline-none focus-visible:ring-[3px]"
+            className="border-input bg-background focus-visible:ring-ring w-full resize-y rounded-lg border px-2.5 py-1.5 text-xs outline-none focus-visible:ring-[3px]"
             disabled={action.isPending}
           />
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-[10px]"
+            className="h-8 rounded-full px-3 text-xs"
             disabled={action.isPending}
             onClick={() =>
               run(
@@ -652,7 +652,7 @@ function SupportCard({ user }: { user: AdminUser }) {
         </div>
 
         <div className="space-y-2">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium">
+          <p className="flex items-center gap-1.5 text-xs font-medium">
             <UserRoundPen className="size-3.5" strokeWidth={1.8} />
             Rename account
           </p>
@@ -661,7 +661,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               value={rename}
               onChange={(event) => setRename(event.target.value)}
               maxLength={24}
-              className="h-8 text-[11px]"
+              className="h-8 text-xs"
               disabled={action.isPending}
             />
             <AdminConfirm
@@ -680,7 +680,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 rounded-full px-3 text-[10px]"
+                className="h-8 rounded-full px-3 text-xs"
                 disabled={
                   action.isPending ||
                   !rename.trim() ||
@@ -694,7 +694,7 @@ function SupportCard({ user }: { user: AdminUser }) {
         </div>
 
         <div className="space-y-2">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium">
+          <p className="flex items-center gap-1.5 text-xs font-medium">
             <KeyRound className="size-3.5" strokeWidth={1.8} />
             Set a password
           </p>
@@ -706,7 +706,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               minLength={8}
               maxLength={128}
               placeholder="8–128 characters"
-              className="h-8 text-[11px]"
+              className="h-8 text-xs"
               disabled={action.isPending}
             />
             <AdminConfirm
@@ -730,7 +730,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 rounded-full px-3 text-[10px]"
+                className="h-8 rounded-full px-3 text-xs"
                 disabled={action.isPending || password.length < 8}
               >
                 Set
@@ -752,7 +752,7 @@ function SupportCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-[10px]"
+            className="h-8 rounded-full px-3 text-xs"
             disabled={action.isPending}
           >
             <Unlock className="size-3.5" strokeWidth={1.8} />
@@ -776,7 +776,7 @@ function SupportCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="destructive"
-            className="ml-auto h-8 rounded-full px-3 text-[10px]"
+            className="ml-auto h-8 rounded-full px-3 text-xs"
             disabled={action.isPending}
           >
             <Trash2 className="size-3.5" strokeWidth={1.8} />
@@ -785,10 +785,10 @@ function SupportCard({ user }: { user: AdminUser }) {
         </AdminConfirm>
       </div>
       {message && (
-        <p className="text-muted-foreground mt-2 text-[11px]">{message}</p>
+        <p className="text-muted-foreground mt-2 text-xs">{message}</p>
       )}
       {action.isError && (
-        <p className="text-destructive mt-2 text-[11px]">
+        <p className="text-destructive mt-2 text-xs">
           {action.error.message}
         </p>
       )}
@@ -839,7 +839,7 @@ export default function AccountPage() {
           <div className="min-w-0">
             <Link
               href="/admin/users"
-              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[10px]"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
             >
               <ArrowLeft className="size-3" strokeWidth={1.8} />
               Accounts
@@ -847,19 +847,19 @@ export default function AccountPage() {
             <h1 className="truncate text-xl font-semibold tracking-tight">
               {displayName(account)}
             </h1>
-            <p className="text-muted-foreground truncate text-[11px]">
+            <p className="text-muted-foreground truncate text-xs">
               @{account.username}
               {account.email ? ` · ${account.email}` : " · No email"}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="border-border/60 text-muted-foreground inline-flex h-6 items-center rounded-full border px-2.5 text-[11px]">
+          <span className="border-border/60 text-muted-foreground inline-flex h-6 items-center rounded-full border px-2.5 text-xs">
             {PLAN_LABEL[currentPlan]}
           </span>
           <span
             className={cn(
-              "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px]",
+              "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs",
               isSuspended(account)
                 ? "border-destructive/30 text-destructive"
                 : "border-border/60 text-muted-foreground"
@@ -887,7 +887,7 @@ export default function AccountPage() {
             key={label}
             className="border-border/60 bg-card rounded-lg border p-3"
           >
-            <p className="text-muted-foreground text-[10px] tracking-[0.06em] uppercase">
+            <p className="text-muted-foreground text-xs tracking-[0.06em] uppercase">
               {label}
             </p>
             <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
@@ -945,7 +945,7 @@ export default function AccountPage() {
 
       {can("accounts.manage") && <SupportCard user={account} />}
 
-      <p className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
+      <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
         <ShieldCheck className="size-3.5" strokeWidth={1.8} />
         Changes are written to the owner API and audit log.
       </p>

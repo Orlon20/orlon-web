@@ -52,7 +52,7 @@ function AccountMeta({ user }: { user: AdminUser }) {
   ].filter((part): part is string => Boolean(part))
   if (!parts.length) return null
   return (
-    <span className="text-muted-foreground/70 block truncate text-[9px]">
+    <span className="text-muted-foreground/70 block truncate text-xs">
       {parts.join(" · ")}
     </span>
   )
@@ -62,7 +62,7 @@ type PlanFilter = "all" | AdminPlan
 type StatusFilter = "all" | "active" | "suspended"
 
 const selectClass =
-  "border-input bg-background text-foreground focus-visible:ring-ring h-8 rounded-full border px-2.5 text-[11px] outline-none focus-visible:ring-[3px]"
+  "border-input bg-background text-foreground focus-visible:ring-ring h-8 rounded-full border px-2.5 text-xs outline-none focus-visible:ring-[3px]"
 
 function BulkPlanDialog({
   open,
@@ -159,7 +159,7 @@ function BulkPlanDialog({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-8 shrink-0 px-2.5 text-[10px]"
+                className="h-8 shrink-0 px-2.5 text-xs"
                 onClick={() =>
                   setPicked(new Set(visibleAccounts.map((a) => a.username)))
                 }
@@ -171,7 +171,7 @@ function BulkPlanDialog({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-8 shrink-0 px-2 text-[10px]"
+                className="h-8 shrink-0 px-2 text-xs"
                 onClick={() => setPicked(new Set())}
                 disabled={action.isPending || picked.size === 0}
               >
@@ -181,7 +181,7 @@ function BulkPlanDialog({
 
             <div className="border-border/60 bg-background/50 max-h-48 divide-y divide-border/40 overflow-y-auto rounded-lg border">
               {visibleAccounts.length === 0 ? (
-                <p className="text-muted-foreground p-3 text-center text-[11px]">
+                <p className="text-muted-foreground p-3 text-center text-xs">
                   No matching accounts.
                 </p>
               ) : (
@@ -191,7 +191,7 @@ function BulkPlanDialog({
                   return (
                     <label
                       key={acc.username}
-                      className="hover:bg-accent/50 flex cursor-pointer items-center justify-between gap-2.5 px-2.5 py-2 text-[11px]"
+                      className="hover:bg-accent/50 flex cursor-pointer items-center justify-between gap-2.5 px-2.5 py-2 text-xs"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <Checkbox
@@ -202,11 +202,11 @@ function BulkPlanDialog({
                         <span className="min-w-0 truncate font-medium">
                           {displayName(acc)}
                         </span>
-                        <span className="text-muted-foreground truncate text-[10px]">
+                        <span className="text-muted-foreground truncate text-xs">
                           @{acc.username}
                         </span>
                       </span>
-                      <span className="text-muted-foreground shrink-0 text-[9px]">
+                      <span className="text-muted-foreground shrink-0 text-xs">
                         {PLAN_LABEL[currentPlan]}
                       </span>
                     </label>
@@ -219,7 +219,7 @@ function BulkPlanDialog({
           <button
             type="button"
             onClick={() => setPasteMode((v) => !v)}
-            className="text-muted-foreground hover:text-foreground text-[10px] underline-offset-2 hover:underline"
+            className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
           >
             {pasteMode ? "Hide username paste box" : "Or paste usernames manually"}
           </button>
@@ -236,7 +236,7 @@ function BulkPlanDialog({
           )}
 
           <div className="grid grid-cols-2 gap-2">
-            <label className="grid gap-1 text-[11px]">
+            <label className="grid gap-1 text-xs">
               <span className="text-muted-foreground">Plan</span>
               <AdminSelect
                 value={plan}
@@ -250,7 +250,7 @@ function BulkPlanDialog({
                 disabled={action.isPending}
               />
             </label>
-            <label className="grid gap-1 text-[11px]">
+            <label className="grid gap-1 text-xs">
               <span className="text-muted-foreground">For</span>
               <AdminSelect
                 value={days}
@@ -269,7 +269,7 @@ function BulkPlanDialog({
           <div className="flex items-center gap-2">
             <Button
               size="sm"
-              className="h-8 rounded-full px-4 text-[11px]"
+              className="h-8 rounded-full px-4 text-xs"
               onClick={apply}
               disabled={targetUsers.length === 0 || action.isPending}
             >
@@ -281,7 +281,7 @@ function BulkPlanDialog({
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 rounded-full px-3 text-[11px]"
+              className="h-8 rounded-full px-3 text-xs"
               onClick={() => onOpenChange(false)}
               disabled={action.isPending}
             >
@@ -289,10 +289,10 @@ function BulkPlanDialog({
             </Button>
           </div>
           {result && (
-            <p className="text-emerald-500 text-[11px]">{result}</p>
+            <p className="text-emerald-500 text-xs">{result}</p>
           )}
           {action.isError && (
-            <p className="text-destructive text-[11px]">
+            <p className="text-destructive text-xs">
               {action.error.message}
             </p>
           )}
@@ -378,7 +378,7 @@ export default function AccountsPage() {
             { value: "plus", label: "Plus" },
             { value: "pro", label: "Pro" },
           ]}
-          className="w-auto rounded-full px-3 text-[11px]"
+          className="w-auto rounded-full px-3 text-xs"
           aria-label="Filter by plan"
         />
         <AdminSelect
@@ -392,7 +392,7 @@ export default function AccountsPage() {
             { value: "active", label: "Active" },
             { value: "suspended", label: "Suspended" },
           ]}
-          className="w-auto rounded-full px-3 text-[11px]"
+          className="w-auto rounded-full px-3 text-xs"
           aria-label="Filter by status"
         />
         {isOwner && (
@@ -404,7 +404,7 @@ export default function AccountsPage() {
             }}
             aria-pressed={adminsOnly}
             className={cn(
-              "focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+              "focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
               adminsOnly
                 ? "border-foreground/20 bg-accent text-foreground"
                 : "border-border/60 text-muted-foreground hover:text-foreground"
@@ -418,7 +418,7 @@ export default function AccountsPage() {
           <Button
             size="sm"
             variant={selectedUsers.size > 0 ? "default" : "outline"}
-            className="h-8 rounded-full px-3 text-[10px]"
+            className="h-8 rounded-full px-3 text-xs"
             onClick={() => setBulkOpen(true)}
           >
             <Users className="size-3.5" strokeWidth={1.8} />
@@ -427,7 +427,7 @@ export default function AccountsPage() {
               : "Bulk plan"}
           </Button>
         )}
-        <p className="text-muted-foreground ml-auto text-[10px] tabular-nums">
+        <p className="text-muted-foreground ml-auto text-xs tabular-nums">
           {users.data
             ? `${formatNumber(shown.length)} shown · ${formatNumber(
                 filtered.length
@@ -530,7 +530,7 @@ export default function AccountsPage() {
                                 </Chip>
                               )}
                             </span>
-                            <span className="text-muted-foreground block truncate text-[10px]">
+                            <span className="text-muted-foreground block truncate text-xs">
                               @{user.username}
                               {user.email ? ` · ${user.email}` : ""}
                             </span>
@@ -541,7 +541,7 @@ export default function AccountsPage() {
                       <td className="px-2 py-2">
                         <span
                           className={cn(
-                            "inline-flex h-5 items-center rounded-full border px-1.5 text-[9px] font-medium",
+                            "inline-flex h-5 items-center rounded-full border px-1.5 text-xs font-medium",
                             currentPlan === "free"
                               ? "border-border/60 text-muted-foreground"
                               : "border-foreground/20 text-foreground"
@@ -568,7 +568,7 @@ export default function AccountsPage() {
                           pulse={!isSuspended(user)}
                           label={isSuspended(user) ? "Suspended" : "Active"}
                           className={cn(
-                            "h-5 rounded-full border px-1.5 text-[9px] font-medium",
+                            "h-5 rounded-full border px-1.5 text-xs font-medium",
                             isSuspended(user)
                               ? "border-destructive/30 text-destructive"
                               : "border-border/60 text-muted-foreground"
@@ -608,7 +608,7 @@ export default function AccountsPage() {
                             </Chip>
                           )}
                         </span>
-                        <span className="text-muted-foreground block truncate text-[10px]">
+                        <span className="text-muted-foreground block truncate text-xs">
                           @{user.username}
                           {user.email ? ` · ${user.email}` : ""}
                         </span>
@@ -618,7 +618,7 @@ export default function AccountsPage() {
                     <div className="flex shrink-0 items-center gap-1.5">
                       <span
                         className={cn(
-                          "inline-flex h-5 items-center rounded-full border px-1.5 text-[9px] font-medium",
+                          "inline-flex h-5 items-center rounded-full border px-1.5 text-xs font-medium",
                           currentPlan === "free"
                             ? "border-border/60 text-muted-foreground"
                             : "border-foreground/20 text-foreground"
@@ -630,11 +630,11 @@ export default function AccountsPage() {
                         tone={isSuspended(user) ? "down" : "live"}
                         pulse={!isSuspended(user)}
                         label={isSuspended(user) ? "Suspended" : "Active"}
-                        className="text-muted-foreground text-[9px]"
+                        className="text-muted-foreground text-xs"
                       />
                     </div>
                   </div>
-                  <div className="text-muted-foreground mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 text-[10px]">
+                  <div className="text-muted-foreground mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                     <span>
                       Joined{" "}
                       <span className="text-foreground">
@@ -670,7 +670,7 @@ export default function AccountsPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-full px-3 text-[11px]"
+                className="h-8 rounded-full px-3 text-xs"
                 onClick={() => setVisible((value) => value + 20)}
               >
                 Show {Math.min(20, remaining)} more
@@ -682,7 +682,7 @@ export default function AccountsPage() {
           )}
 
           {users.data && users.data.total > users.data.users.length && (
-            <p className="text-muted-foreground text-center text-[10px] leading-4">
+            <p className="text-muted-foreground text-center text-xs leading-4">
               The owner API returns the newest{" "}
               {formatNumber(users.data.users.length)} accounts. Search to find
               older people.

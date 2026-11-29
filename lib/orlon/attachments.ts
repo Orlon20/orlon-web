@@ -64,7 +64,13 @@ export function pastedTextFile(text: string, editorMode?: string): File | null {
 }
 
 export const ORLON_IMAGE_ACCEPT = "image/jpeg,image/png,image/webp"
+export const ORLON_DOCUMENT_BYTES = 9_500_000
 export const ORLON_FILE_ACCEPT = [
+  ".pdf",
+  ".docx",
+  ".xlsx",
+  ".pptx",
+  ".zip",
   ".txt",
   ".md",
   ".markdown",
@@ -110,8 +116,19 @@ const TEXT_TYPES = new Set([
   "application/javascript",
   "application/typescript",
 ])
+const DOCUMENT_EXTENSIONS = new Set(["pdf", "docx", "xlsx", "pptx", "zip"])
+const DOCUMENT_TYPES = new Set([
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/zip",
+  "application/x-zip-compressed",
+])
 const TEXT_EXTENSIONS = new Set(
-  ORLON_FILE_ACCEPT.split(",").map((extension) => extension.slice(1))
+  ORLON_FILE_ACCEPT.split(",")
+    .map((extension) => extension.slice(1))
+    .filter((ext) => !DOCUMENT_EXTENSIONS.has(ext))
 )
 
 function extensionOf(name: string) {
@@ -123,11 +140,19 @@ export function isOrlonImage(file: File) {
   return IMAGE_TYPES.has(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name)
 }
 
+export function isOrlonDocument(file: File) {
+  return (
+    DOCUMENT_TYPES.has(file.type) ||
+    DOCUMENT_EXTENSIONS.has(extensionOf(file.name))
+  )
+}
+
 export function isOrlonText(file: File) {
   return (
-    file.type.startsWith("text/") ||
-    TEXT_TYPES.has(file.type) ||
-    TEXT_EXTENSIONS.has(extensionOf(file.name))
+    !isOrlonDocument(file) &&
+    (file.type.startsWith("text/") ||
+      TEXT_TYPES.has(file.type) ||
+      TEXT_EXTENSIONS.has(extensionOf(file.name)))
   )
 }
 
@@ -145,6 +170,13 @@ export function attachmentValidationError(file: File): string | null {
     return null
   }
 
+  if (isOrlonDocument(file)) {
+    if (file.size > ORLON_DOCUMENT_BYTES) {
+      return "Documents must be smaller than 9.5 MB."
+    }
+    return null
+  }
+
   if (isOrlonText(file)) {
     if (file.size > ORLON_MAX_TEXT_CHARS * 4) {
       return `Text files must be smaller than ${ORLON_MAX_TEXT_CHARS.toLocaleString()} characters.`
@@ -152,11 +184,7 @@ export function attachmentValidationError(file: File): string | null {
     return null
   }
 
-  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
-    return "PDF attachments aren't supported in this build yet."
-  }
-
-  return "Attach a JPEG, PNG or WebP image, or a text/code file."
+  return "Attach an image, PDF, Word/Excel/PowerPoint document, ZIP, or text/code file."
 }
 
 export function validateOrlonFiles(files: File[]): string[] {
@@ -242,6 +270,33 @@ export async function prepareOrlonAttachments(
           name: file.name,
           contentType: file.type || "image/jpeg",
           url,
+        })
+        continue
+      }
+
+      if (isOrlonDocument(file)) {
+        const dataUrl = await readAsDataUrl(file)
+        const comma = dataUrl.indexOf(",")
+        const base64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl
+        const response = await fetch("/api/orlon/attachments/parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: file.name, data: base64 }),
+        })
+        const parsed = (await response.json().catch(() => null)) as {
+          text?: string
+          error?: string
+        } | null
+        if (!response.ok || !parsed?.text?.trim()) {
+          errors.push(
+            `${file.name}: ${parsed?.error || "That document couldn't be read."}`
+          )
+          continue
+        }
+        attachments.push({
+          name: file.name,
+          contentType: "text/plain",
+          url: `data:text/plain;base64,${utf8ToBase64(parsed.text.slice(0, ORLON_MAX_TEXT_CHARS))}`,
         })
         continue
       }

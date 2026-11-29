@@ -116,7 +116,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
             <h2 className="text-[13px] font-semibold tracking-tight">
               Admin access
             </h2>
-            <p className="text-muted-foreground mt-0.5 text-[10px] leading-4">
+            <p className="text-muted-foreground mt-0.5 text-xs leading-4">
               Choose exactly which parts of the console @{user.username} can
               open.
             </p>
@@ -135,12 +135,12 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
       </div>
 
       {targetIsOwner ? (
-        <p className="text-muted-foreground border-border/50 mt-3 border-t pt-2.5 text-[10px] leading-4">
+        <p className="text-muted-foreground border-border/50 mt-3 border-t pt-2.5 text-xs leading-4">
           This account is the configured owner. It always has full access and
           can’t be reduced from the dashboard.
         </p>
       ) : !accountId ? (
-        <p className="text-destructive mt-3 text-[10px] leading-4">
+        <p className="text-destructive mt-3 text-xs leading-4">
           The owner API didn’t return an immutable account ID, so access can’t
           be granted safely.
         </p>
@@ -151,13 +151,13 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
         </div>
       ) : grant.isError ? (
         <div className="mt-3 flex items-center gap-2">
-          <p className="text-destructive min-w-0 flex-1 text-[10px]">
+          <p className="text-destructive min-w-0 flex-1 text-xs">
             {grant.error.message}
           </p>
           <Button
             size="sm"
             variant="outline"
-            className="h-7 rounded-full px-2 text-[10px]"
+            className="h-7 rounded-full px-2 text-xs"
             onClick={() => grant.refetch()}
           >
             Try again
@@ -168,7 +168,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
           <div className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
             {PERMISSION_GROUPS.map((group) => (
               <div key={group.label}>
-                <p className="text-muted-foreground text-[9px] font-medium tracking-[0.09em] uppercase">
+                <p className="text-muted-foreground text-xs font-medium tracking-[0.09em] uppercase">
                   {group.label}
                 </p>
                 <div className="mt-1 space-y-1.5">
@@ -182,7 +182,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
                       <label
                         key={item.key}
                         className={cn(
-                          "flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 text-[10px] leading-4 transition-colors",
+                          "flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 text-xs leading-4 transition-colors",
                           checked && "bg-selected"
                         )}
                       >
@@ -220,7 +220,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
           <div className="border-border/50 mt-3 flex flex-wrap items-center gap-2 border-t pt-2.5">
             <Button
               size="sm"
-              className="h-8 rounded-full px-3 text-[10px]"
+              className="h-8 rounded-full px-3 text-xs"
               onClick={save}
               disabled={busy || selected.size === 0}
             >
@@ -245,7 +245,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-muted-foreground hover:text-destructive h-8 rounded-full px-3 text-[10px]"
+                  className="text-muted-foreground hover:text-destructive h-8 rounded-full px-3 text-xs"
                   disabled={busy}
                 >
                   Remove access
@@ -256,7 +256,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-muted-foreground h-8 rounded-full px-3 text-[10px]"
+                className="text-muted-foreground h-8 rounded-full px-3 text-xs"
                 onClick={() => {
                   setDraft(null)
                   setMessage(null)
@@ -267,7 +267,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
                 Cancel
               </Button>
             )}
-            <span className="text-muted-foreground text-[9px]">
+            <span className="text-muted-foreground text-xs">
               {selected.size} permission{selected.size === 1 ? "" : "s"}
             </span>
           </div>
@@ -276,7 +276,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            className="h-8 rounded-full px-3 text-[10px]"
+            className="h-8 rounded-full px-3 text-xs"
             onClick={() => {
               setDraft(new Set(["overview.view"]))
               setMessage(null)
@@ -286,16 +286,16 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
             <ShieldCheck className="size-3.5" strokeWidth={1.8} />
             Give admin access
           </Button>
-          <span className="text-muted-foreground text-[9px]">
+          <span className="text-muted-foreground text-xs">
             MFA is required on their first sign-in.
           </span>
         </div>
       )}
 
       {message && (
-        <p className="text-muted-foreground mt-2 text-[10px]">{message}</p>
+        <p className="text-muted-foreground mt-2 text-xs">{message}</p>
       )}
-      {error && <p className="text-destructive mt-2 text-[10px]">{error}</p>}
+      {error && <p className="text-destructive mt-2 text-xs">{error}</p>}
       {accountId && !targetIsOwner && (
         <p className="text-muted-foreground mt-2 font-mono text-[8px]">
           Account ID {accountId}

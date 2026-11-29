@@ -97,7 +97,7 @@ function Notice({
   return (
     <div
       className={cn(
-        "flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[11px] leading-4",
+        "flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-4.5",
         tone === "danger"
           ? "border-destructive/25 bg-destructive/5 text-destructive"
           : tone === "warning"
@@ -237,26 +237,30 @@ function SignIn({
         </p>
 
         {google?.available && (
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-4 h-10 w-full gap-2.5 rounded-lg shadow-none"
-            onClick={withGoogle}
-            disabled={busy}
-          >
-            {busy ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <GoogleMark />
-            )}
-            Continue with Google
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-5 h-10 w-full gap-2.5 rounded-xl shadow-none"
+              onClick={withGoogle}
+              disabled={busy}
+            >
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <GoogleMark />
+              )}
+              Continue with Google
+            </Button>
+            <div className="my-4 flex items-center gap-3">
+              <div className="bg-border/60 h-px flex-1" />
+              <span className="text-muted-foreground text-xs">or</span>
+              <div className="bg-border/60 h-px flex-1" />
+            </div>
+          </>
         )}
 
-        <form
-          onSubmit={signIn}
-          className="border-border/70 bg-card mt-3 rounded-lg border p-4"
-        >
+        <form onSubmit={signIn} className={cn(!google?.available && "mt-5")}>
           <Label htmlFor="admin-account">Username or email</Label>
           <Input
             id="admin-account"
@@ -329,20 +333,20 @@ function SignIn({
 function Pending({ email }: { email: string | null }) {
   return (
     <Shell>
-      <div className="border-border/70 bg-card rounded-lg border p-5 text-center">
+      <div className="text-center">
         <span className="bg-accent text-foreground mx-auto grid size-10 place-items-center rounded-full">
           <MailCheck className="size-4" strokeWidth={1.8} />
         </span>
-        <h1 className="mt-3 text-[17px] font-semibold tracking-tight">
+        <h1 className="mt-3.5 text-lg font-semibold tracking-tight">
           Verify your email first
         </h1>
-        <p className="text-muted-foreground mt-1.5 text-[11px] leading-5">
+        <p className="text-muted-foreground mt-1.5 text-[13px] leading-5">
           {email
             ? `Orlon sent a verification link to ${email}. Verify it, then reload this page.`
             : "Verify your Orlon email, then reload this page."}
         </p>
         <Button
-          className="mt-4 h-9 w-full rounded-full text-[12px]"
+          className="mt-5 h-10 w-full rounded-xl text-[13px]"
           onClick={() => window.location.reload()}
         >
           Reload
@@ -421,50 +425,50 @@ function Denied({ gate }: { gate: AdminGateView }) {
 
   return (
     <Shell>
-      <div className="border-border/70 bg-card rounded-lg border p-5">
-        <div className="flex items-start gap-2.5">
-          <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
+      <div>
+        <div className="flex items-start gap-3">
+          <span className="bg-accent text-foreground grid size-9 shrink-0 place-items-center rounded-full">
             <ShieldCheck className="size-4" strokeWidth={1.8} />
           </span>
           <div className="min-w-0">
-            <h1 className="text-[16px] font-semibold tracking-tight">
+            <h1 className="text-lg font-semibold tracking-tight">
               {gate.reason === "owner_not_configured"
                 ? "Finish setting up the console"
                 : "Access is limited"}
             </h1>
-            <p className="text-muted-foreground mt-1 text-[11px] leading-5">
+            <p className="text-muted-foreground mt-1 text-[13px] leading-5">
               {text}
             </p>
           </div>
         </div>
 
         {gate.user && (
-          <div className="border-border/50 mt-4 rounded-md border px-3 py-2.5">
-            <p className="text-[11px] font-medium">
+          <div className="border-border/60 bg-muted/25 mt-4 rounded-xl border px-3.5 py-3">
+            <p className="text-[13px] font-medium">
               {gate.user.name || `@${gate.user.username}`}
             </p>
-            <p className="text-muted-foreground text-[10px]">
+            <p className="text-muted-foreground text-xs">
               @{gate.user.username}
               {gate.user.email ? ` · ${gate.user.email}` : ""}
             </p>
             {accountId && (
-              <div className="mt-2 flex items-center gap-1.5">
-                <code className="bg-muted/60 text-muted-foreground rounded px-1.5 py-1 font-mono text-[9px]">
+              <div className="mt-2.5 flex items-center gap-2">
+                <code className="bg-muted/70 text-foreground/85 rounded-md px-2 py-1 font-mono text-xs">
                   {accountId}
                 </code>
                 <button
                   type="button"
                   onClick={copyId}
                   aria-label="Copy account ID"
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-6 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-7 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
                 >
                   {copied ? (
-                    <Check className="size-3" strokeWidth={2} />
+                    <Check className="size-3.5" strokeWidth={2} />
                   ) : (
-                    <Copy className="size-3" strokeWidth={1.8} />
+                    <Copy className="size-3.5" strokeWidth={1.8} />
                   )}
                 </button>
-                <span className="text-muted-foreground text-[9px]">
+                <span className="text-muted-foreground text-xs">
                   Account ID
                 </span>
               </div>
@@ -472,17 +476,17 @@ function Denied({ gate }: { gate: AdminGateView }) {
           </div>
         )}
 
-        <div className="mt-4 flex gap-2">
+        <div className="mt-5 flex gap-2.5">
           <Button
             variant="outline"
-            className="h-9 flex-1 rounded-full text-[11px]"
+            className="h-10 flex-1 rounded-xl text-xs"
             onClick={useAnother}
             disabled={busy}
           >
             {busy && <Loader2 className="size-3.5 animate-spin" />}
             Use another account
           </Button>
-          <Button asChild className="h-9 flex-1 rounded-full text-[11px]">
+          <Button asChild className="h-10 flex-1 rounded-xl text-xs">
             <a href="https://orlon.org">
               Open Orlon
               <ExternalLink className="size-3.5" strokeWidth={1.8} />
@@ -594,23 +598,23 @@ function MfaSetup({ home }: { username: string; home: string }) {
   if (recovery) {
     return (
       <Shell wide>
-        <div className="border-border/70 bg-card animate-in fade-in-0 rounded-lg border p-5">
-          <h1 className="text-[17px] font-semibold tracking-tight">
+        <div className="animate-in fade-in-0">
+          <h1 className="text-lg font-semibold tracking-tight">
             Save your recovery codes
           </h1>
-          <p className="text-muted-foreground mt-1 text-[11px] leading-5">
+          <p className="text-muted-foreground mt-1 text-[13px] leading-5">
             Each code works once if you lose your authenticator. They are shown
             only now.
           </p>
-          <div className="bg-muted/40 border-border/50 mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border p-3 font-mono text-[10px]">
+          <div className="bg-muted/35 border-border/60 mt-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border p-3.5 font-mono text-xs">
             {recovery.map((value) => (
               <span key={value}>{value}</span>
             ))}
           </div>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-4 flex gap-2.5">
             <Button
               variant="outline"
-              className="h-9 flex-1 rounded-full text-[11px]"
+              className="h-10 flex-1 rounded-xl text-xs"
               onClick={() => copy(recovery.join("\n"), "all")}
             >
               {copied === "all" ? (
@@ -621,7 +625,7 @@ function MfaSetup({ home }: { username: string; home: string }) {
               Copy all
             </Button>
             <Button
-              className="h-9 flex-1 rounded-full text-[11px]"
+              className="h-10 flex-1 rounded-xl text-xs"
               onClick={() => window.location.assign(home)}
             >
               I saved them
@@ -635,16 +639,16 @@ function MfaSetup({ home }: { username: string; home: string }) {
 
   return (
     <Shell wide>
-      <div className="border-border/70 bg-card rounded-lg border p-5">
-        <div className="flex items-start gap-2.5">
-          <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
+      <div>
+        <div className="flex items-start gap-3">
+          <span className="bg-accent text-foreground grid size-9 shrink-0 place-items-center rounded-full">
             <Smartphone className="size-4" strokeWidth={1.8} />
           </span>
           <div>
-            <h1 className="text-[16px] font-semibold tracking-tight">
+            <h1 className="text-lg font-semibold tracking-tight">
               Secure your admin account
             </h1>
-            <p className="text-muted-foreground mt-1 text-[11px] leading-5">
+            <p className="text-muted-foreground mt-1 text-[13px] leading-5">
               Scan the QR code with an authenticator app, then enter the
               six-digit code. This is your Orlon account authenticator.
             </p>
@@ -652,7 +656,7 @@ function MfaSetup({ home }: { username: string; home: string }) {
         </div>
 
         {busy && !setup && (
-          <div className="text-muted-foreground mt-4 flex items-center gap-2 text-[11px]">
+          <div className="text-muted-foreground mt-4 flex items-center gap-2 text-xs">
             <Loader2 className="size-3.5 animate-spin" />
             Preparing your authenticator…
           </div>
@@ -660,7 +664,7 @@ function MfaSetup({ home }: { username: string; home: string }) {
 
         {setup && (
           <>
-            <div className="mt-4 flex justify-center">
+            <div className="mt-5 flex justify-center">
               <div className="rounded-2xl bg-white p-3 shadow-xs">
                 <QRCodeSVG
                   value={setup.uri}
@@ -673,35 +677,35 @@ function MfaSetup({ home }: { username: string; home: string }) {
                 />
               </div>
             </div>
-            <div className="border-border/50 mt-3 rounded-md border p-3">
-              <p className="text-muted-foreground text-[10px]">Setup key</p>
+            <div className="border-border/60 bg-muted/25 mt-4 rounded-xl border p-3.5">
+              <p className="text-muted-foreground text-xs">Setup key</p>
               <div className="mt-1 flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate font-mono text-[10px]">
+                <code className="min-w-0 flex-1 truncate font-mono text-xs">
                   {setup.secret}
                 </code>
                 <button
                   type="button"
                   onClick={() => copy(setup.secret, "secret")}
                   aria-label="Copy setup key"
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-6 shrink-0 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-7 shrink-0 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
                 >
                   {copied === "secret" ? (
-                    <Check className="size-3" strokeWidth={2} />
+                    <Check className="size-3.5" strokeWidth={2} />
                   ) : (
-                    <Copy className="size-3" strokeWidth={1.8} />
+                    <Copy className="size-3.5" strokeWidth={1.8} />
                   )}
                 </button>
               </div>
               <a
                 href={setup.uri}
-                className="text-muted-foreground hover:text-foreground mt-2 inline-flex items-center gap-1 text-[10px] font-medium underline-offset-4 hover:underline"
+                className="text-muted-foreground hover:text-foreground mt-2 inline-flex items-center gap-1.5 text-xs font-medium underline-offset-4 hover:underline"
               >
-                <Smartphone className="size-3" strokeWidth={1.8} />
+                <Smartphone className="size-3.5" strokeWidth={1.8} />
                 Open in authenticator
               </a>
             </div>
 
-            <form onSubmit={enable} className="mt-3">
+            <form onSubmit={enable} className="mt-4">
               <Label htmlFor="mfa-setup-code" className="sr-only">
                 Authenticator code
               </Label>
@@ -720,13 +724,13 @@ function MfaSetup({ home }: { username: string; home: string }) {
               />
               <p
                 role={error ? "alert" : undefined}
-                className="text-destructive mt-1.5 min-h-4 text-[10px] leading-4"
+                className="text-destructive mt-2 min-h-4 text-xs leading-4"
               >
                 {error}
               </p>
               <Button
                 type="submit"
-                className="mt-1 h-9 w-full rounded-full text-[12px]"
+                className="mt-1 h-10 w-full rounded-xl text-[13px]"
                 disabled={busy || code.length !== 6}
               >
                 {busy ? (
@@ -838,18 +842,18 @@ function MfaVerify({
 
   return (
     <Shell>
-      <div className="border-border/70 bg-card rounded-lg border p-5">
-        <div className="flex items-start gap-2.5">
-          <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
+      <div>
+        <div className="flex items-start gap-3">
+          <span className="bg-accent text-foreground grid size-9 shrink-0 place-items-center rounded-full">
             <ShieldCheck className="size-4" strokeWidth={1.8} />
           </span>
           <div>
-            <h1 className="text-[16px] font-semibold tracking-tight">
+            <h1 className="text-lg font-semibold tracking-tight">
               {recovery
                 ? "Use a recovery code"
                 : "Enter your authenticator code"}
             </h1>
-            <p className="text-muted-foreground mt-1 text-[11px] leading-5">
+            <p className="text-muted-foreground mt-1 text-[13px] leading-5">
               {recovery
                 ? `One code works once. ${recoveryRemaining} remaining.`
                 : mfaSource === "account"
@@ -859,7 +863,7 @@ function MfaVerify({
           </div>
         </div>
 
-        <form onSubmit={verify} className="mt-4">
+        <form onSubmit={verify} className="mt-5">
           <Label htmlFor="mfa-code" className="sr-only">
             {recovery ? "Recovery code" : "Authenticator code"}
           </Label>
@@ -880,7 +884,7 @@ function MfaVerify({
                 setError(null)
               }}
               placeholder="XXXXX-XXXXX"
-              className="h-11 text-center font-mono text-[18px] tracking-[0.12em]"
+              className="h-11 rounded-xl text-center font-mono text-[18px] tracking-[0.12em]"
               disabled={busy}
             />
           ) : (
@@ -900,13 +904,13 @@ function MfaVerify({
           )}
           <p
             role={error ? "alert" : undefined}
-            className="text-destructive mt-1.5 min-h-4 text-[10px] leading-4"
+            className="text-destructive mt-2 min-h-4 text-xs leading-4"
           >
             {error}
           </p>
           <Button
             type="submit"
-            className="mt-1 h-9 w-full rounded-full text-[12px]"
+            className="mt-1 h-10 w-full rounded-xl text-[13px] font-medium"
             disabled={
               busy ||
               (recovery
@@ -923,7 +927,7 @@ function MfaVerify({
           </Button>
         </form>
 
-        <div className="mt-2 flex items-center justify-between text-[10px]">
+        <div className="border-border/50 mt-4 flex items-center justify-between border-t pt-3.5 text-xs">
           <button
             type="button"
             disabled={busy}
@@ -932,7 +936,7 @@ function MfaVerify({
               setCode("")
               setError(null)
             }}
-            className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+            className="text-muted-foreground hover:text-foreground transition-colors"
           >
             {recovery ? "Use authenticator instead" : "Use a recovery code"}
           </button>
@@ -940,7 +944,7 @@ function MfaVerify({
             type="button"
             onClick={useAnother}
             disabled={busy}
-            className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+            className="text-muted-foreground hover:text-foreground transition-colors"
           >
             Use another account
           </button>
@@ -953,18 +957,18 @@ function MfaVerify({
 function Unsure() {
   return (
     <Shell>
-      <div className="border-border/70 bg-card rounded-lg border p-5 text-center">
+      <div className="text-center">
         <span className="bg-accent text-foreground mx-auto grid size-10 place-items-center rounded-full">
           <CircleAlert className="size-4" strokeWidth={1.8} />
         </span>
-        <h1 className="mt-3 text-[17px] font-semibold tracking-tight">
+        <h1 className="mt-3.5 text-lg font-semibold tracking-tight">
           Orlon didn’t answer
         </h1>
-        <p className="text-muted-foreground mt-1.5 text-[11px] leading-5">
+        <p className="text-muted-foreground mt-1.5 text-[13px] leading-5">
           Your session couldn’t be confirmed. Nothing has been changed.
         </p>
         <Button
-          className="mt-4 h-9 w-full rounded-full text-[12px]"
+          className="mt-5 h-10 w-full rounded-xl text-[13px]"
           onClick={() => window.location.reload()}
         >
           Try again

@@ -40,7 +40,7 @@ import {
   SignOutIcon,
   UserCircleIcon,
 } from "@phosphor-icons/react"
-import { FileText, Mail, ShieldCheck, User } from "lucide-react"
+import { ArrowUpRight, FileText, Mail, ShieldCheck, User } from "lucide-react"
 import Link from "next/link"
 import type { AuthMode } from "./orlon-auth-dialog"
 
@@ -190,25 +190,38 @@ function AccountMenu({
           </RailTip>
         )}
         <DropdownMenuContent
-          className={
+          className={cn(
+            "rounded-xl p-1.5 [&_[role=menuitem]]:gap-2.5 [&_[role=menuitem]]:rounded-lg [&_[role=menuitem]]:px-2.5 [&_[role=menuitem]]:py-2 [&_[role=menuitem]]:text-[13px] [&_[role=menuitem]>svg]:text-muted-foreground",
             variant === "sidebar"
               ? "w-(--radix-dropdown-menu-trigger-width) min-w-56 max-md:rounded-2xl max-md:p-1.5 max-md:[&_[role=menuitem]]:h-11 max-md:[&_[role=menuitem]]:rounded-xl max-md:[&_[role=menuitem]]:text-[15px]"
-              : "w-56"
-          }
+              : "w-60"
+          )}
           side={variant === "sidebar" ? "top" : "right"}
           align={variant === "sidebar" ? "start" : "end"}
-          sideOffset={6}
+          sideOffset={8}
           collisionPadding={8}
         >
-          <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5 font-normal">
-            <span className="truncate text-sm font-medium">{name}</span>
-            {user.email && (
-              <span className="text-muted-foreground truncate text-xs">
-                {user.email}
-              </span>
-            )}
+          <DropdownMenuLabel className="flex items-center gap-2.5 px-2 py-2 font-normal">
+            {avatar("size-8")}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="text-foreground truncate text-[13.5px] font-medium leading-tight">
+                  {name}
+                </span>
+                {plan && (
+                  <span className="border-border/70 bg-muted/60 text-muted-foreground shrink-0 rounded-full border px-1.5 py-px text-[10px] font-medium leading-tight">
+                    {plan}
+                  </span>
+                )}
+              </div>
+              {user.email && (
+                <span className="text-muted-foreground mt-0.5 block truncate text-[11.5px] leading-tight">
+                  {user.email}
+                </span>
+              )}
+            </div>
           </DropdownMenuLabel>
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem
             onSelect={() => surfaces.openSettings("account")}
             data-icon-motion="circle-user"
@@ -360,9 +373,9 @@ function GuestMenu({
   onSettings: () => void
 }) {
   const avatar = (
-    <Avatar className="size-8 shrink-0">
-      <AvatarFallback className="bg-muted/80 text-foreground/75 ring-border/70 ring-1 ring-inset">
-        <User className="size-4" strokeWidth={STROKE} aria-hidden />
+    <Avatar className="size-[30px] shrink-0">
+      <AvatarFallback className="bg-muted/70 text-muted-foreground ring-border/60 ring-1 ring-inset">
+        <User className="size-3.5" strokeWidth={STROKE} aria-hidden />
       </AvatarFallback>
     </Avatar>
   )
@@ -381,15 +394,15 @@ function GuestMenu({
           >
             {avatar}
             <span className="min-w-0 flex-1">
-              <span className="text-foreground block truncate text-sm leading-tight font-medium max-md:text-[15px]">
+              <span className="text-foreground block truncate text-[0.9375rem] leading-5 max-md:text-[1rem]">
                 Guest
               </span>
-              <span className="text-muted-foreground mt-0.5 block truncate text-[11.5px] leading-tight">
+              <span className="text-muted-foreground block truncate text-[0.75rem] leading-4 max-md:text-[0.8125rem]">
                 Not signed in
               </span>
             </span>
             <CaretUpDownIcon
-              className="text-muted-icon size-3.5 shrink-0"
+              className="text-muted-icon size-4 shrink-0"
               aria-hidden="true"
             />
           </button>
@@ -412,9 +425,9 @@ function GuestMenu({
       )}
       <DropdownMenuContent
         className={cn(
-          "rounded-2xl p-1.5 [&_[role=menuitem]]:h-9.5 [&_[role=menuitem]]:rounded-xl [&_[role=menuitem]]:px-2.5 max-md:[&_[role=menuitem]]:h-11 max-md:[&_[role=menuitem]]:text-[15px]",
+          "rounded-xl p-1.5 [&_[role=menuitem]]:gap-2.5 [&_[role=menuitem]]:rounded-lg [&_[role=menuitem]]:px-2.5 [&_[role=menuitem]]:py-2 [&_[role=menuitem]]:text-[13px] [&_[role=menuitem]>svg]:text-muted-foreground max-md:rounded-2xl max-md:[&_[role=menuitem]]:h-11 max-md:[&_[role=menuitem]]:rounded-xl max-md:[&_[role=menuitem]]:text-[15px]",
           variant === "sidebar"
-            ? "w-(--radix-dropdown-menu-trigger-width)"
+            ? "w-(--radix-dropdown-menu-trigger-width) min-w-56"
             : "w-56"
         )}
         side={variant === "sidebar" ? "top" : "right"}
@@ -422,30 +435,32 @@ function GuestMenu({
         sideOffset={8}
         collisionPadding={8}
       >
-        <DropdownMenuItem
-          onSelect={onSignIn}
-          data-icon-motion="log-in"
-          className="font-medium"
-        >
-          <SignInIcon className="size-4" />
-          <span>Sign in</span>
-        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onSettings} data-icon-motion="gear-ph">
           <GearSixIcon className="size-4" />
           <span>Settings</span>
         </DropdownMenuItem>
-        <DropdownMenuSeparator className="my-1" />
         <DropdownMenuItem asChild className="text-muted-foreground">
           <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">
             <FileText className="size-4" />
-            <span>Terms</span>
+            <span className="flex-1">Terms</span>
+            <ArrowUpRight className="size-3 opacity-50" aria-hidden="true" />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="text-muted-foreground">
           <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
             <ShieldCheck className="size-4" />
-            <span>Privacy Policy</span>
+            <span className="flex-1">Privacy Policy</span>
+            <ArrowUpRight className="size-3 opacity-50" aria-hidden="true" />
           </a>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator className="my-1" />
+        <DropdownMenuItem
+          onSelect={onSignIn}
+          data-icon-motion="log-in"
+          className="font-medium text-foreground"
+        >
+          <SignInIcon className="size-4" />
+          <span>Sign in</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

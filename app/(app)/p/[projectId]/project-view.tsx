@@ -21,12 +21,12 @@ import { useChats } from "@/lib/chat-store/chats/provider"
 import { EASE_STANDARD } from "@/lib/motion"
 import { useProjects } from "@/lib/projects/provider"
 import {
-  ArrowUp,
   ChevronLeft,
   FolderOpen,
   MessageSquareDashed,
   MoreHorizontal,
   Pencil,
+  Plus,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react"
@@ -88,12 +88,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
         className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
       />
 
-      <motion.header
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, ease: EASE_STANDARD }}
-        className="flex flex-col gap-4"
-      >
+      <header className="flex flex-col gap-4">
         <Link
           href="/projects"
           className="text-muted-foreground hover:text-foreground -ml-1 inline-flex w-fit items-center gap-0.5 rounded-md text-[0.875rem] transition-colors"
@@ -102,20 +97,20 @@ export function ProjectView({ projectId }: { projectId: string }) {
           Projects
         </Link>
         <div className="flex items-center gap-3.5">
-          <span className="bg-card border-border/70 text-foreground/85 grid size-12 shrink-0 place-items-center rounded-2xl border shadow-[0_1px_2px_rgb(0_0_0/0.04)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
+          <span className="bg-muted/80 border-border/60 text-foreground/85 grid size-10 shrink-0 place-items-center rounded-xl border">
             <FolderOpen
-              className="size-5"
+              className="size-4.5"
               strokeWidth={1.8}
               data-icon-motion="folder-open"
             />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl leading-8 font-semibold tracking-tight">
+            <h1 className="truncate text-xl leading-7 font-semibold tracking-tight sm:text-2xl sm:leading-8">
               {project.name}
             </h1>
             <p className="text-muted-foreground text-[0.875rem] tabular-nums">
               {chats.length} {chats.length === 1 ? "chat" : "chats"} · Updated{" "}
-              {whenOf(project.updated_at).toLowerCase()}
+              {whenOf(project.updated_at)}
             </p>
           </div>
           <DropdownMenu modal={false}>
@@ -146,34 +141,25 @@ export function ProjectView({ projectId }: { projectId: string }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </motion.header>
+      </header>
 
       {/* Starts a chat in this project: the home composer, with the project attached. */}
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, ease: EASE_STANDARD, delay: 0.05 }}
+      <Link
+        href={newChatHref}
+        className="bg-card border-border/70 group/new hover:bg-accent/50 hover:border-border focus-visible:ring-ring ease-standard mt-5 flex h-12 items-center gap-3 rounded-xl border pr-2.5 pl-4 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
       >
-        <Link
-          href={newChatHref}
-          className="bg-popover border-input group/new hover:border-foreground/20 focus-visible:ring-ring ease-standard mt-6 flex h-14 items-center gap-3 rounded-3xl border pr-2.5 pl-5 shadow-xs transition-[border-color,box-shadow] duration-(--duration-hover) outline-none hover:shadow-[0_8px_24px_-14px_rgb(0_0_0/0.4)] focus-visible:ring-[3px]"
-        >
-          <span className="text-muted-foreground min-w-0 flex-1 truncate text-[15px]">
-            New chat in {project.name}
-          </span>
-          <span className="bg-foreground text-background ease-standard grid size-9 shrink-0 place-items-center rounded-full transition-transform duration-(--duration-hover) group-hover/new:-translate-y-px">
-            <ArrowUp className="size-[18px]" strokeWidth={2} />
-          </span>
-        </Link>
-      </motion.div>
+        <span className="text-muted-foreground group-hover/new:text-foreground min-w-0 flex-1 truncate text-sm font-medium transition-colors">
+          New chat in {project.name}
+        </span>
+        <span className="bg-foreground text-background grid size-7 shrink-0 place-items-center rounded-full">
+          <Plus className="size-4" strokeWidth={2} />
+        </span>
+      </Link>
 
       {/* Instructions every chat here follows. */}
-      <motion.section
+      <section
         aria-label="Project instructions"
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, ease: EASE_STANDARD, delay: 0.1 }}
-        className="bg-card border-border/60 mt-3 rounded-2xl border p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)] dark:shadow-none"
+        className="bg-card border-border/60 mt-3 rounded-xl border p-4"
       >
         <div className="flex items-center justify-between gap-3">
           <p className="flex items-center gap-2 text-sm font-medium">
@@ -201,7 +187,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
             tone, what to keep in mind. Every chat here follows it.
           </p>
         )}
-      </motion.section>
+      </section>
 
       <section aria-label="Chats in this project" className="mt-8">
         <h2 className="text-muted-foreground mb-2 px-1 text-[0.8125rem] font-medium">

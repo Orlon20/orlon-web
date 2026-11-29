@@ -1,53 +1,22 @@
 "use client"
 
+import { PlatformIcon } from "@/components/marketing/platform-icon"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { copyText } from "@/lib/clipboard"
-import { WindowsLogo } from "@phosphor-icons/react"
-import { ArrowUpRight, Check, Copy, Download, Terminal } from "lucide-react"
+import { CODE_BUILDS, formatReleaseSize } from "@/lib/code-platform"
+import { useCodeRelease } from "@/lib/use-code-release"
+import { ArrowUpRight, Check, Copy, Download } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
-import { useEffect, useState, type ReactNode } from "react"
-
-const PLATFORMS = [
-  {
-    key: "windows",
-    label: "Windows",
-    detail: "64-bit installer",
-    filename: "orlon-code-win-x64.exe",
-    href:
-      process.env.NEXT_PUBLIC_ORLON_CODE_WINDOWS_URL ||
-      "/api/orlon/code-download/orlon-code-win-x64.exe",
-    icon: WindowsLogo,
-  },
-  {
-    key: "linux",
-    label: "Linux",
-    detail: "x86_64 · AppImage",
-    filename: "orlon-code-linux-x86_64.AppImage",
-    href:
-      process.env.NEXT_PUBLIC_ORLON_CODE_LINUX_URL ||
-      "/api/orlon/code-download/orlon-code-linux-x86_64.AppImage",
-    icon: Terminal,
-  },
-] as const
-
-type Release = {
-  version: string | null
-  windows?: { size: number }
-  linux?: { size: number }
-}
+import { useState, type ReactNode } from "react"
 
 const LINUX_COMMAND =
+  CODE_BUILDS.find((b) => b.id === "linux")?.installHint ??
   "chmod +x ./orlon-code-linux-x86_64.AppImage && ./orlon-code-linux-x86_64.AppImage"
-
-function formatMegabytes(bytes: number | undefined) {
-  if (!bytes || bytes <= 0) return null
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}
 
 export function OrlonCodeLinks({
   open,
@@ -58,23 +27,8 @@ export function OrlonCodeLinks({
   onNavigate?: () => void
   compact?: boolean
 }) {
-  const [release, setRelease] = useState<Release | null>(null)
+  const release = useCodeRelease(open)
   const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!open || release) return
-    const controller = new AbortController()
-    fetch("/api/orlon/code-release", {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: Release | null) => {
-        if (!controller.signal.aborted && data) setRelease(data)
-      })
-      .catch(() => undefined)
-    return () => controller.abort()
-  }, [open, release])
 
   const copyLinuxCommand = async () => {
     if (!(await copyText(LINUX_COMMAND))) return
@@ -115,25 +69,25 @@ export function OrlonCodeLinks({
       )}
 
       <div className="flex flex-col gap-1.5">
-        {PLATFORMS.map(({ key, label, detail, filename, href, icon: Icon }) => {
-          const size = formatMegabytes(release?.[key]?.size)
+        {CODE_BUILDS.map((build) => {
+          const size = formatReleaseSize(release?.[build.id]?.size)
           return (
             <a
-              key={key}
-              href={href}
-              download={filename}
+              key={build.id}
+              href={build.href}
+              download={build.filename}
               onClick={onNavigate}
               className="group/dl border-border/55 bg-muted/35 hover:bg-accent/80 hover:border-border/80 active:bg-selected focus-visible:ring-ring flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors outline-none focus-visible:ring-[2px]"
             >
               <span className="bg-background/70 border-border/50 text-foreground grid size-8 shrink-0 place-items-center rounded-lg border">
-                <Icon className="size-4" strokeWidth={1.8} />
+                <PlatformIcon platform={build.id} className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="text-foreground block text-[13px] leading-tight font-medium">
-                  {label}
+                  {build.label}
                 </span>
                 <span className="text-muted-foreground block truncate text-[11px]">
-                  {size ? `${detail} · ${size}` : detail}
+                  {size ? `${build.format} · ${size}` : build.format}
                 </span>
               </span>
               <Download

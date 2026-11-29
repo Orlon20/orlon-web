@@ -11,8 +11,16 @@ import {
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
 import { useCanvas } from "@/lib/orlon-ui/canvas"
+import { openInOrlonCode } from "@/lib/orlon-code-handoff"
 import { cn } from "@/lib/utils"
-import { ChevronDown, Copy, Download, Ellipsis, PanelRight } from "lucide-react"
+import {
+  ChevronDown,
+  Copy,
+  Download,
+  Ellipsis,
+  PanelRight,
+  SquareTerminal,
+} from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import React, { memo, useEffect, useMemo, useState } from "react"
 import type { ThemedToken } from "shiki"
@@ -282,6 +290,18 @@ export function CodeBlockView({
               >
                 <PanelRight className="size-4" strokeWidth={1.8} />
                 Open in Canvas
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  openInOrlonCode({
+                    code: text,
+                    language,
+                    title: label,
+                  })
+                }
+              >
+                <SquareTerminal className="size-4" strokeWidth={1.8} />
+                Open in Orlon Code
               </DropdownMenuItem>
               <DropdownMenuCheckboxItem
                 checked={wrap}

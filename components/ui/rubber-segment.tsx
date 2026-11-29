@@ -182,24 +182,31 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
     if (!track) return
     const rect = track.getBoundingClientRect()
     box.current = rect
+    const trackWidth = track.clientWidth || rect.width
+    if (trackWidth <= 0) return
     slots.current = list.map((_, i) => {
       const el = itemRefs.current[i]
       if (!el) return { l: 0, r: 0 }
-      const r = el.getBoundingClientRect()
-      return { l: r.left - rect.left - inset, r: r.right - rect.left - inset }
+      const l = el.offsetLeft - inset
+      const r = l + el.offsetWidth
+      return { l, r }
     })
-    innerW.set(rect.width - inset * 2)
+    innerW.set(Math.max(0, trackWidth - inset * 2))
     jumpTo(committed.current)
   }
 
   const listKey = list.map((item) => item.value).join("|")
   useIsoLayoutEffect(() => {
     measure()
+    const raf = requestAnimationFrame(measure)
     const observer = new ResizeObserver(measure)
     if (trackRef.current) observer.observe(trackRef.current)
     if (typeof document !== "undefined" && document.fonts)
       void document.fonts.ready.then(measure)
-    return () => observer.disconnect()
+    return () => {
+      cancelAnimationFrame(raf)
+      observer.disconnect()
+    }
   }, [listKey, size, inset, equalSlots])
 
   useEffect(() => {

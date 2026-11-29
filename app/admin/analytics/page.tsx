@@ -295,7 +295,7 @@ function AnalyticsContent() {
         <button
           type="button"
           onClick={() => stats.refetch()}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-8 items-center rounded-full px-2 text-[10px] font-medium outline-none focus-visible:ring-[3px]"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-8 items-center rounded-full px-2 text-xs font-medium outline-none focus-visible:ring-[3px]"
         >
           Refresh
         </button>
@@ -309,12 +309,12 @@ function AnalyticsContent() {
           <a
             key={id}
             href={`#analytics-${id}`}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
           >
             {label}
           </a>
         ))}
-        <span className="text-muted-foreground ml-auto hidden pl-3 text-[10px] sm:inline">
+        <span className="text-muted-foreground ml-auto hidden pl-3 text-xs sm:inline">
           {now.days} days · {formatNumber(now.requests)} requests
         </span>
       </nav>
@@ -418,7 +418,7 @@ function AnalyticsContent() {
               ]}
               format={formatNumber}
             />
-            <div className="border-border/40 mt-2.5 border-t pt-2 text-[10px]">
+            <div className="border-border/40 mt-2.5 border-t pt-2 text-xs">
               <KeyValue
                 label="Auto share"
                 value={modelPicks ? formatPercent(auto, modelPicks) : "—"}
@@ -497,7 +497,7 @@ function AnalyticsContent() {
           <Panel title="Top spenders" hint="All time, from the owner API" flush>
             {data.top?.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-[11px]">
+                <table className="w-full text-left text-xs">
                   <thead className="text-muted-foreground">
                     <tr className="border-border/50 border-b">
                       <th className="px-3.5 py-1.5 font-medium">Person</th>
@@ -545,7 +545,7 @@ function AnalyticsContent() {
                 </table>
               </div>
             ) : (
-              <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
+              <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
                 No recorded spend yet.
               </p>
             )}
@@ -580,7 +580,7 @@ function AnalyticsContent() {
           >
             {causes.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-[11px]">
+                <table className="w-full text-left text-xs">
                   <thead className="text-muted-foreground">
                     <tr className="border-border/50 border-b">
                       <th className="px-3.5 py-1.5 font-medium">Cause</th>
@@ -597,7 +597,7 @@ function AnalyticsContent() {
                       >
                         <td className="px-3.5 py-1.5">
                           <span className="font-medium">{cause.label}</span>
-                          <span className="text-muted-foreground ml-1.5 text-[9px]">
+                          <span className="text-muted-foreground ml-1.5 text-xs">
                             {errorGroupLabel(cause.group)}
                           </span>
                         </td>
@@ -610,11 +610,11 @@ function AnalyticsContent() {
                 </table>
               </div>
             ) : (
-              <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
+              <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
                 No failed requests in this period.
               </p>
             )}
-            <div className="border-border/50 border-t px-3.5 py-2 text-[10px]">
+            <div className="border-border/50 border-t px-3.5 py-2 text-xs">
               <span className="text-muted-foreground">
                 {formatNumber(now.errors)} failures ·{" "}
                 {formatPercent(now.errors, now.requests)} of requests
@@ -640,7 +640,7 @@ function AnalyticsContent() {
         >
           {providers.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px]">
+              <table className="w-full text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr className="border-border/50 border-b">
                     <th className="px-3.5 py-1.5 font-medium">Provider</th>
@@ -709,7 +709,7 @@ function AnalyticsContent() {
               </table>
             </div>
           ) : (
-            <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
+            <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
               No provider traffic in this period.
             </p>
           )}
@@ -734,7 +734,7 @@ function AnalyticsContent() {
                   value={modelQuery}
                   onChange={(event) => setModelQuery(event.target.value)}
                   placeholder="Search"
-                  className="h-7 w-32 rounded-full pl-6 text-[10px] sm:w-44"
+                  className="h-7 w-32 rounded-full pl-6 text-xs sm:w-44"
                 />
               </label>
               <AdminSelect
@@ -747,14 +747,14 @@ function AnalyticsContent() {
                   { value: "latency", label: "Reply time" },
                 ]}
                 aria-label="Sort models"
-                className="h-7 w-auto rounded-full px-2.5 text-[10px]"
+                className="h-7 w-auto rounded-full px-2.5 text-xs"
               />
             </div>
           }
         >
           {filteredModels.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px]">
+              <table className="w-full text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr className="border-border/50 border-b">
                     <th className="px-3.5 py-1.5 font-medium">Model</th>
@@ -788,7 +788,7 @@ function AnalyticsContent() {
                         <p className="truncate font-medium">
                           {nameById[model.id] ?? model.id}
                         </p>
-                        <p className="text-muted-foreground truncate text-[9px]">
+                        <p className="text-muted-foreground truncate text-xs">
                           {model.id} · {model.provider}
                         </p>
                       </td>
@@ -824,14 +824,14 @@ function AnalyticsContent() {
               </table>
             </div>
           ) : (
-            <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
+            <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
               No model traffic matches this search.
             </p>
           )}
         </Panel>
       </section>
 
-      <p className="text-muted-foreground flex items-start gap-1.5 text-[10px] leading-4">
+      <p className="text-muted-foreground flex items-start gap-1.5 text-xs leading-4">
         <AlertTriangle className="mt-0.5 size-3 shrink-0" strokeWidth={1.8} />
         Every number is read from the owner API for the selected range. Provider
         health is derived from the model records, not a separate synthetic

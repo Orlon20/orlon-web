@@ -27,7 +27,19 @@ const phases = {
 
 export type ActivityPhase = keyof typeof phases
 export type ActivityState = "active" | "completed" | "failed" | "cancelled"
-export type PublicActivity = { id: string; phase: ActivityPhase; state: ActivityState }
+export type PublicActivity = {
+  id: string
+  phase: ActivityPhase
+  state: ActivityState
+  status?: string
+}
+
+function sanitizeCustomStatus(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim()
+  if (!cleaned || cleaned.length > 64 || /https?:\/\//i.test(cleaned)) return undefined
+  return cleaned
+}
 
 export function initialActivityLabel(
   attachments?: { contentType?: string }[]
@@ -43,14 +55,23 @@ export function activityLabel(step: PublicActivity) {
   const [active, completed] = phases[step.phase]
   if (step.state === "failed") return `${active} · Failed`
   if (step.state === "cancelled") return `${active} · Stopped`
+  if (step.status) return step.status
   return step.state === "active" ? active : completed
 }
 
-export function publicActivity(id: unknown, phase: unknown, state: unknown): PublicActivity | null {
+export function publicActivity(
+  id: unknown,
+  phase: unknown,
+  state: unknown,
+  status?: unknown
+): PublicActivity | null {
   if (typeof id !== "string" || !id || id.length > 120 ||
       typeof phase !== "string" || !Object.hasOwn(phases, phase) ||
       (state !== "active" && state !== "completed" && state !== "failed" && state !== "cancelled")) return null
-  return { id, phase: phase as ActivityPhase, state }
+  const custom = sanitizeCustomStatus(status)
+  return custom
+    ? { id, phase: phase as ActivityPhase, state, status: custom }
+    : { id, phase: phase as ActivityPhase, state }
 }
 
 /** A fresh tracker for each upstream attempt. Map opaque tool IDs to local
@@ -71,7 +92,12 @@ export function activityTracker(prompt: string, attempt: number) {
     if (phase === "search") phase = pricing ? "pricing" : recent ? "recent" : phase
     if (phase === "comparison" && modelPricing) phase = "modelPricing"
     if (phase === "creation" && typeof data.label === "string" && data.label.includes("3D")) phase = "model3d"
-    const step = publicActivity(previous?.id ?? `${attempt}-${calls.size + 1}`, phase, data.state)
+    const step = publicActivity(
+      previous?.id ?? `${attempt}-${calls.size + 1}`,
+      phase,
+      data.state,
+      data.customStatus
+    )
     if (!step) return null
     if (typeof data.sequence === "number") {
       if (!Number.isSafeInteger(data.sequence) || data.sequence <= lastSequence) return null

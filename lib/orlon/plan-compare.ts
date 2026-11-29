@@ -58,7 +58,8 @@ export function buildComparison(plans: OrlonPlanInfo[]): CompareGroup[] {
 
   const models = row("Available models", (perks) => {
     if (first(perks, /every model/i)) return "Every model"
-    if (first(perks, /plus models/i)) return "Free and Plus models"
+    if (first(perks, /plus models/i)) return "Free, Go & Plus models"
+    if (first(perks, /go models/i)) return "Free & Go models"
     if (first(perks, /free models/i)) return "Free models"
     return null
   })
@@ -77,9 +78,9 @@ export function buildComparison(plans: OrlonPlanInfo[]): CompareGroup[] {
     "Standard"
   )
   const answers = row(
-    "Answer length",
+    "Response depth",
     (perks) => {
-      if (first(perks, /even longer answers/i)) return "Longest"
+      if (first(perks, /even longer answers/i)) return "Extended"
       if (first(perks, /longer answers/i)) return "Longer"
       return null
     },
@@ -96,13 +97,31 @@ export function buildComparison(plans: OrlonPlanInfo[]): CompareGroup[] {
 
   const groups: CompareGroup[] = [
     {
-      title: "Models",
+      title: "Orlon Chat & Model access",
       rows: [models, dailyPaid, effort].filter(Boolean) as CompareRow[],
     },
-    { title: "Usage", rows: [chat, answers].filter(Boolean) as CompareRow[] },
+    {
+      title: "Usage allowances",
+      rows: [chat, answers].filter(Boolean) as CompareRow[],
+    },
+    {
+      title: "Orlon Code",
+      rows: [
+        { label: "Orlon Code CLI & IDE workspace", values: plans.map(() => true) },
+        { label: "Multi-file edits & verification", values: plans.map(() => true) },
+      ],
+    },
     {
       title: "Creative tools",
       rows: [images, models3d].filter(Boolean) as CompareRow[],
+    },
+    {
+      title: "Discover & Research",
+      rows: [
+        { label: "Live web search & Deep Research", values: plans.map(() => true) },
+        { label: "Opportunity discovery", values: plans.map(() => true) },
+        { label: "Projects & document analysis", values: plans.map(() => true) },
+      ],
     },
   ]
   return groups.filter((g) => g.rows.length > 0)

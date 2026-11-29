@@ -127,7 +127,7 @@ function ControlsPanel({
           <h2 className="text-[13px] font-semibold tracking-tight">
             What people can use
           </h2>
-          <p className="text-muted-foreground mt-0.5 text-[10px]">
+          <p className="text-muted-foreground mt-0.5 text-xs">
             Changes apply to new requests immediately.
           </p>
         </div>
@@ -162,7 +162,7 @@ function ControlsPanel({
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] font-medium">{item.title}</p>
-                  <p className="text-muted-foreground mt-0.5 text-[10px] leading-4">
+                  <p className="text-muted-foreground mt-0.5 text-xs leading-4">
                     {item.body}
                   </p>
                 </div>
@@ -197,7 +197,7 @@ function ControlsPanel({
           <h2 className="text-[13px] font-semibold tracking-tight">
             Pause message
           </h2>
-          <p className="text-muted-foreground mt-0.5 text-[10px] leading-5">
+          <p className="text-muted-foreground mt-0.5 text-xs leading-5">
             Shown when chat or the website is paused.
           </p>
           <Input
@@ -227,7 +227,7 @@ function ControlsPanel({
             <Megaphone className="size-3.5" strokeWidth={1.8} />
             Announcement
           </h2>
-          <p className="text-muted-foreground mt-0.5 text-[10px] leading-5">
+          <p className="text-muted-foreground mt-0.5 text-xs leading-5">
             A short banner shown in Orlon.
           </p>
           <Input
@@ -246,7 +246,7 @@ function ControlsPanel({
                 { value: "info", label: "Info" },
                 { value: "warn", label: "Heads-up" },
               ]}
-              className="w-auto rounded-full px-3 text-[11px]"
+              className="w-auto rounded-full px-3 text-xs"
               aria-label="Announcement style"
               disabled={readOnly}
             />
@@ -278,7 +278,7 @@ function ControlsPanel({
             )}
             {data.announcement?.text &&
               announcement === data.announcement.text && (
-                <span className="text-muted-foreground text-[10px]">
+                <span className="text-muted-foreground text-xs">
                   Live now
                 </span>
               )}
@@ -287,10 +287,10 @@ function ControlsPanel({
       </div>
 
       {!readOnly && saved && (
-        <p className="text-muted-foreground text-[10px]">{saved}</p>
+        <p className="text-muted-foreground text-xs">{saved}</p>
       )}
       {!readOnly && action.isError && (
-        <p className="text-destructive text-[11px]">{action.error.message}</p>
+        <p className="text-destructive text-xs">{action.error.message}</p>
       )}
     </div>
   )
@@ -309,7 +309,7 @@ function MaintenancePanel() {
   return (
     <section className="border-border/60 bg-card rounded-lg border p-3.5">
       <h2 className="text-[13px] font-semibold tracking-tight">Maintenance</h2>
-      <p className="text-muted-foreground mt-0.5 text-[10px] leading-5">
+      <p className="text-muted-foreground mt-0.5 text-xs leading-5">
         Run these after a settings change or when guests need their trial
         messages back.
       </p>
@@ -323,7 +323,7 @@ function MaintenancePanel() {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-[11px]"
+            className="h-8 rounded-full px-3 text-xs"
             disabled={action.isPending}
           >
             <Users className="size-3.5" strokeWidth={1.8} />
@@ -339,7 +339,7 @@ function MaintenancePanel() {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-[11px]"
+            className="h-8 rounded-full px-3 text-xs"
             disabled={action.isPending}
           >
             <RefreshCw className="size-3.5" strokeWidth={1.8} />
@@ -348,10 +348,10 @@ function MaintenancePanel() {
         </AdminConfirm>
       </div>
       {message && (
-        <p className="text-muted-foreground mt-2 text-[10px]">{message}</p>
+        <p className="text-muted-foreground mt-2 text-xs">{message}</p>
       )}
       {action.isError && (
-        <p className="text-destructive mt-2 text-[11px]">
+        <p className="text-destructive mt-2 text-xs">
           {action.error.message}
         </p>
       )}
@@ -394,7 +394,7 @@ export default function ControlsPage() {
           Feature switches, maintenance messages, and announcements.
         </p>
       </div>
-      <div className="border-warning/30 bg-warning/5 text-muted-foreground flex items-start gap-2 rounded-lg border px-3 py-2.5 text-[11px] leading-5">
+      <div className="border-warning/30 bg-warning/5 text-muted-foreground flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs leading-5">
         <ShieldAlert
           className="text-warning mt-0.5 size-3.5 shrink-0"
           strokeWidth={1.8}

@@ -21,7 +21,7 @@ import { useState } from "react"
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="border-border/40 flex items-baseline justify-between gap-3 border-b py-1.5 text-[11px] last:border-0">
+    <div className="border-border/40 flex items-baseline justify-between gap-3 border-b py-1.5 text-xs last:border-0">
       <span className="text-muted-foreground">{label}</span>
       <span className="min-w-0 truncate text-right font-medium">{value}</span>
     </div>
@@ -140,14 +140,14 @@ export default function SecurityPage() {
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel title="Account">
           <div className="flex items-center gap-3">
-            <span className="bg-foreground text-background grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-semibold">
+            <span className="bg-foreground text-background grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold">
               {initialsOf(data.user.name || data.user.username)}
             </span>
             <div className="min-w-0">
               <p className="truncate text-[12px] font-medium">
                 {data.user.name || `@${data.user.username}`}
               </p>
-              <p className="text-muted-foreground truncate text-[10px]">
+              <p className="text-muted-foreground truncate text-xs">
                 @{data.user.username}
                 {data.user.email ? ` · ${data.user.email}` : ""}
               </p>
@@ -168,7 +168,7 @@ export default function SecurityPage() {
             <Button
               size="sm"
               variant="outline"
-              className="mt-3 h-8 rounded-full px-3 text-[10px]"
+              className="mt-3 h-8 rounded-full px-3 text-xs"
               onClick={rotate}
               disabled={busy !== null}
             >
@@ -206,7 +206,7 @@ export default function SecurityPage() {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 rounded-full px-2.5 text-[10px]"
+                className="h-8 rounded-full px-2.5 text-xs"
                 disabled={busy !== null}
               >
                 {busy === "mine" ? (
@@ -234,7 +234,7 @@ export default function SecurityPage() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-muted-foreground hover:text-destructive h-8 rounded-full px-2.5 text-[10px]"
+                  className="text-muted-foreground hover:text-destructive h-8 rounded-full px-2.5 text-xs"
                   disabled={busy !== null}
                 >
                   {busy === "all" && (
@@ -256,7 +256,7 @@ export default function SecurityPage() {
             <Button
               size="sm"
               variant="outline"
-              className="h-7 rounded-full px-2.5 text-[10px]"
+              className="h-7 rounded-full px-2.5 text-xs"
               onClick={copyCodes}
             >
               {copied ? (
@@ -268,19 +268,19 @@ export default function SecurityPage() {
             </Button>
           }
         >
-          <div className="border-border/50 bg-muted/30 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border p-3 font-mono text-[10px] sm:grid-cols-3">
+          <div className="border-border/50 bg-muted/30 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border p-3 font-mono text-xs sm:grid-cols-3">
             {codes.map((code) => (
               <span key={code}>{code}</span>
             ))}
           </div>
-          <p className="text-muted-foreground mt-2 text-[9px]">
+          <p className="text-muted-foreground mt-2 text-xs">
             The previous codes stopped working when these were created.
           </p>
         </Panel>
       )}
 
       {error && (
-        <p className="text-destructive text-[10px]" role="alert">
+        <p className="text-destructive text-xs" role="alert">
           {error}
         </p>
       )}

@@ -75,7 +75,7 @@ export default function AuditPage() {
         />
       ) : (
         <div className="border-border/60 bg-card overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[520px] text-left text-[11px]">
+          <table className="w-full min-w-[520px] text-left text-xs">
             <thead className="text-muted-foreground">
               <tr className="border-border/50 border-b">
                 <th className="w-[180px] px-3.5 py-2 font-medium">When</th>
@@ -126,12 +126,12 @@ export default function AuditPage() {
               />
             </div>
           ) : !security.data?.entries.length ? (
-            <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
+            <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
               No security events yet.
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[620px] text-left text-[11px]">
+              <table className="w-full min-w-[620px] text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr className="border-border/50 border-b">
                     <th className="w-[150px] px-3.5 py-2 font-medium">When</th>
@@ -172,13 +172,13 @@ export default function AuditPage() {
             </div>
           )}
           {security.data && !security.data.verified && (
-            <p className="text-destructive border-border/50 border-t px-3.5 py-2 text-[10px]">
+            <p className="text-destructive border-border/50 border-t px-3.5 py-2 text-xs">
               The hash chain broke at entry {security.data.brokenAt}. Treat this
               log as untrusted until it is investigated.
             </p>
           )}
           {security.data && (
-            <p className="text-muted-foreground border-border/50 border-t px-3.5 py-2 text-[9px]">
+            <p className="text-muted-foreground border-border/50 border-t px-3.5 py-2 text-xs">
               {security.data.total} entries · each line includes the hash of the
               line before it
             </p>

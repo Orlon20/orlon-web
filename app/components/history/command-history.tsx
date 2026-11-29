@@ -582,9 +582,11 @@ export function CommandHistory({
         title="Chat History"
         description="Search through your past conversations"
         className={cn(
-          preferences.showConversationPreviews
-            ? "sm:max-w-[900px]"
-            : "sm:max-w-3xl"
+          filteredChat.length === 0
+            ? "sm:max-w-xl"
+            : preferences.showConversationPreviews
+              ? "sm:max-w-[900px]"
+              : "sm:max-w-3xl"
         )}
       >
         <CommandInput
@@ -596,16 +598,32 @@ export function CommandHistory({
         <div className="grid grid-cols-5">
           <div
             className={cn(
-              preferences.showConversationPreviews ? "col-span-2" : "col-span-5"
+              filteredChat.length > 0 && preferences.showConversationPreviews
+                ? "col-span-2"
+                : "col-span-5"
             )}
           >
             <CommandList
               className={cn(
-                "max-h-[480px] min-h-[480px] flex-1 [&>[cmdk-list-sizer]]:space-y-6 [&>[cmdk-list-sizer]]:py-2"
+                "flex-1 [&>[cmdk-list-sizer]]:space-y-6 [&>[cmdk-list-sizer]]:py-2",
+                filteredChat.length === 0
+                  ? "max-h-[260px] min-h-[260px]"
+                  : "max-h-[480px] min-h-[480px]"
               )}
             >
               {filteredChat.length === 0 && (
-                <CommandEmpty>No chat history found.</CommandEmpty>
+                <CommandEmpty className="flex h-[240px] flex-col items-center justify-center gap-1.5 py-0">
+                  <span className="text-foreground/85 text-sm font-medium">
+                    {searchQuery.trim()
+                      ? "No matching chats"
+                      : "No chat history yet"}
+                  </span>
+                  <span className="text-muted-foreground text-xs">
+                    {searchQuery.trim()
+                      ? "Try a different search term."
+                      : "Your conversations will appear here."}
+                  </span>
+                </CommandEmpty>
               )}
 
               {!searchQuery && pinnedChats.length > 0 && (
@@ -638,7 +656,7 @@ export function CommandHistory({
             </CommandList>
           </div>
 
-          {preferences.showConversationPreviews && (
+          {filteredChat.length > 0 && preferences.showConversationPreviews && (
             <ChatPreviewPanel
               chatId={activePreviewChatId}
               onHover={handlePreviewHover}

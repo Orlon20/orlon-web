@@ -211,7 +211,7 @@ function CodeUpdatePusher({ canManage }: { canManage: boolean }) {
       <form onSubmit={handlePush} className="space-y-3 p-3.5">
         <div className="grid gap-2.5 sm:grid-cols-2">
           <div className="space-y-1">
-            <label className="text-muted-foreground block text-[10px] font-medium">
+            <label className="text-muted-foreground block text-xs font-medium">
               Version (auto-bumps if blank)
             </label>
             <Input
@@ -223,7 +223,7 @@ function CodeUpdatePusher({ canManage }: { canManage: boolean }) {
             />
           </div>
           <div className="space-y-1">
-            <label className="text-muted-foreground block text-[10px] font-medium">
+            <label className="text-muted-foreground block text-xs font-medium">
               Release notes (optional)
             </label>
             <Input
@@ -239,8 +239,8 @@ function CodeUpdatePusher({ canManage }: { canManage: boolean }) {
         <div className="grid gap-2.5 sm:grid-cols-2">
           <div className="border-border/60 bg-background/50 space-y-1.5 rounded-xl border p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-medium">Windows (.exe)</span>
-              <span className="text-muted-foreground text-[10px] tabular-nums">
+              <span className="text-xs font-medium">Windows (.exe)</span>
+              <span className="text-muted-foreground text-xs tabular-nums">
                 {formatBytes(current?.windows?.size)}
               </span>
             </div>
@@ -250,14 +250,14 @@ function CodeUpdatePusher({ canManage }: { canManage: boolean }) {
               accept=".exe"
               disabled={!canManage || pushing}
               onChange={(e) => setWindowsFile(e.target.files?.[0] ?? null)}
-              className="text-muted-foreground block w-full text-[11px] file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-[10px] file:font-medium file:text-foreground"
+              className="text-muted-foreground block w-full text-xs file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-xs file:font-medium file:text-foreground"
             />
           </div>
 
           <div className="border-border/60 bg-background/50 space-y-1.5 rounded-xl border p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-medium">Linux (.AppImage)</span>
-              <span className="text-muted-foreground text-[10px] tabular-nums">
+              <span className="text-xs font-medium">Linux (.AppImage)</span>
+              <span className="text-muted-foreground text-xs tabular-nums">
                 {formatBytes(current?.linux?.size)}
               </span>
             </div>
@@ -267,13 +267,13 @@ function CodeUpdatePusher({ canManage }: { canManage: boolean }) {
               accept=".AppImage,.appimage"
               disabled={!canManage || pushing}
               onChange={(e) => setLinuxFile(e.target.files?.[0] ?? null)}
-              className="text-muted-foreground block w-full text-[11px] file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-[10px] file:font-medium file:text-foreground"
+              className="text-muted-foreground block w-full text-xs file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-xs file:font-medium file:text-foreground"
             />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <p className="text-muted-foreground text-[10px]">
+          <p className="text-muted-foreground text-xs">
             Auto-update feeds:{" "}
             <code className="font-mono">/api/orlon/code-update/latest.yml</code>
             {" · "}
@@ -283,7 +283,7 @@ function CodeUpdatePusher({ canManage }: { canManage: boolean }) {
             type="submit"
             size="sm"
             disabled={!canManage || pushing}
-            className="h-8 rounded-full px-3.5 text-[11px]"
+            className="h-8 rounded-full px-3.5 text-xs"
           >
             {pushing ? (
               <Loader2 className="size-3.5 animate-spin" />
@@ -297,7 +297,7 @@ function CodeUpdatePusher({ canManage }: { canManage: boolean }) {
         {status && (
           <p
             className={cn(
-              "text-[11px]",
+              "text-xs",
               status.ok ? "text-emerald-500" : "text-destructive"
             )}
           >
@@ -412,7 +412,7 @@ export default function CodeModelsPage() {
         title="Code models"
         description="What Orlon Code can use, which plan it belongs to, and what each model costs."
       >
-        <div className="flex items-center gap-1.5 text-[10px]">
+        <div className="flex items-center gap-1.5 text-xs">
           <Chip>{counts.live} live</Chip>
           <Chip tone={counts.off ? "warning" : "default"}>
             {counts.off} off
@@ -450,19 +450,19 @@ export default function CodeModelsPage() {
             { value: "off", label: "Turned off" },
             { value: "unavailable", label: "Unavailable" },
           ]}
-          className="w-auto rounded-full px-3 text-[11px]"
+          className="w-auto rounded-full px-3 text-xs"
           aria-label="Filter models"
         />
-        <p className="text-muted-foreground ml-auto text-[10px]">
+        <p className="text-muted-foreground ml-auto text-xs">
           {query.data ? `${models.length} shown` : "Loading"}
         </p>
       </div>
 
       {message && (
-        <p className="text-muted-foreground text-[10px]">{message}</p>
+        <p className="text-muted-foreground text-xs">{message}</p>
       )}
       {action.isError && (
-        <p className="text-destructive text-[10px]">{action.error.message}</p>
+        <p className="text-destructive text-xs">{action.error.message}</p>
       )}
 
       {query.isPending ? (
@@ -492,16 +492,16 @@ export default function CodeModelsPage() {
                       <p className="truncate text-[12px] font-medium">
                         {model.name}
                       </p>
-                      <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[9px]">
+                      <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-xs">
                         {model.provider || model.id.split("/")[0]}
                       </span>
                       {model.vision && (
-                        <span className="text-muted-foreground text-[9px]">
+                        <span className="text-muted-foreground text-xs">
                           Vision
                         </span>
                       )}
                       {model.reasoning && (
-                        <span className="text-muted-foreground text-[9px]">
+                        <span className="text-muted-foreground text-xs">
                           Reasoning
                         </span>
                       )}
@@ -516,16 +516,16 @@ export default function CodeModelsPage() {
                         <Chip tone="warning">Off</Chip>
                       )}
                     </div>
-                    <p className="text-muted-foreground mt-0.5 truncate font-mono text-[9px]">
+                    <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">
                       {model.id}
                     </p>
                     {!model.eligible && model.reason && (
-                      <p className="text-muted-foreground/70 mt-0.5 text-[9px]">
+                      <p className="text-muted-foreground/70 mt-0.5 text-xs">
                         {model.reason}
                       </p>
                     )}
                   </div>
-                  <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-[10px] tabular-nums">
+                  <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
                     <span title="Input / output per million tokens">
                       {moneyPerMillion(model.in)} / {moneyPerMillion(model.out)}
                     </span>
@@ -544,7 +544,7 @@ export default function CodeModelsPage() {
                           onClick={() => void toggleUnlimited(model, tier)}
                           title="Exclude this model from usage limits in Orlon Code"
                           className={cn(
-                            "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-[10px] font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                            "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                             model.unlimited
                               ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
                               : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
@@ -561,7 +561,7 @@ export default function CodeModelsPage() {
                           }))}
                           disabled={action.isPending}
                           aria-label={`Access for ${model.name} in Orlon Code`}
-                          className="h-7 w-auto rounded-full px-2.5 text-[10px]"
+                          className="h-7 w-auto rounded-full px-2.5 text-xs"
                         />
                       </div>
                     )}
@@ -573,7 +573,7 @@ export default function CodeModelsPage() {
         </div>
       )}
 
-      <p className="text-muted-foreground text-[9px] leading-4">
+      <p className="text-muted-foreground text-xs leading-4">
         This list is separate from chat. A model can be Free here and Pro in
         Models, or off in one and available in the other. Cloudflare routes,
         uncensored models and removed models cannot run in Orlon Code.

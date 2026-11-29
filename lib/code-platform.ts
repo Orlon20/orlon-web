@@ -12,6 +12,7 @@ export type CodeBuild = {
   format: string
   filename: string
   href: string
+  installHint: string
 }
 
 export const CODE_BUILDS: CodeBuild[] = [
@@ -23,6 +24,7 @@ export const CODE_BUILDS: CodeBuild[] = [
     href:
       process.env.NEXT_PUBLIC_ORLON_CODE_WINDOWS_URL ||
       "/api/orlon/code-download/orlon-code-win-x64.exe",
+    installHint: "Run the downloaded .exe installer to set up Orlon Code.",
   },
   {
     id: "linux",
@@ -32,8 +34,34 @@ export const CODE_BUILDS: CodeBuild[] = [
     href:
       process.env.NEXT_PUBLIC_ORLON_CODE_LINUX_URL ||
       "/api/orlon/code-download/orlon-code-linux-x86_64.AppImage",
+    installHint:
+      "chmod +x ./orlon-code-linux-x86_64.AppImage && ./orlon-code-linux-x86_64.AppImage",
   },
 ]
+
+export type CodeReleaseMetadata = {
+  version: string | null
+  releaseNotes?: string
+  publishedAt?: string
+  windows?: { filename: string; size: number }
+  linux?: { filename: string; size: number }
+}
+
+export function formatReleaseSize(bytes: number | undefined): string | null {
+  if (!bytes || bytes <= 0) return null
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+export function formatReleaseDate(iso: string | undefined): string | null {
+  if (!iso) return null
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })
+}
 
 /**
  * The desktop platform whose build fits, or null for a phone, a tablet, a Mac

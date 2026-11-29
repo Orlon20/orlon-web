@@ -51,7 +51,7 @@ export default function PublicLayout({
             href="/"
             className="text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground focus-visible:ring-ring group inline-flex items-center gap-1 rounded-full border border-border/60 px-3 py-1.5 text-[12px] font-medium transition-colors outline-none focus-visible:ring-[3px]"
           >
-            Open Orlon
+            Open Orlon Chat
             <ArrowUpRight
               aria-hidden
               className="ease-standard size-3.5 transition-transform duration-(--duration-hover) group-hover:-translate-y-px group-hover:translate-x-px"
@@ -92,7 +92,7 @@ export default function PublicLayout({
             </Link>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load into the app shell */}
             <a className="hover:text-foreground transition-colors" href="/">
-              Open Orlon
+              Open Orlon Chat
             </a>
           </nav>
         </div>

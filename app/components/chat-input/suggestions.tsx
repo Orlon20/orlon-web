@@ -34,7 +34,7 @@ type SuggestionsProps = {
 }
 
 const MotionPromptSuggestion = motion.create(PromptSuggestion)
-const pillStyle = "border-border/60 bg-card hover:bg-accent hover:border-border hover:-translate-y-px active:bg-selected active:scale-[0.97] h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-[13px] shadow-none transition-[background-color,border-color,transform] duration-(--duration-hover) motion-reduce:transition-none md:text-sm"
+const pillStyle = "border-border/60 bg-card hover:bg-accent hover:border-border hover:-translate-y-px active:bg-selected active:scale-[0.97] h-8 shrink-0 gap-1.5 rounded-full px-3 text-[13px] shadow-none transition-[background-color,border-color,transform] duration-(--duration-hover) motion-reduce:transition-none md:text-sm"
 
 export const Suggestions = memo(function Suggestions({
   onValueChange,

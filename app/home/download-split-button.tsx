@@ -1,12 +1,21 @@
 "use client"
 
+import { PlatformIcon } from "@/components/marketing/platform-icon"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { CODE_BUILDS, desktopPlatform, type CodePlatform } from "@/lib/code-platform"
+import {
+  CODE_BUILDS,
+  desktopPlatform,
+  formatReleaseSize,
+  type CodePlatform,
+} from "@/lib/code-platform"
+import { useCodeRelease } from "@/lib/use-code-release"
 import { cn } from "@/lib/utils"
 import { ChevronDown, Download } from "lucide-react"
 import { useState, useSyncExternalStore } from "react"
@@ -14,40 +23,97 @@ import { useState, useSyncExternalStore } from "react"
 const noopSubscribe = () => () => {}
 
 /**
- * The release's one action: the build for the platform you are reading on,
- * with the other build one caret away. Detection happens after hydration, so
- * the server renders the generic label and a static page keeps working.
+ * Reusable split download button for Orlon Code.
+ * Primary action immediately initiates the recommended OS installer download;
+ * the chevron opens a compact anchored menu with all available installers.
  */
 export function DownloadSplitButton({
   className,
   align = "start",
+  variant = "primary",
+  selectedPlatform,
+  onSelectPlatform,
 }: {
   className?: string
-  align?: "start" | "center"
+  align?: "start" | "center" | "end"
+  variant?: "primary" | "secondary"
+  selectedPlatform?: CodePlatform | null
+  onSelectPlatform?: (platform: CodePlatform) => void
 }) {
-  const detected = useSyncExternalStore(noopSubscribe, desktopPlatform, () => undefined)
-  const [chosen, setChosen] = useState<CodePlatform | null>(null)
-  const active = chosen ?? detected ?? "windows"
-  const build = CODE_BUILDS.find((entry) => entry.id === active) ?? CODE_BUILDS[0]
-  const label = detected ? `Download for ${build.label}` : "Download Orlon Code"
+  const detected = useSyncExternalStore(
+    noopSubscribe,
+    desktopPlatform,
+    () => undefined
+  )
+  const [internalChosen, setInternalChosen] = useState<CodePlatform | null>(
+    null
+  )
+  const release = useCodeRelease()
+
+  const chosen = selectedPlatform ?? internalChosen
+  const active = chosen ?? detected ?? CODE_BUILDS[0].id
+  const build =
+    CODE_BUILDS.find((entry) => entry.id === active) ?? CODE_BUILDS[0]
+  const activeSize = formatReleaseSize(release?.[build.id]?.size)
+  const label = "Download Orlon Code"
+  const sublabel = `Desktop coding app · ${build.label}${activeSize ? ` · ${activeSize}` : ""}`
+
+  const selectBuild = (platform: CodePlatform) => {
+    setInternalChosen(platform)
+    onSelectPlatform?.(platform)
+  }
+
+  const isPrimary = variant === "primary"
 
   return (
-    <div className={cn("flex flex-col gap-2", align === "center" ? "items-center" : "items-start", className)}>
-      <div className="inline-flex h-11 items-stretch overflow-hidden rounded-full bg-white text-black">
+    <div
+      className={cn(
+        "flex flex-col gap-2",
+        align === "center"
+          ? "items-center"
+          : align === "end"
+            ? "items-end"
+            : "items-start",
+        className
+      )}
+    >
+      <div
+        className={cn(
+          "inline-flex h-11 items-stretch overflow-hidden rounded-full",
+          isPrimary
+            ? "bg-white text-black"
+            : "border border-white/15 bg-white/[0.08] text-white backdrop-blur-sm"
+        )}
+      >
         <a
           href={build.href}
           download={build.filename}
-          className="ease-standard group inline-flex items-center gap-2 pr-4 pl-5 text-sm font-medium transition-colors duration-(--duration-hover) hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black focus-visible:outline-none active:bg-white/80"
+          className={cn(
+            "ease-standard inline-flex items-center gap-2 pr-4 pl-5 text-sm font-medium transition-colors duration-(--duration-hover) focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black focus-visible:outline-none",
+            isPrimary
+              ? "hover:bg-white/90 active:bg-white/80"
+              : "hover:bg-white/[0.14] active:bg-white/[0.18]"
+          )}
         >
-          <Download aria-hidden className="size-4" strokeWidth={1.8} />
-          {label}
+          <img
+            src="/orlon-code-icon.png"
+            alt=""
+            aria-hidden="true"
+            className="size-6 shrink-0 rounded-[5px]"
+          />
+          <span>{label}</span>
         </a>
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              aria-label="Other platforms"
-              className="ease-standard grid w-10 place-items-center shadow-[inset_1px_0_0_rgba(0,0,0,0.15)] text-black/70 transition-colors duration-(--duration-hover) hover:bg-white/90 hover:text-black focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black focus-visible:outline-none data-[state=open]:bg-black/[0.06]"
+              aria-label="Choose another installer"
+              className={cn(
+                "ease-standard grid w-10 place-items-center transition-colors duration-(--duration-hover) focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black focus-visible:outline-none",
+                isPrimary
+                  ? "text-black/70 shadow-[inset_1px_0_0_rgba(0,0,0,0.15)] hover:bg-white/90 hover:text-black data-[state=open]:bg-black/[0.06]"
+                  : "text-white/75 shadow-[inset_1px_0_0_rgba(255,255,255,0.12)] hover:bg-white/[0.14] hover:text-white data-[state=open]:bg-white/[0.14]"
+              )}
             >
               <ChevronDown
                 aria-hidden
@@ -58,40 +124,69 @@ export function DownloadSplitButton({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
-            sideOffset={10}
-            className="w-64 rounded-2xl border-white/12 bg-[#0c0c0e]/95 p-1.5 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+            sideOffset={26}
+            collisionPadding={12}
+            className="w-[272px] rounded-2xl border border-white/15 bg-[#141417]/90 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl duration-150"
           >
-            {CODE_BUILDS.map((entry) => (
-              <DropdownMenuItem
-                key={entry.id}
-                asChild
-                className="cursor-pointer rounded-xl px-3 py-2.5 focus:bg-white/[0.08] focus:text-white"
-              >
-                <a
-                  href={entry.href}
-                  download={entry.filename}
-                  onClick={() => setChosen(entry.id)}
-                  className="flex items-center justify-between gap-3"
+            <DropdownMenuLabel className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-medium text-white/50">
+              <span>Orlon Code installers</span>
+              <span className="font-mono text-white/60 tabular-nums">
+                v1.0.2
+              </span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator className="mx-1.5 bg-white/[0.1]" />
+            {CODE_BUILDS.map((entry) => {
+              const size = formatReleaseSize(release?.[entry.id]?.size)
+              const isRecommended = detected === entry.id
+              const isSelected = active === entry.id
+              return (
+                <DropdownMenuItem
+                  key={entry.id}
+                  asChild
+                  className={cn(
+                    "cursor-pointer rounded-xl px-2.5 py-2 focus:bg-white/[0.1] focus:text-white",
+                    isSelected && "bg-white/[0.06]"
+                  )}
                 >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-white">
-                      {entry.label}
+                  <a
+                    href={entry.href}
+                    download={entry.filename}
+                    onClick={() => selectBuild(entry.id)}
+                    className="flex items-center gap-2.5"
+                  >
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-white/15 bg-white/[0.06] text-white/85">
+                      <PlatformIcon platform={entry.id} className="size-4" />
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-white/55">
-                      {entry.format}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-[13px] font-medium text-white">
+                          {entry.label}
+                        </span>
+                        {isRecommended && (
+                          <span className="rounded bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-medium text-white/65">
+                            Recommended
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-white/55 tabular-nums">
+                        {size ? `${entry.format} · ${size}` : entry.format}
+                      </span>
                     </span>
-                  </span>
-                  <Download
-                    aria-hidden
-                    className="size-3.5 shrink-0 text-white/50"
-                    strokeWidth={1.8}
-                  />
-                </a>
-              </DropdownMenuItem>
-            ))}
+                    <Download
+                      aria-hidden
+                      className="size-3.5 shrink-0 text-white/50"
+                      strokeWidth={1.8}
+                    />
+                  </a>
+                </DropdownMenuItem>
+              )
+            })}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <p className="text-xs leading-4 text-white/50 tabular-nums">
+        {sublabel}
+      </p>
     </div>
   )
 }

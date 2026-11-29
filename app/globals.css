@@ -1067,6 +1067,11 @@ html.theme-changing *::after {
   }
 
   /* Interactive chrome should not be highlighted like readable content. */
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
   button,
   [role="button"],
   [role="menu"],
@@ -1082,7 +1087,9 @@ html.theme-changing *::after {
 
   input,
   textarea,
-  [contenteditable="true"] {
+  [contenteditable="true"],
+  .orlon-answer,
+  .orlon-answer * {
     -webkit-user-select: text;
     user-select: text;
   }

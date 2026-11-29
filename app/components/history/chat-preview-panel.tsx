@@ -221,7 +221,7 @@ export function ChatPreviewPanel({
 
   return (
     <div
-      className="bg-background col-span-3 border-l"
+      className="bg-muted/20 border-border/60 col-span-3 border-l"
       onMouseEnter={() => onHover?.(true)}
       onMouseLeave={() => onHover?.(false)}
       key={chatId}

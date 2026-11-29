@@ -81,7 +81,7 @@ export function orlonTurnOf(annotations: unknown): OrlonTurn | null {
       const changes = Array.isArray(a.steps) ? a.steps.slice(-64) : [a.step]
       for (const raw of changes) {
         if (!isObject(raw)) continue
-        const step = publicActivity(raw.id, raw.phase, raw.state)
+        const step = publicActivity(raw.id, raw.phase, raw.state, raw.status)
         if (!step) continue
         const previous = turn.steps.findIndex((item) => item.id === step.id)
         if (previous >= 0) turn.steps.splice(previous, 1)

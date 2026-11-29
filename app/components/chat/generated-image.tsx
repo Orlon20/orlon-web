@@ -11,7 +11,7 @@ import {
 import { toast } from "@/components/ui/toast"
 import { copyImage } from "@/lib/clipboard"
 import type { chatImageOf } from "@/lib/create-image/chat"
-import { Check, Copy, Download, Share2 } from "lucide-react"
+import { Check, Copy, Download, RotateCcw, Share2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 type ImageResult = NonNullable<ReturnType<typeof chatImageOf>>
@@ -26,7 +26,15 @@ function extension(type: string) {
   return ""
 }
 
-export function GeneratedImage({ image }: { image: ImageResult }) {
+export function GeneratedImage({
+  image,
+  onRedo,
+  redoDisabled = false,
+}: {
+  image: ImageResult
+  onRedo?: () => void
+  redoDisabled?: boolean
+}) {
   const [aspect, setAspect] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -113,6 +121,18 @@ export function GeneratedImage({ image }: { image: ImageResult }) {
               <Download aria-hidden className="size-4" strokeWidth={1.8} />
             </a>
           </div>
+        ) : null}
+        {aspect && !failed && onRedo ? (
+          <button
+            type="button"
+            className={`${IMAGE_ACTION} absolute right-2.5 bottom-2.5`}
+            aria-label="Regenerate image"
+            title="Regenerate"
+            disabled={redoDisabled}
+            onClick={onRedo}
+          >
+            <RotateCcw aria-hidden className="size-4" strokeWidth={1.8} />
+          </button>
         ) : null}
       </figure>
 

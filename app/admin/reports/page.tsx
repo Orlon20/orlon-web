@@ -74,7 +74,7 @@ export default function ReportsPage() {
                       />
                       {report.reason || "Reported reply"}
                     </p>
-                    <p className="text-muted-foreground mt-0.5 text-[10px]">
+                    <p className="text-muted-foreground mt-0.5 text-xs">
                       {formatDateTime(report.t)}
                     </p>
                   </div>
@@ -83,7 +83,7 @@ export default function ReportsPage() {
                     {report.user ? (
                       <Link
                         href={`/admin/users/${report.user}`}
-                        className="text-muted-foreground hover:text-foreground text-[10px] underline underline-offset-4"
+                        className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
                       >
                         @{report.user}
                       </Link>
@@ -94,11 +94,11 @@ export default function ReportsPage() {
                 </div>
 
                 {report.ask && (
-                  <p className="text-muted-foreground border-border/40 mt-2 border-l-2 pl-2 text-[11px] leading-5 whitespace-pre-wrap">
+                  <p className="text-muted-foreground border-border/40 mt-2 border-l-2 pl-2 text-xs leading-5 whitespace-pre-wrap">
                     {report.ask}
                   </p>
                 )}
-                <p className="mt-2 max-h-40 overflow-y-auto text-[11px] leading-5 whitespace-pre-wrap">
+                <p className="mt-2 max-h-40 overflow-y-auto text-xs leading-5 whitespace-pre-wrap">
                   {report.text || "No excerpt was included."}
                 </p>
 
@@ -112,7 +112,7 @@ export default function ReportsPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 rounded-full px-3 text-[10px]"
+                      className="h-7 rounded-full px-3 text-xs"
                       disabled={action.isPending}
                     >
                       {action.isPending && (
@@ -121,7 +121,7 @@ export default function ReportsPage() {
                       Dismiss
                     </Button>
                   </AdminConfirm>
-                  <span className="text-muted-foreground font-mono text-[9px]">
+                  <span className="text-muted-foreground font-mono text-xs">
                     {report.id}
                   </span>
                 </div>
@@ -129,10 +129,10 @@ export default function ReportsPage() {
             ))}
           </div>
           {saved && (
-            <p className="text-muted-foreground text-[10px]">{saved}</p>
+            <p className="text-muted-foreground text-xs">{saved}</p>
           )}
           {action.isError && (
-            <p className="text-destructive text-[11px]">
+            <p className="text-destructive text-xs">
               {action.error.message}
             </p>
           )}

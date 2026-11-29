@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { SOCIAL_IMAGE } from "@/lib/seo"
 import { LandingView } from "./landing-view"
 
 export const metadata: Metadata = {
@@ -18,14 +19,14 @@ export const metadata: Metadata = {
     description:
       "Software that helps people learn, make things, and write code.",
     type: "website",
-    images: [{ url: "/og-orlon.png", width: 1200, height: 630 }],
+    images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Orlon Technologies",
     description:
       "Software that helps people learn, make things, and write code.",
-    images: ["/og-orlon.png"],
+    images: [SOCIAL_IMAGE],
   },
   other: {
     "page-type": "software",

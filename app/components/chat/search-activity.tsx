@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils"
 import {
   ArrowUpRight,
   ChevronRight,
+  ImageIcon,
 } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
@@ -138,8 +139,11 @@ export function ModelStatus({ label = "Understanding your request" }: { label?: 
     return () => window.clearTimeout(timer)
   }, [label, visible])
   return (
-    <div role="status" aria-atomic="true" className="text-muted-foreground flex h-7 min-w-0 items-center gap-2 text-[13px]">
-      <span aria-hidden className="bg-current size-1.5 shrink-0 rounded-full opacity-65 motion-safe:animate-pulse" />
+    <div role="status" aria-atomic="true" className="text-muted-foreground flex h-7 min-w-0 items-center gap-2.5 text-[13px]">
+      <span aria-hidden className="relative flex size-2 shrink-0 items-center justify-center">
+        <span className="bg-foreground/30 absolute inline-flex size-full rounded-full motion-safe:animate-ping" />
+        <span className="bg-foreground/70 relative inline-flex size-1.5 rounded-full" />
+      </span>
       <span className="sr-only">{visible}</span>
       <span aria-hidden className="relative grid min-w-0 overflow-hidden">
         <AnimatePresence initial={false}>
@@ -148,7 +152,7 @@ export function ModelStatus({ label = "Understanding your request" }: { label?: 
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: reduce ? 0 : -4 }}
             transition={{ duration: reduce ? 0 : 0.16, ease: EASE_STANDARD }}
-            className="col-start-1 row-start-1 truncate"
+            className="shimmer-text col-start-1 row-start-1 truncate font-medium"
           >{visible}</motion.span>
         </AnimatePresence>
       </span>
@@ -177,6 +181,7 @@ export function SearchActivity({
   const history = !live && showHistory
     ? turn?.steps.filter((step) => step.phase !== "generation" && step.phase !== "documentReply" && step.state !== "active")
     : null
+  const isCreatingImage = Boolean(live && waiting && current?.phase === "creation")
   return (
     <>
       <AnimatePresence initial={false}>
@@ -185,6 +190,26 @@ export function SearchActivity({
             exit={{ height: 0, opacity: 0 }} transition={{ duration: reduce ? 0 : 0.16, ease: EASE_STANDARD }}
             className="overflow-hidden">
             <ModelStatus label={label} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence initial={false}>
+        {isCreatingImage && (
+          <motion.div
+            key="image-placeholder"
+            initial={reduce ? false : { opacity: 0, scale: 0.985 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.985 }}
+            transition={{ duration: reduce ? 0 : 0.2, ease: EASE_STANDARD }}
+            aria-hidden="true"
+            className="bg-card/50 border-border/60 relative my-1.5 aspect-square w-full max-w-[min(34rem,68dvh)] overflow-hidden rounded-2xl border md:rounded-[22px]"
+          >
+            <div
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,color-mix(in_oklab,var(--foreground)_5%,transparent)_50%,transparent_75%)] bg-[length:220%_100%] motion-safe:animate-[shimmer-sweep_2.6s_linear_infinite]"
+            />
+            <div className="text-muted-foreground/50 flex size-full items-center justify-center">
+              <ImageIcon className="size-7 stroke-[1.5] motion-safe:animate-pulse" />
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

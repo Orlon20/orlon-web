@@ -94,13 +94,11 @@ function Mini({ p }: { p: ThemeOption["palette"] }) {
 function ThemeCard({
   theme,
   active,
-  index,
   onChoose,
   horizontal = false,
 }: {
   theme: ThemeOption
   active: boolean
-  index: number
   onChoose: (id: ThemeId) => void
   horizontal?: boolean
 }) {
@@ -109,24 +107,22 @@ function ThemeCard({
       type="button"
       onClick={() => onChoose(theme.id)}
       aria-pressed={active}
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.28,
-        ease: EASE_STANDARD,
-        delay: 0.04 + index * 0.035,
-      }}
-      whileTap={{ scale: 0.97 }}
+      whileTap={{ scale: 0.985 }}
       className={cn(
-        "group/theme focus-visible:ring-ring flex rounded-2xl text-left outline-none focus-visible:ring-[3px]",
+        "group/theme focus-visible:ring-ring flex rounded-xl text-left transition-colors outline-none focus-visible:ring-[3px]",
         horizontal
-          ? "border-border/60 bg-card items-center gap-3 border p-2.5"
-          : "flex-col gap-2"
+          ? cn(
+              "items-center gap-3.5 border p-2.5",
+              active
+                ? "border-border bg-accent/45"
+                : "border-border/60 bg-card/70 hover:bg-accent/30 hover:border-border/80"
+            )
+          : "flex-col gap-1.5"
       )}
     >
       <span
         className={cn(
-          "border-border/70 ease-standard relative block aspect-[120/76] overflow-hidden rounded-xl border transition-[translate,box-shadow] duration-(--duration-hover) group-hover/theme:-translate-y-0.5",
+          "border-border/70 ease-standard relative block aspect-[120/76] overflow-hidden rounded-lg border transition-[translate,border-color] duration-(--duration-hover) group-hover/theme:-translate-y-px",
           horizontal ? "w-24 shrink-0" : "w-full",
           active && "border-transparent"
         )}
@@ -145,30 +141,35 @@ function ThemeCard({
           <motion.span
             layoutId="theme-ring"
             aria-hidden
-            className="ring-accent-brand pointer-events-none absolute inset-0 rounded-xl ring-2 ring-inset"
-            transition={{ type: "spring", stiffness: 500, damping: 38 }}
+            className="ring-accent-brand pointer-events-none absolute inset-0 rounded-lg ring-2 ring-inset"
+            transition={{ type: "spring", stiffness: 520, damping: 40 }}
           />
         )}
         <AnimatePresence>
           {active && !horizontal && (
             <motion.span
               key="check"
-              initial={{ scale: 0.4, opacity: 0 }}
+              initial={{ scale: 0.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.4, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 520, damping: 26 }}
-              className="bg-foreground text-background absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full shadow-sm"
+              exit={{ scale: 0.5, opacity: 0 }}
+              transition={{ duration: 0.14, ease: EASE_STANDARD }}
+              className="bg-foreground text-background absolute top-1.5 right-1.5 grid size-4.5 place-items-center rounded-full shadow-sm"
             >
-              <Check className="size-3" strokeWidth={3} />
+              <Check className="size-2.5" strokeWidth={3} />
             </motion.span>
           )}
         </AnimatePresence>
       </span>
       <span className={cn("px-0.5", horizontal && "min-w-0 flex-1")}>
-        <span className="block text-[0.9375rem] font-medium">
+        <span
+          className={cn(
+            "block text-[13.5px] leading-tight font-medium transition-colors",
+            active ? "text-foreground" : "text-foreground/85 group-hover/theme:text-foreground"
+          )}
+        >
           {theme.name}
         </span>
-        <span className="text-muted-foreground block text-[0.8125rem]">
+        <span className="text-muted-foreground mt-0.5 block text-xs leading-snug">
           {theme.hint}
         </span>
       </span>
@@ -176,13 +177,13 @@ function ThemeCard({
         <span
           aria-hidden
           className={cn(
-            "grid size-6 shrink-0 place-items-center rounded-full border transition-colors",
+            "grid size-5.5 shrink-0 place-items-center rounded-full border transition-colors",
             active
               ? "bg-foreground text-background border-transparent"
               : "border-border/70 text-transparent"
           )}
         >
-          <Check className="size-3.5" strokeWidth={3} />
+          <Check className="size-3" strokeWidth={3} />
         </span>
       )}
     </motion.button>
@@ -217,12 +218,11 @@ function ThemeGroup({
           horizontal ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"
         )}
       >
-        {themes.map((theme, i) => (
+        {themes.map((theme) => (
           <ThemeCard
             key={theme.id}
             theme={theme}
             active={current === theme.id}
-            index={i}
             onChoose={onChoose}
             horizontal={horizontal}
           />
@@ -277,7 +277,7 @@ export function ThemeSelection() {
   const animatedThemes = THEMES.filter((item) => item.animated)
 
   return (
-    <div className="flex flex-col gap-7 pb-12">
+    <div className="flex flex-col gap-6 pb-10">
       <ThemeGroup
         label="System"
         themes={systemThemes}
@@ -317,7 +317,7 @@ export function ThemeSelection() {
       </Group>
 
       <Group label="Accent" index={5}>
-        <div className="flex flex-col gap-3 px-4 py-4">
+        <div className="flex flex-col gap-3 px-4 py-3.5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {ACCENTS.map((item) => {
               const on = mounted && currentAccent === item.id
@@ -328,9 +328,9 @@ export function ThemeSelection() {
                   aria-pressed={on}
                   onClick={() => chooseAccent(item.id)}
                   className={cn(
-                    "focus-visible:ring-ring ease-standard flex h-9 w-full items-center gap-2 rounded-full border px-3 text-xs transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
+                    "focus-visible:ring-ring ease-standard flex h-9 w-full items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
                     on
-                      ? "bg-selected text-foreground border-transparent"
+                      ? "bg-selected text-foreground border-border/70"
                       : "border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground"
                   )}
                 >
@@ -339,8 +339,13 @@ export function ThemeSelection() {
                     style={{ background: item.color }}
                     aria-hidden
                   />
-                  {item.name}
-                  {on && <Check className="size-3" strokeWidth={2.4} />}
+                  <span className="truncate">{item.name}</span>
+                  {on && (
+                    <Check
+                      className="ml-auto size-3.5 shrink-0"
+                      strokeWidth={2.4}
+                    />
+                  )}
                 </button>
               )
             })}

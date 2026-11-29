@@ -55,21 +55,21 @@ export function AdminQueryError({
         <CircleAlert className="size-4" strokeWidth={1.8} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-medium">
+        <p className="text-[13px] font-medium">
           {status === 401
             ? "Admin session ended"
             : status === 403
               ? "Access not available"
               : "Couldn’t load this"}
         </p>
-        <p className="text-muted-foreground mt-0.5 text-[10px] leading-4">
+        <p className="text-muted-foreground mt-0.5 text-xs leading-4.5">
           {message}
         </p>
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           {status === 401 ? (
             <Button
               size="sm"
-              className="h-8 rounded-full px-3 text-[10px]"
+              className="h-8 rounded-lg px-3 text-xs"
               onClick={verifyAgain}
               disabled={busy}
             >
@@ -80,7 +80,7 @@ export function AdminQueryError({
             <Button
               size="sm"
               variant="outline"
-              className="h-8 rounded-full px-3 text-[10px]"
+              className="h-8 rounded-lg px-3 text-xs"
               onClick={onRetry}
             >
               <RefreshCw className="size-3.5" strokeWidth={1.8} />
@@ -103,13 +103,13 @@ export function AdminEmpty({
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
 }) {
   return (
-    <div className="border-border/60 bg-card flex flex-col items-center rounded-lg border px-6 py-8 text-center">
+    <div className="border-border/60 bg-card flex flex-col items-center rounded-xl border px-6 py-10 text-center">
       <span className="bg-muted text-muted-foreground grid size-9 place-items-center rounded-lg">
         <Icon className="size-4" strokeWidth={1.8} />
       </span>
-      <p className="mt-2.5 text-[12px] font-medium">{title}</p>
+      <p className="mt-3 text-[13px] font-medium">{title}</p>
       {detail && (
-        <p className="text-muted-foreground mt-1 max-w-sm text-[10px] leading-4">
+        <p className="text-muted-foreground mt-1 max-w-sm text-xs leading-4.5">
           {detail}
         </p>
       )}

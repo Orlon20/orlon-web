@@ -2,7 +2,6 @@ import { NON_AUTH_ALLOWED_MODELS, SYSTEM_PROMPT_DEFAULT } from "@/lib/config"
 import { CHAT_IMAGE, IMAGE_DATA_URL, IMAGE_ID } from "@/lib/create-image/chat"
 import { imageIntent } from "@/lib/create-image/intent"
 import { errorReference } from "@/lib/errors"
-import { allowGuestMessage, clientAddress } from "@/lib/guest-limits"
 import { getAllModels } from "@/lib/models"
 import { getProviderForModel } from "@/lib/openproviders/provider-map"
 import { conversationOf, ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
@@ -508,17 +507,6 @@ export async function POST(req: Request) {
         code: "sign_in_required",
         message: "Sign in to use this model.",
       })
-    }
-    if (!verifiedAccount && !allowGuestMessage(clientAddress(req))) {
-      logChatFailure("guest-limit", "guest_chat_limit", 429)
-      return new Response(
-        JSON.stringify({
-          error:
-            "You've used today's guest messages. Create a free account to keep going.",
-          code: "guest_chat_limit",
-        }),
-        { status: 429 }
-      )
     }
 
     // Increment message count for successful validation (skip for Unlimited models)

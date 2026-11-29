@@ -4,10 +4,21 @@ import { CodeBlockView } from "@/components/prompt-kit/code-block"
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
 import { EASE_STANDARD } from "@/lib/motion"
+import { openInOrlonCode } from "@/lib/orlon-code-handoff"
 import { submitToChat } from "@/lib/orlon-ui/actions"
 import { useCanvas, type CanvasArtifact } from "@/lib/orlon-ui/canvas"
 import { AdaptiveFrame } from "@/lib/orlon-ui/sandbox/adaptive-frame"
-import { ArrowUp, Check, Code2, Copy, Download, FileText, Sparkles, X } from "lucide-react"
+import {
+  ArrowUp,
+  Check,
+  Code2,
+  Copy,
+  Download,
+  FileText,
+  Sparkles,
+  SquareTerminal,
+  X,
+} from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useState } from "react"
 
@@ -137,14 +148,35 @@ export function CanvasPane() {
                 {artifact.title}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={closeCanvas}
-              aria-label="Close canvas"
-              className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px]"
-            >
-              <X className="size-4" strokeWidth={1.8} />
-            </button>
+            <div className="flex items-center gap-1">
+              {(artifact.kind === "code" || artifact.kind === "draft") && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    artifact.kind === "code"
+                      ? openInOrlonCode({
+                          code: artifact.code,
+                          language: artifact.language,
+                          title: artifact.title,
+                        })
+                      : openInOrlonCode({ prompt: artifact.body })
+                  }
+                  aria-label="Open in Orlon Code"
+                  title="Open in Orlon Code"
+                  className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px]"
+                >
+                  <SquareTerminal className="size-4" strokeWidth={1.8} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={closeCanvas}
+                aria-label="Close canvas"
+                className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px]"
+              >
+                <X className="size-4" strokeWidth={1.8} />
+              </button>
+            </div>
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto">

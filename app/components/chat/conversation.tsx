@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useStickToBottomContext } from "use-stick-to-bottom"
 import { Message } from "./message"
 import { ModelStatus } from "./search-activity"
+import { SelectionQuote } from "./selection-quote"
 
 /**
  * Keep the newest message pinned to the bottom while the visual viewport
@@ -110,6 +111,7 @@ export function Conversation({
 
   return (
     <div className="relative flex h-full w-full flex-col items-center overflow-hidden">
+      <SelectionQuote />
       {/* A short fade on open covers the frame before a saved chat settles at
           the newest message. It is skipped for a fresh send so the composer
           never lands on an empty, still-transparent conversation. This is the

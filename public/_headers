@@ -11,9 +11,14 @@
   Cache-Control: public,max-age=31536000,immutable
 /apple-icon.png
   Cache-Control: public,max-age=31536000,immutable
+/orlon-code-icon.png
+  Cache-Control: public,max-age=31536000,immutable
 /orlon-mark.svg
   Cache-Control: public,max-age=31536000,immutable
 /orlon-wordmark.svg
   Cache-Control: public,max-age=31536000,immutable
+/downloads/orlon.apk
+  Cache-Control: public,max-age=3600,stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
 /llms.txt
   Cache-Control: public,max-age=86400,stale-while-revalidate=604800

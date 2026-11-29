@@ -120,3 +120,25 @@ test("tapping a closing field opens it again", () => {
     "opening"
   )
 })
+
+test("closing keyboard stays in closing phase until viewport is settled", () => {
+  assert.equal(
+    run([
+      focus,
+      shrink,
+      { type: "blur", shrunk: true, editableFocused: false },
+      { type: "resize", shrunk: false, settled: false, editableFocused: false },
+    ]),
+    "closing"
+  )
+  assert.equal(
+    run([
+      focus,
+      shrink,
+      { type: "blur", shrunk: true, editableFocused: false },
+      { type: "resize", shrunk: false, settled: false, editableFocused: false },
+      { type: "resize", shrunk: false, settled: true, editableFocused: false },
+    ]),
+    "closed"
+  )
+})
