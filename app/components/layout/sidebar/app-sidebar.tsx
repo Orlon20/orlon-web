@@ -244,7 +244,10 @@ function MobileShortcuts({
           triggerNewChat({ signedIn })
           onNavigate()
         }}
-        className={cn(row, "text-foreground [&>svg]:text-foreground")}
+        className={cn(
+          row,
+          "bg-card text-foreground hover:bg-accent border-border/70 mb-1.5 border shadow-2xs active:scale-[0.985] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] [&>svg]:text-foreground"
+        )}
       >
         <SquarePenIcon {...ICON} />
         <span>New chat</span>
@@ -498,7 +501,7 @@ function ChatHistory({
             </div>
           )}
         </div>
-        <div className="px-3 pt-1 pb-3 md:hidden">
+        <div className="px-0 pt-1 pb-3 md:hidden">
           {!signedIn && onSignIn ? (
             <button
               type="button"
@@ -698,28 +701,28 @@ export function AppSidebar() {
         // surface as desktop (the mobile sheet's own defaults are overridden).
         className="bg-sidebar select-none md:border-none"
       >
-        <SidebarHeader className="gap-0 p-2 pb-0.5 max-md:px-3 max-md:pt-2.5 max-md:pb-1">
+        <SidebarHeader className="gap-0 p-2 pb-0.5 max-md:px-3 max-md:pt-2.5 max-md:pb-1.5">
           {isMobile ? (
-            <div className="flex flex-col gap-2.5">
-              <div className="flex h-10 items-center justify-between px-1">
+            <div className="flex flex-col gap-2">
+              <div className="flex h-9 items-center justify-between">
                 <Link
                   href="/home"
                   onClick={() => closeMobile()}
                   aria-label={`${APP_NAME} home`}
-                  className="text-foreground hover:bg-accent focus-visible:ring-ring grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+                  className="text-foreground hover:bg-accent focus-visible:ring-ring -ml-1.5 grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
                 >
-                  <OrlonIcon className="h-auto w-[24px]" />
+                  <OrlonIcon className="h-auto w-[22px]" />
                 </Link>
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+                  className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring -mr-1.5 grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
                   aria-label="Close sidebar"
                 >
                   <X className="size-[18px]" strokeWidth={1.8} />
                 </button>
               </div>
-              <label className="bg-muted/65 focus-within:bg-muted focus-within:ring-ring/40 ease-standard relative flex h-10 w-full shrink-0 items-center rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-1">
+              <label className="border-border/55 bg-background/50 focus-within:bg-background focus-within:border-border focus-within:ring-ring/30 ease-standard relative flex h-9.5 w-full shrink-0 items-center rounded-xl border transition-colors duration-(--duration-hover) focus-within:ring-1">
                 <Search
                   className="text-muted-icon pointer-events-none absolute left-3 size-4"
                   strokeWidth={1.8}
@@ -856,9 +859,9 @@ export function AppSidebar() {
 
         <SidebarContent className="relative min-h-0 gap-0 overflow-hidden">
           <ScrollArea className={cn("h-full [&_[data-slot=scroll-area-viewport]>div]:!block", !isMobile && "orlon-edge-fade-y")}>
-            <div className="px-2 pb-3 max-md:px-1.5">
+            <div className="px-2 pb-3 max-md:px-3">
               {/* Inset to the rows' text so it separates without boxing. */}
-              <div aria-hidden="true" className="bg-border/45 mx-3 h-px max-md:mx-2.5" />
+              <div aria-hidden="true" className="bg-border/45 mx-3 h-px max-md:mx-0" />
               <ChatHistory
                 currentChatId={currentChatId}
                 query={searching ? query : ""}
@@ -899,7 +902,7 @@ export function AppSidebar() {
                 <span className="truncate">{footerActionLabel}</span>
               </Link>
             ))}
-          <div aria-hidden="true" className="bg-border/45 mx-3 mb-1.5 h-px max-md:mx-1" />
+          <div aria-hidden="true" className="bg-border/45 mx-3 mb-1.5 h-px max-md:mx-0" />
           <SidebarAccount surfaces={surfaces} />
         </SidebarFooter>
       </Sidebar>
