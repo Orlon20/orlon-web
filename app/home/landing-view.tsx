@@ -37,7 +37,7 @@ export function LandingView() {
       <main id="landing-main" className="overflow-x-clip">
         {/* Hero — the page's one claim, over the planet's limb. Locked to a
             single screen so the company statement starts on screen two. */}
-        <section className="relative isolate flex min-h-svh flex-col justify-center overflow-hidden pt-12 pb-[22svh] sm:pt-12 sm:pb-[30svh] lg:pt-12 lg:pb-[28svh]">
+        <section className="relative isolate flex min-h-[calc(100svh-3.5rem)] flex-col justify-center overflow-hidden pt-10 pb-[18svh] sm:min-h-svh sm:pt-12 sm:pb-[30svh] lg:pb-[28svh]">
           <div
             aria-hidden
             className="orlon-starfield pointer-events-none absolute inset-0 -z-10"
@@ -75,18 +75,18 @@ export function LandingView() {
               transition={{ duration: 0.6, ease: EASE_STANDARD }}
               className="mx-auto max-w-4xl text-center"
             >
-              <h1 className="text-[42px] leading-[1.02] font-semibold tracking-[-0.045em] text-white text-balance sm:text-[64px] lg:text-[84px]">
+              <h1 className="text-[34px] leading-[1.06] font-semibold tracking-[-0.04em] text-white text-balance sm:text-[60px] sm:leading-[1.02] sm:tracking-[-0.045em] lg:text-[84px]">
                 One place. Every possibility.
               </h1>
-              <p className="mx-auto mt-6 max-w-[34rem] text-[16px] leading-[1.6] text-white/70 text-pretty sm:text-[18px]">
+              <p className="mx-auto mt-4 max-w-[32rem] text-[15px] leading-[1.6] text-white/70 text-pretty sm:mt-6 sm:text-[18px]">
                 Software that helps people learn, make things, and write code.
               </p>
 
-              <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+              <div className="mx-auto mt-7 flex w-full max-w-[260px] flex-col items-stretch justify-center gap-3 sm:mt-9 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
                 <a
                   href="/"
-                  className="ease-standard group inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-medium text-black transition-[background-color,transform] duration-(--duration-hover) hover:bg-white/90 active:scale-[0.98]"
+                  className="ease-standard group inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-medium text-black transition-[background-color,transform] duration-(--duration-hover) hover:bg-white/90 active:scale-[0.98]"
                 >
                   Open Orlon Chat
                   <ArrowUpRight
@@ -99,6 +99,7 @@ export function LandingView() {
                   variant="secondary"
                   align="center"
                   showSublabel={false}
+                  className="w-full sm:w-auto"
                 />
               </div>
             </motion.div>
@@ -108,17 +109,17 @@ export function LandingView() {
         {/* Company — editorial statement */}
         <section
           id="company"
-          className="scroll-mt-20 py-14 sm:py-20"
+          className="scroll-mt-20 py-12 sm:py-20"
         >
           <div className="mx-auto w-full max-w-[1200px] px-5 sm:px-8">
             <p className="text-xs font-medium tracking-[0.16em] text-white/45 uppercase">
               Company
             </p>
-            <h2 className="mt-4 max-w-4xl text-[34px] leading-[1.05] font-semibold tracking-[-0.045em] text-balance sm:text-[46px] lg:text-[62px]">
+            <h2 className="mt-3.5 max-w-4xl text-[30px] leading-[1.08] font-semibold tracking-[-0.04em] text-balance sm:mt-4 sm:text-[46px] sm:leading-[1.05] sm:tracking-[-0.045em] lg:text-[62px]">
               <span className="text-white">Great tools.</span>{" "}
               <span className="text-[#8e8e95]">Built for humanity.</span>
             </h2>
-            <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-white/68">
+            <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/68 sm:mt-5 sm:text-[16px]">
               We build software for people who research, write, make things, and
               ship code. Simple tools that stay fast and out of your way.
             </p>
@@ -128,9 +129,9 @@ export function LandingView() {
         {/* Orlon Chat — copy left, live workspace right */}
         <section
           id="orlon-chat"
-          className="relative scroll-mt-20 py-16 sm:py-24"
+          className="relative scroll-mt-20 py-12 sm:py-24"
         >
-          <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-14">
+          <div className="mx-auto grid w-full max-w-[1200px] items-center gap-8 px-5 sm:gap-10 sm:px-8 lg:grid-cols-12 lg:gap-14">
             <div className="min-w-0 lg:col-span-5">
               <div className="flex items-center gap-3.5">
                 <Image
@@ -191,9 +192,9 @@ export function LandingView() {
         {/* Orlon Code — alternating layout: workspace left, copy right */}
         <section
           id="orlon-code"
-          className="relative scroll-mt-20 py-16 sm:py-24"
+          className="relative scroll-mt-20 py-12 sm:py-24"
         >
-          <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-14">
+          <div className="mx-auto grid w-full max-w-[1200px] items-center gap-8 px-5 sm:gap-10 sm:px-8 lg:grid-cols-12 lg:gap-14">
             <div className="min-w-0 lg:order-2 lg:col-span-5">
               <div className="flex flex-wrap items-center gap-3">
                 <Image
@@ -246,16 +247,16 @@ export function LandingView() {
         {/* Announcements */}
         <section
           id="announcements"
-          className="scroll-mt-20 py-16 sm:py-24"
+          className="scroll-mt-20 py-12 sm:py-24"
         >
           <div className="mx-auto w-full max-w-[1200px] px-5 sm:px-8">
             <p className="text-xs font-medium tracking-[0.16em] text-white/45 uppercase">
               Releases
             </p>
-            <div className="mt-6 grid gap-px overflow-hidden rounded-2xl border border-white/[0.09] bg-white/[0.08] sm:grid-cols-2">
+            <div className="mt-5 grid gap-px overflow-hidden rounded-2xl border border-white/[0.09] bg-white/[0.08] sm:mt-6 sm:grid-cols-2">
               <a
                 href="#orlon-code"
-                className="ease-standard group flex flex-col justify-between bg-[#060607] p-7 transition-colors duration-(--duration-hover) hover:bg-[#0b0b0d] sm:p-9"
+                className="ease-standard group flex flex-col justify-between bg-[#060607] p-5 transition-colors duration-(--duration-hover) hover:bg-[#0b0b0d] sm:p-9"
               >
                 <div>
                   <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
@@ -281,7 +282,7 @@ export function LandingView() {
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
               <a
                 href="/"
-                className="ease-standard group flex flex-col justify-between bg-[#060607] p-7 transition-colors duration-(--duration-hover) hover:bg-[#0b0b0d] sm:p-9"
+                className="ease-standard group flex flex-col justify-between bg-[#060607] p-5 transition-colors duration-(--duration-hover) hover:bg-[#0b0b0d] sm:p-9"
               >
                 <div>
                   <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
@@ -311,14 +312,14 @@ export function LandingView() {
         {/* Closing */}
         <section
           id="mission"
-          className="relative isolate scroll-mt-20 overflow-hidden py-16 sm:py-24"
+          className="relative isolate scroll-mt-20 overflow-hidden py-14 sm:py-24"
         >
           <div
             aria-hidden
             className="orlon-starfield pointer-events-none absolute inset-0 -z-10 opacity-70"
           />
           <div className="mx-auto w-full max-w-[1200px] px-5 sm:px-8">
-            <h2 className="max-w-3xl text-[34px] leading-[1.06] font-semibold tracking-[-0.045em] text-white text-balance sm:text-5xl lg:text-[64px]">
+            <h2 className="max-w-3xl text-[30px] leading-[1.08] font-semibold tracking-[-0.04em] text-white text-balance sm:text-5xl sm:leading-[1.06] sm:tracking-[-0.045em] lg:text-[64px]">
               Always exploring what we can build next.
             </h2>
             <div className="mt-8">

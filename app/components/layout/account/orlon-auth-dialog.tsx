@@ -345,18 +345,60 @@ function GoogleButton({ open, label }: { open: boolean; label: string }) {
   })
   const available = status.data?.available === true
 
+  useEffect(() => {
+    const onAndroidAuth = async (event: Event) => {
+      const code = (event as CustomEvent<{ code?: string }>).detail?.code
+      const verifier = sessionStorage.getItem("orlon_android_pkce") || ""
+      sessionStorage.removeItem("orlon_android_pkce")
+      if (!code || !verifier) {
+        setBusy(false)
+        setError("Google sign-in expired. Try again.")
+        return
+      }
+      try {
+        const reply = await fetchClient("/api/orlon/account/google/exchange", {
+          method: "POST",
+          body: JSON.stringify({ code, verifier }),
+        })
+        const data = await reply.json().catch(() => null)
+        if (!reply.ok) {
+          throw new Error(data?.error || "Could not finish Google sign-in.")
+        }
+        window.location.assign(data?.result === "mfa" ? "/?google=mfa" : "/")
+      } catch (caught) {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Could not finish Google sign-in."
+        )
+        setBusy(false)
+      }
+    }
+    window.addEventListener("orlon-android-auth", onAndroidAuth)
+    return () => window.removeEventListener("orlon-android-auth", onAndroidAuth)
+  }, [])
+
   const start = async () => {
     if (busy || !available) return
     setBusy(true)
     setError(null)
     try {
+      const isAndroidApp =
+        typeof navigator !== "undefined" &&
+        /OrlonAndroid/.test(navigator.userAgent)
       const reply = await fetchClient("/api/orlon/account/google", {
         method: "POST",
-        body: JSON.stringify({ returnTo: location.pathname + location.search }),
+        body: JSON.stringify({
+          returnTo: location.pathname + location.search,
+          ...(isAndroidApp ? { android: true } : {}),
+        }),
       })
       const data = await reply.json().catch(() => null)
       if (!reply.ok || typeof data?.url !== "string")
         throw new Error(data?.error || "Google sign-in couldn't start.")
+      if (isAndroidApp && typeof data?.verifier === "string") {
+        sessionStorage.setItem("orlon_android_pkce", data.verifier)
+      }
       location.assign(data.url)
     } catch (caught) {
       setError(

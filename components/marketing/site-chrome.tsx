@@ -30,14 +30,14 @@ export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-black/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-6 px-5 sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr]">
+      <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:h-16 sm:gap-6 sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr]">
         <a
           href="/home"
           aria-label="Orlon Technologies"
-          className="flex w-fit items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+          className="flex w-fit shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/50 sm:gap-2.5"
         >
-          <OrlonIcon className="h-[18px] w-auto text-white" />
-          <OrlonWordmark className="h-[11px] w-auto text-white" />
+          <OrlonIcon className="h-[16px] w-auto text-white sm:h-[18px]" />
+          <OrlonWordmark className="h-[10px] w-auto text-white sm:h-[11px]" />
         </a>
 
         <nav
@@ -143,11 +143,11 @@ export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
           ))}
         </nav>
 
-        <div className="flex items-center justify-end gap-2.5">
+        <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-2.5">
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
           <a
             href="/"
-            className="ease-standard group inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[13.5px] font-medium text-black transition-[background-color,transform] duration-(--duration-hover) hover:bg-white/90 active:scale-[0.98]"
+            className="ease-standard group inline-flex h-8.5 items-center gap-1 rounded-full bg-white px-3 text-xs font-medium whitespace-nowrap text-black transition-[background-color,transform] duration-(--duration-hover) hover:bg-white/90 active:scale-[0.98] sm:h-9 sm:gap-1.5 sm:px-4 sm:text-[13.5px]"
           >
             Open Orlon Chat
             <ArrowUpRight
@@ -161,7 +161,7 @@ export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
             onClick={() => setMobileMenu((v) => !v)}
             aria-label={mobileMenu ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenu}
-            className="grid size-9 place-items-center rounded-full bg-white/[0.1] text-white/90 md:hidden"
+            className="grid size-8.5 place-items-center rounded-full bg-white/[0.1] text-white/90 sm:size-9 md:hidden"
           >
             {mobileMenu ? (
               <X className="size-4" strokeWidth={1.8} />

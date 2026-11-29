@@ -49,13 +49,16 @@ export async function POST(request: Request) {
     )
 
   const body = await readBody(request, 1000)
+  const android = body?.android === true
   const returnTo = safeReturn(body?.returnTo)
   const verifier = randomBytes(32).toString("hex")
   const challenge = createHash("sha256").update(verifier).digest("base64url")
   const query = new URLSearchParams({
     provider: "google",
     challenge,
-    return_to: (web ? GOOGLE_WEB_ORIGIN : origin) + GOOGLE_CALLBACK,
+    return_to: android
+      ? "org.orlon.chat://auth"
+      : (web ? GOOGLE_WEB_ORIGIN : origin) + GOOGLE_CALLBACK,
   })
   let location: string | null = null
   try {
@@ -78,7 +81,12 @@ export async function POST(request: Request) {
     "Content-Type": "application/json",
     "Cache-Control": "no-store",
   })
-  headers.append("Set-Cookie", shortCookie(VERIFIER_COOKIE, verifier))
-  headers.append("Set-Cookie", shortCookie(RETURN_COOKIE, returnTo))
-  return new Response(JSON.stringify({ url: location }), { headers })
+  if (!android) {
+    headers.append("Set-Cookie", shortCookie(VERIFIER_COOKIE, verifier))
+    headers.append("Set-Cookie", shortCookie(RETURN_COOKIE, returnTo))
+  }
+  return new Response(
+    JSON.stringify(android ? { url: location, verifier } : { url: location }),
+    { headers }
+  )
 }

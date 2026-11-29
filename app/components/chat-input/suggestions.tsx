@@ -95,7 +95,7 @@ export const Suggestions = memo(function Suggestions({
         // Tight layouts scroll sideways: each edge fades only while more pills
         // sit past it, so nothing reads as clipped at rest or at the end.
         ref={rowRef}
-        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain px-3 [mask-image:var(--edge-mask)] md:mx-auto md:flex-wrap md:justify-center md:gap-2 md:overflow-visible md:px-0 md:[mask-image:none]"
+        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain px-3 [mask-image:var(--edge-mask)] [&::-webkit-scrollbar]:hidden md:mx-auto md:flex-wrap md:justify-center md:gap-2 md:overflow-visible md:px-0 md:[mask-image:none]"
         initial="initial"
         animate="animate"
         exit="exit"

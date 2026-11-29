@@ -81,17 +81,18 @@ export function DownloadSplitButton({
     >
       <div
         className={cn(
-          "inline-flex h-11 items-stretch overflow-hidden rounded-full",
+          "inline-flex h-11 max-w-full items-stretch overflow-hidden rounded-full",
           isPrimary
             ? "bg-white text-black"
-            : "border border-white/15 bg-white/[0.08] text-white backdrop-blur-sm"
+            : "border border-white/15 bg-white/[0.08] text-white backdrop-blur-sm",
+          className?.includes("w-full") && "w-full sm:w-auto"
         )}
       >
         <a
           href={build.href}
           download={build.filename}
           className={cn(
-            "ease-standard inline-flex items-center gap-2 pr-4 pl-5 text-sm font-medium transition-colors duration-(--duration-hover) focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black focus-visible:outline-none",
+            "ease-standard inline-flex flex-1 items-center justify-center gap-2 pr-4 pl-5 text-sm font-medium whitespace-nowrap transition-colors duration-(--duration-hover) focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black focus-visible:outline-none sm:flex-initial",
             isPrimary
               ? "hover:bg-white/90 active:bg-white/80"
               : "hover:bg-white/[0.14] active:bg-white/[0.18]"
