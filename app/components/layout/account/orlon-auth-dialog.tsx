@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { OneTimeCode } from "@/components/ui/one-time-code"
+import { ANDROID_GOOGLE_VERIFIER_KEY } from "@/lib/orlon/google"
 import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { READ_ONLY_STAGING } from "@/lib/orlon/read-only"
@@ -345,39 +346,6 @@ function GoogleButton({ open, label }: { open: boolean; label: string }) {
   })
   const available = status.data?.available === true
 
-  useEffect(() => {
-    const onAndroidAuth = async (event: Event) => {
-      const code = (event as CustomEvent<{ code?: string }>).detail?.code
-      const verifier = sessionStorage.getItem("orlon_android_pkce") || ""
-      sessionStorage.removeItem("orlon_android_pkce")
-      if (!code || !verifier) {
-        setBusy(false)
-        setError("Google sign-in expired. Try again.")
-        return
-      }
-      try {
-        const reply = await fetchClient("/api/orlon/account/google/exchange", {
-          method: "POST",
-          body: JSON.stringify({ code, verifier }),
-        })
-        const data = await reply.json().catch(() => null)
-        if (!reply.ok) {
-          throw new Error(data?.error || "Could not finish Google sign-in.")
-        }
-        window.location.assign(data?.result === "mfa" ? "/?google=mfa" : "/")
-      } catch (caught) {
-        setError(
-          caught instanceof Error
-            ? caught.message
-            : "Could not finish Google sign-in."
-        )
-        setBusy(false)
-      }
-    }
-    window.addEventListener("orlon-android-auth", onAndroidAuth)
-    return () => window.removeEventListener("orlon-android-auth", onAndroidAuth)
-  }, [])
-
   const start = async () => {
     if (busy || !available) return
     setBusy(true)
@@ -385,7 +353,7 @@ function GoogleButton({ open, label }: { open: boolean; label: string }) {
     try {
       const isAndroidApp =
         typeof navigator !== "undefined" &&
-        /OrlonAndroid/.test(navigator.userAgent)
+        /\bOrlonAndroid\//.test(navigator.userAgent)
       const reply = await fetchClient("/api/orlon/account/google", {
         method: "POST",
         body: JSON.stringify({
@@ -396,8 +364,13 @@ function GoogleButton({ open, label }: { open: boolean; label: string }) {
       const data = await reply.json().catch(() => null)
       if (!reply.ok || typeof data?.url !== "string")
         throw new Error(data?.error || "Google sign-in couldn't start.")
-      if (isAndroidApp && typeof data?.verifier === "string") {
-        sessionStorage.setItem("orlon_android_pkce", data.verifier)
+      if (isAndroidApp) {
+        if (typeof data.verifier !== "string" || !/^[a-f0-9]{64}$/.test(data.verifier)) {
+          throw new Error("Google sign-in couldn't start. Try again.")
+        }
+        sessionStorage.setItem(ANDROID_GOOGLE_VERIFIER_KEY, data.verifier)
+        // The browser may be closed without sending a callback.
+        setBusy(false)
       }
       location.assign(data.url)
     } catch (caught) {

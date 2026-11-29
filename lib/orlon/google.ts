@@ -10,6 +10,7 @@ export const GOOGLE_WEB_ORIGIN = (
 export const GOOGLE_CALLBACK = "/api/account/google/callback"
 export const VERIFIER_COOKIE = "orlon_google_verifier"
 export const RETURN_COOKIE = "orlon_google_return"
+export const ANDROID_GOOGLE_VERIFIER_KEY = "orlon_android_pkce"
 
 const secure = () => process.env.NODE_ENV === "production"
 

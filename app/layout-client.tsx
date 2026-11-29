@@ -1,7 +1,9 @@
 "use client"
 
 import { toast } from "@/components/ui/toast"
+import { csrfToken, fetchClient } from "@/lib/fetch"
 import { installIconMotion } from "@/lib/icon-motion/engine"
+import { ANDROID_GOOGLE_VERIFIER_KEY, withResult } from "@/lib/orlon/google"
 import { API_ROUTE_CSRF } from "@/lib/routes"
 import { installViewport } from "@/lib/viewport"
 import { useQuery } from "@tanstack/react-query"
@@ -58,6 +60,45 @@ export function LayoutClient() {
   // Orlon's animated icons: one delegated listener for the whole app.
   useEffect(() => installIconMotion(), [])
   useEffect(() => installViewport(), [])
+
+  useEffect(() => {
+    if (!/\bOrlonAndroid\//.test(navigator.userAgent)) return
+    let exchanging = false
+
+    const completeAndroidSignIn = async (event: Event) => {
+      const code = (event as CustomEvent<{ code?: string }>).detail?.code
+      if (exchanging || typeof code !== "string" || !/^[a-f0-9]{32}$/.test(code)) return
+      exchanging = true
+      try {
+        const verifier = sessionStorage.getItem(ANDROID_GOOGLE_VERIFIER_KEY)
+        if (!verifier) {
+          toast({ title: "Google sign-in expired. Try again.", status: "error" })
+          return
+        }
+        sessionStorage.removeItem(ANDROID_GOOGLE_VERIFIER_KEY)
+        if (!csrfToken()) await fetch(API_ROUTE_CSRF)
+
+        const response = await fetchClient("/api/orlon/account/google/exchange", {
+          method: "POST",
+          body: JSON.stringify({ code, verifier }),
+        })
+        const data = await response.json().catch(() => null)
+        if (!response.ok || (data?.result !== "ok" && data?.result !== "mfa")) {
+          throw new Error(data?.error || GOOGLE_RESULT.error.title)
+        }
+        window.location.replace(withResult(location.pathname + location.search, data.result))
+      } catch (error) {
+        toast({
+          title: error instanceof Error ? error.message : GOOGLE_RESULT.error.title,
+          status: "error",
+        })
+      } finally {
+        exchanging = false
+      }
+    }
+    window.addEventListener("orlon-android-auth", completeAndroidSignIn)
+    return () => window.removeEventListener("orlon-android-auth", completeAndroidSignIn)
+  }, [])
 
   // Back from Google: say how it went once, then tidy the address.
   useEffect(() => {
