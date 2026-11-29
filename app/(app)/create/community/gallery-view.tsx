@@ -231,7 +231,7 @@ function GalleryCard({
       <button
         type="button"
         onClick={onOpen}
-        className="bg-muted focus-visible:ring-ring relative block w-full overflow-hidden rounded-xl text-left outline-none focus-visible:ring-[3px]"
+        className="bg-muted ring-border/40 focus-visible:ring-ring relative block w-full overflow-hidden rounded-xl text-left ring-1 ring-inset outline-none focus-visible:ring-[3px] sm:rounded-2xl"
         aria-label={`${item.title}, by ${displayName(item)}`}
       >
         {/* Holds a square until the image arrives so columns don't jump. */}
@@ -303,11 +303,11 @@ function GalleryGrid({
   return (
     <div
       ref={grid}
-      className="grid items-start gap-2.5 [--gallery-columns:2] @2xl/gallery:[--gallery-columns:3] @4xl/gallery:[--gallery-columns:4]"
+      className="grid items-start gap-2.5 sm:gap-3.5 [--gallery-columns:2] @2xl/gallery:[--gallery-columns:3] @4xl/gallery:[--gallery-columns:4]"
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
     >
       {groups.map((group, column) => (
-        <div key={column} className="flex min-w-0 flex-col gap-2.5">
+        <div key={column} className="flex min-w-0 flex-col gap-2.5 sm:gap-3.5">
           {group.map(({ item, index }) => (
             <GalleryCard key={item.id} item={item} onOpen={() => onOpen(index)} onHeart={onHeart} />
           ))}
@@ -328,7 +328,7 @@ function SortToggle({
     <div
       role="tablist"
       aria-label="Order"
-      className="bg-muted/60 relative isolate inline-flex rounded-full p-0.5"
+      className="bg-muted/50 border-border/50 relative isolate inline-flex rounded-full border p-0.5"
     >
       {SORTS.map((sort) => {
         const selected = value === sort.id
@@ -695,19 +695,18 @@ export function GalleryView() {
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
   return (
-    <div className="@container/gallery mx-auto w-full max-w-[1080px] px-4 pb-16 md:px-6">
-      {/* Backs the floating header, like Discover. */}
+    <div className="@container/gallery mx-auto w-full max-w-[1320px] px-3.5 pb-16 sm:px-6 lg:px-8">
       <div
         aria-hidden
-        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
+        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-3.5 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% sm:-mx-6 md:h-7 lg:-mx-8"
       />
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3.5">
         <div>
-          <h1 className="text-xl leading-7 font-medium tracking-tight">
+          <h1 className="text-[22px] leading-7 font-semibold tracking-tight sm:text-2xl">
             Community images
           </h1>
-          <p className="text-muted-foreground text-[13px] leading-5">
+          <p className="text-muted-foreground mt-0.5 text-[13px] leading-5 sm:text-sm">
             Images people made with Orlon and chose to share.
           </p>
         </div>

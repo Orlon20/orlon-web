@@ -71,7 +71,7 @@ function Shell({
   wide?: boolean
 }) {
   return (
-    <main className="bg-background text-foreground relative flex min-h-svh w-full flex-col">
+    <main className="orlon-app-shell bg-background text-foreground relative flex min-h-svh w-full flex-col">
       <TopLeftBrand />
       <div className="flex w-full flex-1 items-center justify-center px-5 pb-16">
         <div
@@ -389,7 +389,7 @@ function Denied({ gate }: { gate: AdminGateView }) {
 
   if (gate.reason !== "owner_not_configured") {
     return (
-      <main className="bg-background text-foreground relative flex min-h-svh w-full flex-col">
+      <main className="orlon-app-shell bg-background text-foreground relative flex min-h-svh w-full flex-col">
         <TopLeftBrand />
         <div className="flex w-full flex-1 items-center justify-center px-5 pb-16">
           <div className="text-center">

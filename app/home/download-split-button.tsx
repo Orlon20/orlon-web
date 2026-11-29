@@ -92,11 +92,6 @@ export function DownloadSplitButton({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <p className={cn("text-xs text-white/55", align === "center" && "text-center")}>
-        {detected
-          ? "Both builds are the same release."
-          : "Available for Windows and Linux desktops."}
-      </p>
     </div>
   )
 }

@@ -28,7 +28,6 @@ import {
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { DiscoverListings, discoverListingsOf } from "./discover-listings"
 import { GeneratedImage } from "./generated-image"
 import { getSources } from "./get-sources"
 import {
@@ -89,24 +88,14 @@ export function MessageAssistant({
         id: s.url,
       })) as unknown as ReturnType<typeof getSources>)
     : getSources(parts)
-  const listings = useMemo(() => discoverListingsOf(annotations), [annotations])
-  const hasFollowups = /"type"\s*:\s*"followups"/.test(children)
-  const listingsShown = !!listings && !(status === "streaming" && isLast)
-  // Stable between renders, so the Smart UI scope below only changes when
-  // something in it really does.
-  const listingsNode = useMemo(
-    () =>
-      listingsShown && listings ? <DiscoverListings data={listings} /> : null,
-    [listingsShown, listings]
-  )
   const smartUiScope = useMemo(
     () => ({
       messageId,
       reply,
       live: Boolean(isLast) && status !== "streaming" && status !== "submitted",
-      beforeFollowups: hasFollowups ? listingsNode : null,
+      beforeFollowups: null,
     }),
-    [messageId, reply, isLast, status, hasFollowups, listingsNode]
+    [messageId, reply, isLast, status]
   )
   const toolInvocationParts = parts?.filter(
     (part) => part.type === "tool-invocation"
@@ -393,11 +382,6 @@ export function MessageAssistant({
             </SmartUiScopeProvider>
           </CitationSourcesProvider>
         )}
-
-        {/* Listings arrive with the reply but show once it has finished,
-            so the answer reads first and the cards settle in under it.
-            When the reply ends with follow-ups, they sit above those. */}
-        {listingsNode && !hasFollowups && listingsNode}
 
         {orlonSources.length > 0
           ? // Sources are reference material for a finished answer. Showing

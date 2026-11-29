@@ -460,27 +460,23 @@ export function Chat({
   }, [])
 
   const errorView = chatError ? toNormalizedError(chatError) : null
+  const errorActionClass =
+    "bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex h-8 items-center rounded-full px-3.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
   const errorAction =
     chatError?.action === "plans" ? (
-      <Link
-        href="/upgrade"
-        className="text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-1.5 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
-      >
+      <Link href="/upgrade" className={errorActionClass}>
         See plans
       </Link>
     ) : chatError?.action === "signin" ? (
       <button
         type="button"
         onClick={() => setHasDialogAuth(true)}
-        className="text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-1.5 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
+        className={errorActionClass}
       >
         Sign in
       </button>
     ) : chatError?.action === "new_chat" ? (
-      <Link
-        href="/"
-        className="text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-1.5 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
-      >
+      <Link href="/" className={errorActionClass}>
         New chat
       </Link>
     ) : chatError?.action === "edit" ? (
@@ -508,7 +504,10 @@ export function Chat({
       error: replyError,
       errorAction: replyError ? errorAction : undefined,
       onRetryError: replyError && chatError?.retry ? retryChat : undefined,
-      onDismissError: replyError ? clearChatError : undefined,
+      onDismissError:
+        replyError && chatError?.action !== "signin"
+          ? clearChatError
+          : undefined,
       retryingError: isGenerating || Boolean(chatError?.reconnecting),
     }),
     [
@@ -681,7 +680,11 @@ export function Chat({
                       retrying={
                         isGenerating || Boolean(chatError?.reconnecting)
                       }
-                      onDismiss={clearChatError}
+                      onDismiss={
+                        chatError?.action === "signin"
+                          ? undefined
+                          : clearChatError
+                      }
                       action={errorAction}
                       className={cn("pointer-events-auto mx-auto", COMPOSER_MAX_WIDTH)}
                     />

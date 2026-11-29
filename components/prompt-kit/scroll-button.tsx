@@ -47,7 +47,7 @@ type ScrollButtonProps = {
  */
 function ScrollButton({ visible, onClick }: ScrollButtonProps) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-full z-(--z-raised) flex justify-center pb-3">
+    <div className="pointer-events-none absolute inset-x-0 bottom-full z-(--z-raised) flex justify-center pb-2.5">
       <AnimatePresence>
         {visible && (
           <motion.div
@@ -72,7 +72,7 @@ function ScrollButton({ visible, onClick }: ScrollButtonProps) {
               variant="outline"
               size="icon"
               aria-label="Scroll to bottom"
-              className="size-10 rounded-full"
+              className="bg-popover/90 border-border/70 text-foreground/85 hover:bg-accent hover:text-foreground size-8.5 rounded-full shadow-[0_4px_16px_rgba(0,0,0,0.45)] backdrop-blur-md transition-[background-color,color,transform] hover:scale-105 active:scale-95"
               onClick={onClick}
             >
               <ArrowDownIcon className="size-4" />

@@ -75,7 +75,7 @@ export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
                       Orlon
                     </span>
                     <span className="mt-0.5 block text-xs leading-snug text-white/65">
-                      Chat, Discover, and Create
+                      Chat and Create
                     </span>
                   </span>
                   <ArrowUpRight
@@ -302,11 +302,6 @@ export function SiteFooter() {
               <li>
                 <a href={LINUX_APPIMAGE_URL} download className={FOOTER_LINK}>
                   Linux
-                </a>
-              </li>
-              <li>
-                <a href="/discover" className={FOOTER_LINK}>
-                  Discover
                 </a>
               </li>
               <li>

@@ -1,300 +1,190 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { copyText } from "@/lib/clipboard"
-import { desktopPlatform } from "@/lib/code-platform"
 import { WindowsLogo } from "@phosphor-icons/react"
-import {
-  Check,
-  ChevronDown,
-  Copy,
-  Download,
-  FileCode2,
-  Files,
-  Folder,
-  Terminal,
-} from "lucide-react"
+import { ArrowUpRight, Check, Copy, Download, Terminal } from "lucide-react"
 import Image from "next/image"
-import { useEffect, useId, useState, useSyncExternalStore } from "react"
+import Link from "next/link"
+import { useEffect, useState, type ReactNode } from "react"
 
-const PLATFORMS = {
-  windows: {
+const PLATFORMS = [
+  {
+    key: "windows",
     label: "Windows",
-    format: "EXE installer",
-    requirements: "64-bit installer",
+    detail: "64-bit installer",
     filename: "orlon-code-win-x64.exe",
-    href: process.env.NEXT_PUBLIC_ORLON_CODE_WINDOWS_URL ||
+    href:
+      process.env.NEXT_PUBLIC_ORLON_CODE_WINDOWS_URL ||
       "/api/orlon/code-download/orlon-code-win-x64.exe",
     icon: WindowsLogo,
   },
-  linux: {
+  {
+    key: "linux",
     label: "Linux",
-    format: "AppImage",
-    requirements: "x86_64 · AppImage",
+    detail: "x86_64 · AppImage",
     filename: "orlon-code-linux-x86_64.AppImage",
-    href: process.env.NEXT_PUBLIC_ORLON_CODE_LINUX_URL ||
+    href:
+      process.env.NEXT_PUBLIC_ORLON_CODE_LINUX_URL ||
       "/api/orlon/code-download/orlon-code-linux-x86_64.AppImage",
     icon: Terminal,
   },
-}
+] as const
 
-type Platform = keyof typeof PLATFORMS
 type Release = {
   version: string | null
-  releaseNotes?: string
   windows?: { size: number }
   linux?: { size: number }
 }
 
-const LINUX_COMMAND = [
-  `chmod +x ./${PLATFORMS.linux.filename}`,
-  `./${PLATFORMS.linux.filename}`,
-].join("\n")
-const noopSubscribe = () => () => {}
+const LINUX_COMMAND =
+  "chmod +x ./orlon-code-linux-x86_64.AppImage && ./orlon-code-linux-x86_64.AppImage"
 
-function OrlonCodeMark() {
-  return (
-    <Image
-      src="/orlon-code-icon.png"
-      alt=""
-      width={40}
-      height={40}
-      unoptimized
-      className="border-border/65 size-10 shrink-0 rounded-[25%] border sm:size-11"
-    />
-  )
+function formatMegabytes(bytes: number | undefined) {
+  if (!bytes || bytes <= 0) return null
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-function WorkspacePreview() {
+export function OrlonCodeLinks({
+  open,
+  onNavigate,
+  compact = false,
+}: {
+  open: boolean
+  onNavigate?: () => void
+  compact?: boolean
+}) {
+  const [release, setRelease] = useState<Release | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!open || release) return
+    const controller = new AbortController()
+    fetch("/api/orlon/code-release", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: Release | null) => {
+        if (!controller.signal.aborted && data) setRelease(data)
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [open, release])
+
+  const copyLinuxCommand = async () => {
+    if (!(await copyText(LINUX_COMMAND))) return
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1600)
+  }
+
   return (
-    <div
-      role="img"
-      aria-label="Orlon Code workspace preview with a file tree, a code editor, and a chat refining the active file"
-      className="bg-background border-border/75 overflow-hidden rounded-xl border"
-    >
-      <div aria-hidden className="border-border/60 text-muted-foreground relative grid h-6 place-items-center border-b text-[10px]">
-        <div className="absolute left-3 flex gap-1">
-          <span className="bg-muted-icon/55 size-1.5 rounded-full" />
-          <span className="bg-muted-icon/40 size-1.5 rounded-full" />
-          <span className="bg-muted-icon/30 size-1.5 rounded-full" />
+    <div className="flex flex-col gap-2">
+      {!compact && (
+        <div className="border-border/55 flex items-center gap-2.5 border-b px-1 pt-0.5 pb-2.5">
+          <div className="border-border/50 grid size-9 shrink-0 place-items-center rounded-xl border bg-zinc-950 p-1.5 shadow-xs">
+            <Image
+              src="/orlon-code-icon.png"
+              alt=""
+              width={24}
+              height={24}
+              unoptimized
+              className="size-full object-contain"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="text-foreground text-[13.5px] font-semibold tracking-tight">
+                Orlon Code
+              </span>
+              {release?.version && (
+                <span className="text-foreground/80 border-border/55 bg-muted/60 rounded-full border px-1.5 py-px text-[10px] font-medium tabular-nums">
+                  v{release.version}
+                </span>
+              )}
+            </div>
+            <p className="text-muted-foreground truncate text-[11px]">
+              Desktop client for local codebases
+            </p>
+          </div>
         </div>
-        Orlon Code
+      )}
+
+      <div className="flex flex-col gap-1.5">
+        {PLATFORMS.map(({ key, label, detail, filename, href, icon: Icon }) => {
+          const size = formatMegabytes(release?.[key]?.size)
+          return (
+            <a
+              key={key}
+              href={href}
+              download={filename}
+              onClick={onNavigate}
+              className="group/dl border-border/55 bg-muted/35 hover:bg-accent/80 hover:border-border/80 active:bg-selected focus-visible:ring-ring flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors outline-none focus-visible:ring-[2px]"
+            >
+              <span className="bg-background/70 border-border/50 text-foreground grid size-8 shrink-0 place-items-center rounded-lg border">
+                <Icon className="size-4" strokeWidth={1.8} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="text-foreground block text-[13px] leading-tight font-medium">
+                  {label}
+                </span>
+                <span className="text-muted-foreground block truncate text-[11px]">
+                  {size ? `${detail} · ${size}` : detail}
+                </span>
+              </span>
+              <Download
+                className="text-muted-icon group-hover/dl:text-foreground size-3.5 shrink-0 transition-all group-hover/dl:translate-y-0.5"
+                strokeWidth={1.8}
+              />
+            </a>
+          )
+        })}
       </div>
-      <div aria-hidden className="grid grid-cols-[minmax(0,1fr)_5.75rem] sm:grid-cols-[4.75rem_minmax(0,1fr)_6.5rem]">
-        <div className="text-muted-foreground border-border/60 hidden min-w-0 border-r px-2 py-2 sm:block">
-          <div className="text-foreground mb-2 flex items-center gap-1.5 text-[10px] font-medium">
-            <Files className="size-3" />
-            Files
-          </div>
-          <div className="flex items-center gap-1.5 text-[10px]">
-            <Folder className="size-3" />
-            src
-          </div>
-          <div className="bg-selected text-foreground my-1 -mx-1 flex items-center gap-1 rounded px-1 py-0.5 text-[10px]">
-            <FileCode2 className="size-3" />
-            App.tsx
-          </div>
-          <div className="pl-1 text-[9px]">package.json</div>
-        </div>
-        <div className="min-w-0">
-          <div className="border-border/60 text-muted-foreground flex h-5 items-center gap-1.5 border-b px-2 text-[9px]">
-            <FileCode2 className="size-3" />
-            App.tsx
-          </div>
-          <pre className="text-foreground/75 overflow-hidden px-2 py-1.5 font-mono text-[9px] leading-[1.4] sm:text-[10px]">
-            <code>
-              <span className="text-muted-foreground/70">1  </span><span className="text-primary">function</span>{" Workspace() {\n"}
-              <span className="text-muted-foreground/70">2  </span>{"  "}<span className="text-primary">return</span>{" (\n"}
-              <span className="text-muted-foreground/70">3  </span>{"    <Editor />\n"}
-              <span className="text-muted-foreground/70">4  </span>{"  )\n"}
-              <span className="text-muted-foreground/70">5  </span>{"}"}
-            </code>
-          </pre>
-        </div>
-        <div className="border-border/60 flex min-w-0 flex-col gap-1 border-l p-1.5 sm:p-2">
-          <span className="text-foreground text-[10px] font-medium">Orlon</span>
-          <span className="bg-selected text-foreground rounded-md p-1.5 text-[9px] leading-tight">Refine this component.</span>
-          <div className="flex flex-col gap-1 px-0.5 py-1">
-            <span className="bg-muted-icon/35 h-0.5 w-full rounded" />
-            <span className="bg-muted-icon/30 h-0.5 w-5/6 rounded" />
-            <span className="bg-muted-icon/30 h-0.5 w-2/3 rounded" />
-          </div>
-          <span className="border-border/65 text-muted-foreground mt-auto truncate rounded-md border px-1.5 py-1 text-[9px]">Ask anything</span>
-        </div>
+
+      <div className="border-border/55 flex items-center justify-between gap-1 border-t pt-2 text-[11px]">
+        <button
+          type="button"
+          onClick={copyLinuxCommand}
+          className="text-muted-foreground hover:bg-accent/70 hover:text-foreground inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition-colors"
+        >
+          {copied ? (
+            <Check className="text-success size-3" strokeWidth={2} />
+          ) : (
+            <Copy className="size-3" strokeWidth={1.8} />
+          )}
+          <span>{copied ? "Copied command" : "Copy Linux command"}</span>
+        </button>
+        <Link
+          href="/home#orlon-code"
+          onClick={onNavigate}
+          className="text-muted-foreground hover:bg-accent/70 hover:text-foreground inline-flex items-center gap-0.5 rounded-lg px-2 py-1 font-medium transition-colors"
+        >
+          <span>Learn more</span>
+          <ArrowUpRight className="size-3" strokeWidth={1.8} />
+        </Link>
       </div>
     </div>
   )
 }
 
-function LinuxInstructions() {
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle")
-
-  useEffect(() => {
-    if (copyState === "idle") return
-    const timer = window.setTimeout(() => setCopyState("idle"), 2400)
-    return () => window.clearTimeout(timer)
-  }, [copyState])
+export function OrlonCodePopout({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
 
   return (
-    <>
-      <p>Open a terminal in your Downloads folder and run these commands.</p>
-      <div className="bg-background border-border/70 relative mt-2 rounded-lg border p-2.5 pr-11">
-        <pre className="text-foreground overflow-x-auto text-[11px] leading-relaxed">
-          <code>{LINUX_COMMAND}</code>
-        </pre>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Copy Linux commands"
-          className="text-muted-foreground absolute top-1.5 right-1.5 size-7 rounded-md"
-          onClick={async () => setCopyState(await copyText(LINUX_COMMAND) ? "copied" : "failed")}
-        >
-          {copyState === "copied" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-        </Button>
-      </div>
-      <span role="status" className={copyState === "failed" ? "mt-1 block text-xs" : "sr-only"}>
-        {copyState === "copied" ? "Commands copied" : copyState === "failed" ? "Select the commands to copy them." : ""}
-      </span>
-    </>
-  )
-}
-
-export function OrlonCodeDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const detected = useSyncExternalStore(noopSubscribe, desktopPlatform, () => undefined)
-  const [selected, setSelected] = useState<Platform | null>(null)
-  const [release, setRelease] = useState<Release | null>(null)
-  const id = useId()
-  const active = selected ?? detected ?? "windows"
-  const platform = PLATFORMS[active]
-  const size = release?.[active]?.size ?? 0
-
-  useEffect(() => {
-    if (!open) return
-    const controller = new AbortController()
-    fetch("/api/orlon/code-release", { cache: "no-store", signal: controller.signal })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data: Release | null) => {
-        if (!controller.signal.aborted) setRelease(data)
-      })
-      .catch(() => undefined)
-    return () => controller.abort()
-  }, [open])
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="bg-card border-border/75 flex max-h-[calc(100dvh-2rem)] flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl p-4 sm:max-w-[420px] sm:gap-3.5 sm:p-5 motion-reduce:animate-none"
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent
+        side="right"
+        align="start"
+        sideOffset={12}
+        className="bg-popover/95 border-border/70 w-[280px] rounded-2xl p-2.5 shadow-[0_16px_44px_rgba(0,0,0,0.45)] backdrop-blur-xl"
       >
-        <DialogHeader className="flex-row items-center gap-2.5 pr-8 text-left">
-          <OrlonCodeMark />
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <DialogTitle className="text-lg leading-tight tracking-tight sm:text-xl">
-                Orlon Code
-              </DialogTitle>
-              {release?.version && (
-                <span className="text-muted-foreground border-border/75 rounded-full border px-1.5 py-0.5 text-[10px] tabular-nums">
-                  v{release.version}
-                </span>
-              )}
-            </div>
-            <DialogDescription className="text-xs leading-snug">
-              An AI coding workspace for your local projects.
-            </DialogDescription>
-          </div>
-        </DialogHeader>
-
-        <WorkspacePreview />
-
-        <fieldset className="min-w-0">
-          <legend className="text-foreground mb-1.5 text-xs font-medium">Select your platform</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {(Object.keys(PLATFORMS) as Platform[]).map((key) => {
-              const { label, icon: Icon, requirements } = PLATFORMS[key]
-              return (
-                <label
-                  key={key}
-                  className="border-border/85 bg-background hover:bg-accent has-checked:bg-selected has-checked:border-muted-icon/70 has-focus-visible:ring-ring flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-xl border px-2.5 py-2 transition-[background-color,border-color] outline-none has-focus-visible:ring-[3px]"
-                >
-                  <input
-                    type="radio"
-                    name={id}
-                    value={key}
-                    checked={key === active}
-                    onChange={() => setSelected(key)}
-                    className="sr-only"
-                  />
-                  <span className="flex items-center gap-1.5 text-sm font-semibold sm:gap-2">
-                    <Icon aria-hidden className="text-muted-icon size-4 shrink-0" strokeWidth={1.8} />
-                    {label}
-                    {key === active && (
-                      <span className="bg-foreground text-background ml-auto grid size-3.5 shrink-0 place-items-center rounded-full">
-                        <Check aria-hidden className="size-2.5" strokeWidth={2.5} />
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-muted-foreground text-xs">{requirements}</span>
-                </label>
-              )
-            })}
-          </div>
-          {detected === null && (
-            <p className="text-muted-foreground mt-2 text-xs">Available for Windows and Linux desktops.</p>
-          )}
-        </fieldset>
-
-        <div className="space-y-1">
-          <Button asChild size="lg" className="h-10 w-full rounded-xl">
-            <a href={platform.href} download={platform.filename}>
-              <Download aria-hidden className="size-4" strokeWidth={1.9} />
-              Download for {platform.label}
-            </a>
-          </Button>
-          <p className="text-muted-foreground text-center text-xs tabular-nums">
-            {platform.format}{size > 0 ? ` · ${(size / (1024 * 1024)).toFixed(1)} MB` : ""}
-          </p>
-        </div>
-
-        <div className="border-border/65 divide-border/65 divide-y border-t">
-          <details className="group" key={active}>
-            <summary className="text-foreground focus-visible:ring-ring flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md py-1.5 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden">
-              <Terminal aria-hidden className="text-muted-icon size-4" strokeWidth={1.8} />
-              Installation instructions
-              <ChevronDown aria-hidden className="text-muted-icon ml-auto size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-            </summary>
-            <div className="text-muted-foreground pb-2 text-sm leading-relaxed">
-              {active === "linux" ? <LinuxInstructions /> : (
-                <p>Open the downloaded <span className="text-foreground">.exe</span> and follow the setup prompts.</p>
-              )}
-            </div>
-          </details>
-          {release?.releaseNotes && (
-            <details className="group">
-              <summary className="text-foreground focus-visible:ring-ring flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md py-1.5 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden">
-                Release notes
-                <ChevronDown aria-hidden className="text-muted-icon ml-auto size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-              </summary>
-              <p className="text-muted-foreground pb-2 text-sm leading-relaxed break-words whitespace-pre-line">
-                {release.releaseNotes}
-              </p>
-            </details>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+        <OrlonCodeLinks open={open} onNavigate={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
   )
 }

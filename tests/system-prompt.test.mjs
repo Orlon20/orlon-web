@@ -37,7 +37,6 @@ test("relevant modules are added, and only those", () => {
   assert.deepEqual(build([user("Plot our monthly growth as a chart")]).modules, ["ui:chart"])
   assert.ok(build([user("How much would a $300k mortgage cost per month?")]).modules.includes("ui:calculator"))
   assert.ok(build([user("Write an email to my landlord about the heating")]).modules.includes("ui:draft"))
-  assert.ok(build([user("Any hackathons for students this month?")]).modules.includes("discover"))
   // A request to draw is answered by the image service before any model runs,
   // so the model is only told about pictures when the turn is about one
   // without asking for one: a format to write, a prompt, or advice.
@@ -115,29 +114,6 @@ test("only messages looking for opportunities trigger a Discover search", async 
   assert.equal(wantsListings("How do I write a cover letter for a job I already found?"), false)
   assert.equal(wantsListings("what is the capital of peru"), false)
   assert.equal(wantsListings("write a python function"), false)
-})
-
-test("real listings replace the generic Discover note in the prompt", () => {
-  const withListings = build([user("find hackathons")], { listings: "[1] Kiroween 2026 by Kiro (hackathons)" })
-  assert.ok(withListings.modules.includes("discover-listings"))
-  assert.ok(withListings.turn.includes("[1] Kiroween 2026"))
-  assert.ok(!withListings.turn.includes("You cannot see its listings"))
-  const none = build([user("find hackathons")], { listings: "" })
-  assert.ok(none.modules.includes("discover-none"))
-})
-
-test("a named category is kept as a hard filter for the Discover search", async () => {
-  const { categoryOf } = await import("../lib/orlon/discover-category.ts")
-  assert.equal(categoryOf("Find me some beginner friendly hackathons I can join online"), "hackathons")
-  assert.equal(categoryOf("remote internships for designers"), "internships")
-  assert.equal(categoryOf("any grants for climate projects"), "grants")
-  assert.equal(categoryOf("find me something cool"), null)
-})
-
-test("chat messages become keyword searches for Discover", async () => {
-  const { searchTerms } = await import("../lib/orlon/discover-category.ts")
-  assert.equal(searchTerms("Find me some beginner friendly hackathons I can join online"), "beginner friendly hackathons online")
-  assert.equal(searchTerms("Are there any grants for student climate projects?"), "grants student climate projects")
 })
 
 test("a chat in a project carries the project and its instructions in the turn part", () => {

@@ -193,7 +193,7 @@ export function OrlonMfaChallenge() {
                 onCheckedChange={(value) => setRemember(value === true)}
                 disabled={busy}
               />
-              Trust this browser
+              Trust this device
             </label>
             <button
               type="button"

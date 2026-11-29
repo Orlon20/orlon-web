@@ -5,7 +5,6 @@
  * backend enforces the account requirement on its own.
  */
 export const ACCOUNT_NAV = {
-  saved: true,
   projects: true,
 } as const
 

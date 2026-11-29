@@ -23,7 +23,11 @@ export function DownloadCodeDropdown() {
         >
           <Download aria-hidden className="size-4" strokeWidth={1.8} />
           Download Orlon Code
-          <ChevronDown aria-hidden className="size-3.5 opacity-75" strokeWidth={2} />
+          <ChevronDown
+            aria-hidden
+            className="size-3.5 opacity-75 transition-transform duration-(--duration-hover) in-data-[state=open]:rotate-180"
+            strokeWidth={2}
+          />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

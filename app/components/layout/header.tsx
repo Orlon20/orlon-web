@@ -16,7 +16,7 @@ export function Header() {
   const { user } = useUser()
   const { open: isSidebarOpen } = useSidebar()
   const pathname = usePathname()
-  const showNewChat = pathname !== "/discover" && !pathname.startsWith("/create/community")
+  const showNewChat = !pathname.startsWith("/create/community")
 
   const isLoggedIn = !!user
 

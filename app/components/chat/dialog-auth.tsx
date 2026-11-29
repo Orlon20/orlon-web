@@ -1,5 +1,6 @@
 "use client"
 
+import { OrlonAuthDialog } from "@/app/components/layout/account/orlon-auth-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,13 +25,25 @@ export function DialogAuth({ open, setOpen }: DialogAuthProps) {
   const [error, setError] = useState<string | null>(null)
 
   if (!isSupabaseEnabled) {
-    return null
+    return (
+      <OrlonAuthDialog
+        open={open}
+        onOpenChange={setOpen}
+        initialMode="login"
+      />
+    )
   }
 
   const supabase = createClient()
 
   if (!supabase) {
-    return null
+    return (
+      <OrlonAuthDialog
+        open={open}
+        onOpenChange={setOpen}
+        initialMode="login"
+      />
+    )
   }
 
   const handleSignInWithGoogle = async () => {

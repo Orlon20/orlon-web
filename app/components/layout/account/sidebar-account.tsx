@@ -57,7 +57,7 @@ export type AccountSurfaces = {
 const ROW = `text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-6 ${NAV_TRANSITION}`
 // The avatar's 30px box + 6px inset puts the account name on the same 50px
 // column as every nav label.
-const ACCOUNT_ROW = `text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset flex h-11 w-full items-center gap-1.5 rounded-[10px] pr-3 pl-1.5 text-left outline-none focus-visible:ring-[3px] max-md:h-12 max-md:rounded-xl ${NAV_TRANSITION}`
+const ACCOUNT_ROW = `text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset flex h-11 w-full items-center gap-2.5 rounded-[10px] pr-2.5 pl-2 text-left outline-none focus-visible:ring-[3px] max-md:h-12 max-md:rounded-xl ${NAV_TRANSITION}`
 const ICON = NAV_ICON.className
 const STROKE = NAV_ICON.strokeWidth
 
@@ -360,8 +360,8 @@ function GuestMenu({
   onSettings: () => void
 }) {
   const avatar = (
-    <Avatar className="size-[30px]">
-      <AvatarFallback className="bg-border text-muted-icon">
+    <Avatar className="size-8 shrink-0">
+      <AvatarFallback className="bg-muted/80 text-foreground/75 ring-border/70 ring-1 ring-inset">
         <User className="size-4" strokeWidth={STROKE} aria-hidden />
       </AvatarFallback>
     </Avatar>
@@ -381,15 +381,15 @@ function GuestMenu({
           >
             {avatar}
             <span className="min-w-0 flex-1">
-              <span className="text-foreground block truncate text-sm leading-5 max-md:text-[15px]">
+              <span className="text-foreground block truncate text-sm leading-tight font-medium max-md:text-[15px]">
                 Guest
               </span>
-              <span className="text-muted-foreground block truncate text-[12px] leading-4">
+              <span className="text-muted-foreground mt-0.5 block truncate text-[11.5px] leading-tight">
                 Not signed in
               </span>
             </span>
             <CaretUpDownIcon
-              className="text-muted-icon size-4 shrink-0"
+              className="text-muted-icon size-3.5 shrink-0"
               aria-hidden="true"
             />
           </button>
@@ -411,17 +411,22 @@ function GuestMenu({
         </RailTip>
       )}
       <DropdownMenuContent
-        className={
+        className={cn(
+          "rounded-2xl p-1.5 [&_[role=menuitem]]:h-9.5 [&_[role=menuitem]]:rounded-xl [&_[role=menuitem]]:px-2.5 max-md:[&_[role=menuitem]]:h-11 max-md:[&_[role=menuitem]]:text-[15px]",
           variant === "sidebar"
-            ? "w-(--radix-dropdown-menu-trigger-width) min-w-56"
+            ? "w-(--radix-dropdown-menu-trigger-width)"
             : "w-56"
-        }
+        )}
         side={variant === "sidebar" ? "top" : "right"}
         align={variant === "sidebar" ? "start" : "end"}
-        sideOffset={6}
+        sideOffset={8}
         collisionPadding={8}
       >
-        <DropdownMenuItem onSelect={onSignIn} data-icon-motion="log-in">
+        <DropdownMenuItem
+          onSelect={onSignIn}
+          data-icon-motion="log-in"
+          className="font-medium"
+        >
           <SignInIcon className="size-4" />
           <span>Sign in</span>
         </DropdownMenuItem>
@@ -429,14 +434,14 @@ function GuestMenu({
           <GearSixIcon className="size-4" />
           <span>Settings</span>
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
+        <DropdownMenuSeparator className="my-1" />
+        <DropdownMenuItem asChild className="text-muted-foreground">
           <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">
             <FileText className="size-4" />
             <span>Terms</span>
           </a>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild className="text-muted-foreground">
           <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
             <ShieldCheck className="size-4" />
             <span>Privacy Policy</span>

@@ -343,7 +343,7 @@
   color-scheme: dark;
   --background: #000000;
   --foreground: #f4f4f4;
-  --card: #040404;
+  --card: #050505;
   --card-foreground: #f4f4f4;
   --popover: #0b0b0b;
   --popover-foreground: #f4f4f4;
@@ -359,8 +359,8 @@
   --accent-foreground: #f4f4f4;
   --destructive: oklch(0.6 0.18 15);
   --destructive-foreground: oklch(0.95 0.01 20);
-  --border: #181818;
-  --input: #1f1f1f;
+  --border: #1a1a1a;
+  --input: #222222;
   --ring: #c4c4c4;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
@@ -383,7 +383,7 @@
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.95);
   --overlay: rgb(0 0 0 / 0.72);
 
-  --composer: #050505;
+  --composer: #070707;
   --accent-brand: var(--foreground);
   --success: #83c99a;
   --success-foreground: #0d1a12;
@@ -1623,42 +1623,6 @@ code {
     #000 calc(100% - 2rem),
     transparent 100%
   );
-}
-
-/* The 404 page has no app shell, so the animated themes never reach it. This
-   gives the page its own wash in the same accent as the rest of the app, using
-   the same compositor-only drift: the layer moves, the paint never repaints. */
-.orlon-not-found::before {
-  content: "";
-  position: absolute;
-  inset: -10%;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.7;
-  background-repeat: no-repeat;
-  background-image:
-    radial-gradient(
-      42% 38% at 26% 22%,
-      color-mix(in oklab, var(--accent-brand) 32%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      40% 44% at 76% 78%,
-      color-mix(in oklab, var(--accent-brand) 20%, transparent),
-      transparent 72%
-    ),
-    radial-gradient(
-      30% 30% at 62% 34%,
-      color-mix(in oklab, var(--accent-brand) 12%, transparent),
-      transparent 70%
-    );
-  animation: theme-drift 48s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .orlon-not-found::before {
-    animation: none;
-  }
 }
 
 

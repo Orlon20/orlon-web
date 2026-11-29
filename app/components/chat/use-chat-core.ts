@@ -24,7 +24,6 @@ import { isOrlonImage, prepareOrlonAttachments } from "@/lib/orlon/attachments"
 import { updateLocalMemoriesFromTurn } from "@/lib/orlon/client-memory"
 import { useModel } from "@/lib/model-store/provider"
 import { conversationOf } from "@/lib/orlon/chat-annotations"
-import { DISCOVER_DRAFT_KEY } from "@/lib/orlon/discover-assist"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { API_ROUTE_CHAT } from "@/lib/routes"
 import { supportsThinkingEffort } from "@/lib/thinking-effort/config"
@@ -174,7 +173,6 @@ export function useChatCore({
   // Search params handling
   const searchParams = useSearchParams()
   const prompt = searchParams.get("prompt")
-  const discoverHandoff = searchParams.get("from") === "discover"
 
   // Chats operations
   const { updateTitle } = useChats()
@@ -421,21 +419,12 @@ export function useChatCore({
   // Handle search params on mount
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      if (discoverHandoff) {
-        try {
-          const draft = sessionStorage.getItem(DISCOVER_DRAFT_KEY)
-          sessionStorage.removeItem(DISCOVER_DRAFT_KEY)
-          if (draft) setInput(draft)
-        } catch {}
-        const url = new URL(window.location.href)
-        url.searchParams.delete("from")
-        window.history.replaceState(null, "", url)
-      } else if (prompt) {
+      if (prompt) {
         setInput(prompt)
       }
     })
     return () => cancelAnimationFrame(frame)
-  }, [discoverHandoff, prompt, setInput])
+  }, [prompt, setInput])
 
   // Saves the whole conversation once a reply settles (finished, stopped or
   // failed), under the chat it belongs to. One complete write, so a new

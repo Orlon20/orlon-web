@@ -249,6 +249,9 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
+      className={
+        initialTheme && initialTheme !== "system" ? initialTheme : undefined
+      }
       data-accent={initialAccent ?? undefined}
       suppressHydrationWarning
     >
@@ -275,6 +278,13 @@ if(side)localStorage.setItem("preferred-layout",side==="open"?"sidebar":"fullscr
             id="orlon-theme-seed"
             strategy="beforeInteractive"
             dangerouslySetInnerHTML={{ __html: themeSeed }}
+          />
+        )}
+        {!initialTheme && (
+          <Script
+            id="orlon-public-appearance"
+            strategy="beforeInteractive"
+            dangerouslySetInnerHTML={{ __html: publicAppearanceScript() }}
           />
         )}
         <TanstackQueryProvider>

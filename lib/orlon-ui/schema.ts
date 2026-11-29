@@ -160,6 +160,24 @@ export type AccordionSpec = {
   title: string
   items: { title: string; detail: string }[]
 }
+export type QuoteSpec = {
+  type: "quote"
+  title: string
+  kind: "stock" | "crypto"
+  symbol: string
+  name: string
+  exchange: string
+  currency: string
+  price: number
+  change: number | null
+  changePct: number | null
+  changeLabel: string
+  asOf: string
+  logo: string | null
+  stats: [string, string][]
+  spark: number[]
+  sparkLabel: string
+}
 
 export type UiSpec =
   | ChartSpec
@@ -174,6 +192,11 @@ export type UiSpec =
   | PaletteSpec
   | DraftSpec
   | PicksSpec
+  | FollowupsSpec
+  | GallerySpec
+  | CalloutSpec
+  | AccordionSpec
+  | QuoteSpec
   | FollowupsSpec
   | GallerySpec
   | CalloutSpec
@@ -477,6 +500,63 @@ export function validateSpec(raw: unknown): UiSpec | null {
         (i) => i.title && i.detail
       )
       return items.length >= 2 ? { type: "accordion", title, items } : null
+    }
+    case "quote": {
+      const price = num(d.price)
+      const symbol = str(d.symbol, 24)
+      const name = str(d.name, 80) || symbol
+      if (price === null || (!symbol && !name)) return null
+      const rawStats = Array.isArray(d.stats) ? d.stats.slice(0, 9) : []
+      const stats = rawStats
+        .map((entry): [string, string] | null => {
+          if (Array.isArray(entry) && entry.length >= 2) {
+            const k = str(entry[0], 32)
+            const v = str(entry[1], 48)
+            return k && v ? [k, v] : null
+          }
+          const item = obj(entry)
+          if (item) {
+            const k = str(item.label, 32)
+            const v = str(item.value, 48)
+            return k && v ? [k, v] : null
+          }
+          return null
+        })
+        .filter((x): x is [string, string] => x !== null)
+      const historyObj = obj(d.history)
+      const historyPoints = Array.isArray(historyObj?.points)
+        ? historyObj.points
+            .slice(0, 120)
+            .map((pt) => (Array.isArray(pt) ? num(pt[1]) : num(pt)))
+            .filter((n): n is number => n !== null && n > 0)
+        : []
+      const directSpark = Array.isArray(d.spark)
+        ? d.spark
+            .slice(0, 120)
+            .map(num)
+            .filter((n): n is number => n !== null && n > 0)
+        : []
+      const spark = directSpark.length >= 2 ? directSpark : historyPoints
+      const sparkLabel =
+        str(d.sparkLabel, 24) || str(historyObj?.label, 24) || ""
+      return {
+        type: "quote",
+        title: name,
+        kind: d.kind === "crypto" ? "crypto" : "stock",
+        symbol: symbol || name,
+        name,
+        exchange: str(d.exchange, 24),
+        currency: str(d.currency, 8) || "USD",
+        price,
+        change: num(d.change),
+        changePct: num(d.changePct),
+        changeLabel: str(d.changeLabel, 24),
+        asOf: str(d.asOf, 40),
+        logo: safeUrl(d.logo),
+        stats,
+        spark,
+        sparkLabel,
+      }
     }
     default:
       return null

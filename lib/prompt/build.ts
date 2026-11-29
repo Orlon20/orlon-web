@@ -273,14 +273,6 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
     modules.push("attachments")
   }
 
-  if (options.listings !== undefined) {
-    parts.push(options.listings ? DISCOVER_LISTINGS(options.listings) : DISCOVER_NONE)
-    modules.push(options.listings ? "discover-listings" : "discover-none")
-  } else if (DISCOVER_TRIGGER.test(latest)) {
-    parts.push(DISCOVER)
-    modules.push("discover")
-  }
-
   // The model is only reached for a picture turn when the person wants
   // something other than a picture: code in a named format, a prompt, or
   // advice. All of those mention a picture, so the module goes out for them.

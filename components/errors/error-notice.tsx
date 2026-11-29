@@ -13,6 +13,7 @@ import {
   LogIn,
   MessageSquareDashed,
   Paperclip,
+  RotateCcw,
   ServerCrash,
   Timer,
   WifiOff,
@@ -89,50 +90,56 @@ export function ErrorNotice({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18 }}
       className={cn(
-        "border-border/60 bg-card flex items-start gap-3 rounded-xl border p-3",
+        "border-border/65 bg-card/85 flex items-start gap-3 rounded-2xl border p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.08)] backdrop-blur-md sm:p-4",
         className
       )}
     >
-      <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-full">
+      <span className="bg-muted/70 border-border/50 text-muted-foreground grid size-8.5 shrink-0 place-items-center rounded-xl border">
         <Icon className="size-4" strokeWidth={1.8} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{error.title}</p>
-        <p className="text-muted-foreground mt-0.5 text-[13px] leading-5 text-pretty">
+        <p className="text-foreground text-[13.5px] leading-snug font-semibold tracking-tight">
+          {error.title}
+        </p>
+        <p className="text-muted-foreground mt-1 text-[13px] leading-relaxed text-pretty">
           {error.message}
         </p>
-        {error.reference && (
-          <p className="text-muted-foreground/65 mt-1 font-mono text-[10px] leading-4">
-            Reference {error.reference}
-          </p>
-        )}
 
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {onRetry && (
-            <Button
-              type="button"
-              size="sm"
-              className="h-7 rounded-full px-3 text-xs max-md:h-9 max-md:px-4"
-              onClick={onRetry}
-              disabled={!canRetry}
-            >
-              {retrying && remaining <= 0 ? (
-                <Loader2 className="size-3.5 animate-spin" strokeWidth={1.8} />
-              ) : null}
-              {retryLabel}
-            </Button>
-          )}
-          {action}
-          {onDismiss && (
-            <button
-              type="button"
-              onClick={onDismiss}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-2 text-xs transition-colors outline-none focus-visible:ring-[3px] max-md:h-9 max-md:px-3"
-            >
-              Dismiss
-            </button>
-          )}
-        </div>
+        {(onRetry || action || onDismiss || error.reference) && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {onRetry && (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 rounded-full px-3.5 text-xs font-medium"
+                onClick={onRetry}
+                disabled={!canRetry}
+              >
+                {retrying && remaining <= 0 ? (
+                  <Loader2 className="size-3.5 animate-spin" strokeWidth={1.8} />
+                ) : (
+                  <RotateCcw className="size-3" strokeWidth={2} />
+                )}
+                {retryLabel}
+              </Button>
+            )}
+            {action}
+            {onDismiss && (
+              <button
+                type="button"
+                onClick={onDismiss}
+                className="text-muted-foreground hover:bg-muted/70 hover:text-foreground focus-visible:ring-ring inline-flex h-8 items-center rounded-full px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
+              >
+                Dismiss
+              </button>
+            )}
+            {error.reference && (
+              <span className="text-muted-foreground/50 ml-auto font-mono text-[10px] tracking-wide select-all">
+                {error.reference}
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </motion.div>
   )

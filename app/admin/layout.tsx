@@ -107,7 +107,7 @@ export default async function AdminLayout({
     >
       <AdminReauth>
         <SidebarProvider
-          className="bg-sidebar"
+          className="orlon-app-shell bg-sidebar"
           // Same rule as the app: a first visit starts collapsed.
           defaultOpen={adminSidebar === "true"}
           cookieName="admin_sidebar_state"

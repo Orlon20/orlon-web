@@ -4,7 +4,7 @@ import Link from "next/link"
 
 export function NotFoundContent() {
   return (
-    <div className="orlon-not-found bg-background text-foreground relative isolate flex min-h-dvh w-full flex-col overflow-hidden">
+    <div className="bg-background text-foreground relative isolate flex min-h-dvh w-full flex-col overflow-hidden">
       <main className="relative z-10 flex flex-1 items-center justify-center px-6 py-16">
         <div className="flex w-full max-w-sm flex-col items-center text-center">
           <Link

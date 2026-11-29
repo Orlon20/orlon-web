@@ -5,7 +5,7 @@ import {
   SidebarAccount,
   type AccountSurfaces,
 } from "@/app/components/layout/account/sidebar-account"
-import { OrlonCodeDialog } from "@/app/components/layout/orlon-code-dialog"
+import { OrlonCodePopout } from "@/app/components/layout/orlon-code-dialog"
 import { OrlonIcon } from "@/components/icons/orlon"
 import {
   DropdownMenu,
@@ -22,12 +22,12 @@ import {
 import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
-import { Bookmark, FolderOpen, SquareTerminal } from "lucide-react"
+import { FolderOpen, SquareTerminal } from "lucide-react"
 import Link from "next/link"
 import { useState, useSyncExternalStore } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible, type AccountNavItem } from "./nav-flags"
-import { CompassIcon, ShapesIcon, SquarePenIcon } from "./nav-icons"
+import { ShapesIcon, SquarePenIcon } from "./nav-icons"
 import { NAV_ICON, RAIL_BUTTON, RAIL_BUTTON_ACTIVE } from "./nav-styles"
 import { SidebarToggleIcon } from "./sidebar-toggle-icon"
 
@@ -36,19 +36,6 @@ const noopSubscribe = () => () => {}
 // Mirrors the sidebar's main navigation, glyph for glyph.
 const ITEMS = [
   { href: "/", label: "New chat", Icon: SquarePenIcon, isActive: () => false },
-  {
-    href: "/discover",
-    label: "Discover",
-    Icon: CompassIcon,
-    isActive: (p: string) => p === "/discover",
-  },
-  {
-    href: "/saved",
-    account: "saved" as AccountNavItem,
-    label: "Saved",
-    Icon: Bookmark,
-    isActive: (p: string) => p === "/saved",
-  },
   {
     href: "/projects",
     account: "projects" as AccountNavItem,
@@ -148,7 +135,6 @@ export function SidebarRail({
     () => true,
     () => false
   )
-  const [orlonCodeOpen, setOrlonCodeOpen] = useState(false)
   return (
     <TooltipProvider delayDuration={150}>
       <div
@@ -156,7 +142,7 @@ export function SidebarRail({
         aria-hidden={open}
         data-nav-icons=""
         className={cn(
-          "bg-sidebar fixed inset-y-0 left-0 z-(--z-nav) hidden w-(--sidebar-rail-width) flex-col items-center rounded-r-2xl border-y-0 border-l-0 border-r border-solid border-sidebar-border px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
+          "bg-sidebar fixed inset-y-0 left-0 z-(--z-nav) hidden w-(--sidebar-rail-width) flex-col items-center px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
           "ease-layout transition-opacity duration-(--duration-sidebar)",
           open ? "pointer-events-none opacity-0" : "opacity-100"
         )}
@@ -216,28 +202,21 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={() => setOrlonCodeOpen(true)}
-                aria-label="Orlon Code"
-                aria-haspopup="dialog"
-                className={RAIL_BUTTON}
-              >
-                <SquareTerminal {...NAV_ICON} />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right" sideOffset={8}>
-              Orlon Code
-            </TooltipContent>
-          </Tooltip>
+          <OrlonCodePopout>
+            <button
+              type="button"
+              aria-label="Orlon Code"
+              title="Orlon Code"
+              className={RAIL_BUTTON}
+            >
+              <SquareTerminal {...NAV_ICON} />
+            </button>
+          </OrlonCodePopout>
           <RailCreateMenu pathname={pathname} />
         </nav>
         {mounted && (
           <HistoryTrigger hasSidebar={false} hasPopover={false} shortcutOnly shortcut={!open} />
         )}
-        <OrlonCodeDialog open={orlonCodeOpen} onOpenChange={setOrlonCodeOpen} />
 
         <div className="mt-auto">
           <SidebarAccount variant="rail" surfaces={surfaces} />

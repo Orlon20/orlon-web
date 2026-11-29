@@ -2,7 +2,6 @@
 
 import { DownloadSplitButton } from "./download-split-button"
 import { DownloadCodeDropdown } from "@/components/marketing/download-code-dropdown"
-import { ChatWindow } from "@/components/marketing/chat-window"
 import { SiteFooter, SiteHeader } from "@/components/marketing/site-chrome"
 import { EASE_STANDARD } from "@/lib/motion"
 import { ArrowUpRight } from "lucide-react"
@@ -150,7 +149,12 @@ export function LandingView() {
                 className="pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.09),transparent)] blur-2xl"
               />
               <div className="ease-standard overflow-hidden rounded-2xl border border-white/[0.12] bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_40px_120px_-40px_rgba(0,0,0,0.95)] transition-transform duration-500 hover:-translate-y-0.5">
-                <ChatWindow />
+                {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Chat screenshot */}
+                <img
+                  src="/landing/real-orlon-chat.png"
+                  alt="Orlon Chat web workspace"
+                  className="aspect-[16/9] w-full rounded-xl bg-black object-contain"
+                />
               </div>
             </div>
           </div>
@@ -235,7 +239,7 @@ export function LandingView() {
               >
                 <div>
                   <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
-                    Web · Chat, Discover &amp; Create
+                    Web · Chat &amp; Create
                   </p>
                   <p className="mt-3 text-[20px] leading-snug font-medium tracking-[-0.02em] text-white sm:text-[22px]">
                     Orlon Chat with true-black AMOLED

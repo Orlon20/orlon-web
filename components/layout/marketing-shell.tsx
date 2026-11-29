@@ -66,12 +66,6 @@ export function MarketingShell({
             <a className="hover:text-foreground transition-colors" href="/">
               Chat
             </a>
-            <a
-              className="hover:text-foreground transition-colors"
-              href="/discover"
-            >
-              Discover
-            </a>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- site and app are separate trees; this must be a full load */}
             <a className="hover:text-foreground transition-colors" href="/?tool=image">
               Create
@@ -131,7 +125,6 @@ export function MarketingShell({
               </p>
               {[
                 ["Chat", "/"],
-                ["Discover", "/discover"],
                 ["Create image", "/?tool=image"],
                 ["Create 3D", "/create/3d"],
               ].map(([label, href]) => (
@@ -152,7 +145,6 @@ export function MarketingShell({
               {[
                 ["Plans", "/upgrade"],
                 ["Community gallery", "/create/community"],
-                ["Saved", "/saved"],
               ].map(([label, href]) => (
                 <a
                   key={label}

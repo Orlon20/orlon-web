@@ -11,7 +11,7 @@ import {
   type AccountSurfaces,
 } from "@/app/components/layout/account/sidebar-account"
 import { UsageDialog } from "@/app/components/layout/account/usage-dialog"
-import { OrlonCodeDialog } from "@/app/components/layout/orlon-code-dialog"
+import { OrlonCodePopout } from "@/app/components/layout/orlon-code-dialog"
 import type { SettingsTab } from "@/app/components/layout/settings/settings-content"
 import { SettingsDialog } from "@/app/components/layout/settings/settings-trigger"
 import { OrlonIcon } from "@/components/icons/orlon"
@@ -37,7 +37,6 @@ import { useProjects } from "@/lib/projects/provider"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import {
-  Bookmark,
   ChevronDown,
   FolderOpen,
   Search,
@@ -46,10 +45,10 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useParams, usePathname, useSearchParams } from "next/navigation"
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
-import { CompassIcon, ShapesIcon, SquarePenIcon } from "./nav-icons"
+import { ShapesIcon, SquarePenIcon } from "./nav-icons"
 import {
   NAV_ICON,
   NAV_ICON_ACTIVE,
@@ -104,6 +103,23 @@ function NavLink({
   )
 }
 
+function useAutoCollapse(
+  open: boolean,
+  onCollapse: () => void,
+  delayMs = 10_000
+) {
+  const [activityTick, setActivityTick] = useState(0)
+  const reset = useCallback(() => setActivityTick((t) => t + 1), [])
+
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setTimeout(onCollapse, delayMs)
+    return () => window.clearTimeout(timer)
+  }, [open, onCollapse, delayMs, activityTick])
+
+  return reset
+}
+
 function CreateSection({
   pathname,
   onNavigate,
@@ -114,20 +130,24 @@ function CreateSection({
   const isInCreate = pathname.startsWith("/create")
   // Each page mounts its own sidebar, so a Create page starts expanded.
   const [isOpen, setIsOpen] = useState(isInCreate)
-  const [orlonCodeOpen, setOrlonCodeOpen] = useState(false)
+  const closeCreate = useCallback(() => setIsOpen(false), [])
+  const resetCreateTimer = useAutoCollapse(isOpen, closeCreate)
   const panelId = useId()
 
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOrlonCodeOpen(true)}
-        aria-haspopup="dialog"
-        className={SIDEBAR_ROW}
-      >
-        <SquareTerminal {...ICON} />
-        <span className="truncate">Orlon Code</span>
-      </button>
+    <div onClick={resetCreateTimer}>
+      <OrlonCodePopout>
+        <button
+          type="button"
+          className={cn(
+            SIDEBAR_ROW,
+            "data-[state=open]:bg-accent data-[state=open]:text-foreground"
+          )}
+        >
+          <SquareTerminal {...ICON} />
+          <span className="truncate">Orlon Code</span>
+        </button>
+      </OrlonCodePopout>
       <button
         type="button"
         className={SIDEBAR_ROW}
@@ -157,7 +177,7 @@ function CreateSection({
         )}
         inert={!isOpen}
       >
-        <div className="min-h-0 overflow-hidden">
+        <div className="min-h-0 overflow-hidden" onClick={resetCreateTimer}>
           <div
             className={cn(
               "ease-standard flex flex-col gap-0.5 pt-0.5 transition-opacity duration-(--duration-dropdown)",
@@ -188,8 +208,6 @@ function CreateSection({
           </div>
         </div>
       </div>
-
-      <OrlonCodeDialog open={orlonCodeOpen} onOpenChange={setOrlonCodeOpen} />
     </div>
   )
 }
@@ -212,6 +230,8 @@ function MobileShortcuts({
 }) {
   // Starts closed everywhere; on a Create page the button is highlighted instead.
   const [createOpen, setCreateOpen] = useState(() => pathname.startsWith("/create/"))
+  const closeCreate = useCallback(() => setCreateOpen(false), [])
+  const resetCreateTimer = useAutoCollapse(createOpen, closeCreate)
   const panelId = useId()
   const inCreate = pathname.startsWith("/create")
 
@@ -233,45 +253,40 @@ function MobileShortcuts({
         <SquarePenIcon {...ICON} />
         <span>New chat</span>
       </Link>
+      {isNavVisible("projects", signedIn) && (
+        <Link
+          href="/projects"
+          onClick={onNavigate}
+          aria-current={
+            pathname === "/projects" || pathname.startsWith("/p/")
+              ? "page"
+              : undefined
+          }
+          className={cn(
+            row,
+            (pathname === "/projects" || pathname.startsWith("/p/")) && on
+          )}
+        >
+          <FolderOpen {...ICON} />
+          <span className="truncate">Projects</span>
+        </Link>
+      )}
       <Link
-        href="/discover"
+        href="/home#orlon-code"
         onClick={onNavigate}
-        aria-current={pathname === "/discover" ? "page" : undefined}
-        className={cn(row, pathname === "/discover" && on)}
+        className={row}
       >
-        <CompassIcon {...ICON} />
-        <span className="truncate">Discover</span>
-      </Link>
-      <Link
-        href="/saved"
-        onClick={onNavigate}
-        aria-current={pathname === "/saved" ? "page" : undefined}
-        className={cn(row, pathname === "/saved" && on)}
-      >
-        <Bookmark {...ICON} />
-        <span className="truncate">Saved</span>
-      </Link>
-      <Link
-        href="/projects"
-        onClick={onNavigate}
-        aria-current={
-          pathname === "/projects" || pathname.startsWith("/p/")
-            ? "page"
-            : undefined
-        }
-        className={cn(
-          row,
-          (pathname === "/projects" || pathname.startsWith("/p/")) && on
-        )}
-      >
-        <FolderOpen {...ICON} />
-        <span className="truncate">Projects</span>
+        <SquareTerminal {...ICON} />
+        <span className="truncate">Orlon Code</span>
       </Link>
       <button
         type="button"
         aria-expanded={createOpen}
         aria-controls={panelId}
-        onClick={() => setCreateOpen((o) => !o)}
+        onClick={() => {
+          resetCreateTimer()
+          setCreateOpen((o) => !o)
+        }}
         className={cn(
           row,
           "justify-between",
@@ -300,7 +315,7 @@ function MobileShortcuts({
         )}
         inert={!createOpen}
       >
-        <div className="min-h-0 overflow-hidden">
+        <div className="min-h-0 overflow-hidden" onClick={resetCreateTimer}>
           <div
             className={cn(
               "ease-standard flex flex-col gap-0.5 pt-1 pl-3 transition-opacity duration-(--duration-dropdown)",
@@ -791,22 +806,6 @@ export function AppSidebar() {
                   closeMobile()
                 }}
               />
-              <NavLink
-                href="/discover"
-                icon={<CompassIcon {...ICON} />}
-                label="Discover"
-                active={pathname === "/discover"}
-                onNavigate={closeMobile}
-              />
-              {isNavVisible("saved", signedIn) && (
-                <NavLink
-                  href="/saved"
-                  icon={<Bookmark {...ICON} />}
-                  label="Saved"
-                  active={pathname === "/saved"}
-                  onNavigate={closeMobile}
-                />
-              )}
               {isNavVisible("projects", signedIn) && (
                 <NavLink
                   href="/projects"

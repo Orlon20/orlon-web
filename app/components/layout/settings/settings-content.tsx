@@ -26,6 +26,7 @@ import { SubscriptionSettings } from "./account/subscription-settings"
 import { UsageSettings } from "./account/usage-settings"
 import { InteractionPreferences } from "./appearance/interaction-preferences"
 import { ThemeSelection } from "./appearance/theme-selection"
+import { useSettingsAuth } from "./settings-auth-context"
 import { ModelsSettings } from "./models/models-settings"
 
 export type SettingsTab =
@@ -146,6 +147,7 @@ function AccountCard({
   className?: string
 }) {
   const { account, profile } = useOrlonAccount()
+  const requestAuth = useSettingsAuth()
   const signedIn = account.state === "signedIn"
   const user = signedIn ? account.user : null
   const name = profile?.name?.trim() || user?.username || "Guest"
@@ -153,11 +155,14 @@ function AccountCard({
     ? user.plan
       ? `${PLAN_LABELS[user.plan]} plan`
       : `@${user.username}`
-    : "Sign in to sync your account"
+    : "Sign in to sync"
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={() => {
+        if (!signedIn && requestAuth) requestAuth("login")
+        else onOpen()
+      }}
       className={cn(
         "group/acct hover:bg-accent active:bg-accent focus-visible:ring-ring ease-standard flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
         className
@@ -219,6 +224,7 @@ export function SettingsDesktop({
   onClose: () => void
 }) {
   const sections = useSections()
+  const signedIn = useOrlonAccount().account.state === "signedIn"
   const [chosen, setChosen] = useState<SettingsTab>(initialTab ?? "general")
   // A section can disappear while open (signing out); fall back.
   const active = sections.find((s) => s.id === chosen) ?? sections[0]
@@ -243,7 +249,9 @@ export function SettingsDesktop({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-6">
           <AccountCard onOpen={() => setChosen("account")} className="mb-4" />
           {GROUPS.map((group) => {
-            const items = sections.filter((s) => s.group === group)
+            const items = sections.filter(
+              (s) => s.group === group && (signedIn || s.id !== "account")
+            )
             if (!items.length) return null
             return (
               <div key={group} className="mb-4">

@@ -29,10 +29,13 @@ export function ThemeSync({
   const { setTheme } = useTheme()
   const { preferences, isLoading } = useUserPreferences()
   const { account } = useOrlonAccount()
-  const applied = useRef(false)
+  const lastApplied = useRef<{ theme: ThemeId | null; accent: AccentId | null }>({
+    theme: null,
+    accent: null,
+  })
 
   useEffect(() => {
-    if (applied.current || isLoading) return
+    if (isLoading) return
     const signedIn = account.state === "signedIn" || account.state === "pending"
     // The account's choice wins over a stale local one. When the account has
     // never chosen, keep what this device already shows.
@@ -42,7 +45,10 @@ export function ThemeSync({
         : isAccentId(preferences.accent)
           ? preferences.accent
           : getStoredAccent()
-    applyAccent(accent)
+    if (lastApplied.current.accent !== accent) {
+      applyAccent(accent)
+      lastApplied.current.accent = accent
+    }
 
     const theme =
       signedIn && isThemeId(syncedTheme)
@@ -50,9 +56,10 @@ export function ThemeSync({
         : isThemeId(preferences.theme)
           ? preferences.theme
           : null
-    if (theme) setTheme(theme)
-
-    applied.current = true
+    if (theme && lastApplied.current.theme !== theme) {
+      setTheme(theme)
+      lastApplied.current.theme = theme
+    }
   }, [
     account.state,
     isLoading,

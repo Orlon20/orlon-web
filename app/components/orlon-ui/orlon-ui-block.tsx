@@ -1743,6 +1743,293 @@ function Accordion({ spec }: { spec: AccordionSpec }) {
   )
 }
 
+function formatQuotePrice(price: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: /^[A-Z]{3}$/.test(currency) ? currency : "USD",
+      maximumFractionDigits: price < 1 ? 4 : 2,
+    }).format(price)
+  } catch {
+    return `$${price.toFixed(2)}`
+  }
+}
+
+function formatQuoteDate(asOf: string) {
+  if (!asOf) return ""
+  const d = new Date(asOf)
+  if (Number.isNaN(d.getTime())) return asOf
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(d)
+}
+
+function QuoteLogo({
+  symbol,
+  name,
+  kind,
+  logo,
+}: {
+  symbol: string
+  name: string
+  kind: "stock" | "crypto"
+  logo?: string | null
+}) {
+  const cleanSymbol = symbol.trim().toUpperCase()
+  const fallbackSrc =
+    kind === "crypto"
+      ? `https://assets.coincap.io/assets/icons/${encodeURIComponent(cleanSymbol.toLowerCase())}@2x.png`
+      : `https://assets.parqet.com/logos/symbol/${encodeURIComponent(cleanSymbol)}?format=png`
+  const candidates = [logo, fallbackSrc].filter(
+    (value, idx, arr): value is string =>
+      Boolean(value) && arr.indexOf(value) === idx
+  )
+  const [attempt, setAttempt] = useState(0)
+  const src = candidates[attempt] ?? null
+
+  const initials = (cleanSymbol || name)
+    .replace(/[^A-Za-z0-9]/g, "")
+    .slice(0, 3)
+    .toUpperCase()
+
+  return (
+    <div className="bg-muted/70 border-border/60 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={name || cleanSymbol}
+          className="size-full object-contain p-1"
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setAttempt((prev) => prev + 1)}
+        />
+      ) : (
+        <span className="text-foreground/80 font-mono text-[11px] font-semibold tracking-tight">
+          {initials}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function QuoteSparkline({
+  points,
+  up,
+  currency,
+  label,
+}: {
+  points: number[]
+  up: boolean
+  currency: string
+  label?: string
+}) {
+  const gradientId = useId()
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+  const w = 320
+  const h = 72
+  const padY = 6
+  const min = Math.min(...points)
+  const max = Math.max(...points)
+  const span = max - min || 1
+
+  const coords = points.map((value, index) => {
+    const x =
+      points.length === 1 ? w / 2 : (index / (points.length - 1)) * (w - 4) + 2
+    const y = h - padY - ((value - min) / span) * (h - padY * 2)
+    return { x, y, value }
+  })
+
+  const linePath = coords
+    .map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
+    .join(" ")
+  const areaPath = `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${h} L${coords[0].x.toFixed(1)},${h} Z`
+  const baselineY = coords[0].y
+  const active =
+    hoverIndex !== null && coords[hoverIndex]
+      ? coords[hoverIndex]
+      : coords[coords.length - 1]
+
+  const handleMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    if (rect.width <= 0) return
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+    setHoverIndex(Math.round(ratio * (points.length - 1)))
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="text-muted-foreground font-medium">
+          {label || "Recent trend"}
+        </span>
+        <span className="text-muted-foreground tabular-nums">
+          {hoverIndex !== null
+            ? formatQuotePrice(active.value, currency)
+            : `${formatQuotePrice(min, currency)} – ${formatQuotePrice(max, currency)}`}
+        </span>
+      </div>
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className={cn(
+          "h-[72px] w-full cursor-crosshair overflow-visible select-none",
+          up ? "text-success" : "text-destructive"
+        )}
+        onMouseMove={handleMove}
+        onMouseLeave={() => setHoverIndex(null)}
+        role="img"
+        aria-label={`Price chart${label ? ` (${label})` : ""}`}
+      >
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <line
+          x1={2}
+          y1={baselineY}
+          x2={w - 2}
+          y2={baselineY}
+          stroke="currentColor"
+          strokeOpacity="0.2"
+          strokeWidth="1"
+          strokeDasharray="3 3"
+        />
+        <path d={areaPath} fill={`url(#${gradientId})`} />
+        <path
+          d={linePath}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {hoverIndex !== null && (
+          <line
+            x1={active.x}
+            y1={0}
+            x2={active.x}
+            y2={h}
+            stroke="currentColor"
+            strokeOpacity="0.25"
+            strokeWidth="1"
+          />
+        )}
+        <circle
+          cx={active.x}
+          cy={active.y}
+          r={hoverIndex !== null ? 3.5 : 2.75}
+          fill="currentColor"
+        />
+      </svg>
+    </div>
+  )
+}
+
+function Quote({ spec }: { spec: Extract<UiSpec, { type: "quote" }> }) {
+  const hasChange = spec.change !== null || spec.changePct !== null
+  const up = (spec.change ?? spec.changePct ?? 0) >= 0
+  const dateLabel = formatQuoteDate(spec.asOf)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <QuoteLogo
+            symbol={spec.symbol}
+            name={spec.name}
+            kind={spec.kind === "crypto" ? "crypto" : "stock"}
+            logo={spec.logo}
+          />
+          <div className="min-w-0">
+            <div className="text-foreground truncate text-[15px] leading-snug font-semibold tracking-tight">
+              {spec.name}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono font-medium">
+                {spec.symbol}
+              </span>
+              {spec.exchange && (
+                <span className="text-muted-foreground font-medium">
+                  {spec.exchange}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        {dateLabel && (
+          <span className="text-muted-foreground shrink-0 pt-0.5 text-[11px] tabular-nums">
+            {dateLabel}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-baseline gap-2.5">
+        <span className="text-foreground text-2xl font-semibold tracking-tight tabular-nums">
+          {formatQuotePrice(spec.price, spec.currency)}
+        </span>
+        {hasChange && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
+              up
+                ? "bg-success/15 text-success"
+                : "bg-destructive/15 text-destructive"
+            )}
+          >
+            <span aria-hidden className="text-[10px]">
+              {up ? "▲" : "▼"}
+            </span>
+            {spec.change !== null && (
+              <span>
+                {spec.change >= 0 ? "+" : ""}
+                {spec.change.toFixed(2)}
+              </span>
+            )}
+            {spec.changePct !== null && (
+              <span>
+                ({spec.changePct >= 0 ? "+" : ""}
+                {spec.changePct.toFixed(2)}%)
+              </span>
+            )}
+            {spec.changeLabel && (
+              <span className="opacity-75">{spec.changeLabel}</span>
+            )}
+          </span>
+        )}
+      </div>
+
+      {spec.spark.length >= 2 && (
+        <QuoteSparkline
+          points={spec.spark}
+          up={up}
+          currency={spec.currency}
+          label={spec.sparkLabel}
+        />
+      )}
+
+      {spec.stats.length > 0 && (
+        <div className="border-border/50 grid grid-cols-3 gap-x-3 gap-y-2 border-t pt-2.5">
+          {spec.stats.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <div className="text-muted-foreground truncate text-[10.5px] leading-tight">
+                {label}
+              </div>
+              <div className="text-foreground mt-0.5 truncate text-[12.5px] leading-tight font-medium tabular-nums">
+                {value}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 const RENDER: {
   [K in UiSpec["type"]]: (spec: Extract<UiSpec, { type: K }>) => React.ReactNode
 } = {
@@ -1762,6 +2049,7 @@ const RENDER: {
   gallery: (s) => <Gallery spec={s} />,
   callout: (s) => <Callout spec={s} />,
   accordion: (s) => <Accordion spec={s} />,
+  quote: (s) => <Quote spec={s} />,
 }
 
 // Pieces that sit in the text flow instead of on a card surface.
@@ -1784,6 +2072,7 @@ const PLACEHOLDER: Partial<Record<UiSpec["type"], string>> = {
   quiz: "h-40",
   choices: "h-32",
   stats: "h-24",
+  quote: "h-44",
 }
 const LABEL: Partial<Record<UiSpec["type"], string>> = {
   chart: "Drawing the chart",
@@ -1798,6 +2087,7 @@ const LABEL: Partial<Record<UiSpec["type"], string>> = {
   accordion: "Organizing sections",
   callout: "Highlighting key note",
   palette: "Mixing colours",
+  quote: "Checking the quote",
 }
 
 /** Readable text from an invalid piece, so the answer still says something. */
@@ -1852,7 +2142,7 @@ export function OrlonUiBlock({
   const spec = useMemo(() => parseSpec(source), [source])
   if (spec) {
     const render = RENDER[spec.type] as (s: UiSpec) => React.ReactNode
-    if (BARE.has(spec.type)) return <>{render(spec)}</>
+    if (BARE.has(spec.type)) return <div className="not-prose">{render(spec)}</div>
     return (
       <motion.div
         initial={{ opacity: 0, y: 6 }}

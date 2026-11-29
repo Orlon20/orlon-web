@@ -1,7 +1,6 @@
 "use client"
 
 import { useSidebarToggle } from "@/app/components/layout/sidebar/use-sidebar-toggle"
-import { ThinkingEffortControl } from "@/components/common/model-selector/thinking-effort"
 import { SquishSwitch } from "@/components/ui/squish-switch"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
@@ -108,13 +107,6 @@ export function InteractionPreferences() {
           checked={preferences.showConversationPreviews}
           onChange={setShowConversationPreviews}
         />
-      </Group>
-      <Group
-        label="Reasoning"
-        index={2}
-        footer="Applies when the selected chat model supports adjustable reasoning."
-      >
-        <ThinkingEffortControl showDefault className="border-0 px-4 py-3" />
       </Group>
     </div>
   )

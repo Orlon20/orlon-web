@@ -151,29 +151,30 @@ export function AccountSettings() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: EASE_STANDARD }}
-          className="bg-card border-border/50 flex flex-col items-center overflow-hidden rounded-3xl border px-6 pt-8 pb-6 text-center"
+          className="bg-card border-border/60 flex flex-col items-center overflow-hidden rounded-2xl border px-6 py-7 text-center"
         >
-          <span className="bg-accent text-foreground/80 grid size-16 place-items-center rounded-full">
-            <UserRound className="size-7" strokeWidth={1.6} />
+          <span className="bg-muted/80 text-foreground/80 ring-border/70 grid size-12 place-items-center rounded-full ring-1 ring-inset">
+            <UserRound className="size-5" strokeWidth={1.7} />
           </span>
-          <p className="mt-4 text-xl font-semibold tracking-tight">
+          <p className="mt-3.5 text-lg font-semibold tracking-tight">
             You&apos;re using Orlon as a guest
           </p>
-          <p className="text-muted-foreground mt-1.5 max-w-sm text-sm leading-6 text-balance">
-            Sign in to use your plan, models and limits on any device, and keep
-            your profile in sync.
+          <p className="text-muted-foreground mt-1 max-w-sm text-sm leading-5 text-balance">
+            Sign in to sync your chats, models, and plan across devices.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Button
-              className="rounded-full px-5"
+              size="sm"
+              className="h-9 rounded-full px-5"
               onClick={() => openAuth("login")}
             >
               Sign in
             </Button>
             {!READ_ONLY_STAGING && (
               <Button
+                size="sm"
                 variant="outline"
-                className="rounded-full px-5"
+                className="h-9 rounded-full px-5"
                 onClick={() => openAuth("signup")}
               >
                 Create account

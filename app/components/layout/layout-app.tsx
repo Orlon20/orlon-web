@@ -15,14 +15,13 @@ import { useEffect, useLayoutEffect, useRef } from "react"
  * scrollbar. The chat keeps its own hidden scroll area, so the bar on the
  * shell would otherwise appear only on Discover and look like a mistake.
  */
-const QUIET_SCROLL = ["/discover", "/saved", "/projects"]
+const QUIET_SCROLL = ["/projects"]
 
 export function LayoutApp({ children }: { children: React.ReactNode }) {
   const [themeMotion] = useDevicePreference("theme-motion")
   const pathname = usePathname() || "/"
   const main = useRef<HTMLElement>(null)
-  const surface = pathname === "/discover" ? "discover"
-    : pathname === "/" || pathname.startsWith("/c/") ? "chat" : null
+  const surface = pathname === "/" || pathname.startsWith("/c/") ? "chat" : null
   const previousSurface = useRef(surface)
 
   useLayoutEffect(() => {

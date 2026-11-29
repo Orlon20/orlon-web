@@ -46,7 +46,7 @@ test("the scroll viewport fades its own edges with a mask", () => {
 
 test("the mask works without the webkit prefix", () => {
   const rule = css.slice(css.indexOf(".orlon-conversation-fade"))
-  const body = rule.slice(0, 900)
+  const body = rule.slice(0, rule.indexOf("}") + 1)
   assert.match(body, /[^-]mask-image:/)
 })
 
@@ -54,7 +54,7 @@ test("the mask is not a gradient of the page colour", () => {
   // A mask may only use black/transparent stops; painting --background here
   // would reintroduce exactly the seam this replaced.
   const rule = css.slice(css.indexOf(".orlon-conversation-fade"))
-  const body = rule.slice(0, 900)
+  const body = rule.slice(0, rule.indexOf("}") + 1)
   assert.doesNotMatch(body, /var\(--background\)/)
   assert.doesNotMatch(body, /#0000|rgba\(/)
 })

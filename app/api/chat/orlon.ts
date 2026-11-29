@@ -1,13 +1,8 @@
 import { ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
 import { randomBytes } from "crypto"
 import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
-import {
-  findListings,
-  listingsForModel,
-  type DiscoverListingsAnnotation,
-} from "@/lib/orlon/discover-server"
 import { getSession } from "@/lib/orlon/session"
-import { buildSystemPrompt, wantsListings } from "@/lib/prompt/build"
+import { buildSystemPrompt } from "@/lib/prompt/build"
 import {
   orlonThinkingFields,
   type ThinkingEffort,
@@ -337,14 +332,6 @@ export async function orlonChatStream({
   adultConfirmed,
   request,
 }: OrlonChatOptions): Promise<OrlonChatResult> {
-  // Looking for opportunities: real listings from Discover, for the model
-  // (as numbered facts) and for the app (as cards, via an annotation).
-  const latestUser = [...messages].reverse().find((m) => m.role === "user")
-  const latestText = latestUser ? messageText(latestUser) : ""
-  const listings =
-    !rawSystem && wantsListings(latestText)
-      ? await findListings(request, latestText)
-      : null
   const orlonMessages = toOrlonMessages(messages, {
     instructions,
     memories,
@@ -352,7 +339,6 @@ export async function orlonChatStream({
     contextBrief,
     timeZone,
     rawSystem,
-    listings: listings ? listingsForModel(listings) : undefined,
   })
 
   if (!orlonMessages.some((message) => message.role === "user")) {
@@ -470,25 +456,11 @@ export async function orlonChatStream({
                 part.text.includes("\n\nAttached file: ")
             )
       const phase = hasImage ? "image" : hasFile ? "file" : "generation"
-      if (listings?.length) {
-        writer.writeMessageAnnotation({
-          type: ORLON_ANNOTATION.activity,
-          step: { id: "discover", phase: "discover", state: "completed" },
-        })
-      }
       writer.writeMessageAnnotation({
         type: ORLON_ANNOTATION.activity,
         step: { id: "model", phase, state: "active" },
       })
       let preparing = true
-      if (listings?.length) {
-        const annotation: DiscoverListingsAnnotation = {
-          type: "discover-listings",
-          query: latestText.slice(0, 200),
-          items: listings,
-        }
-        writer.writeMessageAnnotation(annotation as unknown as JSONValue)
-      }
       const reader = upstream.body!.getReader()
       const decoder = new TextDecoder()
       let buffer = ""
