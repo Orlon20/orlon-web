@@ -33,7 +33,7 @@ export function ThinkingEffortControl({
   const enabled = showDefault || supportsThinkingEffort(model)
 
   return (
-    <div className={cn("flex shrink-0 flex-col gap-1.5 border-b px-3 py-2", className)}>
+    <div className={cn("border-border/60 flex shrink-0 flex-col gap-1.5 border-b px-3 py-2", className)}>
       <div className="flex min-w-0 items-baseline justify-between gap-2 text-xs">
         <span className="text-muted-foreground shrink-0 font-medium">
           Thinking effort

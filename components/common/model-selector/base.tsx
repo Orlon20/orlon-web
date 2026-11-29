@@ -331,27 +331,29 @@ export function ModelSelector({
         >
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
           <DrawerContent>
-            <DrawerHeader className="px-4 pt-2 pb-3 text-left">
-              <DrawerTitle className="text-base font-medium">
+            <DrawerHeader className="px-4 pt-1 pb-2.5 text-left">
+              <DrawerTitle className="text-[15px] font-medium">
                 Choose a model
               </DrawerTitle>
             </DrawerHeader>
-            <div className="px-4 pb-2">
-              {/* Same pill as Discover's search and the composer surface. */}
-              <div className="bg-card border-input focus-within:border-ring/60 ease-standard relative h-10 rounded-full border transition-[border-color] duration-(--duration-select)">
-                <MagnifyingGlassIcon className="text-muted-icon absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
+            <div className="px-4 pb-1.5">
+              <div className="bg-muted/65 focus-within:bg-muted focus-within:ring-ring/40 ease-standard relative h-10 rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-1">
+                <MagnifyingGlassIcon className="text-muted-icon absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                 <Input
                   ref={searchInputRef}
                   placeholder="Search models"
-                  className="h-full rounded-full border-0 bg-transparent pl-10 shadow-none focus-visible:ring-0 dark:bg-transparent"
+                  className="h-full rounded-xl border-0 bg-transparent pl-9 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
                   value={searchQuery}
                   onChange={handleSearchChange}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
             </div>
-            <ThinkingEffortControl model={currentModel} className="px-4" />
-            <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&::-webkit-scrollbar]:hidden">
+            <ThinkingEffortControl
+              model={currentModel}
+              className="border-border/50 px-4 pt-2 pb-3"
+            />
+            <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-2.5 pt-1 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&::-webkit-scrollbar]:hidden">
               {isLoadingModels ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                   <p className="text-muted-foreground mb-2 text-sm">
