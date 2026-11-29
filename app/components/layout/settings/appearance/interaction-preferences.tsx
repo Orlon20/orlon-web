@@ -32,8 +32,8 @@ export function ToggleRow({
       )}
     >
       <span className="min-w-0">
-        <span className="block text-[15px]">{title}</span>
-        <span className="text-muted-foreground block text-[0.875rem] leading-5">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="text-muted-foreground mt-0.5 block text-sm leading-5">
           {description}
         </span>
       </span>
@@ -61,17 +61,17 @@ export function InteractionPreferences() {
   } = useUserPreferences()
 
   return (
-    <div className="flex flex-col gap-7 pb-12">
+    <div className="flex flex-col gap-6 pb-8">
       <Group label="Chat">
         <ToggleRow
           title="Enter to send"
-          description="Turn off to write a new line with Enter. Use Ctrl or Command with Enter to send."
+          description="Use Ctrl or Command + Enter to send when this is off."
           checked={enterToSend}
           onChange={setEnterToSend}
         />
         <ToggleRow
           title="Attach long pastes"
-          description="Add long text or code as a file to keep the composer easy to read."
+          description="Turn long pasted text or code into an attachment."
           checked={attachPastes}
           onChange={setAttachPastes}
         />
@@ -83,7 +83,7 @@ export function InteractionPreferences() {
         />
         <ToggleRow
           title="Tool details"
-          description="What tools did while answering, shown in the conversation."
+          description="Show activity details below a reply."
           checked={preferences.showToolInvocations}
           onChange={setShowToolInvocations}
         />
@@ -103,7 +103,7 @@ export function InteractionPreferences() {
         />
         <ToggleRow
           title="Conversation previews"
-          description="A preview of each chat when you search your history."
+          description="Show message previews in chat search."
           checked={preferences.showConversationPreviews}
           onChange={setShowConversationPreviews}
         />

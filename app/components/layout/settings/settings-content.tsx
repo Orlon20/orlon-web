@@ -80,7 +80,7 @@ const SECTIONS: Section[] = [
         {
           id: "models",
           label: "Models",
-          description: "The models you keep close at hand.",
+          description: "Manage and reorder your favorite models.",
           Icon: Boxes,
           Panel: ModelsSettings,
           group: "Preferences",
@@ -98,7 +98,7 @@ const SECTIONS: Section[] = [
   {
     id: "subscription",
     label: "Subscription",
-    description: "Your plan and what it includes.",
+    description: "Manage your plan and billing.",
     Icon: CreditCard,
     Panel: SubscriptionSettings,
     group: "Account",
@@ -106,7 +106,7 @@ const SECTIONS: Section[] = [
   {
     id: "usage",
     label: "Usage",
-    description: "What you've used and what's left.",
+    description: "Chat and image allowances, reset times, and banked resets.",
     Icon: ChartNoAxesColumn,
     Panel: UsageSettings,
     group: "Account",
@@ -255,7 +255,7 @@ export function SettingsDesktop({
             if (!items.length) return null
             return (
               <div key={group} className="mb-4">
-                <p className="text-muted-foreground/75 px-3 pb-1.5 text-[11px] font-medium tracking-[0.06em] uppercase">
+                <p className="text-muted-foreground px-3 pb-1.5 text-xs font-medium">
                   {group}
                 </p>
                 <ul className="flex flex-col gap-0.5">
@@ -278,7 +278,7 @@ export function SettingsDesktop({
                             <motion.span
                               layoutId="settings-nav"
                               aria-hidden
-                              className="bg-selected absolute inset-0 -z-10 rounded-xl dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+                              className="bg-selected absolute inset-0 -z-10 rounded-xl"
                               transition={{
                                 type: "spring",
                                 stiffness: 520,
@@ -424,7 +424,7 @@ export function SettingsMobile({
               <p className="mb-4 px-1 text-[26px] leading-8 font-semibold tracking-tight">
                 Settings
               </p>
-              <div className="bg-card border-border/60 mb-5 rounded-2xl border p-1 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+              <div className="bg-card border-border/60 mb-5 rounded-xl border p-1">
                 <AccountCard onOpen={() => push("account")} />
               </div>
               {GROUPS.map((group) => {
@@ -434,10 +434,10 @@ export function SettingsMobile({
                 if (!items.length) return null
                 return (
                   <section key={group} className="mb-5" aria-label={group}>
-                    <p className="text-muted-foreground/75 px-1 pb-2 text-[11px] font-medium tracking-[0.06em] uppercase">
+                    <p className="text-muted-foreground px-1 pb-2 text-[13px] font-medium">
                       {group}
                     </p>
-                    <ul className="bg-card border-border/60 divide-border/50 divide-y overflow-hidden rounded-2xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                    <ul className="bg-card border-border/60 divide-border/55 divide-y overflow-hidden rounded-xl border">
                       {items.map((s) => (
                         <li key={s.id}>
                           <button
@@ -445,7 +445,7 @@ export function SettingsMobile({
                             onClick={() => push(s.id)}
                             className="ease-standard active:bg-accent hover:bg-accent focus-visible:ring-ring flex min-h-13 w-full items-center gap-3 px-3.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
                           >
-                            <span className="bg-muted text-foreground/85 grid size-8 shrink-0 place-items-center rounded-lg">
+                            <span className="text-muted-icon grid size-8 shrink-0 place-items-center">
                               <s.Icon
                                 className="size-[18px]"
                                 strokeWidth={1.8}

@@ -3,7 +3,10 @@
 import { Button } from "@/components/ui/button"
 import { EASE_STANDARD } from "@/lib/motion"
 import { cn } from "@/lib/utils"
-import { motion } from "motion/react"
+import { motion, useReducedMotion } from "motion/react"
+
+export const SETTINGS_CARD = "border-border/60 bg-card rounded-xl border"
+export const SETTINGS_ACTION = "min-h-9 rounded-lg px-3.5 shadow-none"
 
 export function Section({
   title,
@@ -40,15 +43,15 @@ export function SettingsUnavailable({
   retrying?: boolean
 }) {
   return (
-    <div className="bg-card border-border/60 flex flex-col items-start gap-2 rounded-2xl border px-4 py-4 shadow-xs dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]">
+    <div className={cn(SETTINGS_CARD, "flex flex-col items-start gap-2 p-4")}>
       <p className="text-sm font-medium">{title}</p>
-      <p className="text-muted-foreground max-w-sm text-xs leading-5">{body}</p>
+      <p className="text-muted-foreground max-w-sm text-sm leading-5">{body}</p>
       {onRetry && (
         <Button
           type="button"
           size="sm"
           variant="secondary"
-          className="mt-1 rounded-full"
+          className={cn(SETTINGS_ACTION, "mt-1")}
           onClick={onRetry}
           disabled={retrying}
         >
@@ -96,8 +99,7 @@ export function initials(name: string) {
 }
 
 /**
- * Settings' grouped look: a small label over an inset card whose rows are
- * divided by hairlines. Groups rise in one after another.
+ * A section label and a flat surface with subtle dividers between rows.
  */
 export function Group({
   label,
@@ -112,14 +114,15 @@ export function Group({
   children: React.ReactNode
   className?: string
 }) {
+  const reduceMotion = useReducedMotion()
   return (
     <motion.section
-      initial={{ opacity: 0, y: 8 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 3 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 0.28,
+        duration: 0.18,
         ease: EASE_STANDARD,
-        delay: 0.04 + index * 0.05,
+        delay: reduceMotion ? 0 : Math.min(index, 3) * 0.025,
       }}
       className="flex flex-col gap-2"
     >
@@ -130,7 +133,8 @@ export function Group({
       )}
       <div
         className={cn(
-          "bg-card border-border/60 divide-border/60 flex flex-col divide-y overflow-hidden rounded-2xl border shadow-xs dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]",
+          SETTINGS_CARD,
+          "divide-border/55 flex min-w-0 flex-col divide-y overflow-hidden",
           className
         )}
       >
@@ -156,12 +160,12 @@ export function Row({
   return (
     <div
       className={cn(
-        "flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 text-[15px]",
+        "flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm",
         className
       )}
     >
-      <span className="text-muted-foreground shrink-0">{label}</span>
-      <span className="flex min-w-0 items-center justify-end gap-2 text-right">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="flex min-w-0 max-w-full items-center gap-2 font-medium">
         {children}
       </span>
     </div>

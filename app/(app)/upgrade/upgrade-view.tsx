@@ -9,6 +9,7 @@ import {
   PLAN_LABELS,
   useOrlonAccount,
   useOrlonPlans,
+  type OrlonPlanInfo,
   type OrlonPlans,
 } from "@/lib/orlon/account-provider"
 import {
@@ -27,10 +28,10 @@ import {
   CircleAlert,
   CircleCheck,
   Copy,
-  Layers,
   Loader2,
 } from "lucide-react"
 import Link from "next/link"
+import { SETTINGS_ACTION, SETTINGS_CARD } from "@/app/components/layout/settings/account/shared"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BillingEmailDialog } from "./billing-email-dialog"
 const INHERITED = /^everything in /i
@@ -94,8 +95,12 @@ function CellValue({
   return <span className={className}>{value}</span>
 }
 
-const BUTTON_BASE =
-  "h-9 w-full rounded-[8px] px-3.5 text-[13px] font-medium shadow-none transition-[color,background-color,border-color,opacity] duration-150"
+const BUTTON_BASE = cn(SETTINGS_ACTION, "w-full whitespace-normal")
+const PLAN_GRID = "mt-6 grid gap-3 @min-[28rem]/upgrade:grid-cols-2 @min-[55rem]/upgrade:grid-cols-4"
+
+function planPrice(plan: OrlonPlanInfo) {
+  return plan.price ? `$${plan.price}` : plan.id === "free" ? "$0" : null
+}
 
 function PlanActionButton({
   action,
@@ -109,7 +114,7 @@ function PlanActionButton({
   if (action.kind === "loading") {
     return (
       <div
-        className="bg-muted/60 skeleton-in h-9 w-full rounded-full"
+        className="bg-muted/60 skeleton-in h-9 w-full rounded-lg"
         aria-hidden
       />
     )
@@ -482,26 +487,33 @@ function formatPerk(perk: string): string {
         aria-labelledby="upgrade-title"
         className="@container/upgrade mx-auto w-full max-w-[1200px] px-4 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.75rem)] pb-[calc(3rem+env(safe-area-inset-bottom))] md:px-6 md:pt-[calc(var(--spacing-app-header)+1.25rem)]"
       >
-        <div className="mx-auto max-w-xl text-center">
-          <h1 id="upgrade-title" className="text-2xl leading-tight font-semibold tracking-tight text-balance md:text-[32px]">
-            Plans and pricing
-          </h1>
-          <p className="text-muted-foreground mt-1.5 text-[13px] leading-5 text-balance">
-            Orlon Chat, Orlon Code, Deep Research, Discover, and creative tools. Paid plans are monthly memberships on Ko-fi.
-          </p>
-        </div>
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 id="upgrade-title" className="text-2xl leading-tight font-semibold tracking-tight md:text-[32px]">
+              Plans and pricing
+            </h1>
+            <p className="text-muted-foreground mt-1.5 text-sm leading-5">
+              Compare access to Chat, Code, Research, and creative tools.
+            </p>
+          </div>
+          {comparison.length > 0 && (
+            <Button variant="outline" className={SETTINGS_ACTION} asChild>
+              <a href="#compare-plans" onClick={() => setCompareOpen(true)}>Compare plans</a>
+            </Button>
+          )}
+        </header>
 
-        <div className="mx-auto mt-5 max-w-3xl" aria-live="polite">
+        <div aria-live="polite">
           {banner && (
             <div
               role="status"
-              className="bg-card border-border/70 flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13px]"
+              className={cn(SETTINGS_CARD, "mt-4 flex items-start gap-2.5 p-3 text-sm")}
             >
               {banner}
             </div>
           )}
           {user?.planStatus === "expired" && user.planLapsed && !banner && (
-            <div className="bg-card border-border/70 flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13px]">
+            <div className={cn(SETTINGS_CARD, "mt-4 flex items-start gap-2.5 p-3 text-sm")}>
               <CircleAlert
                 className="text-warning mt-0.5 size-4 shrink-0"
                 strokeWidth={1.8}
@@ -529,14 +541,14 @@ function formatPerk(perk: string): string {
         {isLoading ? (
           // Card-shaped placeholders: a slow catalog never reads as a gap.
           <div
-            className="mt-6 grid gap-3 @min-[30rem]/upgrade:grid-cols-2 @min-[52rem]/upgrade:grid-cols-4 md:mt-8 md:gap-3.5"
+            className={PLAN_GRID}
             aria-busy="true"
             aria-label="Loading plans"
           >
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="border-border/40 skeleton-in rounded-2xl border p-4 xl:p-5"
+                className={cn(SETTINGS_CARD, "skeleton-in p-4 xl:p-5")}
               >
                 <div className="flex items-center gap-2.5">
                   <div className="bg-muted size-7 rounded-lg" />
@@ -544,7 +556,7 @@ function formatPerk(perk: string): string {
                 </div>
                 <div className="bg-muted mt-3 h-3 w-4/5 rounded" />
                 <div className="bg-muted mt-4 h-7 w-24 rounded-md" />
-                <div className="bg-muted mt-3 h-9 w-full rounded-full" />
+                <div className="bg-muted mt-3 h-9 w-full rounded-lg" />
                 <div className="border-border/60 mt-4 flex flex-col gap-2 border-t pt-4">
                   {["w-[72%]", "w-[88%]", "w-[64%]", "w-[80%]", "w-[58%]"].map(
                     (width, j) => (
@@ -559,7 +571,7 @@ function formatPerk(perk: string): string {
             ))}
           </div>
         ) : plans.length === 0 ? (
-          <div className="border-border/70 bg-card mx-auto mt-8 flex max-w-md flex-col items-center rounded-2xl border px-6 py-7 text-center">
+          <div className={cn(SETTINGS_CARD, "mt-6 flex flex-col items-start p-4")}>
             <span className="bg-muted text-muted-foreground grid size-9 place-items-center rounded-full">
               <CircleAlert className="size-4" strokeWidth={1.8} />
             </span>
@@ -575,7 +587,7 @@ function formatPerk(perk: string): string {
             </p>
             <Button
               variant="outline"
-              className="mt-3 h-9 rounded-full px-4 shadow-none"
+              className={cn(SETTINGS_ACTION, "mt-3")}
               onClick={() => void refetch()}
               disabled={isFetching}
               aria-busy={isFetching || undefined}
@@ -587,11 +599,12 @@ function formatPerk(perk: string): string {
             </Button>
           </div>
         ) : (
-          <div className="mt-6 grid gap-3 @min-[30rem]/upgrade:grid-cols-2 @min-[52rem]/upgrade:grid-cols-4 md:mt-7">
+          <div className={PLAN_GRID}>
             {plans.map((plan) => {
               const recommended = plan.id === "plus" && primaryPlanId === "plus"
               const isCurrent = plan.id === effectiveCurrentPlan
               const action = planAction(plan, actionState)
+              const price = planPrice(plan)
               const inherited = plan.perks.find((perk) => INHERITED.test(perk))
               const perks = plan.perks.filter((perk) => !INHERITED.test(perk))
               return (
@@ -599,42 +612,35 @@ function formatPerk(perk: string): string {
                   key={plan.id}
                   aria-labelledby={`plan-${plan.id}`}
                   className={cn(
-                    "relative flex min-w-0 flex-col rounded-[11px] border p-5 transition-colors duration-150",
-                    recommended
-                      ? "border-foreground/35 bg-card"
-                      : "border-border/60 bg-card/55 hover:border-border/90"
+                    SETTINGS_CARD,
+                    "flex min-w-0 flex-col p-4 xl:p-5",
+                    (isCurrent || recommended) && "border-foreground/25"
+
                   )}
                 >
-                  <div className="flex min-h-6 items-center justify-between gap-2">
+                  <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <h2
                       id={`plan-${plan.id}`}
-                      className="truncate text-[15px] leading-5 font-semibold tracking-tight"
+                      className="min-w-0 text-base leading-5 font-semibold wrap-anywhere"
                     >
                       {plan.name}
                     </h2>
-                    {(isCurrent || recommended) && (
-                      <span
-                        className={cn(
-                          "inline-flex h-5 shrink-0 items-center rounded-[6px] px-2 text-[11px] font-medium whitespace-nowrap",
-                          isCurrent
-                            ? "bg-muted text-foreground/80"
-                            : "bg-foreground text-background"
-                        )}
-                      >
-                        {isCurrent ? "Your plan" : "Recommended"}
-                      </span>
+                    {recommended && !isCurrent && (
+                      <span className="text-muted-foreground text-xs font-medium">Recommended</span>
                     )}
                   </div>
-                  <p className="text-muted-foreground mt-2 min-h-9 text-[13px] leading-4.5 text-pretty">
-                    {plan.tagline}
+                  <p className="mt-3 flex min-h-9 flex-wrap items-baseline gap-x-1.5">
+                    <span className={cn("font-semibold tabular-nums", price ? "text-[32px] leading-9 tracking-tight" : "text-base leading-9")}>
+                      {price ?? "Price unavailable"}
+                    </span>
+                    {price && (
+                      <span className="text-muted-foreground text-xs">
+                        {plan.id === "free" ? "forever" : `/ ${data?.period ?? "month"}`}
+                      </span>
+                    )}
                   </p>
-                  <p className="mt-4 flex min-h-9 items-baseline gap-1.5">
-                    <span className="text-[34px] leading-none font-semibold tracking-tight tabular-nums">
-                      ${plan.price ?? "0"}
-                    </span>
-                    <span className="text-muted-foreground text-xs">
-                      {plan.price ? `/${data?.period ?? "month"}` : "forever"}
-                    </span>
+                  <p className="text-muted-foreground mt-2 min-h-9 text-sm leading-5 text-pretty @min-[28rem]/upgrade:min-h-12">
+                    {plan.tagline}
                   </p>
                   <div className="mt-4">
                     <PlanActionButton
@@ -645,11 +651,7 @@ function formatPerk(perk: string): string {
                   </div>
                   <div className="border-border/60 mt-5 flex flex-1 flex-col border-t pt-4">
                     {inherited && (
-                      <p className="text-muted-foreground mb-2.5 flex items-center gap-1.5 text-xs leading-4">
-                        <Layers
-                          className="size-3.5 shrink-0"
-                          strokeWidth={1.8}
-                        />
+                      <p className="text-muted-foreground mb-2.5 text-xs leading-5">
                         {inherited}
                       </p>
                     )}
@@ -675,7 +677,7 @@ function formatPerk(perk: string): string {
         )}
 
         {signedIn && data?.kofi && (
-          <div className="bg-card/55 border-border/60 mx-auto mt-5 grid max-w-3xl gap-2.5 rounded-2xl border px-4 py-3.5 text-[13px]">
+          <div className={cn(SETTINGS_CARD, "mt-5 grid gap-2.5 p-4 text-sm")}>
             {user?.email ? (
               <p className="text-muted-foreground">
                 {paidMembership ? (
@@ -756,14 +758,11 @@ function formatPerk(perk: string): string {
         )}
 
         {comparison.length > 0 && (
-          <section className="border-border/60 mt-10 border-t pt-9 md:mt-12 md:pt-10">
+          <section id="compare-plans" className="scroll-mt-16 mt-8 md:mt-10">
             <h2 className="text-base font-semibold tracking-tight">
               Compare plans
             </h2>
-            <p className="text-muted-foreground mt-1 text-[13px]">
-              Every capability and allowance across Orlon, side by side.
-            </p>
-            <div className="border-border/60 mt-4 overflow-hidden rounded-[11px] border">
+            <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden")}>
               <button
                 type="button"
                 aria-expanded={compareOpen}
@@ -787,11 +786,11 @@ function formatPerk(perk: string): string {
                 >
                   {/* Phones compare one plan at a time; four narrow columns
                       made the values wrap into unreadable stacks. */}
-                  <div className="md:hidden">
+                  <div className="@min-[44rem]/upgrade:hidden">
                     <div
                       role="group"
                       aria-label="Choose a plan to compare"
-                      className="bg-muted/60 grid gap-1 rounded-full p-1"
+                      className="bg-muted/60 grid gap-1 rounded-lg p-1"
                       style={{
                         gridTemplateColumns: `repeat(${plans.length}, minmax(0, 1fr))`,
                       }}
@@ -805,7 +804,7 @@ function formatPerk(perk: string): string {
                             aria-pressed={selected}
                             onClick={() => setComparePlan(p.id)}
                             className={cn(
-                              "ease-standard focus-visible:ring-ring h-9 rounded-full text-[13px] font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
+                              "ease-standard focus-visible:ring-ring h-9 rounded-md text-[13px] font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
                               selected
                                 ? "bg-background text-foreground dark:bg-selected shadow-xs dark:shadow-none"
                                 : "text-muted-foreground hover:text-foreground"
@@ -822,15 +821,15 @@ function formatPerk(perk: string): string {
                           {comparePlanInfo.name}
                         </p>
                         <p className="text-muted-foreground text-right text-xs tabular-nums">
-                          {comparePlanInfo.price
-                            ? `$${comparePlanInfo.price} / ${data?.period ?? "month"}`
-                            : "Free forever"}
+                          {comparePlanInfo.id === "free" ? "Free"
+                            : comparePlanInfo.price ? `${planPrice(comparePlanInfo)} / ${data?.period ?? "month"}`
+                            : "Price unavailable"}
                         </p>
                       </div>
                     )}
                     {comparison.map((group) => (
                       <div key={group.title} className="mt-4">
-                        <h3 className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
+                        <h3 className="text-muted-foreground text-xs font-medium">
                           {group.title}
                         </h3>
                         <div className="border-border/50 mt-1.5 border-t">
@@ -854,7 +853,7 @@ function formatPerk(perk: string): string {
                     ))}
                   </div>
 
-                  <div className="hidden md:block">
+                  <div className="hidden @min-[44rem]/upgrade:block">
                     <div
                       className="text-muted-foreground grid gap-2 pb-2.5 text-[11px] font-medium"
                       style={compareColumns}
@@ -866,7 +865,7 @@ function formatPerk(perk: string): string {
                             {p.name}
                           </span>
                           <span className="block text-xs tabular-nums">
-                            {p.price ? `$${p.price}` : "$0"}
+                            {planPrice(p) ?? "Unavailable"}
                           </span>
                         </span>
                       ))}
@@ -876,7 +875,7 @@ function formatPerk(perk: string): string {
                         key={group.title}
                         className="border-border/60 border-t"
                       >
-                        <h3 className="text-muted-foreground pt-3 pb-0.5 text-[11px] font-medium tracking-wide uppercase">
+                        <h3 className="text-muted-foreground pt-3 pb-0.5 text-xs font-medium">
                           {group.title}
                         </h3>
                         {group.rows.map((row) => (
@@ -907,14 +906,11 @@ function formatPerk(perk: string): string {
           </section>
         )}
 
-        <section className="mx-auto mt-9 max-w-3xl md:mt-10">
-          <h2 className="text-center text-base font-semibold tracking-tight">
+        <section className="mt-8 md:mt-10">
+          <h2 className="text-base font-semibold tracking-tight">
             Common questions
           </h2>
-          <p className="text-muted-foreground mt-1 text-center text-[13px]">
-            Paying, activating and managing a plan.
-          </p>
-          <div className="border-border/70 mt-3 overflow-hidden rounded-xl border">
+          <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden")}>
             {FAQ.map((item, i) => (
               <div
                 key={item.q}

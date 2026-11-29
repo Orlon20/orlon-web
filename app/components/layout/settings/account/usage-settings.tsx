@@ -4,7 +4,6 @@ import { useDelayedLoading } from "@/app/hooks/use-delayed-loading"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { fetchClient } from "@/lib/fetch"
-import { EASE_STANDARD } from "@/lib/motion"
 import {
   useOrlonAccount,
   useOrlonUsage,
@@ -12,11 +11,10 @@ import {
 } from "@/lib/orlon/account-provider"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, Loader2, RotateCcw } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { ArrowRight, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { useRef, useState } from "react"
-import { Group, SettingsSkeleton } from "./shared"
+import { Group, SETTINGS_ACTION, SETTINGS_CARD, SettingsSkeleton, SettingsUnavailable } from "./shared"
 
 const shown = (period: UsagePeriod | undefined) => Boolean(period?.known)
 
@@ -30,63 +28,55 @@ function resetText(resetsAt: number | null) {
   return `Resets in ${Math.round(hours / 24)} days`
 }
 
-/** One allowance: label, how much is used, a bar that fills on open. */
 function Meter({
   label,
+  name = label,
   period,
-  index,
   count = false,
 }: {
   label: string
+  name?: string
   period: UsagePeriod
-  index: number
   count?: boolean
 }) {
-  const reduce = useReducedMotion()
-  const percent =
-    period.known && period.percent !== null
-      ? Math.min(100, Math.max(0, Math.round(period.percent)))
-      : null
+  const percent = period.known && period.percent !== null
+    ? Math.min(100, Math.max(0, Math.round(period.percent)))
+    : null
+  const total = percent === null ? null
+    : count && period.spent !== null && period.limit !== null && period.limit > 0
+      ? `${period.spent.toLocaleString()} of ${period.limit.toLocaleString()}`
+      : `${percent}%`
   const reset = percent !== null ? resetText(period.resetsAt) : null
+
   return (
-    <div className="flex flex-col gap-2 px-4 py-3.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[15px]">{label}</span>
-        <span className="text-muted-foreground text-sm tabular-nums">
-          {percent === null
-            ? "Unavailable"
-            : count && period.spent !== null && period.limit !== null && period.limit > 0
-              ? `${period.spent.toLocaleString()} of ${period.limit.toLocaleString()} used`
-              : `${percent}% used`}
-        </span>
+    <div className={cn(SETTINGS_CARD, "grid min-w-0 content-start gap-2 p-3 sm:p-4")}>
+      <div className={cn("flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1", !count && "@min-[32rem]/usage:block")}>
+        <p className="text-muted-foreground text-sm">{label}</p>
+        <p className={cn("text-foreground flex min-w-0 items-baseline gap-1.5 text-lg leading-6 font-medium tabular-nums", !count && "@min-[32rem]/usage:mt-1")}>
+          {total ?? <span className="text-muted-foreground text-sm">Unavailable</span>}
+          {total && <span className="text-muted-foreground text-xs font-normal">used</span>}
+        </p>
       </div>
-      <div
-        className="bg-muted h-2 overflow-hidden rounded-full"
-        role="progressbar"
-        aria-label={`${label} usage`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent ?? undefined}
-      >
-        <motion.div
-          className={cn(
-            "h-full rounded-full",
-            percent !== null && percent >= 90
-              ? "bg-destructive"
-              : percent !== null && percent >= 70
-                ? "bg-warning"
-                : "bg-foreground/75"
-          )}
-          initial={reduce ? false : { width: 0 }}
-          animate={{ width: `${percent ?? 0}%` }}
-          transition={{
-            duration: 0.7,
-            ease: EASE_STANDARD,
-            delay: 0.1 + index * 0.06,
-          }}
-        />
-      </div>
-      {reset && <span className="text-muted-foreground text-xs">{reset}</span>}
+      {percent !== null && (
+        <div
+          className="bg-muted h-1.5 overflow-hidden rounded-full"
+          role="progressbar"
+          aria-label={`${name} usage`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-valuetext={`${total} used`}
+        >
+          <div
+            className={cn(
+              "ease-standard h-full rounded-full transition-transform duration-300 motion-reduce:transition-none",
+              percent >= 90 ? "bg-destructive" : percent >= 70 ? "bg-warning" : "bg-accent-brand/75"
+            )}
+            style={{ transform: `scaleX(${percent / 100})`, transformOrigin: "left" }}
+          />
+        </div>
+      )}
+      {reset && <p className="text-muted-foreground text-xs">{reset}</p>}
     </div>
   )
 }
@@ -94,7 +84,7 @@ function Meter({
 /** Live allowances from Orlon; rows the server doesn't report are omitted. */
 export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
   const { account } = useOrlonAccount()
-  const { data, isLoading } = useOrlonUsage(true)
+  const { data, isLoading, isFetching, refetch } = useOrlonUsage(true)
   const showSkeleton = useDelayedLoading(isLoading)
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
@@ -111,9 +101,12 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
   }
   if (!data) {
     return (
-      <p className="text-muted-foreground text-sm">
-        Usage isn&apos;t available right now. Try again in a moment.
-      </p>
+      <SettingsUnavailable
+        title="Usage is unavailable"
+        body="Try again to check your current allowances."
+        onRetry={() => void refetch()}
+        retrying={isFetching}
+      />
     )
   }
 
@@ -158,110 +151,66 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
   const picturesLabel = shown(data.images.day) ? "Today" : "This week"
 
   return (
-    <div className="flex flex-col gap-7 pb-8">
-      <Group label={signedIn ? "Chat" : "Guest allowance"}>
-        <Meter label="Today" period={data.day} index={0} />
-        <Meter label="This week" period={data.week} index={1} />
-        <Meter label="This month" period={data.month} index={2} />
+    <div className="@container/usage flex flex-col gap-6 pb-8">
+      <Group label={signedIn ? "Chat" : "Guest allowance"} className="overflow-visible border-0 bg-transparent">
+        <div className="grid gap-2 @min-[32rem]/usage:grid-cols-3">
+          <Meter label="Today" period={data.day} />
+          <Meter label="This week" period={data.week} />
+          <Meter label="This month" period={data.month} />
+        </div>
       </Group>
 
       {shown(pictures) && (
-        <Group label="Pictures" index={1}>
-          <Meter label={picturesLabel} period={pictures} index={3} count />
+        <Group label="Images" index={1} className="overflow-visible border-0 bg-transparent">
+          <Meter label={picturesLabel} name={`Images ${picturesLabel.toLowerCase()}`} period={pictures} count />
         </Group>
       )}
 
       {showBank && (
-        <Group
-          label="Banked resets"
-          index={2}
-          footer="Each reset restores your daily and weekly allowances."
-        >
-          <div className="flex items-center justify-between gap-4 px-4 py-3">
-            <span className="flex items-center gap-3">
-              <span className="bg-muted text-foreground/80 grid size-9 place-items-center rounded-xl">
-                <RotateCcw className="size-[18px]" strokeWidth={1.8} />
-              </span>
-              <span>
-                <span className="block text-[15px] tabular-nums">
-                  {data.bankedResets.toLocaleString()} available
-                </span>
-              </span>
-            </span>
+        <Group label="Banked resets" index={2}>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-4">
+            <div className="min-w-0">
+              <p className="text-base font-medium tabular-nums">
+                {data.bankedResets.toLocaleString()} available
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs leading-5">
+                Each reset restores your daily and weekly allowances.
+              </p>
+            </div>
             {canRedeem && !confirming && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="rounded-full"
-                onClick={() => setConfirming(true)}
-              >
+              <Button size="sm" variant="outline" className={SETTINGS_ACTION} onClick={() => setConfirming(true)}>
                 Use a reset
               </Button>
             )}
           </div>
-          <AnimatePresence initial={false}>
-            {confirming && canRedeem && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2, ease: EASE_STANDARD }}
-                className="overflow-hidden"
-              >
-                <div className="flex items-center justify-between gap-3 px-4 py-3">
-                  <p className="text-muted-foreground text-sm">
-                    Use 1 reset now?
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="rounded-full"
-                      onClick={() => setConfirming(false)}
-                      disabled={redeeming}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="min-w-24 rounded-full"
-                      onClick={redeem}
-                      disabled={redeeming}
-                      aria-busy={redeeming}
-                    >
-                      {redeeming ? (
-                        <Loader2
-                          className="size-4 animate-spin"
-                          strokeWidth={2}
-                        />
-                      ) : (
-                        "Use 1 reset"
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {confirming && canRedeem && (
+            <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+              <p className="text-sm">Use 1 reset now?</p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="ghost" className={SETTINGS_ACTION} onClick={() => setConfirming(false)} disabled={redeeming}>
+                  Cancel
+                </Button>
+                <Button size="sm" className={SETTINGS_ACTION} onClick={redeem} disabled={redeeming} aria-busy={redeeming}>
+                  {redeeming && <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />}
+                  {redeeming ? "Resetting…" : "Use 1 reset"}
+                </Button>
+              </div>
+            </div>
+          )}
         </Group>
       )}
 
-      <Group index={3}>
-        <Link
-          href="/upgrade"
-          onNavigate={onNavigate}
-          className="group/more hover:bg-accent flex min-h-12 items-center justify-between gap-3 px-4 text-[15px] transition-colors duration-(--duration-hover)"
-        >
-          <span>
-            Need more room?{" "}
-            <span className="text-muted-foreground">Compare plans</span>
-          </span>
-          <ArrowRight
-            className="text-muted-icon size-4 transition-transform duration-(--duration-hover) group-hover/more:translate-x-0.5"
-            strokeWidth={1.8}
-          />
-        </Link>
-      </Group>
+      <Link
+        href="/upgrade"
+        onNavigate={onNavigate}
+        className={cn(
+          SETTINGS_CARD,
+          "hover:bg-accent focus-visible:ring-ring flex min-h-12 items-center justify-between gap-3 px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        )}
+      >
+        Compare plans
+        <ArrowRight aria-hidden className="text-muted-icon size-4" strokeWidth={1.8} />
+      </Link>
     </div>
   )
 }

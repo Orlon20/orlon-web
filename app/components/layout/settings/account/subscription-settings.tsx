@@ -6,30 +6,30 @@ import {
 } from "@/app/components/layout/account/orlon-auth-dialog"
 import { useDelayedLoading } from "@/app/hooks/use-delayed-loading"
 import { Button } from "@/components/ui/button"
-import { EASE_STANDARD } from "@/lib/motion"
 import {
   PLAN_LABELS,
   useOrlonAccount,
   useOrlonPlans,
 } from "@/lib/orlon/account-provider"
 import { cn } from "@/lib/utils"
-import { ArrowUpRight, Check, CreditCard } from "lucide-react"
-import { motion } from "motion/react"
+import { ArrowUpRight, Check } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
+import { useSettingsAuth } from "../settings-auth-context"
 import {
   formatDate,
   Group,
   Row,
+  SETTINGS_ACTION,
   SettingsSkeleton,
   SettingsUnavailable,
 } from "./shared"
 
-/** Plan, status and the actions the real billing provider supports. */
 export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void }) {
   const { account, isInitializing, refresh } = useOrlonAccount()
   const showSkeleton = useDelayedLoading(isInitializing)
-  const { data: catalog } = useOrlonPlans(true)
+  const { data: catalog } = useOrlonPlans(account.state === "signedIn")
+  const requestAuth = useSettingsAuth()
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
 
   if (isInitializing) {
@@ -42,201 +42,124 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
   if (account.state === "unsure") {
     return (
       <SettingsUnavailable
+        title="Plan status is unavailable"
         onRetry={() => void refresh()}
-        body="Orlon couldn't confirm your plan. Check your connection and try again."
+        body="Try again to check your membership."
       />
     )
   }
 
   if (account.state !== "signedIn") {
+    const pending = account.state === "pending"
+    const mode = pending ? "verify" : "login"
     return (
-      <div className="flex flex-col gap-7 pb-8">
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, ease: EASE_STANDARD }}
-          className="bg-card border-border/50 flex flex-col items-center rounded-3xl border px-6 pt-8 pb-6 text-center"
-        >
-          <span className="bg-accent text-foreground/80 grid size-16 place-items-center rounded-full">
-            <CreditCard className="size-7" strokeWidth={1.6} />
-          </span>
-          <p className="mt-4 text-xl font-semibold tracking-tight">
-            Plans need an account
+      <Group>
+        <div className="flex flex-col items-start gap-3 p-4">
+          <p className="text-sm font-medium">
+            {pending ? "Verify your email to manage your plan" : "Sign in to manage a plan"}
           </p>
-          <p className="text-muted-foreground mt-1.5 max-w-sm text-sm leading-6 text-balance">
-            Sign in to subscribe and keep your plan on every device.
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Button
-              className="rounded-full px-5"
-              onClick={() => setAuthMode("login")}
-            >
-              Sign in
+          <div className="flex flex-wrap gap-2">
+            <Button className={SETTINGS_ACTION} onClick={() => {
+              if (requestAuth) requestAuth(mode)
+              else setAuthMode(mode)
+            }}>
+              {pending ? "Verify email" : "Sign in"}
             </Button>
-            <Button variant="outline" className="rounded-full px-5" asChild>
+            <Button variant="outline" className={SETTINGS_ACTION} asChild>
               <Link href="/upgrade" onNavigate={onNavigate}>View plans</Link>
             </Button>
           </div>
-        </motion.div>
-        <OrlonAuthDialog
-          open={authMode !== null}
-          onOpenChange={(open) => !open && setAuthMode(null)}
-          initialMode={authMode ?? "login"}
-        />
-      </div>
+        </div>
+        {authMode && (
+          <OrlonAuthDialog
+            open
+            onOpenChange={(open) => { if (!open) setAuthMode(null) }}
+            initialMode={authMode}
+          />
+        )}
+      </Group>
     )
   }
 
   const { user } = account
-  const plan = user.plan
-  const info = catalog?.plans.find((p) => p.id === plan)
+  const { plan, planLapsed, planSource } = user
   const expired = user.planStatus === "expired"
   const paid = plan !== null && plan !== "free" && !expired
+  const kofi = planSource === "kofi"
+  const info = catalog?.plans.find((item) => item.id === plan)
+  const perks = info?.perks.slice(0, 5) ?? []
   const until = formatDate(user.planUntil)
-  const status = expired
-    ? { text: "Ended", tone: "bg-warning/12 text-warning" }
-    : paid
-      ? { text: "Active", tone: "bg-success/12 text-success" }
-      : plan === "free"
-        ? { text: "Free", tone: "bg-muted text-foreground/75" }
-        : { text: "Unknown", tone: "bg-muted text-foreground/75" }
-  const perks = (info?.perks ?? []).slice(0, 5)
+  const showBilling = Boolean(until || planSource)
+  const canManage = kofi && Boolean(catalog?.manageUrl)
 
   return (
-    <div className="flex flex-col gap-7 pb-8">
-      {/* Current plan: name, status, price and what it includes. */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: EASE_STANDARD }}
-        className="bg-card border-border/50 relative overflow-hidden rounded-3xl border p-6"
-      >
-        <div
-          aria-hidden
-          className="from-foreground/[0.06] pointer-events-none absolute inset-x-0 top-0 h-24 bg-linear-to-b to-transparent"
-        />
-        <div className="relative flex items-start justify-between gap-4">
+    <div className="flex flex-col gap-6 pb-8">
+      <Group label="Current plan">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
           <div className="min-w-0">
-            <p className="text-muted-foreground text-xs font-medium">
-              Current plan
-            </p>
-            <div className="mt-1 flex items-center gap-2">
-              <p className="text-2xl font-semibold tracking-tight">
-                {plan ? PLAN_LABELS[plan] : "Unavailable"}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="text-xl leading-7 font-semibold tracking-tight">
+                {plan ? `Orlon ${PLAN_LABELS[plan]}` : "Plan unavailable"}
               </p>
-              <span
-                className={cn(
-                  "inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium",
-                  status.tone
-                )}
-              >
-                {status.text}
-              </span>
+              {paid && (
+                <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
+                  Active
+                </span>
+              )}
             </div>
-            {info?.tagline && (
-              <p className="text-muted-foreground mt-1 text-sm">
-                {info.tagline}
+            {info?.tagline && <p className="text-muted-foreground mt-1 text-sm leading-5">{info.tagline}</p>}
+            {paid && kofi && info?.price && (
+              <p className="text-muted-foreground mt-2 text-sm">
+                Listed price <span className="text-foreground font-medium tabular-nums">${info.price}</span> / {catalog?.period ?? "month"}
               </p>
             )}
           </div>
-          {paid && info?.price && (
-            <p className="shrink-0 text-right">
-              <span className="text-2xl font-semibold tabular-nums">
-                ${info.price}
-              </span>
-              <span className="text-muted-foreground block text-xs">
-                per {catalog?.period ?? "month"}
-              </span>
-            </p>
-          )}
+          <Button variant={plan === "pro" ? "outline" : "default"} className={SETTINGS_ACTION} asChild>
+            <Link href="/upgrade" onNavigate={onNavigate}>
+              {plan === "pro" || !plan ? "View plans" : paid ? "Change plan" : "Upgrade"}
+            </Link>
+          </Button>
         </div>
-        {perks.length > 0 && (
-          <ul className="relative mt-5 flex flex-col gap-2">
-            {perks.map((perk, i) => (
-              <motion.li
-                key={perk}
-                initial={{ opacity: 0, x: -4 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{
-                  duration: 0.24,
-                  ease: EASE_STANDARD,
-                  delay: 0.12 + i * 0.04,
-                }}
-                className="flex items-start gap-2.5 text-sm"
-              >
-                <span className="bg-foreground/[0.07] mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full">
-                  <Check className="size-3" strokeWidth={2.6} />
-                </span>
-                {perk}
-              </motion.li>
+        {expired && planLapsed && (
+          <p className="text-warning px-4 py-3 text-sm sm:px-5">
+            Your {PLAN_LABELS[planLapsed]} membership has ended.
+          </p>
+        )}
+      </Group>
+
+      {perks.length > 0 && (
+        <Group label="Included in your plan" index={1}>
+          <ul className="grid gap-x-4 gap-y-2.5 p-4 sm:grid-cols-2 sm:p-5">
+            {perks.map((perk, index) => (
+              <li key={`${index}-${perk}`} className="flex items-start gap-2.5 text-sm leading-5">
+                <Check aria-hidden className="text-muted-icon mt-0.5 size-4 shrink-0" strokeWidth={1.8} />
+                <span className="wrap-anywhere">{perk}</span>
+              </li>
             ))}
           </ul>
-        )}
-        <div className="relative mt-6 flex flex-wrap gap-2">
-          {plan !== "pro" && (
-            <Button className="rounded-full px-5" asChild>
-              <Link href="/upgrade" onNavigate={onNavigate}>
-                {paid ? "Change plan" : "Upgrade"}
-              </Link>
-            </Button>
-          )}
-          {plan === "pro" && (
-            <Button variant="outline" className="rounded-full px-5" asChild>
-              <Link href="/upgrade" onNavigate={onNavigate}>View plans</Link>
-            </Button>
-          )}
-          {user.planSource === "kofi" && catalog?.manageUrl && (
-            <Button
-              variant="outline"
-              className="group/kofi rounded-full px-5"
-              asChild
-            >
-              <a
-                href={catalog.manageUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Manage on Ko-fi
-                <ArrowUpRight
-                  className="size-4 transition-transform duration-(--duration-hover) group-hover/kofi:translate-x-0.5 group-hover/kofi:-translate-y-0.5"
-                  strokeWidth={1.8}
-                />
-              </a>
-            </Button>
-          )}
-        </div>
-      </motion.div>
-
-      {expired && user.planLapsed && (
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="bg-warning/10 text-warning rounded-2xl px-4 py-3 text-sm"
-        >
-          Your {PLAN_LABELS[user.planLapsed]} membership has ended. Renew it on
-          Ko-fi to get it back.
-        </motion.p>
+        </Group>
       )}
 
-      {(until || user.planSource) && (
-        <Group
-          label="Billing"
-          index={1}
-          footer={
-            user.planSource === "kofi"
-              ? "Cancelling, payment methods and receipts are handled on Ko-fi."
-              : undefined
-          }
-        >
+      {(showBilling || canManage) && (
+        <Group label="Billing" index={2}>
           {until && (
-            <Row label={paid ? "Renews or ends" : "Ended on"}>{until}</Row>
+            <Row label={expired ? "Ended on" : kofi ? "Renews or ends" : "Access until"}>{until}</Row>
           )}
-          {user.planSource && (
-            <Row label="Billed through">
-              {user.planSource === "kofi"
-                ? "Ko-fi membership"
-                : "Granted by Orlon"}
+          {planSource && (
+            <Row label={kofi ? "Billing provider" : "Plan access"}>
+              {kofi ? "Ko-fi membership" : "Granted by Orlon"}
             </Row>
+          )}
+          {canManage && catalog?.manageUrl && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+              <p className="text-muted-foreground text-xs leading-5">Payments, receipts, and cancellation</p>
+              <Button variant="outline" size="sm" className={cn(SETTINGS_ACTION, "whitespace-normal")} asChild>
+                <a href={catalog.manageUrl} target="_blank" rel="noopener noreferrer">
+                  Manage on Ko-fi
+                  <ArrowUpRight aria-hidden className="size-4" strokeWidth={1.8} />
+                </a>
+              </Button>
+            </div>
           )}
         </Group>
       )}

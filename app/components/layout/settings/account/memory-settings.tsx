@@ -18,7 +18,7 @@ import type { AccountMemory, MemoryPreferences } from "@/lib/orlon/memory"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Trash2 } from "lucide-react"
 import { ToggleRow } from "../appearance/interaction-preferences"
-import { Group, SettingsSkeleton } from "./shared"
+import { Group, SettingsSkeleton, SettingsUnavailable } from "./shared"
 
 const ENDPOINT = "/api/orlon/memories"
 
@@ -87,14 +87,12 @@ export function MemorySettings() {
   }
   if (!memory.data) {
     return (
-      <Group label="Personalization">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
-          <p role="alert" className="text-muted-foreground text-sm">{memory.error?.message}</p>
-          <Button type="button" size="sm" variant="outline" onClick={() => void memory.refetch()}>
-            Try again
-          </Button>
-        </div>
-      </Group>
+      <SettingsUnavailable
+        title="Memory is unavailable"
+        body={memory.error?.message || "Try again to load your saved memories."}
+        onRetry={() => void memory.refetch()}
+        retrying={memory.isFetching}
+      />
     )
   }
 
@@ -104,7 +102,7 @@ export function MemorySettings() {
       <Group label="Personalization">
         <ToggleRow
           title="Saved memory"
-          description="Let Orlon save useful details, like your preferences, and use them in future chats."
+          description="Save useful details and preferences for future chats."
           checked={enabled}
           disabled={change.isPending}
           onChange={(value) => change.mutate({ preferences: { enabled: value } })}

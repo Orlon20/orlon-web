@@ -27,6 +27,8 @@ import {
   Group,
   initials,
   Row,
+  SETTINGS_ACTION,
+  SETTINGS_CARD,
   Section,
   SettingsSkeleton,
   SettingsUnavailable,
@@ -134,7 +136,7 @@ export function AccountSettings() {
           description="Finish setting up your account with the code we emailed you."
         >
           <div>
-            <Button size="sm" onClick={() => setAuthMode("verify")}>
+            <Button size="sm" onClick={() => openAuth("verify")}>
               Enter code
             </Button>
           </div>
@@ -146,26 +148,26 @@ export function AccountSettings() {
 
   if (account.state !== "signedIn") {
     return (
-      <div className="flex flex-col gap-7 pb-8">
+      <div className="flex flex-col gap-6 pb-8">
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: EASE_STANDARD }}
-          className="bg-card border-border/60 flex flex-col items-center overflow-hidden rounded-2xl border px-6 py-7 text-center"
+          className={cn(SETTINGS_CARD, "flex flex-col items-start gap-3 p-4 sm:p-5")}
         >
-          <span className="bg-muted/80 text-foreground/80 ring-border/70 grid size-12 place-items-center rounded-full ring-1 ring-inset">
+          <span className="bg-muted text-muted-icon grid size-9 place-items-center rounded-lg">
             <UserRound className="size-5" strokeWidth={1.7} />
           </span>
-          <p className="mt-3.5 text-lg font-semibold tracking-tight">
+          <p className="text-base font-medium">
             You&apos;re using Orlon as a guest
           </p>
-          <p className="text-muted-foreground mt-1 max-w-sm text-sm leading-5 text-balance">
+          <p className="text-muted-foreground max-w-sm text-sm leading-5">
             Sign in to sync your chats, models, and plan across devices.
           </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
-              className="h-9 rounded-full px-5"
+              className={SETTINGS_ACTION}
               onClick={() => openAuth("login")}
             >
               Sign in
@@ -174,7 +176,7 @@ export function AccountSettings() {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-9 rounded-full px-5"
+                className={SETTINGS_ACTION}
                 onClick={() => openAuth("signup")}
               >
                 Create account
@@ -294,111 +296,41 @@ export function AccountSettings() {
   }
 
   const plan = user.plan ? PLAN_LABELS[user.plan] : null
-  const paid = user.plan && user.plan !== "free"
 
   return (
-    <div className="flex flex-col gap-7 pb-8">
-      {/* Profile card: the avatar is the control. Hover or focus shows a
-          camera; while uploading, a spinner sits over the new picture. */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: EASE_STANDARD }}
-        className="bg-card border-border/50 relative overflow-hidden rounded-3xl border"
-      >
-        <div
-          aria-hidden
-          className="from-foreground/[0.07] h-20 bg-linear-to-b to-transparent"
-        />
-        <div className="-mt-12 flex flex-col items-center px-6 pb-6 text-center">
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={saving === "photo"}
-            aria-label="Change photo"
-            aria-busy={saving === "photo" || undefined}
-            className="group/avatar focus-visible:ring-ring relative rounded-full outline-none focus-visible:ring-[3px]"
-          >
-            <motion.span
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{
-                type: "spring",
-                stiffness: 320,
-                damping: 24,
-                delay: 0.05,
-              }}
-              className="block"
-            >
-              <Avatar className="ring-card ease-standard size-24 ring-4 transition-transform duration-300 group-hover/avatar:scale-[1.03]">
-                {profile?.image && (
-                  <AvatarImage
-                    key={profile.image.slice(-24)}
-                    src={profile.image}
-                    alt=""
-                    className="animate-in fade-in-0 duration-(--duration-select)"
-                  />
-                )}
-                <AvatarFallback className="bg-accent text-2xl font-medium">
-                  {initials(displayName)}
-                </AvatarFallback>
-              </Avatar>
-            </motion.span>
-            <span
-              className={cn(
-                "ease-standard absolute inset-0 grid place-items-center rounded-full bg-black/40 text-white transition-opacity duration-(--duration-hover)",
-                saving === "photo"
-                  ? "opacity-100"
-                  : "opacity-0 group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100"
-              )}
-              aria-hidden
-            >
-              {saving === "photo" && (
-                <Loader2 className="size-6 animate-spin" strokeWidth={2} />
-              )}
+    <div className="flex flex-col gap-6 pb-8">
+      <div className={cn(SETTINGS_CARD, "flex min-w-0 items-center gap-4 p-4 sm:p-5")}>
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={saving === "photo"}
+          aria-label="Change photo"
+          aria-busy={saving === "photo" || undefined}
+          className="group/avatar focus-visible:ring-ring relative shrink-0 rounded-full outline-none focus-visible:ring-[3px]"
+        >
+          <Avatar className="size-14 sm:size-16">
+            {profile?.image && <AvatarImage src={profile.image} alt="" />}
+            <AvatarFallback className="bg-muted text-xl font-medium">{initials(displayName)}</AvatarFallback>
+          </Avatar>
+          {saving === "photo" ? (
+            <span className="absolute inset-0 grid place-items-center rounded-full bg-black/50 text-white">
+              <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" />
             </span>
-            <span
-              aria-hidden
-              className="bg-card border-border text-foreground/85 ease-standard absolute right-0 bottom-0 grid size-8 place-items-center rounded-full border shadow-sm transition-transform duration-(--duration-hover) group-hover/avatar:scale-110"
-            >
-              <Camera className="size-4" strokeWidth={1.8} />
+          ) : (
+            <span aria-hidden className="bg-card border-border text-muted-icon absolute right-0 bottom-0 grid size-6 place-items-center rounded-full border">
+              <Camera className="size-3.5" strokeWidth={1.8} />
             </span>
-          </button>
-          <motion.div
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: EASE_STANDARD, delay: 0.1 }}
-            className="mt-3 flex min-w-0 flex-col items-center"
-          >
-            <p className="max-w-full truncate text-xl font-semibold tracking-tight">
-              {displayName}
-            </p>
-            <div className="text-muted-foreground mt-1 flex items-center gap-2 text-sm">
-              <span className="truncate">@{user.username}</span>
-              {plan && (
-                <span
-                  className={cn(
-                    "inline-flex h-5 items-center gap-1 rounded-full px-2 text-[11px] font-medium",
-                    paid
-                      ? "bg-foreground text-background"
-                      : "bg-muted text-foreground/80"
-                  )}
-                >
-                  {plan}
-                </span>
-              )}
-            </div>
-          </motion.div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={choosePhoto}
-            aria-hidden
-          />
+          )}
+        </button>
+        <div className="min-w-0">
+          <p className="text-lg font-semibold tracking-tight wrap-anywhere">{displayName}</p>
+          <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="truncate">@{user.username}</span>
+            {plan && <span className="bg-muted rounded-md px-2 py-0.5 text-xs">{plan} plan</span>}
+          </p>
         </div>
-      </motion.div>
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={choosePhoto} aria-hidden />
+      </div>
 
       <Group label="Profile" index={1}>
         <form

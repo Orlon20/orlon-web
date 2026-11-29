@@ -1,5 +1,8 @@
 "use client"
 
+import { SETTINGS_CARD } from "../account/shared"
+import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 import { useModel } from "@/lib/model-store/provider"
 import { ModelConfig } from "@/lib/models/types"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
@@ -117,19 +120,11 @@ export function ModelsSettings() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="mb-2 text-lg font-medium">Models</h3>
-        <p className="text-muted-foreground mb-4 text-sm">
-          Reorder and manage the models shown in your selector.
-        </p>
-      </div>
-
-      {/* Favorite Models - Drag and Drop List */}
-      <div>
-        <h4 className="mb-3 text-sm font-medium">
-          Your favorites ({favoriteModels.length})
-        </h4>
+    <div className="space-y-6 pb-8">
+      <section>
+        <h3 className="text-muted-foreground mb-2 px-1 text-[13px] font-medium">
+          Favorites <span className="tabular-nums">({favoriteModels.length})</span>
+        </h3>
         <AnimatePresence initial={false}>
           {favoriteModels.length > 0 ? (
             <Reorder.Group
@@ -143,7 +138,7 @@ export function ModelsSettings() {
 
                 return (
                   <Reorder.Item key={model.id} value={model} className="group">
-                    <div className="border-border flex items-center gap-3 rounded-lg border bg-transparent p-3">
+                    <div className={cn(SETTINGS_CARD, "flex items-center gap-3 p-3")}>
                       {/* Drag Handle */}
                       <div className="text-muted-foreground cursor-grab opacity-60 transition-opacity group-hover:opacity-100 active:cursor-grabbing">
                         <DotsSixVerticalIcon className="size-4" />
@@ -160,7 +155,7 @@ export function ModelsSettings() {
                           <span className="truncate font-medium">
                             {model.name}
                           </span>
-                          <div className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs">
+                          <div className="text-muted-foreground shrink-0 text-xs">
                             {model.provider}
                           </div>
                         </div>
@@ -176,7 +171,8 @@ export function ModelsSettings() {
                         onClick={() => removeFavorite(model.id)}
                         type="button"
                         disabled={favoriteModels.length <= 1}
-                        className="text-muted-foreground ease-standard rounded-md border p-1 opacity-0 transition-[opacity,background-color,color] duration-(--duration-hover) group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="text-muted-icon hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2 disabled:opacity-50"
+                        aria-label={`Remove ${model.name} from favorites`}
                         title={
                           favoriteModels.length <= 1
                             ? "At least one favorite model is required"
@@ -194,7 +190,7 @@ export function ModelsSettings() {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="border-border text-muted-foreground flex h-32 items-center justify-center rounded-lg border-2 border-dashed"
+              className={cn(SETTINGS_CARD, "text-muted-foreground flex min-h-24 items-center justify-center p-4")}
             >
               <div className="text-center">
                 <StarIcon className="mx-auto mb-2 size-8 opacity-50" />
@@ -204,26 +200,18 @@ export function ModelsSettings() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </section>
 
-      {/* Available Models */}
-      <div>
-        <h4 className="mb-3 text-sm font-medium">Available models</h4>
-        <p className="text-muted-foreground mb-4 text-sm">
-          Choose models to add to your favorites.
-        </p>
-
-        {/* Search */}
-        <div className="mb-4">
-          <input
-            type="text"
-            placeholder="Search models..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium focus-visible:ring-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-          />
-        </div>
-
+      <section className="space-y-3">
+        <h3 className="text-muted-foreground px-1 text-[13px] font-medium">Available models</h3>
+        <Input
+          type="search"
+          aria-label="Search models"
+          placeholder="Search models"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="bg-card h-10 rounded-lg shadow-none"
+        />
         {/* Models grouped by provider */}
         <div className="space-y-6 pb-6">
           {Object.entries(availableModelsByProvider).map(
@@ -241,7 +229,7 @@ export function ModelsSettings() {
                     </span>
                   </div>
 
-                  <div className="space-y-2 pl-7">
+                  <div className={cn(SETTINGS_CARD, "divide-border/55 divide-y overflow-hidden")}>
                     {modelsGroup.map((model) => {
                       const modelProvider = PROVIDERS.find(
                         (p) => p.id === model.provider
@@ -255,12 +243,12 @@ export function ModelsSettings() {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -10 }}
                           transition={{ duration: 0.2 }}
-                          className="flex items-center justify-between py-1"
+                          className="flex items-center justify-between gap-3 p-3"
                         >
-                          <div className="flex flex-col">
-                            <div className="flex items-center gap-2">
+                          <div className="flex min-w-0 flex-col">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <span className="text-sm">{model.name}</span>
-                              <span className="text-muted-foreground bg-muted rounded px-1.5 py-0.5 text-xs">
+                              <span className="text-muted-foreground text-xs">
                                 via {modelProvider?.name || model.provider}
                               </span>
                             </div>
@@ -273,7 +261,8 @@ export function ModelsSettings() {
                           <button
                             onClick={() => toggleFavorite(model.id)}
                             type="button"
-                            className="text-muted-foreground hover:text-foreground border-border rounded-md border p-1 transition-colors"
+                            className="text-muted-icon hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2"
+                            aria-label={`Add ${model.name} to favorites`}
                             title="Add to favorites"
                           >
                             <PlusIcon className="size-4" />
@@ -295,7 +284,7 @@ export function ModelsSettings() {
               : "No available models to add"}
           </div>
         )}
-      </div>
+      </section>
     </div>
   )
 }
