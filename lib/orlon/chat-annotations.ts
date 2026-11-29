@@ -2,6 +2,8 @@
  * What Orlon's chat pipeline attaches to a reply (as AI SDK message
  * annotations), with validators, so the app never trusts the shape blindly.
  */
+import { publicActivity, type PublicActivity } from "./chat-activity"
+
 export const ORLON_ANNOTATION = {
   turn: "orlon-turn",
   activity: "orlon-activity",
@@ -20,15 +22,6 @@ export type OrlonSource = {
   type?: string
 }
 
-export type OrlonActivityStep = {
-  id: string
-  phase: string
-  label: string
-  state: "active" | "completed" | "failed"
-  queries: string[]
-  sources: OrlonSource[]
-}
-
 export type OrlonTurn = {
   conversationId?: string
   messageId?: string
@@ -37,7 +30,7 @@ export type OrlonTurn = {
   searched: boolean
   research: boolean
   sources: OrlonSource[]
-  steps: OrlonActivityStep[]
+  steps: PublicActivity[]
   /** Orlon's corrected final reply, when it differs from what streamed. */
   content?: string
   /** The reply was redone: the text before this offset is the thin first try. */
@@ -81,25 +74,27 @@ export function orlonTurnOf(annotations: unknown): OrlonTurn | null {
       if (typeof a.conversationId === "string") turn.conversationId = a.conversationId
       if (typeof a.model === "string" && a.model) turn.model = a.model
       turn.research = a.research === true
-    } else if (a.type === ORLON_ANNOTATION.activity && Array.isArray(a.steps)) {
+    } else if (a.type === ORLON_ANNOTATION.activity) {
       found = true
-      turn.steps = a.steps
-        .filter(isObject)
-        .map((s) => ({
-          id: String(s.id || ""),
-          phase: String(s.phase || ""),
-          label: String(s.label || ""),
-          state: (s.state === "completed" || s.state === "failed" ? s.state : "active") as OrlonActivityStep["state"],
-          queries: Array.isArray(s.queries) ? s.queries.map(String) : [],
-          sources: sourcesOf(s.sources),
-        }))
-        .filter((s) => s.id && s.label)
+      // Older chats saved snapshots. Current streams send one small change.
+      if (Array.isArray(a.steps)) turn.steps = []
+      const changes = Array.isArray(a.steps) ? a.steps.slice(-64) : [a.step]
+      for (const raw of changes) {
+        if (!isObject(raw)) continue
+        const step = publicActivity(raw.id, raw.phase, raw.state)
+        if (!step) continue
+        const previous = turn.steps.findIndex((item) => item.id === step.id)
+        if (previous >= 0) turn.steps.splice(previous, 1)
+        if (turn.steps.length >= 64) turn.steps.shift()
+        turn.steps.push(step)
+      }
     } else if (a.type === ORLON_ANNOTATION.sources) {
       found = true
       turn.sources = sourcesOf(a.sources)
     } else if (a.type === ORLON_ANNOTATION.escalate) {
       found = true
       if (typeof a.at === "number" && a.at >= 0) turn.cutAt = a.at
+      turn.steps = []
       // The redo brings its own sources.
       turn.sources = []
       turn.content = undefined

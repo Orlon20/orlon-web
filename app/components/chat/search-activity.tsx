@@ -21,23 +21,17 @@ import {
 } from "@/components/ui/sheet"
 import { EASE_STANDARD } from "@/lib/motion"
 import type {
-  OrlonActivityStep,
   OrlonSource,
   OrlonTurn,
 } from "@/lib/orlon/chat-annotations"
+import { activityLabel } from "@/lib/orlon/chat-activity"
 import { cn } from "@/lib/utils"
 import {
   ArrowUpRight,
-  Check,
-  ChevronDown,
   ChevronRight,
-  FileText,
-  Globe,
-  Search,
-  X,
 } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { createContext, useContext, useMemo, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 
 /* ---------- shared bits ---------- */
 
@@ -127,197 +121,92 @@ function dateOf(value?: string) {
 
 /* ---------- live search steps ---------- */
 
-export function ModelStatus({ label = "Thinking" }: { label?: string }) {
-  const reduceMotion = useReducedMotion()
-
+export function ModelStatus({ label = "Understanding your request" }: { label?: string }) {
+  const reduce = useReducedMotion()
+  const [visible, setVisible] = useState(label)
+  const changedAt = useRef(0)
+  useEffect(() => {
+    if (label === visible) return
+    // Coalesce microbursts. A timer may publish only the latest real event.
+    const apply = () => {
+      changedAt.current = performance.now()
+      setVisible(label)
+    }
+    const remaining = 160 - (performance.now() - changedAt.current)
+    if (remaining <= 0) return apply()
+    const timer = window.setTimeout(apply, remaining)
+    return () => window.clearTimeout(timer)
+  }, [label, visible])
   return (
-    <div
-      role="status"
-      aria-atomic="true"
-      className="text-muted-foreground relative flex h-7 w-full min-w-0 items-center text-sm"
-    >
-      <span className="sr-only">{label}</span>
-      <div aria-hidden="true" className="relative min-w-0 flex-1">
-        <AnimatePresence initial={false} mode="popLayout">
-          <motion.span
-            key={label}
-            initial={reduceMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.14, ease: EASE_STANDARD }}
-            className="shimmer-text block truncate font-medium"
-            title={label}
-          >
-            {label}
-          </motion.span>
+    <div role="status" aria-atomic="true" className="text-muted-foreground flex h-7 min-w-0 items-center gap-2 text-[13px]">
+      <span aria-hidden className="bg-current size-1.5 shrink-0 rounded-full opacity-65 motion-safe:animate-pulse" />
+      <span className="sr-only">{visible}</span>
+      <span aria-hidden className="relative grid min-w-0 overflow-hidden">
+        <AnimatePresence initial={false}>
+          <motion.span key={visible}
+            initial={reduce ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduce ? 0 : -4 }}
+            transition={{ duration: reduce ? 0 : 0.16, ease: EASE_STANDARD }}
+            className="col-start-1 row-start-1 truncate"
+          >{visible}</motion.span>
         </AnimatePresence>
-      </div>
+      </span>
     </div>
   )
 }
 
-function StepIcon({ step }: { step: OrlonActivityStep }) {
-  const box = "grid size-5 shrink-0 place-items-center rounded-full"
-  if (step.state === "active") return <span aria-hidden className={box} />
-  if (step.state === "failed")
-    return (
-      <span className={cn(box, "bg-muted text-muted-foreground")}>
-        <X className="size-3" strokeWidth={2.4} />
-      </span>
-    )
-  const Icon =
-    step.phase === "search"
-      ? Search
-      : step.phase === "sources"
-        ? FileText
-        : Check
-  return (
-    <span className={cn(box, "bg-muted text-foreground/70")}>
-      <Icon className="size-3" strokeWidth={2.2} />
-    </span>
-  )
-}
-
-function Steps({ steps }: { steps: OrlonActivityStep[] }) {
-  const reduce = useReducedMotion()
-  return (
-    <ol className="relative flex flex-col gap-2.5">
-      <span
-        aria-hidden
-        className="bg-border/70 absolute top-2.5 bottom-2.5 left-2.5 w-px"
-      />
-      <AnimatePresence initial={false}>
-        {steps.map((step) => (
-          <motion.li
-            key={step.id}
-            layout={!reduce}
-            initial={reduce ? false : { opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.24, ease: EASE_STANDARD }}
-            className="relative flex items-start gap-2.5"
-          >
-            <StepIcon step={step} />
-            <div className="min-w-0 flex-1 pt-px">
-              <p
-                className={cn(
-                  "text-[13px] leading-5",
-                  step.state === "active"
-                    ? "text-foreground shimmer-text"
-                    : "text-muted-foreground"
-                )}
-              >
-                {step.label}
-              </p>
-              {step.queries.length > 0 && (
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {step.queries.map((q) => (
-                    <span
-                      key={q}
-                      className="bg-muted/70 text-foreground/80 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs"
-                    >
-                      <Search
-                        className="text-muted-foreground size-3 shrink-0"
-                        strokeWidth={2}
-                      />
-                      <span className="truncate">{q}</span>
-                    </span>
-                  ))}
-                </div>
-              )}
-              {step.phase === "search" && step.sources.length > 0 && (
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {step.sources.slice(0, 6).map((s) => (
-                    <span
-                      key={s.url}
-                      className="inline-flex items-center gap-1.5 text-xs"
-                    >
-                      <SiteMark url={s.url} className="size-3.5 text-[8px]" />
-                      <span className="text-muted-foreground max-w-32 truncate">
-                        {hostOf(s.url)}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </motion.li>
-        ))}
-      </AnimatePresence>
-    </ol>
-  )
-}
-
-/**
- * What Orlon did to answer: live while it searches and reads (each query,
- * each page as it opens), then a one-line summary that expands to the same
- * steps. Hidden for answers that never searched.
- */
 export function SearchActivity({
   turn,
   live,
-  waiting = false,
+  waiting,
+  showHistory,
+  fallbackLabel = "Understanding your request",
 }: {
-  turn: OrlonTurn
+  turn: OrlonTurn | null
   live: boolean
-  /** No words of the answer yet: stay open until they start. */
-  waiting?: boolean
+  waiting: boolean
+  showHistory: boolean
+  fallbackLabel?: string
 }) {
-  const [open, setOpen] = useState(false)
-  const steps = turn.steps.filter((s) => s.phase !== "generation")
-  const current = steps.findLast((step) => step.state === "active")
-  const working = live && (current || waiting)
-  // Nothing to report once done; while waiting for the first words the line
-  // still shows, so the reply is never a blank space.
-  if (!steps.length && !working) return null
-
-  const queries = [...new Set(steps.flatMap((s) => s.queries))]
-  // The indicator says what happened, not how many pages were read; the
-  // sources row below is the place for that number.
-  const summary =
-    turn.research || queries.length ? "Searched the web" : "Looked into it"
-
-  if (working) {
-    const writing = turn.steps.some(
-      (step) => step.phase === "generation" && step.state === "active"
-    )
-    const label = current?.label || (writing ? "Writing the reply" : "Thinking")
-    return <ModelStatus label={label} />
-  }
-
+  const reduce = useReducedMotion()
+  const current = turn?.steps.findLast((step) => step.state === "active")
+  const label = live && current && (waiting || (current.phase !== "generation" && current.phase !== "documentReply"))
+    ? activityLabel(current)
+    : live && waiting ? fallbackLabel : null
+  const history = !live && showHistory
+    ? turn?.steps.filter((step) => step.phase !== "generation" && step.phase !== "documentReply" && step.state !== "active")
+    : null
   return (
-    <div className="not-prose w-full">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="text-muted-foreground hover:text-foreground hover:bg-accent/50 ease-standard animate-in fade-in-0 -ml-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-lg px-1.5 text-sm font-medium transition-colors duration-200 motion-reduce:animate-none"
-      >
-        <Globe className="size-3.5" strokeWidth={1.9} />
-        {summary}
-        <ChevronDown
-          className={cn(
-            "size-3.5 transition-transform duration-200",
-            open && "rotate-180"
-          )}
-          strokeWidth={1.9}
-        />
-      </button>
+    <>
       <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22, ease: EASE_STANDARD }}
-            className="overflow-hidden"
-          >
-            <div className="pt-2 pb-1 pl-1">
-              <Steps steps={steps} />
-            </div>
+        {label && (
+          <motion.div key="working" initial={false} animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }} transition={{ duration: reduce ? 0 : 0.16, ease: EASE_STANDARD }}
+            className="overflow-hidden">
+            <ModelStatus label={label} />
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+      {history && history.length > 0 && (
+        <details className="group/activity text-muted-foreground text-xs">
+          <summary className="hover:text-foreground inline-flex cursor-pointer list-none items-center gap-1 py-1 transition-colors duration-(--duration-hover) [&::-webkit-details-marker]:hidden">
+            <ChevronRight
+              aria-hidden
+              className="size-3.5 transition-transform duration-(--duration-hover) group-open/activity:rotate-90"
+              strokeWidth={1.8}
+            />
+            <span>Activity</span>
+            <span className="text-muted-foreground/70 tabular-nums">
+              · {history.length}
+            </span>
+          </summary>
+          <ol className="border-border/70 my-1 ml-1.5 space-y-1 border-l pl-3">
+            {history.map((step) => <li key={step.id}>{activityLabel(step)}</li>)}
+          </ol>
+        </details>
+      )}
+    </>
   )
 }
 

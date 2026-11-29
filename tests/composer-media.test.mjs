@@ -70,12 +70,15 @@ test("chat image generation uses the image service and returns a typed result", 
   const id = "a".repeat(32)
   const csrf = generateCsrfToken()
   const requests = []
+  let finishImage
+  const rendering = new Promise((resolve) => { finishImage = resolve })
   t.mock.method(globalThis, "fetch", async (input, init) => {
     const path = new URL(input).pathname
     requests.push([path, JSON.parse(init.body)])
     if (path === "/api/conversations")
       return Response.json({ id: conversation })
     assert.equal(path, "/api/images")
+    await rendering
     return Response.json({ id, title: "Blue vase" })
   })
   const response = await chatImage(
@@ -91,6 +94,16 @@ test("chat image generation uses the image service and returns a typed result", 
     job
   )
   assert.equal(response.status, 200)
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  const first = await reader.read()
+  assert.match(first.value, /"phase":"creation","state":"active"/)
+  finishImage()
+  let body = first.value
+  for (;;) {
+    const next = await reader.read()
+    if (next.done) break
+    body += next.value
+  }
   assert.deepEqual(requests, [
     ["/api/conversations", {}],
     [
@@ -98,7 +111,6 @@ test("chat image generation uses the image service and returns a typed result", 
       { conversation_id: conversation, job, prompt: "Create a blue vase" },
     ],
   ])
-  const body = await response.text()
   assert.match(body, /orlon-generated-image/)
   assert.match(body, new RegExp(id))
   assert.match(body, /Image generated/)

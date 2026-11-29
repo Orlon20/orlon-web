@@ -3,7 +3,6 @@
 import { DownloadSplitButton } from "./download-split-button"
 import { DownloadCodeDropdown } from "@/components/marketing/download-code-dropdown"
 import { ChatWindow } from "@/components/marketing/chat-window"
-import { CodeWindow } from "@/components/marketing/code-window"
 import { SiteFooter, SiteHeader } from "@/components/marketing/site-chrome"
 import { EASE_STANDARD } from "@/lib/motion"
 import { ArrowUpRight } from "lucide-react"
@@ -25,6 +24,7 @@ export function LandingView() {
       <SiteHeader
         anchors={[
           { href: "#company", label: "Company" },
+          { href: "#announcements", label: "Releases" },
           { href: "#mission", label: "Mission" },
         ]}
       />
@@ -66,15 +66,11 @@ export function LandingView() {
               transition={{ duration: 0.6, ease: EASE_STANDARD }}
               className="mx-auto max-w-4xl text-center"
             >
-              <p className="text-[11px] font-medium tracking-[0.16em] text-white/60 uppercase">
-                Orlon Technologies
-              </p>
-              <h1 className="mt-6 text-[42px] leading-[1.02] font-semibold tracking-[-0.045em] text-white text-balance sm:text-[64px] lg:text-[84px]">
+              <h1 className="text-[42px] leading-[1.02] font-semibold tracking-[-0.045em] text-white text-balance sm:text-[64px] lg:text-[84px]">
                 One place. Every possibility.
               </h1>
               <p className="mx-auto mt-6 max-w-[34rem] text-[16px] leading-[1.6] text-white/70 text-pretty sm:text-[18px]">
-                An AI workspace to think, search, and create — and a desktop
-                coding client for your own projects.
+                Software that helps people learn, make things, and write code.
               </p>
 
               <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
@@ -92,33 +88,30 @@ export function LandingView() {
           </div>
         </section>
 
-        {/* Company — the statement across the measure, then the product at
-            full width, so the section shows what the words claim. */}
+        {/* Company — editorial statement */}
         <section
           id="company"
-          className="scroll-mt-20 border-t border-white/[0.07] pt-14 pb-20 sm:pt-16"
+          className="scroll-mt-20 pt-20 pb-20 sm:pt-24 sm:pb-24"
         >
           <div className="mx-auto w-full max-w-[1200px] px-5 sm:px-8">
-            <p className="text-sm font-medium text-white/55">Company</p>
-            {/* Two sentences, the second in a neutral grey rather than a
-                dimmed white, so it stays legible against pure black (about
-                9:1) while still receding. */}
-            <h2 className="mt-4 max-w-4xl text-[34px] leading-[1.06] font-semibold tracking-[-0.045em] text-balance sm:text-[44px] lg:text-[58px]">
+            <p className="text-xs font-medium tracking-[0.16em] text-white/45 uppercase">
+              Company
+            </p>
+            <h2 className="mt-4 max-w-4xl text-[34px] leading-[1.05] font-semibold tracking-[-0.045em] text-balance sm:text-[46px] lg:text-[62px]">
               <span className="text-white">Great tools.</span>{" "}
-              <span className="text-[#a8a8ad]">Built for humanity.</span>
+              <span className="text-[#8e8e95]">Built for humanity.</span>
             </h2>
-            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-white/65">
-              An AI workspace for research, writing, images and code, and a
-              desktop client that runs your own projects.
+            <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-white/68">
+              We build software for people who research, write, make things, and
+              ship code. Simple tools that stay fast and out of your way.
             </p>
           </div>
         </section>
 
-        {/* Orlon Chat — the workspace itself, split like the Orlon Code band:
-            the words on the left, the running product on the right. */}
+        {/* Orlon Chat — copy left, live workspace right */}
         <section
           id="orlon-chat"
-          className="relative scroll-mt-20 border-t border-white/[0.07] py-20 sm:py-24"
+          className="relative scroll-mt-20 py-20 sm:py-28"
         >
           <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-14">
             <div className="min-w-0 lg:col-span-5">
@@ -131,14 +124,13 @@ export function LandingView() {
                   unoptimized
                   className="size-9 shrink-0 sm:size-10"
                 />
-                <h2 className="text-[24px] leading-[1.05] font-medium tracking-[0.01em] text-white uppercase sm:text-[30px] lg:text-[34px]">
+                <h2 className="text-[24px] leading-[1.05] font-semibold tracking-[-0.02em] text-white sm:text-[32px] lg:text-[36px]">
                   Orlon Chat
                 </h2>
               </div>
-              <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/65">
-                One thread for thinking, searching, writing and building. Ask in
-                plain language, work with the answer, and keep the whole session
-                next to the models that made it.
+              <p className="mt-5 max-w-md text-[15.5px] leading-relaxed text-white/68">
+                Ask a question, search the web with sources, draft writing, or
+                generate images in one place.
               </p>
               <div className="mt-8">
                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
@@ -152,27 +144,26 @@ export function LandingView() {
               </div>
             </div>
 
-            <div className="min-w-0 lg:col-span-7">
-              <div className="group overflow-hidden rounded-xl border border-white/[0.12] bg-white/[0.04] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_60px_140px_-70px_rgba(255,255,255,0.35)]">
+            <div className="relative min-w-0 lg:col-span-7">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.09),transparent)] blur-2xl"
+              />
+              <div className="ease-standard overflow-hidden rounded-2xl border border-white/[0.12] bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_40px_120px_-40px_rgba(0,0,0,0.95)] transition-transform duration-500 hover:-translate-y-0.5">
                 <ChatWindow />
               </div>
             </div>
           </div>
         </section>
 
-        {/* Orlon Code — the new release. The download table is the action;
-            the code card is one real file from the app it ships with. */}
+        {/* Orlon Code — alternating layout: workspace left, copy right */}
         <section
           id="orlon-code"
-          className="relative scroll-mt-20 border-t border-white/[0.07] py-20 sm:py-24"
+          className="relative scroll-mt-20 py-20 sm:py-28"
         >
           <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-14">
-            <div className="min-w-0 lg:col-span-5">
-              <p className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-400/10 px-3 py-1 text-[11px] font-medium tracking-[0.14em] text-teal-300 uppercase">
-                <span aria-hidden className="size-1.5 rounded-full bg-teal-400" />
-                New
-              </p>
-              <div className="mt-5 flex items-center gap-3.5 sm:gap-4">
+            <div className="min-w-0 lg:order-2 lg:col-span-5">
+              <div className="flex items-center gap-3.5 sm:gap-4">
                 <Image
                   src="/orlon-code-icon.png"
                   alt=""
@@ -181,70 +172,88 @@ export function LandingView() {
                   unoptimized
                   className="size-9 shrink-0 sm:size-10"
                 />
-                <h2 className="text-[24px] leading-[1.05] font-medium tracking-[0.01em] text-white uppercase sm:text-[30px] lg:text-[34px]">
+                <h2 className="text-[24px] leading-[1.05] font-semibold tracking-[-0.02em] text-white sm:text-[32px] lg:text-[36px]">
                   Orlon Code
                 </h2>
               </div>
-              <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/65">
-                A desktop coding client for your own projects. Open a repo, keep
-                the files local, and work the code next to the models.
+              <p className="mt-5 max-w-md text-[15.5px] leading-relaxed text-white/68">
+                A desktop app for your own codebases. Keep your files on your
+                machine, review changes, and run builds and tests locally.
               </p>
               <div className="mt-8">
                 <DownloadSplitButton />
               </div>
             </div>
 
-            <div className="min-w-0 lg:col-span-7">
-              <CodeWindow />
+            <div className="relative min-w-0 lg:order-1 lg:col-span-7">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -inset-8 -z-10 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.08),transparent)] blur-2xl"
+              />
+              <div className="ease-standard overflow-hidden rounded-2xl border border-white/[0.12] bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_40px_120px_-40px_rgba(0,0,0,0.95)] transition-transform duration-500 hover:-translate-y-0.5">
+                {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
+                <img
+                  src="/landing/real-orlon-code-auto.jpg"
+                  alt="Orlon Code desktop application running Orlon Auto"
+                  className="aspect-[16/9] w-full rounded-xl object-cover"
+                />
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Announcements — dated notes, so the page shows the work moving. */}
+        {/* Announcements */}
         <section
           id="announcements"
-          className="scroll-mt-20 border-t border-white/[0.07] py-20 sm:py-24"
+          className="scroll-mt-20 py-20 sm:py-24"
         >
           <div className="mx-auto w-full max-w-[1200px] px-5 sm:px-8">
-            <p className="text-sm font-medium text-white/55">Announcements</p>
-            <ul className="mt-8 grid gap-10 sm:grid-cols-2 lg:gap-14">
-              <li>
-                <p className="font-mono text-[11px] tracking-[0.14em] text-white/55 uppercase">
-                  November 2026
-                </p>
-                <a href="#orlon-code" className="group mt-3 block">
-                  <span className="text-[19px] leading-snug font-medium text-white underline-offset-4 group-hover:underline sm:text-[21px]">
-                    Orlon Code ships for Windows and Linux
-                  </span>
-                  <span className="mt-2 block max-w-md text-sm leading-relaxed text-white/60">
-                    A desktop coding client for your own projects: open a repo,
-                    keep the files local, and work the code next to the models.
-                  </span>
-                </a>
-              </li>
-              <li>
-                <p className="font-mono text-[11px] tracking-[0.14em] text-white/55 uppercase">
-                  November 2026
-                </p>
-                <a href="#orlon-chat" className="group mt-3 block">
-                  <span className="text-[19px] leading-snug font-medium text-white underline-offset-4 group-hover:underline sm:text-[21px]">
-                    Orlon Chat, one thread for thinking and building
-                  </span>
-                  <span className="mt-2 block max-w-md text-sm leading-relaxed text-white/60">
-                    Ask in plain language, work with the answer, and keep the
-                    whole session next to the models that made it.
-                  </span>
-                </a>
-              </li>
-            </ul>
+            <p className="text-xs font-medium tracking-[0.16em] text-white/45 uppercase">
+              Releases
+            </p>
+            <div className="mt-6 grid gap-px overflow-hidden rounded-2xl bg-white/[0.08] sm:grid-cols-2">
+              <a
+                href="#orlon-code"
+                className="ease-standard group flex flex-col justify-between bg-[#060607] p-7 transition-colors duration-(--duration-hover) hover:bg-[#0c0c0e] sm:p-9"
+              >
+                <div>
+                  <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
+                    Desktop · Windows &amp; Linux
+                  </p>
+                  <p className="mt-3 text-[20px] leading-snug font-medium tracking-[-0.02em] text-white sm:text-[22px]">
+                    Orlon Code is available for download
+                  </p>
+                </div>
+                <span className="mt-6 inline-flex items-center gap-1.5 text-sm text-white/60 transition-colors group-hover:text-white">
+                  Get installers
+                  <ArrowUpRight className="size-3.5" strokeWidth={2} />
+                </span>
+              </a>
+              <a
+                href="#orlon-chat"
+                className="ease-standard group flex flex-col justify-between bg-[#060607] p-7 transition-colors duration-(--duration-hover) hover:bg-[#0c0c0e] sm:p-9"
+              >
+                <div>
+                  <p className="font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">
+                    Web · Chat, Discover &amp; Create
+                  </p>
+                  <p className="mt-3 text-[20px] leading-snug font-medium tracking-[-0.02em] text-white sm:text-[22px]">
+                    Orlon Chat with true-black AMOLED
+                  </p>
+                </div>
+                <span className="mt-6 inline-flex items-center gap-1.5 text-sm text-white/60 transition-colors group-hover:text-white">
+                  Open Orlon
+                  <ArrowUpRight className="size-3.5" strokeWidth={2} />
+                </span>
+              </a>
+            </div>
           </div>
         </section>
 
-        {/* Closing — the ambition, set over the field, with no second copy
-            of the hero artwork under the footer. */}
+        {/* Closing */}
         <section
           id="mission"
-          className="relative isolate scroll-mt-20 overflow-hidden border-t border-white/[0.07] py-24 sm:py-32"
+          className="relative isolate scroll-mt-20 overflow-hidden py-24 sm:py-32"
         >
           <div
             aria-hidden

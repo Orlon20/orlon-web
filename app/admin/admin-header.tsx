@@ -3,7 +3,6 @@
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { ArrowUpRight, ChevronRight } from "lucide-react"
 import { usePathname } from "next/navigation"
-import { AdminAppearance } from "./admin-appearance"
 
 const SECTIONS: Array<[string, string]> = [
   ["/admin/analytics", "Analytics"],
@@ -38,7 +37,6 @@ export function AdminHeader() {
         <span className="truncate font-medium">{section}</span>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <AdminAppearance />
         <a
           href="https://orlon.org"
           target="_blank"

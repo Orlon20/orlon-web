@@ -30,6 +30,7 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
   const ask = useCallback(
     () =>
       new Promise<boolean>((resolve) => {
+        if (resolver.current) return resolve(false)
         resolver.current = resolve
         setCode("")
         setError(null)
@@ -38,7 +39,14 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
     []
   )
 
-  useEffect(() => setReauthHandler(ask), [ask])
+  useEffect(() => {
+    const unregister = setReauthHandler(ask)
+    return () => {
+      unregister()
+      resolver.current?.(false)
+      resolver.current = null
+    }
+  }, [ask])
 
   const finish = useCallback((value: boolean) => {
     resolver.current?.(value)
@@ -87,8 +95,7 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
               Confirm it’s you
             </DialogTitle>
             <DialogDescription className="text-[12px] leading-5">
-              This change affects people or spending. Enter the current code
-              from your authenticator.
+              Enter your authenticator code to finish this change.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="mt-4">

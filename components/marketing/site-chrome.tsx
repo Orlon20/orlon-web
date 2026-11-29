@@ -11,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { EASE_STANDARD } from "@/lib/motion"
-import { SUPPORT_EMAIL } from "@/lib/legal"
 import { ArrowUpRight, ChevronDown, Download, Menu, X } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState } from "react"
@@ -246,11 +245,6 @@ export function SiteFooter() {
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/70">
               Orlon Technologies. Great tools, built for humanity.
-            </p>
-            <p className="mt-4 text-sm">
-              <a href={`mailto:${SUPPORT_EMAIL}`} className={FOOTER_LINK}>
-                {SUPPORT_EMAIL}
-              </a>
             </p>
           </div>
 

@@ -44,9 +44,9 @@ export function AdminConfirm({
     if (!allowed || busy) return
     setBusy(true)
     setError(null)
+    setOpen(false)
     try {
       await onConfirm()
-      setOpen(false)
       setText("")
     } catch (caught) {
       setError(
@@ -54,13 +54,18 @@ export function AdminConfirm({
           ? caught.message
           : "That action couldn't finish."
       )
+      setOpen(true)
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog open={open} onOpenChange={(next) => {
+      if (busy) return
+      setError(null)
+      setOpen(next)
+    }}>
       <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

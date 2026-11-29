@@ -188,10 +188,7 @@ export function AdminSidebar({
             className="focus-visible:ring-ring hover:bg-accent active:scale-[0.98] flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-1.5 transition-[background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
           >
             <OrlonIcon className="text-foreground h-auto w-[22px] shrink-0" />
-            <span className="text-sm font-semibold tracking-tight">Orlon</span>
-            <span className="border-border/60 bg-background/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[9px] font-medium tracking-[0.08em] uppercase">
-              Console
-            </span>
+            <span className="text-sm font-semibold">Orlon Admin</span>
           </Link>
           <button
             type="button"

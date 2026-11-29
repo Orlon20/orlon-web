@@ -8,7 +8,7 @@ export type LegalSection = {
 
 export const LEGAL_UPDATED = "November 18, 2026"
 export const LEGAL_VERSION = "2026-11-18.1"
-export const SUPPORT_EMAIL = "sorlon.contusion395@passinbox.com"
+export const SUPPORT_EMAIL = "support@orlon.org"
 
 export const PRIVACY_SECTIONS: LegalSection[] = [
   {
@@ -121,7 +121,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     title: "Updates and contact",
     paragraphs: [
       "We update the date and version when this policy changes. The current policy is available in Settings and on Orlon’s policy page. Material changes will be identified in the updated policy; we obtain additional consent where the law requires it.",
-      "Operator: Orlon. Location: Rhode Island, United States. Privacy and support contact: sorlon.contusion395@passinbox.com.",
+      "Operator: Orlon. Location: Rhode Island, United States. Privacy and support contact: support@orlon.org.",
     ],
   },
   {
@@ -223,7 +223,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     title: "Questions and disputes",
     paragraphs: [
       "Please contact us first so we can try to resolve a concern. You retain your right to bring a claim in a court with jurisdiction and to use applicable consumer-protection processes. Rhode Island law applies where legally permitted, without taking away mandatory consumer protections that apply where you live.",
-      "Operator: Orlon. Location: Rhode Island, United States. Support and legal contact: sorlon.contusion395@passinbox.com.",
+      "Operator: Orlon. Location: Rhode Island, United States. Support and legal contact: support@orlon.org.",
     ],
   },
 ]

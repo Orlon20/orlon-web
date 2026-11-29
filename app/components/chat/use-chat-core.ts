@@ -116,9 +116,6 @@ export function useChatCore({
   // Shown in the conversation, with a retry where one makes sense. A toast
   // alone left failures visible only in the console.
   const [chatError, setChatError] = useState<ChatError | null>(null)
-  // The pending turn is making a picture. The status line says so, because a
-  // generation takes longer than a reply and otherwise reads as a stall.
-  const [pendingImage, setPendingImage] = useState(false)
   // A problem with what was typed, shown in the conversation's own inline
   // notice above the composer. A floating toast for "that message is too long"
   // appears over whatever the person is looking at, and on a narrow window it
@@ -231,11 +228,7 @@ export function useChatCore({
       }
     }
     activeImageJob.current = imageJob
-    try {
-      return await fetch(resource, { ...options, headers, body })
-    } finally {
-      activeImageJob.current = null
-    }
+    return fetch(resource, { ...options, headers, body })
   }, [])
 
   /** Keep the first error for a request; never stack duplicates. */
@@ -250,6 +243,7 @@ export function useChatCore({
   // Handle errors directly in onError callback
   const handleError = useCallback(
     (error: Error) => {
+      activeImageJob.current = null
       let errorMsg = error.message || "Something went wrong."
       let errorCode = ""
       let errorStatus = 0
@@ -386,6 +380,7 @@ export function useChatCore({
     initialMessages,
     initialInput: draftValue,
     onFinish: async (m) => {
+      activeImageJob.current = null
       cacheAndAddMessage(m)
       setSearchDepth((d) => (d === "deep" ? "auto" : d))
       try {
@@ -416,7 +411,10 @@ export function useChatCore({
 
   const stopGeneration = useCallback(() => {
     abortSubmitRef.current = true
-    if (activeImageJob.current) void imageApi.stop(activeImageJob.current)
+    if (activeImageJob.current) {
+      void imageApi.stop(activeImageJob.current)
+      activeImageJob.current = null
+    }
     stop()
   }, [stop])
 
@@ -664,7 +662,6 @@ export function useChatCore({
         ...optimisticMessage,
         experimental_attachments: attachments?.length ? attachments : undefined,
       }
-      setPendingImage(Boolean(imageRequest))
       setPendingMessage(message)
       reachedSend = true
       void append(message, options).catch((error) => {
@@ -1220,15 +1217,8 @@ export function useChatCore({
   useEffect(() => {
     if (pendingMessage && visibleMessages === messages) {
       setPendingMessage(null)
-      setPendingImage(false)
     }
   }, [messages, pendingMessage, visibleMessages])
-
-  // A picture that never arrives (a failure, a stop) must not leave the status
-  // line claiming it is still drawing.
-  useEffect(() => {
-    if (!pendingMessage && status === "ready") setPendingImage(false)
-  }, [pendingMessage, status])
 
   return {
     // Chat state
@@ -1239,7 +1229,6 @@ export function useChatCore({
     error,
     chatError,
     clearChatError,
-    pendingImage,
     reload,
     stop: stopGeneration,
     setMessages,

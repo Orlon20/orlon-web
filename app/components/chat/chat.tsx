@@ -78,6 +78,9 @@ export function Chat({
   greeting?: string
   greetingName?: string | null
 }) {
+  // Latch the server-rendered greeting for this mount so background RSC
+  // refreshes never swap the words or replay the reveal mid-load.
+  const [stableGreeting] = useState(greeting)
   const { chatId } = useChatSession()
   const {
     createNewChat,
@@ -201,7 +204,6 @@ export function Chat({
     submitEdit,
     chatError,
     clearChatError,
-    pendingImage,
   } = useChatCore({
     initialMessages,
     draftValue,
@@ -503,7 +505,6 @@ export function Chat({
       onReload: handleReload,
       isUserAuthenticated: isAuthenticated,
       onScrollStateChange: setScrollState,
-      pendingImage,
       error: replyError,
       errorAction: replyError ? errorAction : undefined,
       onRetryError: replyError && chatError?.retry ? retryChat : undefined,
@@ -513,7 +514,6 @@ export function Chat({
     [
       messages,
       status,
-      pendingImage,
       handleDelete,
       submitEdit,
       handleReload,
@@ -536,8 +536,8 @@ export function Chat({
 
   // Remember the shown greeting so the next visit picks a different one.
   useEffect(() => {
-    if (showOnboarding) rememberGreeting(greeting, greetingName)
-  }, [showOnboarding, greeting, greetingName])
+    if (showOnboarding) rememberGreeting(stableGreeting, greetingName)
+  }, [showOnboarding, stableGreeting, greetingName])
 
   // Warm the conversation's chunk (the markdown pipeline: about 147 KB of
   // compressed JS) once the home screen is idle, so the first message renders
@@ -618,9 +618,9 @@ export function Chat({
               animate={{ opacity: 1 }}
             >
               <GreetingReveal
-                key={greeting}
+                key={stableGreeting}
                 as="h1"
-                text={greeting}
+                text={stableGreeting}
                 delay={32}
                 className="max-w-[21rem] justify-center text-center text-[20px] leading-[1.35] font-medium tracking-tight text-balance max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 min-[400px]:max-w-[23rem] min-[400px]:text-[21px] md:mb-5 md:max-w-[34rem] md:text-[22px] md:leading-[1.3] @min-[80rem]/main:mb-6 @min-[80rem]/main:max-w-[40rem] @min-[80rem]/main:text-[24px]"
               />

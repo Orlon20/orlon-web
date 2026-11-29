@@ -31,7 +31,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { DiscoverListings, discoverListingsOf } from "./discover-listings"
 import { GeneratedImage } from "./generated-image"
 import { getSources } from "./get-sources"
-import { Reasoning } from "./reasoning"
 import {
   CitationSourcesProvider,
   SearchActivity,
@@ -39,7 +38,6 @@ import {
 } from "./search-activity"
 import { SearchImages } from "./search-images"
 import { SourcesList } from "./sources-list"
-import { ToolInvocation } from "./tool-invocation"
 
 // One shape for every response action: 32px, no border, a quiet hover wash.
 const ACTION_BUTTON =
@@ -113,11 +111,6 @@ export function MessageAssistant({
   const toolInvocationParts = parts?.filter(
     (part) => part.type === "tool-invocation"
   )
-  const reasoningText =
-    parts
-      ?.flatMap((part) => (part.type === "reasoning" ? [part.reasoning] : []))
-      .join("\n\n")
-      .trim() || ""
   const contentNullOrEmpty = children === null || children === ""
   const isLastStreaming = status === "streaming" && isLast
   const searchImageResults =
@@ -351,39 +344,20 @@ export function MessageAssistant({
         ref={messageRef}
         className="animate-in fade-in-0 relative flex min-w-full flex-col gap-1.5 duration-200 motion-reduce:animate-none"
       >
-        {reasoningText && (
-          <Reasoning
-            reasoning={reasoningText}
-            // Reasoning is only "active" until the answer text starts.
-            isStreaming={isLastStreaming && contentNullOrEmpty}
-          />
-        )}
-
-        {toolInvocationParts &&
-          toolInvocationParts.length > 0 &&
-          preferences.showToolInvocations && (
-            <ToolInvocation toolInvocations={toolInvocationParts} />
-          )}
+        <SearchActivity
+          turn={turn}
+          live={Boolean(isLast && (status === "streaming" || status === "submitted"))}
+          waiting={contentNullOrEmpty && !image}
+          showHistory={preferences.showToolInvocations}
+        />
 
         {searchImageResults.length > 0 && (
           <SearchImages results={searchImageResults} />
         )}
 
-        {turn && (
-          <SearchActivity
-            turn={turn}
-            live={
-              isLast === true &&
-              (status === "streaming" || status === "submitted")
-            }
-            waiting={contentNullOrEmpty}
-          />
-        )}
-
         {contentNullOrEmpty &&
           !image &&
           !(isLast && (status === "streaming" || status === "submitted")) &&
-          !reasoningText &&
           !(toolInvocationParts && toolInvocationParts.length > 0) &&
           searchImageResults.length === 0 && (
             <ErrorNotice

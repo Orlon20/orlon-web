@@ -1,3 +1,4 @@
+import { ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
 import { randomBytes } from "crypto"
 import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
 import {
@@ -455,6 +456,31 @@ export async function orlonChatStream({
         : {}),
     },
     execute: async (writer) => {
+      const input = orlonMessages.findLast((message) => message.role === "user")
+      const hasImage =
+        Array.isArray(input?.content) &&
+        input.content.some((part) => part.type === "image_url")
+      const hasFile =
+        typeof input?.content === "string"
+          ? input.content.includes("\n\nAttached file: ")
+          : Array.isArray(input?.content) &&
+            input.content.some(
+              (part) =>
+                part.type === "text" &&
+                part.text.includes("\n\nAttached file: ")
+            )
+      const phase = hasImage ? "image" : hasFile ? "file" : "generation"
+      if (listings?.length) {
+        writer.writeMessageAnnotation({
+          type: ORLON_ANNOTATION.activity,
+          step: { id: "discover", phase: "discover", state: "completed" },
+        })
+      }
+      writer.writeMessageAnnotation({
+        type: ORLON_ANNOTATION.activity,
+        step: { id: "model", phase, state: "active" },
+      })
+      let preparing = true
       if (listings?.length) {
         const annotation: DiscoverListingsAnnotation = {
           type: "discover-listings",
@@ -470,6 +496,7 @@ export async function orlonChatStream({
       let promptTokens = 0
       let completionTokens = 0
       let finished = false
+      let receivedFinishReason = false
 
       const writeFinish = () => {
         if (finished) return
@@ -534,20 +561,16 @@ export async function orlonChatStream({
                   for (const choice of chunk?.choices || []) {
                     const delta = choice?.delta || {}
 
-                    if (typeof delta.reasoning_content === "string") {
-                      writer.write(
-                        formatDataStreamPart(
-                          "reasoning",
-                          delta.reasoning_content
-                        )
-                      )
-                    }
-
                     if (typeof delta.content === "string" && delta.content) {
+                      if (preparing) {
+                        preparing = false
+                        writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: "model", phase, state: "completed" } })
+                      }
                       writer.write(formatDataStreamPart("text", delta.content))
                     }
 
                     if (typeof choice?.finish_reason === "string") {
+                      receivedFinishReason = true
                       finishReason = choice.finish_reason as FinishReason
                     }
                   }
@@ -566,9 +589,17 @@ export async function orlonChatStream({
         }
 
         if (!request.signal.aborted) {
+          if (!receivedFinishReason && !finished) throw new Error("Interrupted stream")
           writeFinish()
         }
       } catch (error) {
+        if (preparing && !request.signal.aborted) {
+          preparing = false
+          writer.writeMessageAnnotation({
+            type: ORLON_ANNOTATION.activity,
+            step: { id: "model", phase, state: "failed" },
+          })
+        }
         if (!request.signal.aborted) throw error
       } finally {
         reader.releaseLock()
@@ -577,9 +608,7 @@ export async function orlonChatStream({
     onError: (error) => {
       if (request.signal.aborted) return ""
       console.error("Orlon stream error:", error)
-      return error instanceof Error
-        ? error.message
-        : "The model could not answer right now."
+      return "The model could not finish this reply."
     },
   })
 

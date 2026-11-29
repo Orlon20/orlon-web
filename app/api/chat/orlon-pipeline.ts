@@ -15,9 +15,9 @@ import { clientIdOf } from "@/lib/chat-error"
 import { CHAT_IMAGE, IMAGE_DATA_URL, IMAGE_ID } from "@/lib/create-image/chat"
 import {
   ORLON_ANNOTATION,
-  type OrlonActivityStep,
   type OrlonSource,
 } from "@/lib/orlon/chat-annotations"
+import { activityTracker } from "@/lib/orlon/chat-activity"
 import { webFetch } from "@/lib/orlon/legacy-web"
 import { deviceId, SESSION_COOKIE, sessionToken } from "@/lib/orlon/session"
 import { isThin } from "@/lib/orlon/thin-answer"
@@ -253,34 +253,41 @@ function sourceOf(raw: unknown): OrlonSource | null {
 }
 
 /** The SSE frames of a response body, as {event, data}. */
-async function* frames(body: ReadableStream<Uint8Array>) {
+async function* frames(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ""
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let boundary: RegExpExecArray | null
-    while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
-      const block = buffer.slice(0, boundary.index)
-      buffer = buffer.slice(boundary.index + boundary[0].length)
-      let event = "message"
-      const data: string[] = []
-      for (const line of block.split(/\r?\n/)) {
-        if (line.startsWith("event:")) event = line.slice(6).trim()
-        else if (line.startsWith("data:")) data.push(line.slice(5).trimStart())
-      }
-      if (!data.length) continue
-      try {
-        yield {
-          event,
-          data: JSON.parse(data.join("\n")) as Record<string, unknown>,
+  const cancel = () => { void reader.cancel().catch(() => {}) }
+  signal.addEventListener("abort", cancel, { once: true })
+  try {
+    while (!signal.aborted) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let boundary: RegExpExecArray | null
+      while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
+        const block = buffer.slice(0, boundary.index)
+        buffer = buffer.slice(boundary.index + boundary[0].length)
+        let event = "message"
+        const data: string[] = []
+        for (const line of block.split(/\r?\n/)) {
+          if (line.startsWith("event:")) event = line.slice(6).trim()
+          else if (line.startsWith("data:")) data.push(line.slice(5).trimStart())
         }
-      } catch {
-        /* a malformed frame is skipped */
+        if (!data.length) continue
+        try {
+          yield {
+            event,
+            data: JSON.parse(data.join("\n")) as Record<string, unknown>,
+          }
+        } catch {
+          /* a malformed frame is skipped */
+        }
       }
     }
+  } finally {
+    signal.removeEventListener("abort", cancel)
+    reader.releaseLock()
   }
 }
 
@@ -409,7 +416,7 @@ export async function orlonPipelineStream(
       "X-Accel-Buffering": "no",
     },
     execute: async (writer) => {
-      const steps = new Map<string, OrlonActivityStep>()
+      let attempt = 0
       const annotate = (value: Record<string, unknown>) =>
         writer.writeMessageAnnotation(value as unknown as JSONValue)
       let streamed = 0
@@ -418,6 +425,7 @@ export async function orlonPipelineStream(
         body: ReadableStream<Uint8Array>,
         holdDone: boolean
       ) => {
+        const track = activityTracker(text, ++attempt)
         const turn = {
           conversationId: "",
           userMessageId: "",
@@ -426,7 +434,9 @@ export async function orlonPipelineStream(
           failed: false,
           done: null as Record<string, unknown> | null,
         }
-        for await (const { event, data } of frames(body)) {
+        for await (const { event, data } of frames(body, request.signal)) {
+          if (request.signal.aborted) break
+          if (!data || typeof data !== "object") continue
           if (event === "meta") {
             turn.conversationId = String(data.conversation_id || "")
             turn.userMessageId = String(data.user_message_id || "")
@@ -443,31 +453,10 @@ export async function orlonPipelineStream(
                   : {}),
             })
           } else if (event === "activity") {
-            const id = String(data.id || "")
-            if (!id) continue
-            if (!steps.has(id) && steps.size >= 20) continue
+            const step = track(data)
+            if (!step) continue
             if (data.phase === "search") turn.searched = true
-            steps.set(id, {
-              id,
-              phase: String(data.phase || ""),
-              label: String(data.label || "").slice(0, 160),
-              state:
-                data.state === "completed" || data.state === "failed"
-                  ? data.state
-                  : "active",
-              queries: Array.isArray(data.queries)
-                ? data.queries.slice(0, 4).map((q) => String(q).slice(0, 160))
-                : [],
-              sources: Array.isArray(data.sources)
-                ? (
-                    data.sources.map(sourceOf).filter(Boolean) as OrlonSource[]
-                  ).slice(0, 8)
-                : [],
-            })
-            annotate({
-              type: ORLON_ANNOTATION.activity,
-              steps: [...steps.values()],
-            })
+            annotate({ type: ORLON_ANNOTATION.activity, step })
           } else if (event === "sources") {
             const sources = (Array.isArray(data.sources) ? data.sources : [])
               .map(sourceOf)
@@ -592,6 +581,7 @@ export async function orlonPipelineStream(
             )
           }
         }
+        if (!turn.done && !turn.failed && !request.signal.aborted) throw new Error("Interrupted stream")
         return turn
       }
 
@@ -608,20 +598,8 @@ export async function orlonPipelineStream(
       ) {
         // Hide the thin answer at once and say what's happening; take it
         // back out of Orlon's copy, then ask again at Research depth.
-        const deeper: OrlonActivityStep = {
-          id: "escalate",
-          phase: "search",
-          label: "Not enough found. Searching more thoroughly",
-          state: "active",
-          queries: [],
-          sources: [],
-        }
-        steps.set(deeper.id, deeper)
         annotate({ type: ORLON_ANNOTATION.escalate, at: streamed })
-        annotate({
-          type: ORLON_ANNOTATION.activity,
-          steps: [...steps.values()],
-        })
+        annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "active" } })
         const cut = await webFetch(
           `/api/conversations/${result.conversationId}/truncate`,
           {
@@ -637,30 +615,17 @@ export async function orlonPipelineStream(
           : null
         const thin = result
         if (again?.ok && again.body) {
+          annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "completed" } })
           result = await pump(again.body, false)
-          steps.set(deeper.id, {
-            ...deeper,
-            label: "Searched more thoroughly",
-            state: "completed",
-          })
         } else {
-          // The retry couldn't start: the first answer stands after all.
-          steps.set(deeper.id, {
-            ...deeper,
-            label: "Couldn't search further",
-            state: "failed",
-          })
+          annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "failed" } })
           annotate({ ...thin.done, content: thin.text })
         }
-        annotate({
-          type: ORLON_ANNOTATION.activity,
-          steps: [...steps.values()],
-        })
       } else if (mayEscalate && result.done) {
         annotate(result.done)
       }
 
-      if (!result.failed) {
+      if (!result.failed && !request.signal.aborted) {
         const imageQuery = extractImageSearchQuery(text)
         const hasRenderedImage =
           /!\[[^\]]*\]\([^)]+\)|```(?:orlon-images|orlon_images|orlon-ui)\b/i.test(

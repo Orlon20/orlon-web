@@ -5,7 +5,7 @@ import { errorReference } from "@/lib/errors"
 import { allowGuestMessage, clientAddress } from "@/lib/guest-limits"
 import { getAllModels } from "@/lib/models"
 import { getProviderForModel } from "@/lib/openproviders/provider-map"
-import { conversationOf } from "@/lib/orlon/chat-annotations"
+import { conversationOf, ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
 import {
   effectiveEffort,
   normalizeCapabilities,
@@ -25,7 +25,7 @@ import {
 } from "@/lib/thinking-effort/config"
 import type { ProviderWithoutOllama } from "@/lib/user-keys"
 import { Attachment } from "@ai-sdk/ui-utils"
-import { Message as MessageAISDK, streamText, ToolSet } from "ai"
+import { createDataStreamResponse, Message as MessageAISDK, streamText, ToolSet } from "ai"
 import {
   incrementMessageCount,
   logUserMessage,
@@ -580,47 +580,71 @@ export async function POST(req: Request) {
       search: searching,
       timeZone,
     })
-    const result = streamText({
-      model: modelConfig.apiSdk(apiKey, { enableSearch: searching }),
-      system: `${prompt.standing}\n\n${prompt.turn}`,
-      messages: preparedMessages,
-      tools: {} as ToolSet,
-      maxSteps: 10,
-      ...localThinkingOptions(modelConfig, resolvedEffort ?? null),
-      onError: (err: unknown) => {
-        const statusCode =
-          typeof (err as { statusCode?: unknown })?.statusCode === "number"
-            ? (err as { statusCode: number }).statusCode
-            : 0
-        logChatFailure(
-          "provider-stream",
-          typeof (err as { code?: unknown })?.code === "string"
-            ? (err as { code: string }).code
-            : undefined,
-          statusCode,
-          err instanceof Error ? err.name : undefined
-        )
-        // Don't set streamError anymore - let the AI SDK handle it through the stream
-      },
+    const provider = modelConfig.apiSdk(apiKey, { enableSearch: searching })
+    return createDataStreamResponse({
+      headers: { "Cache-Control": "no-store", "X-Accel-Buffering": "no" },
+      onError: extractErrorMessage,
+      execute(writer) {
+        const files = preparedMessages.findLast((message) => message.role === "user")?.experimental_attachments ?? []
+        const phase = files.some((file) => file.contentType?.startsWith("image/"))
+          ? "image"
+          : files.some((file) => file.contentType?.startsWith("text/") || file.contentType === "application/pdf")
+            ? "file"
+            : searching
+              ? "search"
+              : "generation"
+        const stepId = phase === "search" ? "search" : "model"
+        let preparing = true
+        const result = streamText({
+          model: provider,
+          system: `${prompt.standing}\n\n${prompt.turn}`,
+          messages: preparedMessages,
+          tools: {} as ToolSet,
+          maxSteps: 10,
+          ...localThinkingOptions(modelConfig, resolvedEffort ?? null),
+          abortSignal: req.signal,
+          onChunk: ({ chunk }) => {
+            if (preparing && chunk.type === "text-delta") {
+              preparing = false
+              writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "completed" } })
+            }
+          },
+          onError: (err: unknown) => {
+            if (preparing && !req.signal.aborted) {
+              preparing = false
+              writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "failed" } })
+            }
+            const statusCode =
+              typeof (err as { statusCode?: unknown })?.statusCode === "number"
+                ? (err as { statusCode: number }).statusCode
+                : 0
+            logChatFailure(
+              "provider-stream",
+              typeof (err as { code?: unknown })?.code === "string"
+                ? (err as { code: string }).code
+                : undefined,
+              statusCode,
+              err instanceof Error ? err.name : undefined
+            )
+            // Don't set streamError anymore - let the AI SDK handle it through the stream
+          },
 
-      onFinish: async ({ response }) => {
-        if (supabase) {
-          await storeAssistantMessage({
-            supabase,
-            chatId,
-            messages:
-              response.messages as unknown as import("@/app/types/api.types").Message[],
-            message_group_id,
-            model,
-          })
-        }
+          onFinish: async ({ response }) => {
+            if (supabase) {
+              await storeAssistantMessage({
+                supabase,
+                chatId,
+                messages:
+                  response.messages as unknown as import("@/app/types/api.types").Message[],
+                message_group_id,
+                model,
+              })
+            }
+          },
+        })
+        writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "active" } })
+        result.mergeIntoDataStream(writer, { sendSources: true, sendReasoning: false })
       },
-    })
-
-    return result.toDataStreamResponse({
-      sendReasoning: true,
-      sendSources: true,
-      getErrorMessage: extractErrorMessage,
     })
   } catch (err: unknown) {
     const error = err as {

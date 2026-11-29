@@ -35,17 +35,6 @@ export async function saveFinalAssistantMessage(
               },
             })
           }
-        } else if (part.type === "reasoning") {
-          parts.push({
-            type: "reasoning",
-            reasoning: part.text || "",
-            details: [
-              {
-                type: "text",
-                text: part.text || "",
-              },
-            ],
-          })
         } else if (part.type === "step-start") {
           parts.push(part)
         }

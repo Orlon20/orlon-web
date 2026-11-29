@@ -10,6 +10,7 @@ import {
 } from "@/components/prompt-kit/scroll-button"
 import { ExtendedMessageAISDK } from "@/lib/chat-store/messages/api"
 import type { NormalizedError } from "@/lib/errors"
+import { initialActivityLabel } from "@/lib/orlon/chat-activity"
 import { cn } from "@/lib/utils"
 import { Message as MessageType } from "@ai-sdk/react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
@@ -62,7 +63,6 @@ type ConversationProps = {
   onReload: () => void
   isUserAuthenticated?: boolean
   /** The pending turn is making a picture, not writing a reply. */
-  pendingImage?: boolean
   onScrollStateChange?: (state: ScrollToBottomState | null) => void
   /** The single failed-response state, shown inside the conversation. */
   error?: NormalizedError | null
@@ -81,7 +81,6 @@ export function Conversation({
   onEdit,
   onReload,
   isUserAuthenticated,
-  pendingImage = false,
   onScrollStateChange,
   error,
   errorAction,
@@ -172,7 +171,9 @@ export function Conversation({
               )}
             >
               <ModelStatus
-                label={pendingImage ? "Creating your image…" : "Thinking"}
+                label={initialActivityLabel(
+                  shown.at(-1)?.experimental_attachments
+                )}
               />
             </div>
           )}

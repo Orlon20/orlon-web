@@ -13,7 +13,6 @@ import {
 } from "@/app/admin/admin-ui"
 import { TrendChart } from "@/app/admin/charts"
 import { useAdminAudit, useAdminStats } from "@/app/admin/use-admin"
-import { AnimatedList } from "@/components/ui/animated-list"
 import { Button } from "@/components/ui/button"
 import {
   percentChange,
@@ -234,7 +233,6 @@ export default function AdminOverviewPage() {
     <div className="space-y-5">
       <PageHead
         title="Overview"
-        description="Orlon health, spending, and the people using it."
       >
         <RangePicker value={range} onChange={setRange} />
         <Button
@@ -291,8 +289,6 @@ export default function AdminOverviewPage() {
         <StatTile
           label="Active / day"
           value={formatNumber(Math.round(now.dauAverage))}
-          count={Math.round(now.dauAverage)}
-          formatCount={formatNumber}
           hint={`${formatNumber(now.dauLast)} today · ${formatNumber(
             data.wau
           )} this week`}
@@ -304,8 +300,6 @@ export default function AdminOverviewPage() {
         <StatTile
           label="New accounts"
           value={formatNumber(now.signups)}
-          count={now.signups}
-          formatCount={formatNumber}
           hint={`${formatNumber(data.users)} total · ${formatNumber(
             data.withEmail
           )} with email`}
@@ -317,8 +311,6 @@ export default function AdminOverviewPage() {
         <StatTile
           label="Requests"
           value={formatNumber(now.requests)}
-          count={now.requests}
-          formatCount={formatNumber}
           hint={`${formatNumber(data.totals?.req)} all time`}
           icon={MessageSquare}
           href={goAnalytics("usage")}
@@ -352,8 +344,6 @@ export default function AdminOverviewPage() {
         <StatTile
           label="Paid accounts"
           value={formatNumber(paid)}
-          count={paid}
-          formatCount={formatNumber}
           hint={`${formatNumber(totalPlan)} total · ${formatPercent(
             paid,
             totalPlan
@@ -514,7 +504,7 @@ export default function AdminOverviewPage() {
         >
           {models.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px]">
+              <table className="w-full text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr className="border-border/50 border-b">
                     <th className="px-3.5 py-1.5 font-medium">Model</th>
@@ -537,7 +527,7 @@ export default function AdminOverviewPage() {
                     >
                       <td className="max-w-[13rem] px-3.5 py-2">
                         <p className="truncate font-medium">{model.name}</p>
-                        <p className="text-muted-foreground text-[9px]">
+                        <p className="text-muted-foreground text-[11px]">
                           {model.provider}
                         </p>
                       </td>
@@ -575,7 +565,7 @@ export default function AdminOverviewPage() {
           flush
         >
           {activity.length ? (
-            <AnimatedList className="divide-border/40 divide-y">
+            <div className="divide-border/40 divide-y">
               {activity.map((entry, index) => (
                 <div
                   key={`${entry.t}-${index}`}
@@ -587,7 +577,7 @@ export default function AdminOverviewPage() {
                   </span>
                 </div>
               ))}
-            </AnimatedList>
+            </div>
           ) : (
             <p className="text-muted-foreground px-3.5 py-5 text-center text-[11px]">
               Nothing has been changed from this console yet.

@@ -1,12 +1,10 @@
 import { hiddenImageIds, hideImage } from "@/lib/orlon/image-deletions"
-import { generateFallbackImage } from "@/lib/orlon/image-fallback"
-import { webFetch } from "@/lib/orlon/legacy-web"
+import { cookieFor, relay, startImageJob, worker } from "@/lib/orlon/image-service"
 import { fail, json, readBoundedText } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
   deviceCookie,
   deviceId,
-  SESSION_COOKIE,
   sessionToken,
 } from "@/lib/orlon/session"
 
@@ -22,76 +20,6 @@ export const maxDuration = 300
  * device cookies; it never stores or alters images itself.
  */
 const ID = /^[0-9a-f]{32}$/
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-
-function cookieFor(request: Request) {
-  const { device, fresh } = deviceId(request)
-  const token = sessionToken(request)
-  return {
-    cookie: [
-      `orlon_device=${device}`,
-      token ? `${SESSION_COOKIE}=${token}` : "",
-    ]
-      .filter(Boolean)
-      .join("; "),
-    setCookie: fresh ? deviceCookie(device) : null,
-  }
-}
-
-async function worker(
-  request: Request,
-  path: string,
-  init: {
-    method?: string
-    body?: string
-    accept?: string
-    long?: boolean
-    /** One device for every hop of this page request, not a fresh one each time. */
-    cookie?: string
-  } = {}
-) {
-  const cookie = init.cookie ?? cookieFor(request).cookie
-  return webFetch(path, {
-    method: init.method || "GET",
-    headers: {
-      Accept: init.accept || "application/json",
-      ...(init.body !== undefined
-        ? { "Content-Type": "application/json" }
-        : {}),
-      Cookie: cookie,
-      "X-Orlon-Client": "web",
-      "User-Agent": "Orlon-Web",
-    },
-    body: init.body,
-    cache: "no-store",
-    signal: init.long
-      ? request.signal
-      : AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
-  })
-}
-
-function relay(
-  reply: Response,
-  text: string,
-  setCookie: string | null,
-  extra?: Record<string, unknown>
-) {
-  const headers = new Headers({
-    "Content-Type": "application/json",
-    "Cache-Control": "no-store",
-  })
-  if (setCookie) headers.append("Set-Cookie", setCookie)
-  let body = text
-  if (extra && reply.ok) {
-    try {
-      body = JSON.stringify({ ...JSON.parse(text), ...extra })
-    } catch {
-      /* not JSON: pass through */
-    }
-  }
-  return new Response(body, { status: reply.status, headers })
-}
-
 type Ctx = { params: Promise<{ path?: string[] }> }
 
 export async function GET(request: Request, { params }: Ctx) {
@@ -179,86 +107,8 @@ export async function POST(request: Request, { params }: Ctx) {
       } catch {
         return fail(400, "Invalid request.")
       }
-      let conversation =
-        typeof body.conversation_id === "string" &&
-        UUID.test(body.conversation_id)
-          ? body.conversation_id
-          : null
-      if (!conversation) {
-        const made = await worker(request, "/api/conversations", {
-          method: "POST",
-          body: "{}",
-          cookie: identity.cookie,
-        })
-        const data = await made.json().catch(() => null)
-        if (!made.ok || typeof data?.id !== "string")
-          return relay(
-            made,
-            JSON.stringify(data ?? { error: "Couldn't start." }),
-            setCookie
-          )
-        conversation = data.id
-      }
-      const reply = await worker(request, "/api/images", {
-        method: "POST",
-        long: true,
-        cookie: identity.cookie,
-        body: JSON.stringify({
-          conversation_id: conversation,
-          job:
-            typeof body.job === "string" && UUID.test(body.job)
-              ? body.job
-              : undefined,
-          prompt: body.prompt,
-          ...(typeof body.image === "string" ? { image: body.image } : {}),
-          ...(typeof body.reference_id === "string" &&
-          ID.test(body.reference_id)
-            ? { reference_id: body.reference_id }
-            : {}),
-        }),
-      })
-      const text = await reply.text()
-      if (!reply.ok) {
-        const editing = Boolean(
-          body.image || body.image_512 || body.reference_id
-        )
-        const small =
-          typeof body.image_512 === "string"
-            ? body.image_512
-            : typeof body.image === "string"
-              ? body.image
-              : null
-        const capacity =
-          /image_capacity|temporarily at capacity|capacity/i.test(text)
-        if (
-          capacity &&
-          sessionToken(request) &&
-          typeof body.prompt === "string" &&
-          body.prompt.trim() &&
-          (!editing || small)
-        ) {
-          const fallback = await generateFallbackImage({
-            prompt: editing
-              ? `Edit the reference image: ${body.prompt.trim()}`
-              : body.prompt.trim(),
-            image: small,
-          }).catch(() => null)
-          if (fallback) {
-            const headers = new Headers({
-              "Content-Type": "application/json",
-              "Cache-Control": "no-store",
-            })
-            if (setCookie) headers.append("Set-Cookie", setCookie)
-            return new Response(
-              JSON.stringify({ ...fallback, conversation_id: conversation }),
-              { status: 200, headers }
-            )
-          }
-        }
-      }
-      return relay(reply, text, setCookie, {
-        conversation_id: conversation,
-      })
+      const job = await startImageJob(request, body)
+      return job instanceof Response ? job : job.result
     }
     if (parts.length === 1 && parts[0] === "stop") {
       const raw = await readBoundedText(request, 1000)

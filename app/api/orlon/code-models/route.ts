@@ -1,0 +1,64 @@
+import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
+import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { NextResponse } from "next/server"
+
+export const dynamic = "force-dynamic"
+
+const FORWARD_HEADERS = [
+  "authorization",
+  "x-quark-device",
+  "x-orlon-client",
+  "x-orlon-version",
+] as const
+
+export async function GET(request: Request) {
+  const headers = new Headers({ Accept: "application/json" })
+  for (const name of FORWARD_HEADERS) {
+    const value = request.headers.get(name)
+    if (value) headers.set(name, value)
+  }
+
+  let upstream: Response
+  try {
+    upstream = await fetch(`${ORLON_API_BASE_URL}/v1/code/models`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    })
+  } catch {
+    return NextResponse.json(
+      { code: "upstream_unavailable", error: "Orlon catalog is unavailable." },
+      { status: 502, headers: { "Cache-Control": "no-store" } }
+    )
+  }
+
+  const body = await upstream.json().catch(() => null)
+  if (!upstream.ok) {
+    return NextResponse.json(
+      body ?? { error: "Failed to load code models." },
+      { status: upstream.status, headers: { "Cache-Control": "no-store" } }
+    )
+  }
+
+  const unlimited = await readUnlimitedModels().catch(() => ({ chat: [], code: [] }))
+  const codeSet = new Set(unlimited.code)
+  const data = Array.isArray((body as { data?: unknown })?.data)
+    ? (body as { data: Record<string, unknown>[] }).data.map((item) => {
+        if (!item || typeof item !== "object") return item
+        const id = typeof item.id === "string" ? item.id : ""
+        return id && codeSet.has(id) ? { ...item, unlimited: true } : item
+      })
+    : []
+
+  return NextResponse.json(
+    { ...(typeof body === "object" && body ? body : {}), data },
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    }
+  )
+}

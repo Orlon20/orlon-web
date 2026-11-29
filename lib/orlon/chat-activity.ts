@@ -1,0 +1,85 @@
+// Only these public labels can reach the activity line. Worker labels, queries,
+// arguments, filenames and model reasoning never become presentation text.
+const phases = {
+  understanding: ["Understanding your request", "Understood your request"],
+  documentReply: ["Preparing a response to your document", "Prepared a response to your document"],
+  generation: ["Preparing your response", "Prepared the response"],
+  search: ["Searching the web", "Searched the web"],
+  recent: ["Checking for recent information", "Checked for recent information"],
+  pricing: ["Checking current prices", "Checked current prices"],
+  sources: ["Reviewing relevant sources", "Reviewed a source"],
+  comparison: ["Comparing information", "Compared information"],
+  modelPricing: ["Comparing AI model pricing", "Compared AI model pricing"],
+  image: ["Analyzing the uploaded image", "Analyzed the uploaded image"],
+  file: ["Reading your document", "Read your document"],
+  creation: ["Generating an image", "Generated an image"],
+  model3d: ["Generating a 3D model", "Generated a 3D model"],
+  retry: ["Starting another attempt", "Started another attempt"],
+  discover: ["Searching Discover", "Searched Discover"],
+  weather: ["Checking the forecast", "Checked the forecast"],
+  market: ["Checking market rates", "Checked market rates"],
+  stock: ["Checking the stock price", "Checked the stock price"],
+  data: ["Looking up live data", "Looked up live data"],
+  calculation: ["Calculating the result", "Calculated the result"],
+  image_search: ["Finding images", "Searched for images"],
+  verify: ["Checking the answer", "Checked the answer"],
+} as const
+
+export type ActivityPhase = keyof typeof phases
+export type ActivityState = "active" | "completed" | "failed" | "cancelled"
+export type PublicActivity = { id: string; phase: ActivityPhase; state: ActivityState }
+
+export function initialActivityLabel(
+  attachments?: { contentType?: string }[]
+): string {
+  if (!attachments?.length) return phases.understanding[0]
+  if (attachments.some((file) => file.contentType?.startsWith("image/"))) {
+    return phases.image[0]
+  }
+  return phases.file[0]
+}
+
+export function activityLabel(step: PublicActivity) {
+  const [active, completed] = phases[step.phase]
+  if (step.state === "failed") return `${active} · Failed`
+  if (step.state === "cancelled") return `${active} · Stopped`
+  return step.state === "active" ? active : completed
+}
+
+export function publicActivity(id: unknown, phase: unknown, state: unknown): PublicActivity | null {
+  if (typeof id !== "string" || !id || id.length > 120 ||
+      typeof phase !== "string" || !Object.hasOwn(phases, phase) ||
+      (state !== "active" && state !== "completed" && state !== "failed" && state !== "cancelled")) return null
+  return { id, phase: phase as ActivityPhase, state }
+}
+
+/** A fresh tracker for each upstream attempt. Map opaque tool IDs to local
+ * numbers so parallel calls stay distinct without sending provider data. */
+export function activityTracker(prompt: string, attempt: number) {
+  const pricing = /\b(?:price|prices|pricing|costs?)\b/i.test(prompt)
+  const modelPricing = pricing && /\b(?:ai|llm|model|models|gpt|claude|gemini)\b/i.test(prompt)
+  const recent = /\b(?:latest|recent|today|current)\b/i.test(prompt)
+  const calls = new Map<string, PublicActivity>()
+  let lastSequence = 0
+  let readDocument = false
+  return (data: Record<string, unknown>): PublicActivity | null => {
+    if (typeof data.id !== "string" || data.id.length > 160) return null
+    const previous = calls.get(data.id)
+    if (!previous && calls.size >= 64) return null
+    let phase = previous?.phase ?? data.phase
+    if (phase === "generation" && readDocument) phase = "documentReply"
+    if (phase === "search") phase = pricing ? "pricing" : recent ? "recent" : phase
+    if (phase === "comparison" && modelPricing) phase = "modelPricing"
+    if (phase === "creation" && typeof data.label === "string" && data.label.includes("3D")) phase = "model3d"
+    const step = publicActivity(previous?.id ?? `${attempt}-${calls.size + 1}`, phase, data.state)
+    if (!step) return null
+    if (typeof data.sequence === "number") {
+      if (!Number.isSafeInteger(data.sequence) || data.sequence <= lastSequence) return null
+      lastSequence = data.sequence
+    }
+    if (previous && (previous.state === step.state || previous.state !== "active")) return null
+    if (step.phase === "file" && step.state === "completed") readDocument = true
+    calls.set(data.id, step)
+    return step
+  }
+}

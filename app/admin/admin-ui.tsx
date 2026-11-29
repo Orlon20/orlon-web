@@ -1,8 +1,6 @@
 "use client"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Counter } from "@/components/ui/counter"
-import { RefineFrame } from "@/components/ui/refine-frame"
 import {
   Select,
   SelectContent,
@@ -63,7 +61,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        "border-border/65 bg-card min-w-0 overflow-hidden rounded-2xl border shadow-xs dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]",
+        "border-border/65 bg-card min-w-0 overflow-hidden rounded-xl border",
         className
       )}
     >
@@ -132,8 +130,6 @@ export function Delta({
 export function StatTile({
   label,
   value,
-  count,
-  formatCount,
   hint,
   icon: Icon,
   href,
@@ -143,9 +139,6 @@ export function StatTile({
 }: {
   label: string
   value: string
-  /** When given, the number counts up instead of appearing at once. */
-  count?: number | null
-  formatCount?: (value: number) => string
   hint?: string
   icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>
   href?: string
@@ -173,11 +166,7 @@ export function StatTile({
       </div>
       <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
         <p className="text-[22px] leading-none font-semibold tracking-tight tabular-nums">
-          {typeof count === "number" ? (
-            <Counter value={count} format={formatCount} />
-          ) : (
-            value
-          )}
+          {value}
         </p>
         {delta !== undefined && (
           <Delta value={delta} inverse={inverse} label={compareLabel} />
@@ -191,16 +180,13 @@ export function StatTile({
     </>
   )
 
-  // The same lit edge the rest of Orlon's cards use, so a console tile does
-  // not feel like a different product. The focus ring stays on the link, which
-  // is the element that actually takes focus.
   const shell = cn(
     "border-border/60 bg-card h-full min-w-0 rounded-xl border",
     href && "hover:bg-accent group transition-colors duration-(--duration-hover)"
   )
 
   return (
-    <RefineFrame className={shell}>
+    <div className={shell}>
       {href ? (
         <Link
           href={href}
@@ -211,7 +197,7 @@ export function StatTile({
       ) : (
         <div className="p-3 sm:p-4">{body}</div>
       )}
-    </RefineFrame>
+    </div>
   )
 }
 

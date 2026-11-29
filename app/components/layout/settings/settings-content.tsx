@@ -365,15 +365,16 @@ export function SettingsMobile({
       ) : (
         <span className="w-2" />
       )}
-      <span className="flex-1" />
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close settings"
-        className="bg-accent hover:bg-accent active:bg-selected focus-visible:ring-ring text-foreground/80 ease-standard grid size-10 place-items-center rounded-full transition-[background-color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-95"
-      >
-        <X className="size-[18px]" strokeWidth={2} />
-      </button>
+      {!page && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close settings"
+          className="ml-auto bg-accent hover:bg-accent active:bg-selected focus-visible:ring-ring text-foreground/80 ease-standard grid size-10 place-items-center rounded-full transition-[background-color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-95"
+        >
+          <X className="size-[18px]" strokeWidth={2} />
+        </button>
+      )}
     </div>
   )
 

@@ -6,7 +6,7 @@ export const SITE_URL = (
 export const SITE_NAME = "Orlon"
 export const SOCIAL_IMAGE = "/og-orlon.png?v=brand-20261128"
 export const IS_STAGING = SITE_URL.includes("staging.")
-export const SUPPORT_EMAIL = "sorlon.contusion395@passinbox.com"
+export const SUPPORT_EMAIL = "support@orlon.org"
 
 export type PublicPage = {
   path: string
