@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { CODE_BUILDS } from "@/lib/code-platform"
 import { EASE_STANDARD } from "@/lib/motion"
+import { cn } from "@/lib/utils"
 import { ArrowUpRight, ChevronDown, Download, Menu, X } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState } from "react"
@@ -24,7 +25,13 @@ const FOOTER_HEADING = "text-xs font-medium tracking-wide text-white/90"
 export type SiteAnchor = { href: string; label: string }
 
 /** The corporate header shared by /home and /code. `anchors` are the page's own. */
-export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
+export function SiteHeader({
+  anchors,
+  hideMobileChatAction = false,
+}: {
+  anchors: SiteAnchor[]
+  hideMobileChatAction?: boolean
+}) {
   const [mobileMenu, setMobileMenu] = useState(false)
   const reduce = useReducedMotion()
 
@@ -147,7 +154,10 @@ export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
           <a
             href="/"
-            className="ease-standard group inline-flex h-8.5 items-center gap-1 rounded-full bg-white px-3 text-xs font-medium whitespace-nowrap text-black transition-[background-color,transform] duration-(--duration-hover) hover:bg-white/90 active:scale-[0.98] sm:h-9 sm:gap-1.5 sm:px-4 sm:text-[13.5px]"
+            className={cn(
+              "ease-standard group h-9 items-center gap-1 rounded-full bg-white px-3 text-xs font-medium whitespace-nowrap text-black transition-colors duration-(--duration-hover) hover:bg-white/90 sm:gap-1.5 sm:px-4 sm:text-[13.5px]",
+              hideMobileChatAction ? "hidden md:inline-flex" : "inline-flex"
+            )}
           >
             Open Orlon Chat
             <ArrowUpRight

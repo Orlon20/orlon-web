@@ -1663,23 +1663,3 @@ code {
   -webkit-mask-image: radial-gradient(78% 68% at 50% 34%, #000 0%, transparent 76%);
   mask-image: radial-gradient(78% 68% at 50% 34%, #000 0%, transparent 76%);
 }
-
-.orlon-landing-grid {
-  background-image:
-    linear-gradient(
-      to right,
-      color-mix(in oklab, #fff 5%, transparent) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklab, #fff 5%, transparent) 1px,
-      transparent 1px
-    );
-  background-size:
-    84px 84px,
-    84px 84px;
-  -webkit-mask-image: radial-gradient(62% 58% at 50% 32%, #000 0%, transparent 72%);
-  mask-image: radial-gradient(62% 58% at 50% 32%, #000 0%, transparent 72%);
-}
-
