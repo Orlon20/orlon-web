@@ -17,7 +17,7 @@ import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { cn } from "@/lib/utils"
 import { Check } from "lucide-react"
-import { AnimatePresence, motion } from "motion/react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useTheme } from "next-themes"
 import { startTransition, useState, useSyncExternalStore } from "react"
 import { Group } from "../account/shared"
@@ -95,35 +95,24 @@ function ThemeCard({
   theme,
   active,
   onChoose,
-  horizontal = false,
 }: {
   theme: ThemeOption
   active: boolean
   onChoose: (id: ThemeId) => void
-  horizontal?: boolean
 }) {
+  const reduceMotion = useReducedMotion()
+
   return (
     <motion.button
       type="button"
       onClick={() => onChoose(theme.id)}
       aria-pressed={active}
-      whileTap={{ scale: 0.985 }}
-      className={cn(
-        "group/theme focus-visible:ring-ring flex rounded-xl text-left transition-colors outline-none focus-visible:ring-[3px]",
-        horizontal
-          ? cn(
-              "items-center gap-3.5 border p-2.5",
-              active
-                ? "border-border bg-accent/45"
-                : "border-border/60 bg-card/70 hover:bg-accent/30 hover:border-border/80"
-            )
-          : "flex-col gap-1.5"
-      )}
+      whileTap={reduceMotion ? undefined : { scale: 0.985 }}
+      className="group/theme focus-visible:ring-ring flex min-w-0 flex-col gap-1.5 rounded-xl text-left outline-none focus-visible:ring-[3px]"
     >
       <span
         className={cn(
-          "border-border/70 ease-standard relative block aspect-[120/76] overflow-hidden rounded-lg border transition-[translate,border-color] duration-(--duration-hover) group-hover/theme:-translate-y-px",
-          horizontal ? "w-24 shrink-0" : "w-full",
+          "border-border/70 ease-standard relative block w-full aspect-[120/76] overflow-hidden rounded-lg border transition-[translate,border-color] duration-(--duration-hover) group-hover/theme:-translate-y-px motion-reduce:transition-none motion-reduce:group-hover/theme:translate-y-0",
           active && "border-transparent"
         )}
       >
@@ -139,19 +128,19 @@ function ThemeCard({
         )}
         {active && (
           <motion.span
-            layoutId="theme-ring"
+            layoutId={reduceMotion ? undefined : "theme-ring"}
             aria-hidden
             className="ring-accent-brand pointer-events-none absolute inset-0 rounded-lg ring-2 ring-inset"
             transition={{ type: "spring", stiffness: 520, damping: 40 }}
           />
         )}
         <AnimatePresence>
-          {active && !horizontal && (
+          {active && (
             <motion.span
               key="check"
-              initial={{ scale: 0.5, opacity: 0 }}
+              initial={reduceMotion ? false : { scale: 0.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.5, opacity: 0 }}
+              exit={reduceMotion ? undefined : { scale: 0.5, opacity: 0 }}
               transition={{ duration: 0.14, ease: EASE_STANDARD }}
               className="bg-foreground text-background absolute top-1.5 right-1.5 grid size-4.5 place-items-center rounded-full shadow-sm"
             >
@@ -160,7 +149,7 @@ function ThemeCard({
           )}
         </AnimatePresence>
       </span>
-      <span className={cn("px-0.5", horizontal && "min-w-0 flex-1")}>
+      <span className="px-0.5">
         <span
           className={cn(
             "block text-[13.5px] leading-tight font-medium transition-colors",
@@ -173,19 +162,6 @@ function ThemeCard({
           {theme.hint}
         </span>
       </span>
-      {horizontal && (
-        <span
-          aria-hidden
-          className={cn(
-            "grid size-5.5 shrink-0 place-items-center rounded-full border transition-colors",
-            active
-              ? "bg-foreground text-background border-transparent"
-              : "border-border/70 text-transparent"
-          )}
-        >
-          <Check className="size-3" strokeWidth={3} />
-        </span>
-      )}
     </motion.button>
   )
 }
@@ -203,28 +179,19 @@ function ThemeGroup({
   onChoose: (id: ThemeId) => void
   index: number
 }) {
-  // A single System option reads as a full-width row instead of a lonely
-  // half-empty grid cell.
-  const horizontal = themes.length === 1
   return (
     <Group
       label={label}
       index={index}
-      className="divide-y-0 overflow-visible border-0 bg-transparent"
+      className="overflow-visible rounded-none border-0 bg-transparent shadow-none dark:shadow-none"
     >
-      <div
-        className={cn(
-          "grid gap-3",
-          horizontal ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"
-        )}
-      >
+      <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
         {themes.map((theme) => (
           <ThemeCard
             key={theme.id}
             theme={theme}
             active={current === theme.id}
             onChoose={onChoose}
-            horizontal={horizontal}
           />
         ))}
       </div>
@@ -271,33 +238,25 @@ export function ThemeSelection() {
   }
 
   const currentAccent = accent ?? (mounted ? savedAccent : "neutral")
-  const systemThemes = THEMES.filter((item) => item.kind === "system")
-  const lightThemes = THEMES.filter((item) => item.kind === "light")
+  const systemAndLight = THEMES.filter((item) => item.kind !== "dark")
   const darkThemes = THEMES.filter((item) => item.kind === "dark" && !item.animated)
   const animatedThemes = THEMES.filter((item) => item.animated)
 
   return (
     <div className="flex flex-col gap-6 pb-10">
       <ThemeGroup
-        label="System"
-        themes={systemThemes}
+        label="System and light"
+        themes={systemAndLight}
         current={current}
         onChoose={chooseTheme}
         index={0}
-      />
-      <ThemeGroup
-        label="Light"
-        themes={lightThemes}
-        current={current}
-        onChoose={chooseTheme}
-        index={1}
       />
       <ThemeGroup
         label="Dark"
         themes={darkThemes}
         current={current}
         onChoose={chooseTheme}
-        index={2}
+        index={1}
       />
 
       <ThemeGroup
@@ -305,18 +264,18 @@ export function ThemeSelection() {
         themes={animatedThemes}
         current={current}
         onChoose={chooseTheme}
-        index={3}
+        index={2}
       />
-      <Group label="Theme motion" index={4}>
+      <Group index={3}>
         <ToggleRow
-          title="Animate theme backgrounds"
-          description="Play the background motion on animated themes when system motion is allowed."
+          title="Animated backgrounds"
+          description="Applies to Aurora, Nebula and Tide."
           checked={themeMotion}
           onChange={setThemeMotion}
         />
       </Group>
 
-      <Group label="Accent" index={5}>
+      <Group label="Accent" index={4}>
         <div className="flex flex-col gap-3 px-4 py-3.5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {ACCENTS.map((item) => {
@@ -352,8 +311,7 @@ export function ThemeSelection() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-muted-foreground max-w-md text-xs leading-5">
-              Accent is used for selected states and focus rings. Surfaces stay
-              neutral.
+              Colors selected items and focus rings.
             </p>
             {currentAccent !== "neutral" && (
               <button
@@ -361,7 +319,7 @@ export function ThemeSelection() {
                 onClick={() => chooseAccent("neutral")}
                 className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ease-standard h-7 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
               >
-                Reset
+                Reset accent
               </button>
             )}
           </div>
