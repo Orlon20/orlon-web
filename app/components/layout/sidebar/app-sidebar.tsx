@@ -68,7 +68,7 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // and selected surfaces match the composer's quiet controls: a flat fill, a
 // small radius, no outline. Rows are 40px on desktop (the same vertical
 // rhythm as the collapsed rail) and stay 44px on touch.
-const SIDEBAR_ROW = `text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring/35 focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
+const SIDEBAR_ROW = `text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
   "text-muted-foreground px-3 pt-3 pb-1.5 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
@@ -80,7 +80,7 @@ const ICON = NAV_ICON
 const MOBILE_LAYER = "bg-card border border-input shadow-xs"
 
 // Sidebar and rail icon buttons share the nav rows' shape and surfaces.
-const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-ring/35 inline-flex size-9 items-center justify-center rounded-[10px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
+const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-ring inline-flex size-9 items-center justify-center rounded-[10px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
 
 function NavLink({
   href,
@@ -222,7 +222,7 @@ function MobileShortcuts({
   // One control shape for the whole block: the composer's surface (card, input
   // border, soft shadow), a 44px target and one radius.
   const control =
-    "ease-standard text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring/35 flex h-11 min-w-0 items-center gap-2.5 rounded-xl border border-input bg-card px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
+    "ease-standard text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-11 min-w-0 items-center gap-2.5 rounded-xl border border-input bg-card px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
   const on =
     "bg-selected hover:bg-selected border-transparent text-foreground [&>svg]:text-foreground"
   const open =
@@ -327,7 +327,7 @@ function MobileShortcuts({
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "ease-standard text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring/35 flex h-10 items-center gap-2.5 rounded-lg pr-3 pl-3.5 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
+                    "ease-standard text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10 items-center gap-2.5 rounded-lg pr-3 pl-3.5 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
                     active && "text-foreground [&>svg]:text-foreground"
                   )}
                 >
@@ -370,7 +370,7 @@ function ProjectsSection() {
               href={`/p/${p.id}`}
               aria-current={pathname === `/p/${p.id}` ? "page" : undefined}
               className={cn(
-                "text-foreground/90 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:ring-ring/35 flex h-8 items-center gap-3 rounded-[10px] pr-3 pl-3 text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6",
+                "text-foreground/90 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:ring-ring flex h-8 items-center gap-3 rounded-[10px] pr-3 pl-3 text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6",
                 NAV_TRANSITION,
                 active && "bg-selected hover:bg-selected text-foreground"
               )}
@@ -387,7 +387,7 @@ function ProjectsSection() {
           <Link
             href="/projects"
             className={cn(
-              "text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring/35 flex h-8 items-center rounded-[10px] pr-3 pl-[42px] text-[0.8125rem] outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-10 max-md:rounded-xl",
+              "text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring flex h-8 items-center rounded-[10px] pr-3 pl-[42px] text-[0.8125rem] outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-10 max-md:rounded-xl",
               NAV_TRANSITION
             )}
           >
@@ -726,7 +726,7 @@ export function AppSidebar() {
                     type="button"
                     onClick={() => setQuery("")}
                     aria-label="Clear search"
-                    className="text-muted-icon hover:text-foreground hover:bg-accent active:bg-selected focus-visible:ring-ring/35 absolute right-2 grid size-7 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+                    className="text-muted-icon hover:text-foreground hover:bg-accent active:bg-selected focus-visible:ring-ring absolute right-2 grid size-7 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
                   >
                     <X className="size-3.5" strokeWidth={2} />
                   </button>
@@ -740,7 +740,7 @@ export function AppSidebar() {
                 onClick={() => closeMobile()}
                 aria-label={`${APP_NAME} home`}
                 // Align the logo with the icons below it.
-                className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring/35 ease-standard ml-0.5 grid size-10 place-items-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring ease-standard ml-0.5 grid size-10 place-items-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
               >
                 <OrlonIcon className="h-auto w-[26px] shrink-0" />
               </Link>

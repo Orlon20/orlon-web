@@ -434,6 +434,7 @@ export function ChatInput({
         <FileList files={files} onFileRemove={onFileRemove} />
         <PromptInputTextarea
           ref={textareaRef}
+          aria-label={imageMode ? "Describe the image you want" : "Message Orlon"}
           placeholder={imageMode ? "Describe the image you want" : "Ask anything"}
           data-chat-composer=""
           onKeyDown={handleKeyDown}
