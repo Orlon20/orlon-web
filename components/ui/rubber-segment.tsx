@@ -200,7 +200,6 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
     if (typeof document !== "undefined" && document.fonts)
       void document.fonts.ready.then(measure)
     return () => observer.disconnect()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listKey, size, inset, equalSlots])
 
   useEffect(() => {

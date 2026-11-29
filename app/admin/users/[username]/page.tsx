@@ -511,6 +511,7 @@ function SupportCard({ user }: { user: AdminUser }) {
   const [message, setMessage] = useState<string | null>(null)
   const warnings = user.warnings ?? []
   const locked =
+    // eslint-disable-next-line react-hooks/purity -- lock status is intentionally evaluated at render time
     typeof user.lockedUntil === "number" && user.lockedUntil > Date.now()
 
   const run = async (path: string, body: unknown, done: string) => {

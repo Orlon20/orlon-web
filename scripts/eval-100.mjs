@@ -12,12 +12,11 @@ import { register } from "node:module"
 
 register("../tests/ts-resolve-hook.mjs", import.meta.url)
 
-const { analyzeConversation, budgetMessages } = await import("../lib/orlon/context.ts")
+const { analyzeConversation } = await import("../lib/orlon/context.ts")
 const { selectDirectMemories } = await import("../lib/orlon/memory-server.ts")
 const { classifyIntent } = await import("../lib/orlon/intent.ts")
 const {
   normalizeCapabilities,
-  effectiveEffort,
   prepareModelMessages,
 } = await import("../lib/orlon/capabilities.ts")
 const { isThin, isIncompleteOrInconsistent } = await import(

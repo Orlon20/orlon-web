@@ -376,6 +376,7 @@ export default function CodeSlots({
     const was = statusRef.current
     const current = live.current
     if (status === "success") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- animation sequencing
       setVeiled(true)
       if (current.reduce) {
         openMv.jump(1)
@@ -405,6 +406,7 @@ export default function CodeSlots({
       openMv.jump(0)
       checkMv.jump(0)
       drops.forEach((d) => d.jump(0))
+       
       setVeiled(false)
       return
     }
@@ -414,6 +416,7 @@ export default function CodeSlots({
       ease: EASE_STANDARD,
       delay: 0.06,
     }).then(() => {
+       
       if (openMv.get() === 0) setVeiled(false)
     })
     drops.forEach((d) =>

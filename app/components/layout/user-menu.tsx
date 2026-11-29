@@ -71,6 +71,7 @@ export function UserMenu({
       await Promise.allSettled([resetMessages(), resetChats()])
       await signOut()
       // A full load drops every provider and cached reply for this account.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- sign-out navigation
       window.location.assign("/")
     } catch (error) {
       console.error("Sign out failed:", error)
