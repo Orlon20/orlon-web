@@ -208,13 +208,7 @@ function CreateSection({
   )
 }
 
-/**
- * Phones: the upper navigation, under the drawer's search field.
- *
- * One full-width New chat row, then Discover and Create side by side, then
- * Saved and Projects when they apply. Create opens its tools inline, so
- * the chat list moves down naturally instead of a menu covering it.
- */
+/** Phone shortcuts sit above chat history, with Create expanding inline. */
 function MobileShortcuts({
   pathname,
   signedIn,
@@ -224,10 +218,7 @@ function MobileShortcuts({
   signedIn: boolean
   onNavigate: () => void
 }) {
-  // Starts closed everywhere; on a Create page the button is highlighted instead.
   const [createOpen, setCreateOpen] = useState(() => pathname.startsWith("/create/"))
-  const closeCreate = useCallback(() => setCreateOpen(false), [])
-  const resetCreateTimer = useAutoCollapse(createOpen, closeCreate)
   const panelId = useId()
   const inCreate = pathname.startsWith("/create")
 
@@ -282,10 +273,7 @@ function MobileShortcuts({
         type="button"
         aria-expanded={createOpen}
         aria-controls={panelId}
-        onClick={() => {
-          resetCreateTimer()
-          setCreateOpen((o) => !o)
-        }}
+        onClick={() => setCreateOpen((o) => !o)}
         className={cn(
           row,
           "justify-between",
@@ -309,15 +297,15 @@ function MobileShortcuts({
       <div
         id={panelId}
         className={cn(
-          "ease-standard grid transition-[grid-template-rows] duration-(--duration-dropdown)",
+          "ease-standard grid transition-[grid-template-rows] duration-(--duration-dropdown) motion-reduce:transition-none",
           createOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
         )}
         inert={!createOpen}
       >
-        <div className="min-h-0 overflow-hidden" onClick={resetCreateTimer}>
+        <div className="min-h-0 overflow-hidden">
           <div
             className={cn(
-              "ease-standard flex flex-col gap-0.5 pt-1 pl-3 transition-opacity duration-(--duration-dropdown)",
+              "ease-standard flex flex-col gap-0.5 pt-1 pl-3 transition-opacity duration-(--duration-dropdown) motion-reduce:transition-none",
               createOpen ? "opacity-100" : "opacity-0"
             )}
           >
@@ -816,50 +804,46 @@ export function AppSidebar() {
           )}
         </SidebarHeader>
 
-        <nav
-          aria-label="Main"
-          // Steps aside while searching so results sit right under the field.
-          hidden={searching}
-          className="flex shrink-0 flex-col gap-px px-2 pb-1.5 max-md:px-3 max-md:pt-1.5 max-md:pb-2"
-        >
-          {isMobile ? (
-            <MobileShortcuts
-              pathname={pathname}
-              signedIn={signedIn}
-              onNavigate={closeMobile}
+        {!isMobile && (
+          <nav aria-label="Main" className="flex shrink-0 flex-col gap-px px-2 pb-1.5">
+            <NavLink
+              href="/"
+              icon={<SquarePenIcon {...ICON} />}
+              label="New chat"
+              className="bg-card text-foreground hover:bg-accent border-border/70 mb-1 rounded-[10px] border font-medium shadow-2xs active:scale-[0.985] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] [&>svg]:text-foreground"
+              active={false}
+              onNavigate={() => {
+                triggerNewChat({ signedIn })
+                closeMobile()
+              }}
             />
-          ) : (
-            <>
+            {isNavVisible("projects", signedIn) && (
               <NavLink
-                href="/"
-                icon={<SquarePenIcon {...ICON} />}
-                label="New chat"
-                className="bg-card text-foreground hover:bg-accent border-border/70 mb-1 rounded-[10px] border font-medium shadow-2xs active:scale-[0.985] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] [&>svg]:text-foreground"
-                active={false}
-                onNavigate={() => {
-                  triggerNewChat({ signedIn })
-                  closeMobile()
-                }}
+                href="/projects"
+                icon={<FolderOpen {...ICON} />}
+                label="Projects"
+                active={
+                  pathname === "/projects" || pathname.startsWith("/p/")
+                }
+                onNavigate={closeMobile}
               />
-              {isNavVisible("projects", signedIn) && (
-                <NavLink
-                  href="/projects"
-                  icon={<FolderOpen {...ICON} />}
-                  label="Projects"
-                  active={
-                    pathname === "/projects" || pathname.startsWith("/p/")
-                  }
-                  onNavigate={closeMobile}
-                />
-              )}
-              <CreateSection pathname={pathname} onNavigate={closeMobile} />
-            </>
-          )}
-        </nav>
+            )}
+            <CreateSection pathname={pathname} onNavigate={closeMobile} />
+          </nav>
+        )}
 
         <SidebarContent className="relative min-h-0 gap-0 overflow-hidden">
           <ScrollArea className={cn("h-full [&_[data-slot=scroll-area-viewport]>div]:!block", !isMobile && "orlon-edge-fade-y")}>
             <div className="px-2 pb-3 max-md:px-3">
+              {isMobile && (
+                <nav aria-label="Main" hidden={searching} className="pt-1.5 pb-2">
+                  <MobileShortcuts
+                    pathname={pathname}
+                    signedIn={signedIn}
+                    onNavigate={closeMobile}
+                  />
+                </nav>
+              )}
               {/* Inset to the rows' text so it separates without boxing. */}
               <div aria-hidden="true" className="bg-border/45 mx-3 h-px max-md:mx-0" />
               <ChatHistory
