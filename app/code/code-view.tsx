@@ -163,8 +163,8 @@ export function CodeView() {
               Everything a session needs, in one window.
             </h2>
             <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-white/65">
-              Models, tools, agents and permissions — set once, then work. No
-              editors to wire together and nothing to host.
+              Models, tools, agents, and permissions. Set them once, then work
+              without wiring editors together or hosting anything.
             </p>
 
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -219,20 +219,20 @@ export function CodeView() {
                   <ul className="mt-4 space-y-3 text-sm leading-relaxed text-white/65">
                     <li className="flex gap-3">
                       <span aria-hidden className="text-white/35">
-                        —
+                        ·
                       </span>
                       A project folder you can read and write, or a fresh one.
                     </li>
                     <li className="flex gap-3">
                       <span aria-hidden className="text-white/35">
-                        —
+                        ·
                       </span>
                       A model provider key, or Orlon Auto with a signed-in
                       account.
                     </li>
                     <li className="flex gap-3">
                       <span aria-hidden className="text-white/35">
-                        —
+                        ·
                       </span>
                       Git installed if you want diffs and snapshots to line up
                       with your branches.

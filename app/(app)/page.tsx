@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic"
 export const metadata = pageMetadata({
   title: "Orlon | AI for Chat, Research, Code & Creativity",
   description:
-    "Orlon is a chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
+    "Orlon helps you research with sources, write, code, generate images, build in 3D, and find opportunities.",
   path: "/",
   absoluteTitle: true,
 })

@@ -312,57 +312,54 @@
   --info-foreground: #0a1520;
 }
 
-/* AMOLED: true-black canvas with a deliberate surface ladder
-   (page 000 < sidebar 070707 < card 0b0b0b < composer 0d0d0d < menus 151515
-   < hover 1a1a1a) and a softened text hierarchy so nothing glares on OLED
-   panels. Every step stays a real step, never a gray wash. */
+/* AMOLED: true-black canvas where OLED pixels stay off (#000000 background and
+   sidebar, near-black #040404/#050505 cards and composer, crisp hairline
+   borders) so dark mode feels genuinely AMOLED rather than dark gray. */
 .amoled {
   color-scheme: dark;
   --background: #000000;
   --foreground: #f4f4f4;
-  --card: #0c0c0c;
+  --card: #040404;
   --card-foreground: #f4f4f4;
-  --popover: #151515;
+  --popover: #0b0b0b;
   --popover-foreground: #f4f4f4;
-  --border-floating: #2a2a2a;
-  --menu-highlight: #222222;
+  --border-floating: #242424;
+  --menu-highlight: #181818;
   --primary: #f4f4f4;
   --primary-foreground: #000000;
-  --secondary: #141414;
+  --secondary: #080808;
   --secondary-foreground: #f4f4f4;
-  --muted: #1a1a1a;
+  --muted: #0e0e0e;
   --muted-foreground: #a8a8a8;
-  --accent: #1c1c1c;
+  --accent: #141414;
   --accent-foreground: #f4f4f4;
   --destructive: oklch(0.6 0.18 15);
   --destructive-foreground: oklch(0.95 0.01 20);
-  --border: #202020;
-  --input: #242424;
+  --border: #181818;
+  --input: #1f1f1f;
   --ring: #c4c4c4;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  /* The sidebar keeps its own step below the composer, so the panel reads
-     as a layer instead of a second gray slab. */
-  --sidebar: #0a0a0a;
+  --sidebar: #000000;
   --sidebar-foreground: #f4f4f4;
   --sidebar-primary: #f4f4f4;
   --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #1c1c1c;
+  --sidebar-accent: #141414;
   --sidebar-accent-foreground: #f4f4f4;
-  --sidebar-border: #222222;
+  --sidebar-border: #171717;
   --sidebar-ring: #c4c4c4;
   /* Selected sits one step above hover so the two never read the same. */
-  --selected: #232323;
+  --selected: #1c1c1c;
   --muted-icon: #888888;
 
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.9);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.95);
   --overlay: rgb(0 0 0 / 0.72);
 
-  --composer: #101010;
+  --composer: #050505;
   --accent-brand: var(--foreground);
   --success: #83c99a;
   --success-foreground: #0d1a12;

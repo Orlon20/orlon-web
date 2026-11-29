@@ -68,7 +68,7 @@ export function AnswerRating({
         if (!reply.ok) throw new Error("rating failed")
         if (previous !== next) {
           toast({
-            title: next === "up" ? "Glad that helped." : "Thanks — noted.",
+            title: next === "up" ? "Glad that helped." : "Thanks, noted.",
             status: "success",
           })
         }

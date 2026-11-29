@@ -74,7 +74,7 @@ export const metadata: Metadata = {
     template: `${SITE_NAME} | %s`,
   },
   description:
-    "Orlon is a chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
+    "Orlon helps you research with sources, write, code, generate images, build in 3D, and find opportunities.",
   applicationName: SITE_NAME,
   category: "productivity",
   creator: SITE_NAME,
@@ -95,14 +95,14 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: "Orlon | AI for Chat, Research, Code & Creativity",
     description:
-      "A chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
+      "Research with sources, write, code, generate images, build in 3D, and find opportunities in one app.",
     images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630, alt: "Orlon" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Orlon | AI for Chat, Research, Code & Creativity",
     description:
-      "A chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
+      "Research with sources, write, code, generate images, build in 3D, and find opportunities in one app.",
     images: [SOCIAL_IMAGE],
   },
   formatDetection: { telephone: false },

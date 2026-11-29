@@ -22,7 +22,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
     path: "/",
     title: "Orlon | AI for Chat, Research, Code & Creativity",
     description:
-      "A chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
+      "Research with sources, write, code, generate images, build in 3D, and find opportunities in one app.",
     priority: 1,
     changeFrequency: "daily",
   },
@@ -167,7 +167,7 @@ export const websiteJsonLd = {
   url: `${SITE_URL}/`,
   name: SITE_NAME,
   description:
-    "A chat-first AI workspace for research with sources, writing, code, images, 3D ideas and opportunity discovery.",
+    "Research with sources, write, code, generate images, build in 3D, and find opportunities in one app.",
   inLanguage: "en",
   publisher: { "@id": `${SITE_URL}/#organization` },
 }
@@ -180,7 +180,7 @@ export const softwareJsonLd = {
   operatingSystem: "Web, Android",
   url: `${SITE_URL}/`,
   description:
-    "Orlon is an AI chat workspace with web research and citations, Discover listings, image generation, a 3D builder, projects and saved chats.",
+    "Orlon brings web research with citations, Discover listings, image generation, a 3D builder, projects, and saved chats into one app.",
   featureList: [
     "Chat with multiple AI models",
     "Web research with cited sources",

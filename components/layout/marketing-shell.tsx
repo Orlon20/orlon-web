@@ -120,8 +120,8 @@ export function MarketingShell({
               >
                 <OrlonIcon className="text-foreground/80 h-4 w-auto" />
               </a>
-              <p className="text-muted-foreground/60 mt-3 max-w-[22ch] text-[11px] leading-[1.7]">
-                One place for curiosity, opportunity and creation.
+              <p className="text-muted-foreground/60 mt-3 max-w-[24ch] text-[11px] leading-[1.7]">
+                Software for research, writing, code, and creative work.
               </p>
             </div>
 

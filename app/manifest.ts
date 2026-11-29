@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Orlon",
     short_name: "Orlon",
     description:
-      "A chat-first AI workspace for research with sources, writing, code, images and ideas.",
+      "Research with sources, write, code, generate images, and build in 3D.",
     start_url: "/",
     display: "standalone",
     background_color: "#000000",

@@ -67,7 +67,7 @@ export function LandingView() {
               className="mx-auto max-w-4xl text-center"
             >
               <h1 className="text-[42px] leading-[1.02] font-semibold tracking-[-0.045em] text-white text-balance sm:text-[64px] lg:text-[84px]">
-                One place. Every possibility.
+                Tools for thinking and building.
               </h1>
               <p className="mx-auto mt-6 max-w-[34rem] text-[16px] leading-[1.6] text-white/70 text-pretty sm:text-[18px]">
                 Software that helps people learn, make things, and write code.
