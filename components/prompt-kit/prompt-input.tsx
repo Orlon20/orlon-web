@@ -129,13 +129,15 @@ function PromptInputTextarea({
   useImperativeHandle(ref, () => textareaRef.current!, [textareaRef])
 
   useEffect(() => {
-    if (disableAutosize || !textareaRef.current) return
+    const el = textareaRef.current
+    if (disableAutosize || !el) return
 
     // Reset height to auto first to properly measure scrollHeight
-    textareaRef.current.style.height = "auto"
+    el.style.height = "auto"
 
     // Set the height based on content
-    textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`
+    el.style.height = `${el.scrollHeight}px`
+    el.style.overflowY = el.scrollHeight > el.clientHeight + 1 ? "auto" : "hidden"
   }, [value, disableAutosize, textareaRef])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -157,7 +159,7 @@ function PromptInputTextarea({
       onKeyDown={handleKeyDown}
       className={cn(
         "text-primary min-h-[44px] w-full resize-none border-none bg-transparent shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0",
-        "overflow-y-auto",
+        "overflow-x-hidden overflow-y-hidden",
         className
       )}
       style={{
