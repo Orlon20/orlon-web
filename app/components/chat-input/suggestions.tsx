@@ -34,7 +34,7 @@ type SuggestionsProps = {
 }
 
 const MotionPromptSuggestion = motion.create(PromptSuggestion)
-const pillStyle = "border-border/60 bg-card hover:bg-accent hover:border-border hover:-translate-y-px active:bg-selected active:scale-[0.97] h-8 shrink-0 gap-1.5 rounded-full px-3 text-[13px] shadow-none transition-[background-color,border-color,transform] duration-(--duration-hover) motion-reduce:transition-none md:text-sm"
+const pillStyle = "border-border/55 bg-card/80 text-muted-foreground hover:text-foreground hover:bg-accent/90 hover:border-border/80 hover:-translate-y-px active:bg-selected active:scale-[0.97] h-8 shrink-0 gap-1.5 rounded-full px-3 text-[13px] font-medium shadow-none transition-[background-color,border-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none"
 
 export const Suggestions = memo(function Suggestions({
   onValueChange,
@@ -95,7 +95,7 @@ export const Suggestions = memo(function Suggestions({
         // Tight layouts scroll sideways: each edge fades only while more pills
         // sit past it, so nothing reads as clipped at rest or at the end.
         ref={rowRef}
-        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain px-3 [mask-image:var(--edge-mask)] md:mx-auto md:justify-center-safe md:gap-2 md:px-0"
+        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain px-3 [mask-image:var(--edge-mask)] md:mx-auto md:flex-wrap md:justify-center md:gap-2 md:overflow-visible md:px-0 md:[mask-image:none]"
         initial="initial"
         animate="animate"
         exit="exit"
@@ -129,7 +129,7 @@ export const Suggestions = memo(function Suggestions({
             }}
           >
             <suggestion.icon
-              className="text-muted-icon size-4"
+              className="text-muted-icon size-3.5"
               strokeWidth={1.8}
             />
             {suggestion.label}
@@ -138,7 +138,7 @@ export const Suggestions = memo(function Suggestions({
         {showCreate3D && (
           <Button asChild variant="outline" size="lg" className={pillStyle}>
             <Link href="/create/3d">
-              <Cube aria-hidden className="text-muted-icon size-4" />
+              <Cube aria-hidden className="text-muted-icon size-3.5" />
               Create 3D
             </Link>
           </Button>

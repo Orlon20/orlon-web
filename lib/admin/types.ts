@@ -247,6 +247,7 @@ export type AdminCodeModel = {
   chatTier?: string
   free?: boolean
   unlimited?: boolean
+  usageWeight?: number
   vision?: boolean
   reasoning?: boolean
   uncensored?: boolean
@@ -262,6 +263,7 @@ export type AdminCodeModel = {
 export type AdminCodeModels = {
   models: AdminCodeModel[]
   codeTiers: Record<string, string>
+  codeWeights?: Record<string, number>
   /** False until the first Code save pins the list. */
   configured: boolean
   enabled: number

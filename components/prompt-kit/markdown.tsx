@@ -18,7 +18,9 @@ import { submitToChat } from "@/lib/orlon-ui/actions"
 import { isAdaptiveBlock } from "@/lib/orlon-ui/adaptive"
 import { isUiBlock } from "@/lib/orlon-ui/schema"
 import { useSmartUiScope } from "@/lib/orlon-ui/scope"
-import { Images, Loader2 } from "lucide-react"
+import { copyText } from "@/lib/clipboard"
+import { useCanvas } from "@/lib/orlon-ui/canvas"
+import { Check, Copy, Images, Loader2, Maximize2 } from "lucide-react"
 import { createContext, useContext, useEffect, useState } from "react"
 import { CodeBlockView, codeText } from "../prompt-kit/code-block"
 
@@ -176,9 +178,91 @@ function parseMarkdownIntoBlocks(markdown: string) {
   })
 }
 
+const PROSE_FENCE_LANGS = new Set(["text", "txt", "markdown", "md", "writing"])
+
+function WritingCard({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+  const { openCanvas } = useCanvas()
+  const text = code.replace(/\n$/, "")
+
+  const copy = async () => {
+    if (await copyText(text)) {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    }
+  }
+
+  return (
+    <div className="not-prose border-border/65 bg-card/75 my-4 overflow-hidden rounded-2xl border">
+      <div className="flex items-center justify-between px-5 pt-4 pb-1">
+        <span className="text-xs font-medium tracking-tight text-sky-600 dark:text-sky-400/90">
+          Writing
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={copy}
+            aria-label={copied ? "Copied" : "Copy text"}
+            className="text-muted-foreground hover:text-foreground hover:bg-accent/70 focus-visible:ring-ring grid size-7 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+          >
+            {copied ? (
+              <Check className="size-3.5 text-emerald-500" strokeWidth={2} />
+            ) : (
+              <Copy className="size-3.5" strokeWidth={1.8} />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              openCanvas({
+                kind: "draft",
+                title: "Writing",
+                body: text,
+              })
+            }
+            aria-label="Expand in Canvas"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent/70 focus-visible:ring-ring grid size-7 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+          >
+            <Maximize2 className="size-3.5" strokeWidth={1.8} />
+          </button>
+        </div>
+      </div>
+      <div className="orlon-writing-card text-foreground/90 px-5 pt-1.5 pb-5 text-[14.5px] leading-[1.65]">
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={rehypePlugins}
+          components={WRITING_COMPONENTS}
+        >
+          {text}
+        </ReactMarkdown>
+      </div>
+    </div>
+  )
+}
+
 function FencedCode({ code, language }: { code: string; language?: string }) {
   const complete = useContext(BlockComplete)
+  if (language && PROSE_FENCE_LANGS.has(language.toLowerCase())) {
+    return <WritingCard code={code} />
+  }
   return <CodeBlockView code={code} language={language} complete={complete} />
+}
+
+const WRITING_COMPONENTS: Partial<Components> = {
+  code: function WritingCode({ className, children, ...props }) {
+    return (
+      <code
+        className={cn(
+          "bg-foreground/[0.07] text-foreground rounded-md px-1.5 py-0.5 font-mono text-[0.875em] font-medium",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </code>
+    )
+  },
+  pre: ({ children }) => <>{children}</>,
 }
 
 const INITIAL_COMPONENTS: Partial<Components> = {
@@ -189,15 +273,15 @@ const INITIAL_COMPONENTS: Partial<Components> = {
 
     if (isInline) {
       return (
-        <span
+        <code
           className={cn(
-            "bg-primary-foreground rounded-sm px-1 font-mono text-sm",
+            "bg-foreground/[0.07] text-foreground rounded-md px-1.5 py-0.5 font-mono text-[0.875em] font-medium",
             className
           )}
           {...props}
         >
           {children}
-        </span>
+        </code>
       )
     }
 
@@ -282,11 +366,11 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   table: function TableComponent({ children, node, ...props }) {
     return (
-      <div className="orlon-table not-prose my-4 overflow-x-auto overscroll-x-contain">
+      <div className="orlon-table not-prose my-5 overflow-x-auto overscroll-x-contain">
         <table
           {...props}
           style={{ display: "table" }}
-          className="[&_thead]:border-border/60 [&_thead]:text-muted-foreground [&_tr+tr]:border-border/40 w-full border-collapse text-left text-[13px] leading-5 [&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th]:px-2 [&_th]:py-2 [&_th]:align-bottom [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_thead]:border-b [&_tr+tr]:border-t"
+          className="[&_thead]:border-border/70 [&_thead]:text-foreground [&_tr+tr]:border-border/45 [&_td]:text-foreground/90 w-full border-collapse text-left text-[13.5px] leading-relaxed [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th]:px-3 [&_th]:py-2.5 [&_th]:align-bottom [&_th]:text-[13px] [&_th]:font-semibold [&_th]:whitespace-nowrap [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_thead]:border-b [&_tr+tr]:border-t"
         >
           {children}
         </table>

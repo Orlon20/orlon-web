@@ -46,7 +46,7 @@ export function CodeReleaseDetails({
   }
 
   return (
-    <div className="mt-5 border-t border-white/[0.08] pt-3">
+    <div className="mt-5 max-w-md border-t border-white/[0.08] pt-3">
       <button
         type="button"
         aria-expanded={open}
@@ -134,10 +134,10 @@ export function CodeReleaseDetails({
           })}
         </div>
 
-        <div className="mt-2.5 rounded-xl border border-white/[0.08] bg-[#060607] px-3.5 py-2.5">
+        <div className="mt-2.5 rounded-xl border border-white/[0.08] bg-[#08080a] px-3.5 py-2.5">
           {build.id === "linux" ? (
             <div className="flex items-center justify-between gap-3">
-              <code className="min-w-0 overflow-x-auto font-mono text-[11.5px] whitespace-nowrap text-white/75">
+              <code className="min-w-0 overflow-x-auto font-mono text-[11.5px] whitespace-nowrap text-white/75 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {build.installHint}
               </code>
               <button

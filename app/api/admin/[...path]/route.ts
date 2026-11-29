@@ -7,9 +7,13 @@ import { ADMIN_API_ORIGIN, ownerApiKey } from "@/lib/admin/server"
 import { isRecentAdminAuth } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
 import {
+  MAX_USAGE_WEIGHT,
+  MIN_USAGE_WEIGHT,
+  normalizeUsageWeight,
   readUnlimitedModels,
   setChatUnlimitedList,
   setChatUnlimitedModel,
+  setCodeModelWeight,
   setCodeUnlimitedModel,
 } from "@/lib/admin/unlimited-store"
 import { invalidateOrlonCatalog } from "@/lib/orlon/catalog"
@@ -65,10 +69,41 @@ async function forward(
   }
 
   let body: string | undefined
+  let auditExtra: Record<string, unknown> | undefined
   if (method !== "GET" && method !== "DELETE") {
     body = await request.text()
     if (body.length > MAX_BODY) {
       return authJson({ error: "That request is too large." }, 413)
+    }
+    if (path === "/code/models" && body) {
+      try {
+        const parsed = JSON.parse(body) as Record<string, unknown>
+        if (parsed.usageWeight !== undefined) {
+          const w = normalizeUsageWeight(parsed.usageWeight)
+          if (w === null) {
+            return authJson(
+              {
+                error: `Usage weight must be between ${MIN_USAGE_WEIGHT}x and ${MAX_USAGE_WEIGHT}x.`,
+              },
+              400
+            )
+          }
+          parsed.usageWeight = w
+          body = JSON.stringify(parsed)
+        }
+        auditExtra = {
+          ...(typeof parsed.id === "string" ? { modelId: parsed.id } : {}),
+          ...(typeof parsed.tier === "string" ? { tier: parsed.tier } : {}),
+          ...(typeof parsed.unlimited === "boolean"
+            ? { unlimited: parsed.unlimited }
+            : {}),
+          ...(parsed.usageWeight !== undefined
+            ? { usageWeight: parsed.usageWeight }
+            : {}),
+        }
+      } catch {
+        /* let upstream handle malformed JSON */
+      }
     }
   }
 
@@ -159,16 +194,29 @@ async function forward(
         const parsed = JSON.parse(text) as Record<string, unknown>
         const store = await readUnlimitedModels()
         const codeSet = new Set(store.code)
+        const storeWeights = store.codeWeights ?? {}
+        const mergedWeights: Record<string, number> = {
+          ...(parsed.codeWeights && typeof parsed.codeWeights === "object"
+            ? (parsed.codeWeights as Record<string, number>)
+            : {}),
+          ...storeWeights,
+        }
         if (Array.isArray(parsed.models)) {
           parsed.models = parsed.models.map((m) => {
             if (!m || typeof m !== "object") return m
             const entry = m as Record<string, unknown>
             const id = typeof entry.id === "string" ? entry.id : ""
+            const w =
+              (id ? storeWeights[id] : undefined) ??
+              normalizeUsageWeight(entry.usageWeight) ??
+              1
             return {
               ...entry,
               unlimited: entry.unlimited === true || codeSet.has(id),
+              usageWeight: w,
             }
           })
+          parsed.codeWeights = mergedWeights
           text = JSON.stringify(parsed)
         }
       } catch {
@@ -187,12 +235,14 @@ async function forward(
           typeof payload.unlimited === "boolean"
         ) {
           await setChatUnlimitedModel(payload.id, payload.unlimited)
-        } else if (
-          path === "/code/models" &&
-          typeof payload.id === "string" &&
-          typeof payload.unlimited === "boolean"
-        ) {
-          await setCodeUnlimitedModel(payload.id, payload.unlimited)
+        } else if (path === "/code/models" && typeof payload.id === "string") {
+          if (typeof payload.unlimited === "boolean") {
+            await setCodeUnlimitedModel(payload.id, payload.unlimited)
+          }
+          if (payload.usageWeight !== undefined) {
+            const w = normalizeUsageWeight(payload.usageWeight)
+            if (w !== null) await setCodeModelWeight(payload.id, w)
+          }
         }
       } catch {
         /* ignore non-JSON bodies */
@@ -226,7 +276,7 @@ async function forward(
       actorUsername: gate.user.username,
       action: "api.write.finished",
       target: path,
-      detail: { method, status: upstream.status },
+      detail: { method, status: upstream.status, ...(auditExtra ?? {}) },
     }).catch(() => undefined)
   }
 

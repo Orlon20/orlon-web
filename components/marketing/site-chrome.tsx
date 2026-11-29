@@ -18,8 +18,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState } from "react"
 
 const FOOTER_LINK =
-  "inline-flex min-h-11 items-center text-sm text-white/70 transition-colors duration-(--duration-hover) hover:text-white"
-const FOOTER_HEADING = "text-sm font-medium text-white"
+  "inline-flex py-1.5 text-[13.5px] text-white/60 transition-colors duration-(--duration-hover) hover:text-white max-sm:py-2"
+const FOOTER_HEADING = "text-xs font-medium tracking-wide text-white/90"
 
 export type SiteAnchor = { href: string; label: string }
 
@@ -29,7 +29,7 @@ export function SiteHeader({ anchors }: { anchors: SiteAnchor[] }) {
   const reduce = useReducedMotion()
 
   return (
-    <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-black/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between gap-6 px-5 sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr]">
         <a
           href="/home"
@@ -283,10 +283,19 @@ export function SiteFooter() {
                     download={build.filename}
                     className={FOOTER_LINK}
                   >
-                    {build.label}
+                    Code for {build.label}
                   </a>
                 </li>
               ))}
+              <li>
+                <a
+                  href="/downloads/orlon.apk"
+                  download="orlon.apk"
+                  className={FOOTER_LINK}
+                >
+                  Android app
+                </a>
+              </li>
               <li>
                 <a href="/home#announcements" className={FOOTER_LINK}>
                   Releases

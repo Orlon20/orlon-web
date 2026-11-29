@@ -233,9 +233,9 @@ export function SettingsDesktop({
     <div className="bg-sidebar flex h-full min-h-0">
       <nav
         aria-label="Settings sections"
-        className="flex w-64 shrink-0 flex-col overflow-hidden"
+        className="flex w-56 shrink-0 flex-col overflow-hidden lg:w-64"
       >
-        <div className="flex h-15 shrink-0 items-center gap-2 px-4">
+        <div className="flex h-14 shrink-0 items-center gap-2 px-3.5">
           <button
             type="button"
             onClick={onClose}
@@ -268,7 +268,7 @@ export function SettingsDesktop({
                           onClick={() => setChosen(s.id)}
                           aria-current={on ? "page" : undefined}
                           className={cn(
-                            "focus-visible:ring-ring ease-standard relative isolate flex h-9.5 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+                            "focus-visible:ring-ring ease-standard relative isolate flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
                             on
                               ? "text-foreground font-medium"
                               : "text-foreground/75 hover:text-foreground hover:bg-accent"
@@ -287,10 +287,10 @@ export function SettingsDesktop({
                             />
                           )}
                           <s.Icon
-                            className="size-[17px] shrink-0"
+                            className="size-4 shrink-0"
                             strokeWidth={1.8}
                           />
-                          {s.label}
+                          <span className="truncate">{s.label}</span>
                         </button>
                       </li>
                     )
@@ -303,7 +303,15 @@ export function SettingsDesktop({
       </nav>
 
       <div className="bg-background border-border/60 relative min-w-0 flex-1 overflow-y-auto overscroll-contain md:my-2 md:mr-2 md:rounded-2xl md:border md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-        <div className="mx-auto w-full max-w-2xl px-8 pt-10 pb-20">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close settings"
+          className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard absolute top-4 right-4 hidden size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:grid"
+        >
+          <X className="size-4" strokeWidth={1.8} />
+        </button>
+        <div className="mx-auto w-full max-w-2xl px-5 pt-8 pb-20 sm:px-8 sm:pt-10">
           <AnimatePresence mode="wait" initial={false}>
             <motion.header
               key={active.id}

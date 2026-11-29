@@ -124,8 +124,8 @@ export function MarketingShell({
                 Product
               </p>
               {[
-                ["Chat", "/"],
-                ["Create image", "/?tool=image"],
+                ["Orlon Chat", "/"],
+                ["Orlon Code", "/code"],
                 ["Create 3D", "/create/3d"],
               ].map(([label, href]) => (
                 <a

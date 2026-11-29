@@ -48,8 +48,6 @@ type ChatInputProps = {
   value: string
   onValueChange: (value: string) => void
   onSend: () => Promise<boolean>
-  imageMode: boolean
-  setImageMode: (enabled: boolean) => void
   imageReference: { src: string; label: string } | null
   onRemoveImageReference: () => void
   onImageLibrary: () => void
@@ -75,8 +73,6 @@ export function ChatInput({
   value,
   onValueChange,
   onSend,
-  imageMode,
-  setImageMode,
   imageReference,
   onRemoveImageReference,
   onImageLibrary,
@@ -105,7 +101,7 @@ export function ChatInput({
   const isOnlyWhitespace = (text: string) => !/[^\s]/.test(text)
   const isGenerating =
     isSubmitting || status === "submitted" || status === "streaming"
-  const canSend = !isOnlyWhitespace(value) || (!imageMode && files.length > 0)
+  const canSend = !isOnlyWhitespace(value) || files.length > 0
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [enterToSend] = useDevicePreference("enter-to-send")
   const [attachPastes] = useDevicePreference("attach-long-pastes")
@@ -127,7 +123,7 @@ export function ChatInput({
   const [atEnd, setAtEnd] = useState(false)
   const [focused, setFocused] = useState(false)
   const suggestion = preferences.promptSuggestions && focused && atEnd &&
-    !imageMode && !voiceActive && !isGenerating && files.length === 0 &&
+    !voiceActive && !isGenerating && files.length === 0 &&
     typedValue === value ? composerPrediction(value) : null
 
   const updateCaret = (field: HTMLTextAreaElement) =>
@@ -221,8 +217,7 @@ export function ChatInput({
     isGenerating &&
     Boolean(onQueueMessage) &&
     !isOnlyWhitespace(value) &&
-    files.length === 0 &&
-    !imageMode
+    files.length === 0
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -311,7 +306,7 @@ export function ChatInput({
       if (!clipboard) return
       const images = clipboardImages(clipboard)
       if (images.length === 0) {
-        if (!attachPastes || imageMode || files.length >= ORLON_ATTACHMENT_LIMIT) return
+        if (!attachPastes || files.length >= ORLON_ATTACHMENT_LIMIT) return
         let mode: string | undefined
         try {
           const editor = JSON.parse(clipboard.getData("vscode-editor-data") || "null")
@@ -334,7 +329,7 @@ export function ChatInput({
       event.preventDefault()
       handleFilesAdded(preparePastedImages(images))
     },
-    [attachPastes, files.length, handleFilesAdded, imageMode, isUserAuthenticated]
+    [attachPastes, files.length, handleFilesAdded, isUserAuthenticated]
   )
 
   const handleDragEnter = useCallback((event: React.DragEvent) => {
@@ -490,7 +485,7 @@ export function ChatInput({
         value={value}
         onValueChange={onValueChange}
       >
-        {imageMode && imageReference && files.length === 0 && (
+        {imageReference && files.length === 0 && (
           <div className="px-3 pt-2">
             <div className="bg-muted/40 border-border/60 flex w-fit max-w-full items-center gap-2 rounded-xl border p-1 pr-2 pl-1.5">
               {/* eslint-disable-next-line @next/next/no-img-element -- proxied reference */}
@@ -505,8 +500,8 @@ export function ChatInput({
         <FileList files={files} onFileRemove={onFileRemove} />
         <PromptInputTextarea
           ref={textareaRef}
-          aria-label={imageMode ? "Describe the image you want" : "Message Orlon"}
-          placeholder={imageMode ? "Describe the image you want" : "Ask anything"}
+          aria-label="Message Orlon"
+          placeholder="Ask anything"
           data-chat-composer=""
           onKeyDown={handleKeyDown}
           onFocus={(event) => { setFocused(true); updateCaret(event.currentTarget) }}
@@ -533,13 +528,10 @@ export function ChatInput({
               onCancel={dictation.cancel}
             />
           ) : (
-            <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <ButtonPlusMenu
                 onFilesAdded={handleFilesAdded}
-                onCreateImage={() => setImageMode(!imageMode)}
                 onImageLibrary={onImageLibrary}
-                imagesOnly={imageMode}
-                single={imageMode}
                 fileAccept={
                   isSupabaseEnabled
                     ? ".txt,.md,image/jpeg,image/png,image/gif,image/webp,image/svg,image/heic,image/heif"
@@ -553,13 +545,10 @@ export function ChatInput({
               />
               <ModelSelector
                 selectedModelId={selectedModel}
-                setSelectedModelId={(model) => {
-                  if (imageMode) setImageMode(false)
-                  return onSelectModel(model)
-                }}
+                setSelectedModelId={onSelectModel}
                 className={cn(COMPOSER_CONTROL, "gap-1.5 px-3 md:h-9")}
               />
-              {!imageMode && hasSearchSupport ? (
+              {hasSearchSupport ? (
                 <ButtonSearch
                   isSelected={enableSearch}
                   onToggle={setEnableSearch}
@@ -631,7 +620,7 @@ export function ChatInput({
             <ComposerSendButton
               canSend={canSend && !isSubmitting}
               generating={isGenerating}
-              sendLabel={imageMode ? "Generate image" : "Send message"}
+              sendLabel="Send message"
               stopLabel="Stop generating"
               onSend={handleSend}
               onStop={stop}

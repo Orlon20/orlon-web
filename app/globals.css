@@ -1366,25 +1366,25 @@ code {
   font-weight: 600;
 }
 .orlon-answer h1 {
-  font-size: 1.6rem;
+  font-size: 1.5rem;
   line-height: 1.25;
-  margin: 1.8rem 0 0.7rem;
+  margin: 1.75rem 0 0.65rem;
 }
 .orlon-answer h2 {
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   line-height: 1.35;
-  margin: 1.55rem 0 0.55rem;
+  margin: 1.5rem 0 0.55rem;
 }
 .orlon-answer h3 {
-  font-size: 1.15rem;
+  font-size: 1.0625rem;
   line-height: 1.4;
-  margin: 1.3rem 0 0.4rem;
+  margin: 1.25rem 0 0.45rem;
 }
 .orlon-answer :where(h4, h5, h6) {
-  font-size: 1rem;
+  font-size: 0.975rem;
   line-height: 1.45;
-  margin: 1.2rem 0 0.35rem;
-  color: color-mix(in oklch, var(--foreground) 86%, transparent);
+  margin: 1.1rem 0 0.35rem;
+  color: color-mix(in oklch, var(--foreground) 88%, transparent);
 }
 .orlon-answer :where(h1, h2, h3, h4) + :where(p, ul, ol) {
   margin-top: 0;
@@ -1394,22 +1394,22 @@ code {
   color: var(--foreground);
 }
 .orlon-answer p {
-  margin: 0.72em 0;
+  margin: 0.8em 0;
 }
 .orlon-answer :where(ul, ol) {
-  margin: 0.55em 0;
+  margin: 0.65em 0;
   padding-left: 1.35em;
 }
 .orlon-answer li {
-  margin: 0.22em 0;
+  margin: 0.28em 0;
   padding-left: 0.15em;
 }
 /* Inline code should read as a distinct token, not a filled button. */
 .orlon-answer :not(pre) > code {
   border-radius: 0.35em;
   background: color-mix(in oklab, var(--foreground) 7%, transparent);
-  padding: 0.1em 0.32em;
-  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  font-size: 0.875em;
   font-weight: 500;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -1418,11 +1418,21 @@ code {
 .orlon-answer :not(pre) > code::after {
   content: none;
 }
-/* Two-column tables read best with the value side aligned, like a receipt. */
-.orlon-answer .orlon-table table:has(thead th:nth-child(2):last-child) th + th,
-.orlon-answer .orlon-table table:has(thead th:nth-child(2):last-child) td + td {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.orlon-writing-card > :first-child {
+  margin-top: 0;
+}
+.orlon-writing-card > :last-child {
+  margin-bottom: 0;
+}
+.orlon-writing-card p {
+  margin: 0.75em 0;
+}
+.orlon-writing-card :where(ul, ol) {
+  margin: 0.6em 0;
+  padding-left: 1.25em;
+}
+.orlon-writing-card li {
+  margin: 0.25em 0;
 }
 .orlon-answer li > :where(ul, ol) {
   margin: 0.25em 0;

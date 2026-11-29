@@ -20,12 +20,12 @@ import { cn } from "@/lib/utils"
 import { dismissKeyboard } from "@/lib/viewport"
 import {
   Camera,
-  FileArrowUp,
-  ImageSquare,
-  ImagesSquare,
-  MagicWand,
+  FileUp,
+  ImagePlus,
+  Images,
   Plus,
-} from "@phosphor-icons/react"
+  Sparkles,
+} from "lucide-react"
 import { useRef } from "react"
 
 type ButtonPlusMenuProps = {
@@ -117,7 +117,7 @@ export function ButtonPlusMenu({
                 aria-label="Add files and tools"
                 disabled={disabled}
               >
-                <Plus className="size-[18px]" />
+                <Plus className="size-4" strokeWidth={1.9} />
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
@@ -125,61 +125,75 @@ export function ButtonPlusMenu({
           <DropdownMenuContent
             align="start"
             side="top"
-            sideOffset={4}
+            sideOffset={10}
             onCloseAutoFocus={onCloseAutoFocus}
-            className="w-52 p-1"
+            className="w-auto min-w-44 p-1.5"
           >
             {onCreateImage && (
               <>
-                <DropdownMenuItem className="gap-2 px-2 py-2" onSelect={onCreateImage}>
-                  <MagicWand className="size-4" />
+                <DropdownMenuItem
+                  className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
+                  onSelect={onCreateImage}
+                >
+                  <Sparkles className="size-4" strokeWidth={1.8} />
                   <span>{imagesOnly ? "Exit image mode" : "Create image"}</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem className="gap-2 px-2 py-2" onSelect={onImageLibrary}>
-                  <ImagesSquare className="size-4" />
-                  <span>Your images</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
+                <DropdownMenuSeparator className="my-1" />
               </>
             )}
             {!imagesOnly && (
               <DropdownMenuItem
-                className="gap-2 px-2 py-2"
+                className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
                 onSelect={() => pick(filesInputRef)}
                 data-icon-motion="upload"
               >
-                <FileArrowUp className="size-4" />
+                <FileUp className="size-4" strokeWidth={1.8} />
                 <span>Upload files</span>
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
-              className="gap-2 px-2 py-2"
+              className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
               onSelect={() => pick(imagesInputRef)}
               data-icon-motion="image-ph"
             >
-              <ImageSquare className="size-4" />
+              <ImagePlus className="size-4" strokeWidth={1.8} />
               <span>{imagesOnly ? "Upload a picture" : "Upload images"}</span>
             </DropdownMenuItem>
             {isMobile && (
               <DropdownMenuItem
-                className="gap-2 px-2 py-2"
+                className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
                 onSelect={() => pick(cameraInputRef)}
                 data-icon-motion="camera"
               >
-                <Camera className="size-4" />
+                <Camera className="size-4" strokeWidth={1.8} />
                 <span>Take photo</span>
               </DropdownMenuItem>
             )}
+            {onImageLibrary && (
+              <>
+                <DropdownMenuSeparator className="my-1" />
+                <DropdownMenuItem
+                  className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
+                  onSelect={onImageLibrary}
+                >
+                  <Images className="size-4" strokeWidth={1.8} />
+                  <span>Your images</span>
+                </DropdownMenuItem>
+              </>
+            )}
             {(canImprove || isImproving) && (
               <>
-                <DropdownMenuSeparator />
+                <DropdownMenuSeparator className="my-1" />
                 <DropdownMenuItem
-                  className="gap-2 px-2 py-2"
+                  className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
                   disabled={isImproving}
                   onSelect={onImprove}
                   data-icon-motion="improve"
                 >
-                  <MagicWand className={cn("size-4", isImproving && "animate-pulse")} />
+                  <Sparkles
+                    className={cn("size-4", isImproving && "animate-pulse")}
+                    strokeWidth={1.8}
+                  />
                   <span>Improve prompt</span>
                 </DropdownMenuItem>
               </>

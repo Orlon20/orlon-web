@@ -31,12 +31,14 @@ export function DownloadSplitButton({
   className,
   align = "start",
   variant = "primary",
+  showSublabel = true,
   selectedPlatform,
   onSelectPlatform,
 }: {
   className?: string
   align?: "start" | "center" | "end"
   variant?: "primary" | "secondary"
+  showSublabel?: boolean
   selectedPlatform?: CodePlatform | null
   onSelectPlatform?: (platform: CodePlatform) => void
 }) {
@@ -95,11 +97,12 @@ export function DownloadSplitButton({
               : "hover:bg-white/[0.14] active:bg-white/[0.18]"
           )}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
           <img
             src="/orlon-code-icon.png"
             alt=""
             aria-hidden="true"
-            className="size-6 shrink-0 rounded-[5px]"
+            className="size-4.5 shrink-0 rounded-[4px]"
           />
           <span>{label}</span>
         </a>
@@ -111,8 +114,8 @@ export function DownloadSplitButton({
               className={cn(
                 "ease-standard grid w-10 place-items-center transition-colors duration-(--duration-hover) focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black focus-visible:outline-none",
                 isPrimary
-                  ? "text-black/70 shadow-[inset_1px_0_0_rgba(0,0,0,0.15)] hover:bg-white/90 hover:text-black data-[state=open]:bg-black/[0.06]"
-                  : "text-white/75 shadow-[inset_1px_0_0_rgba(255,255,255,0.12)] hover:bg-white/[0.14] hover:text-white data-[state=open]:bg-white/[0.14]"
+                  ? "text-black/70 shadow-[inset_1px_0_0_rgba(0,0,0,0.14)] hover:bg-white/90 hover:text-black data-[state=open]:bg-black/[0.06]"
+                  : "text-white/70 shadow-[inset_1px_0_0_rgba(255,255,255,0.12)] hover:bg-white/[0.14] hover:text-white data-[state=open]:bg-white/[0.14]"
               )}
             >
               <ChevronDown
@@ -124,17 +127,19 @@ export function DownloadSplitButton({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
-            sideOffset={26}
+            sideOffset={8}
             collisionPadding={12}
-            className="w-[272px] rounded-2xl border border-white/15 bg-[#141417]/90 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl duration-150"
+            className="w-[260px] rounded-2xl border border-white/12 bg-[#111114]/95 p-1.5 text-white shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl duration-150"
           >
             <DropdownMenuLabel className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-medium text-white/50">
               <span>Orlon Code installers</span>
-              <span className="font-mono text-white/60 tabular-nums">
-                v1.0.2
-              </span>
+              {release?.version && (
+                <span className="font-mono text-white/60 tabular-nums">
+                  v{release.version}
+                </span>
+              )}
             </DropdownMenuLabel>
-            <DropdownMenuSeparator className="mx-1.5 bg-white/[0.1]" />
+            <DropdownMenuSeparator className="mx-1.5 bg-white/[0.08]" />
             {CODE_BUILDS.map((entry) => {
               const size = formatReleaseSize(release?.[entry.id]?.size)
               const isRecommended = detected === entry.id
@@ -144,19 +149,20 @@ export function DownloadSplitButton({
                   key={entry.id}
                   asChild
                   className={cn(
-                    "cursor-pointer rounded-xl px-2.5 py-2 focus:bg-white/[0.1] focus:text-white",
-                    isSelected && "bg-white/[0.06]"
+                    "cursor-pointer rounded-xl px-2.5 py-2 focus:bg-white/[0.08] focus:text-white",
+                    isSelected && "bg-white/[0.05]"
                   )}
                 >
                   <a
                     href={entry.href}
                     download={entry.filename}
                     onClick={() => selectBuild(entry.id)}
-                    className="flex items-center gap-2.5"
+                    className="flex items-center gap-3"
                   >
-                    <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-white/15 bg-white/[0.06] text-white/85">
-                      <PlatformIcon platform={entry.id} className="size-4" />
-                    </span>
+                    <PlatformIcon
+                      platform={entry.id}
+                      className="size-4 shrink-0 text-white/75"
+                    />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="text-[13px] font-medium text-white">
@@ -168,13 +174,13 @@ export function DownloadSplitButton({
                           </span>
                         )}
                       </span>
-                      <span className="mt-0.5 block truncate text-[11px] text-white/55 tabular-nums">
+                      <span className="mt-0.5 block truncate text-[11px] text-white/50 tabular-nums">
                         {size ? `${entry.format} · ${size}` : entry.format}
                       </span>
                     </span>
                     <Download
                       aria-hidden
-                      className="size-3.5 shrink-0 text-white/50"
+                      className="size-3.5 shrink-0 text-white/45"
                       strokeWidth={1.8}
                     />
                   </a>
@@ -184,9 +190,11 @@ export function DownloadSplitButton({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <p className="text-xs leading-4 text-white/50 tabular-nums">
-        {sublabel}
-      </p>
+      {showSublabel && (
+        <p className="text-xs leading-4 text-white/45 tabular-nums">
+          {sublabel}
+        </p>
+      )}
     </div>
   )
 }

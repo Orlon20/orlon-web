@@ -41,13 +41,25 @@ export async function GET(request: Request) {
     )
   }
 
-  const unlimited = await readUnlimitedModels().catch(() => ({ chat: [], code: [] }))
+  const unlimited = await readUnlimitedModels().catch(() => ({
+    chat: [],
+    code: [],
+    codeWeights: {} as Record<string, number>,
+  }))
   const codeSet = new Set(unlimited.code)
+  const codeWeights = unlimited.codeWeights ?? {}
   const data = Array.isArray((body as { data?: unknown })?.data)
     ? (body as { data: Record<string, unknown>[] }).data.map((item) => {
         if (!item || typeof item !== "object") return item
         const id = typeof item.id === "string" ? item.id : ""
-        return id && codeSet.has(id) ? { ...item, unlimited: true } : item
+        const weight =
+          (id ? codeWeights[id] : undefined) ??
+          (typeof item.usageWeight === "number" ? item.usageWeight : 1)
+        return {
+          ...item,
+          ...(id && codeSet.has(id) ? { unlimited: true } : {}),
+          usageWeight: weight,
+        }
       })
     : []
 

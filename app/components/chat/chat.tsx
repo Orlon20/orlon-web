@@ -148,7 +148,6 @@ export function Chat({
 
   // State to pass between hooks
   const [hasDialogAuth, setHasDialogAuth] = useState(false)
-  const [imageModeChoice, setImageMode] = useState<boolean | null>(null)
   const [imageLibraryOpen, setImageLibraryOpen] = useState(false)
   // Latches once the first message is on screen, so the greeting does not
   // flash back while the placeholder is swapped for the saved message.
@@ -266,31 +265,24 @@ export function Chat({
     return chatImageOf(last?.annotations)
   }, [messages])
 
-  const imageMode =
-    imageModeChoice ?? (Boolean(imageReference) || searchParams.get("tool") === "image")
-  const setComposerImageMode = useCallback((enabled: boolean) => {
-    setImageMode(enabled)
-    if (!enabled) clearImageReference()
-  }, [clearImageReference])
-
   const sendFromComposer = useCallback(async () => {
     const intent = imageIntent(input, {
       previousUser: lastUserText,
       previousImage: lastGeneratedImage?.title,
       hasAttachment: files.some((file) => isOrlonImage(file)),
     })
-    const wantsImage = imageMode || intent.kind !== "none"
     const editReference = intent.kind === "edit" && !files.length && !remixId
       ? lastGeneratedImage?.id ?? undefined
       : undefined
-    const sent = await submit(wantsImage ? {
+    const hasImageContext = Boolean(remixId || referenceId || editReference || intent.kind !== "none")
+    const sent = await submit(hasImageContext ? {
       imageMode: true,
       remixId,
       referenceId: referenceId ?? editReference,
     } : undefined)
-    if (sent && wantsImage) setComposerImageMode(false)
+    if (sent && (remixId || referenceId)) clearImageReference()
     return sent
-  }, [files, imageMode, input, lastGeneratedImage, lastUserText, remixId, referenceId, setComposerImageMode, submit])
+  }, [clearImageReference, files, input, lastGeneratedImage, lastUserText, remixId, referenceId, submit])
 
   // Keep the persistent message store one frame behind the live stream. If
   // the address moves after the first reply, the chat page opens with the
@@ -356,7 +348,7 @@ export function Chat({
 
   const enqueueMessage = useCallback(() => {
     const trimmed = input.trim()
-    if (!trimmed || files.length > 0 || imageMode) return false
+    if (!trimmed || files.length > 0) return false
     const id =
       typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
@@ -364,7 +356,7 @@ export function Chat({
     setQueuedMessages((prev) => [...prev, { id, text: trimmed }])
     handleInputChange("")
     return true
-  }, [files.length, handleInputChange, imageMode, input])
+  }, [files.length, handleInputChange, input])
 
   const removeQueuedMessage = useCallback((id: string) => {
     setQueuedMessages((prev) => prev.filter((item) => item.id !== id))
@@ -420,8 +412,6 @@ export function Chat({
       value: input,
       onValueChange: handleInputChange,
       onSend: sendFromComposer,
-      imageMode,
-      setImageMode: setComposerImageMode,
       imageReference,
       onRemoveImageReference: clearImageReference,
       onImageLibrary: openImageLibrary,
@@ -445,8 +435,6 @@ export function Chat({
       input,
       handleInputChange,
       sendFromComposer,
-      imageMode,
-      setComposerImageMode,
       imageReference,
       clearImageReference,
       openImageLibrary,
@@ -688,7 +676,6 @@ export function Chat({
           onClose={closeImageLibrary}
           onEdit={(picture) => {
             setImageLibraryOpen(false)
-            setImageMode(true)
             const url = new URL(window.location.href)
             url.searchParams.delete("images")
             url.searchParams.delete("remix")
@@ -697,7 +684,7 @@ export function Chat({
           }}
         />
       )}
-      {chosenModel?.uncensored && !imageMode && (
+      {chosenModel?.uncensored && (
         <AdultConfirm
           key={chosenModel.id}
           model={chosenModel}

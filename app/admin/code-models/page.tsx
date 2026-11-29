@@ -35,6 +35,41 @@ function moneyPerMillion(value: number | undefined) {
   return `$${((value as number) * 1_000_000).toFixed(2)}`
 }
 
+const MIN_WEIGHT = 0.1
+const MAX_WEIGHT = 500
+const SLIDER_MAX = 1000
+
+function clampWeight(value: number): number {
+  if (!Number.isFinite(value)) return 1
+  return Math.round(Math.min(MAX_WEIGHT, Math.max(MIN_WEIGHT, value)) * 100) / 100
+}
+
+function weightToSlider(weight: number): number {
+  const w = clampWeight(weight)
+  const ratio = Math.log(w / MIN_WEIGHT) / Math.log(MAX_WEIGHT / MIN_WEIGHT)
+  return Math.round(ratio * SLIDER_MAX)
+}
+
+function sliderToWeight(pos: number): number {
+  const t = Math.min(1, Math.max(0, pos / SLIDER_MAX))
+  const raw = MIN_WEIGHT * Math.pow(MAX_WEIGHT / MIN_WEIGHT, t)
+  return clampWeight(raw < 10 ? Math.round(raw * 10) / 10 : Math.round(raw))
+}
+
+function formatWeight(weight: number): string {
+  const w = clampWeight(weight)
+  return `${Number.isInteger(w) ? w : Number(w.toFixed(2))}×`
+}
+
+function estimatedChargeLabel(model: AdminCodeModel, weight: number): string {
+  if (model.unlimited) return "Est. $0 (Unlimited)"
+  const w = clampWeight(weight)
+  if (!model.in && !model.out) return `Free × ${formatWeight(w)}`
+  return `Est. ${moneyPerMillion(
+    model.in !== undefined ? model.in * w : undefined
+  )} / ${moneyPerMillion(model.out !== undefined ? model.out * w : undefined)}`
+}
+
 function formatBytes(bytes?: number) {
   if (!bytes || bytes <= 0) return "—"
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
@@ -350,15 +385,73 @@ export default function CodeModelsPage() {
     return { live, off, unavailable }
   }, [query.data])
 
+  const [draftWeights, setDraftWeights] = useState<Record<string, string>>({})
+
   const setTier = async (model: AdminCodeModel, tier: Tier) => {
     try {
       await action.mutateAsync({
         path: "/code/models",
-        body: { id: model.id, tier, unlimited: Boolean(model.unlimited) },
+        body: {
+          id: model.id,
+          tier,
+          unlimited: Boolean(model.unlimited),
+          usageWeight: clampWeight(model.usageWeight ?? 1),
+        },
       })
       setMessage(`${model.name} is ${TIER_LABEL[tier]} in Orlon Code.`)
     } catch {
       // The action error is rendered below.
+    }
+  }
+
+  const setWeight = async (
+    model: AdminCodeModel,
+    tier: Tier,
+    nextWeight: number
+  ) => {
+    const clamped = clampWeight(nextWeight)
+    setDraftWeights((prev) => {
+      const next = { ...prev }
+      delete next[model.id]
+      return next
+    })
+    const previous = queryClient.getQueryData<AdminCodeModels>([
+      "admin",
+      "code-models",
+    ])
+    queryClient.setQueryData<AdminCodeModels>(
+      ["admin", "code-models"],
+      (old) =>
+        old
+          ? {
+              ...old,
+              models: old.models.map((m) =>
+                m.id === model.id ? { ...m, usageWeight: clamped } : m
+              ),
+              codeWeights: {
+                ...(old.codeWeights ?? {}),
+                [model.id]: clamped,
+              },
+            }
+          : old
+    )
+    try {
+      await action.mutateAsync({
+        path: "/code/models",
+        body: {
+          id: model.id,
+          tier,
+          unlimited: Boolean(model.unlimited),
+          usageWeight: clamped,
+        },
+      })
+      setMessage(
+        `${model.name} usage weight set to ${formatWeight(clamped)} in Orlon Code.`
+      )
+    } catch {
+      if (previous) {
+        queryClient.setQueryData(["admin", "code-models"], previous)
+      }
     }
   }
 
@@ -383,7 +476,12 @@ export default function CodeModelsPage() {
     try {
       await action.mutateAsync({
         path: "/code/models",
-        body: { id: model.id, tier, unlimited: nextUnlimited },
+        body: {
+          id: model.id,
+          tier,
+          unlimited: nextUnlimited,
+          usageWeight: clampWeight(model.usageWeight ?? 1),
+        },
       })
       setMessage(
         nextUnlimited
@@ -526,17 +624,141 @@ export default function CodeModelsPage() {
                     )}
                   </div>
                   <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
-                    <span title="Input / output per million tokens">
+                    <span title="Base input / output per million tokens">
                       {moneyPerMillion(model.in)} / {moneyPerMillion(model.out)}
+                    </span>
+                    <span
+                      className="text-foreground/75"
+                      title="Estimated weighted usage charge per million tokens"
+                    >
+                      {estimatedChargeLabel(
+                        model,
+                        model.usageWeight ?? 1
+                      )}
                     </span>
                     {!canManage ? (
                       <Chip>
-                        {model.eligible ? TIER_LABEL[tier] : "Unavailable"}
+                        {model.eligible
+                          ? `${TIER_LABEL[tier]} · ${formatWeight(model.usageWeight ?? 1)}`
+                          : "Unavailable"}
                       </Chip>
                     ) : !model.eligible ? (
                       <Chip tone="warning">Unavailable</Chip>
                     ) : (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <div
+                          className={cn(
+                            "border-border/60 bg-background flex h-7 items-center gap-1.5 rounded-full border px-2",
+                            model.unlimited && "opacity-50"
+                          )}
+                          title={
+                            model.unlimited
+                              ? "Disabled while Unlimited is enabled"
+                              : "Usage weight multiplier (0.1× to 500×)"
+                          }
+                        >
+                          <input
+                            type="range"
+                            min={0}
+                            max={SLIDER_MAX}
+                            step={1}
+                            disabled={
+                              action.isPending || Boolean(model.unlimited)
+                            }
+                            aria-label={`Usage weight slider for ${model.name}`}
+                            value={weightToSlider(model.usageWeight ?? 1)}
+                            onChange={(e) => {
+                              const w = sliderToWeight(Number(e.target.value))
+                              setDraftWeights((prev) => ({
+                                ...prev,
+                                [model.id]: String(w),
+                              }))
+                            }}
+                            onMouseUp={(e) => {
+                              const w = sliderToWeight(
+                                Number((e.target as HTMLInputElement).value)
+                              )
+                              if (w !== clampWeight(model.usageWeight ?? 1)) {
+                                void setWeight(model, tier, w)
+                              }
+                            }}
+                            onTouchEnd={(e) => {
+                              const w = sliderToWeight(
+                                Number((e.target as HTMLInputElement).value)
+                              )
+                              if (w !== clampWeight(model.usageWeight ?? 1)) {
+                                void setWeight(model, tier, w)
+                              }
+                            }}
+                            onKeyUp={(e) => {
+                              const w = sliderToWeight(
+                                Number((e.target as HTMLInputElement).value)
+                              )
+                              if (w !== clampWeight(model.usageWeight ?? 1)) {
+                                void setWeight(model, tier, w)
+                              }
+                            }}
+                            className="accent-foreground h-1 w-20 cursor-pointer disabled:cursor-not-allowed"
+                          />
+                          <input
+                            type="number"
+                            min={MIN_WEIGHT}
+                            max={MAX_WEIGHT}
+                            step="0.1"
+                            disabled={
+                              action.isPending || Boolean(model.unlimited)
+                            }
+                            aria-label={`Usage weight for ${model.name}`}
+                            value={
+                              draftWeights[model.id] ??
+                              String(clampWeight(model.usageWeight ?? 1))
+                            }
+                            onChange={(e) =>
+                              setDraftWeights((prev) => ({
+                                ...prev,
+                                [model.id]: e.target.value,
+                              }))
+                            }
+                            onBlur={() => {
+                              const raw = draftWeights[model.id]
+                              if (raw === undefined) return
+                              const parsed = Number(raw)
+                              if (Number.isFinite(parsed)) {
+                                const next = clampWeight(parsed)
+                                if (next !== clampWeight(model.usageWeight ?? 1)) {
+                                  void setWeight(model, tier, next)
+                                  return
+                                }
+                              }
+                              setDraftWeights((prev) => {
+                                const copy = { ...prev }
+                                delete copy[model.id]
+                                return copy
+                              })
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                ;(e.target as HTMLInputElement).blur()
+                              }
+                            }}
+                            className="text-foreground w-12 bg-transparent text-right text-xs tabular-nums outline-none disabled:cursor-not-allowed"
+                          />
+                          <span className="text-muted-foreground text-[11px]">
+                            ×
+                          </span>
+                          {clampWeight(model.usageWeight ?? 1) !== 1 &&
+                            !model.unlimited && (
+                              <button
+                                type="button"
+                                disabled={action.isPending}
+                                onClick={() => void setWeight(model, tier, 1)}
+                                title="Reset weight to 1×"
+                                className="text-muted-foreground hover:text-foreground ml-0.5 text-[11px] font-medium transition-colors disabled:opacity-50"
+                              >
+                                Reset
+                              </button>
+                            )}
+                        </div>
                         <button
                           type="button"
                           aria-pressed={Boolean(model.unlimited)}
