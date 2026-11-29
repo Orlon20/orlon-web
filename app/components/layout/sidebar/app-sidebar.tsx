@@ -219,8 +219,6 @@ function MobileShortcuts({
     "ease-standard text-foreground/90 hover:bg-accent/70 hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10.5 w-full items-center gap-3 rounded-xl px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
   const on =
     "bg-selected hover:bg-selected text-foreground [&>svg]:text-foreground"
-  const open =
-    "bg-accent/70 text-foreground [&>svg]:text-foreground"
 
   return (
     <div className="flex flex-col gap-0.5">
@@ -230,10 +228,7 @@ function MobileShortcuts({
           triggerNewChat({ signedIn })
           onNavigate()
         }}
-        className={cn(
-          row,
-          "bg-secondary/75 hover:bg-accent mb-1 text-foreground [&>svg]:text-foreground"
-        )}
+        className={cn(row, "text-foreground [&>svg]:text-foreground")}
       >
         <SquarePenIcon {...ICON} />
         <span>New chat</span>
@@ -280,7 +275,7 @@ function MobileShortcuts({
         className={cn(
           row,
           "justify-between",
-          inCreate ? on : createOpen && open
+          (inCreate || createOpen) && "text-foreground [&>svg]:text-foreground"
         )}
       >
         <span className="flex min-w-0 items-center gap-3 [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon">
@@ -475,11 +470,11 @@ function ChatHistory({
               : "Keep your conversations across devices."}
           </p>
         </div>
-        <div className="mx-2.5 mt-1.5 rounded-xl bg-muted/40 p-4 md:hidden">
-          <p className="text-foreground text-sm font-medium">
+        <div className="px-3 pt-1 pb-3 md:hidden">
+          <p className="text-foreground text-[0.875rem] font-medium">
             {signedIn ? "No chats yet" : "Sign in to sync chats"}
           </p>
-          <p className="text-muted-foreground mt-1 text-[0.8125rem] leading-5">
+          <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
             {signedIn
               ? "Your chats will appear here."
               : "Keep your conversations across devices."}
@@ -488,7 +483,7 @@ function ChatHistory({
             <button
               type="button"
               onClick={onSignIn}
-              className="bg-foreground text-background hover:bg-foreground/90 focus-visible:ring-ring mt-3.5 inline-flex h-8.5 items-center rounded-full px-4 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
+              className="bg-foreground text-background hover:bg-foreground/90 focus-visible:ring-ring mt-3 inline-flex h-8 items-center rounded-full px-3.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
             >
               Sign in
             </button>
