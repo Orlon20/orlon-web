@@ -613,6 +613,7 @@ export function AppSidebar() {
     }
 
   const surfaces: AccountSurfaces = {
+    onNavigate: closeMobile,
     openSettings: (tab) =>
       openFromSidebar(() => {
         setSettingsTab(tab)

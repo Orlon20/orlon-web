@@ -118,7 +118,10 @@ export function ProModelDialog({
           </Button>
         ) : needsUpgrade ? (
           <Button asChild className="h-10 rounded-xl">
-            <Link href="/upgrade" onClick={() => { close(false); onLeavePicker() }}>
+            <Link href="/upgrade" onNavigate={() => {
+              close(false)
+              onLeavePicker()
+            }}>
               View plans
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>

@@ -15,7 +15,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Loader2, RotateCcw } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import Link from "next/link"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Group, SettingsSkeleton } from "./shared"
 
 const shown = (period: UsagePeriod | undefined) => Boolean(period?.known)
@@ -99,6 +99,7 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const [redeeming, setRedeeming] = useState(false)
+  const redemptionId = useRef<string | null>(null)
   const signedIn = account.state === "signedIn"
 
   if (isLoading) {
@@ -123,13 +124,20 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
     if (redeeming || !canRedeem) return
     setRedeeming(true)
     try {
+      redemptionId.current ??= crypto.randomUUID()
       const response = await fetchClient("/api/orlon/usage/redeem", {
         method: "POST",
+        headers: { "Idempotency-Key": redemptionId.current },
       })
       if (!response.ok) {
+        if (response.status === 409) {
+          redemptionId.current = null
+          await queryClient.invalidateQueries({ queryKey: ["orlon-usage"] })
+        }
         const body = await response.json().catch(() => null)
         throw new Error(body?.error || "Couldn't use a reset right now.")
       }
+      redemptionId.current = null
       await queryClient.invalidateQueries({ queryKey: ["orlon-usage"] })
       setConfirming(false)
       toast({

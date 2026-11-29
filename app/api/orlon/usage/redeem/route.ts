@@ -2,11 +2,7 @@ import { randomUUID } from "crypto"
 import { errorText, fail, json, orlonFetch } from "@/lib/orlon/route-utils"
 import { assertSameOrigin, getSession, throttled } from "@/lib/orlon/session"
 
-/**
- * Spend one banked reset (a reward the server grants). The server decides
- * whether one is available and enforces it; a fresh request id makes the
- * call idempotent on Orlon's side, so a double click cannot spend two.
- */
+/** Forward the same operation ID when a client retries a redemption. */
 export async function POST(request: Request) {
   const origin = assertSameOrigin(request)
   if (origin) return fail(403, origin)
@@ -15,10 +11,13 @@ export async function POST(request: Request) {
   if (session.state !== "signedIn")
     return fail(401, "Sign in to use a banked reset.")
 
+  const requestId = request.headers.get("Idempotency-Key") ?? randomUUID()
+  if (!/^[a-zA-Z0-9_-]{16,100}$/.test(requestId))
+    return fail(400, "Invalid reset request ID.")
   const { reply, data } = await orlonFetch(request, "/v1/usage/redeem", {
     method: "POST",
     token: session.token,
-    body: { request_id: randomUUID() },
+    body: { request_id: requestId },
   })
   if (!reply) return fail(503, "Orlon can't connect right now. Try again.")
   if (!reply.ok) {

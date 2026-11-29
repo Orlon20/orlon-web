@@ -36,7 +36,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { AdminAccessCard } from "./admin-access"
 
 function Card({
@@ -252,6 +252,77 @@ function AllowanceForm({ user }: { user: AdminUser }) {
           </span>
         )}
       </div>
+    </Card>
+  )
+}
+
+function BankedResetsCard({ user }: { user: AdminUser }) {
+  const { can } = useAdminPermissions()
+  const action = useAdminAction()
+  const [quantity, setQuantity] = useState("")
+  const [status, setStatus] = useState("")
+  const operation = useRef<{ amount: number; request_id: string } | null>(null)
+  const amount = Number(quantity)
+  const valid =
+    Number.isSafeInteger(amount) && amount !== 0 && Math.abs(amount) <= 10_000
+  const label = amount < 0 ? "Deduct" : "Grant"
+  const change = `${Math.abs(amount).toLocaleString()} reset${Math.abs(amount) === 1 ? "" : "s"}`
+
+  const apply = async () => {
+    if (!valid) return
+    if (operation.current?.amount !== amount) {
+      operation.current = { amount, request_id: crypto.randomUUID() }
+    }
+    await action.mutateAsync({
+      path: `/users/${encodeURIComponent(user.username)}/banked-resets`,
+      body: operation.current,
+    })
+    operation.current = null
+    setQuantity("")
+    setStatus(`${amount < 0 ? "Deducted" : "Granted"} ${change}.`)
+  }
+
+  return (
+    <Card title="Banked resets">
+      <Info label="Available" value={formatNumber(user.banked_resets_count)} />
+      <Info
+        label="Last usage reset"
+        value={user.last_usage_reset_at === null ? "Never" : formatDateTime(user.last_usage_reset_at)}
+      />
+      {can("accounts.manage") && (
+        <div className="mt-3">
+          <label htmlFor="banked-reset-adjustment" className="text-muted-foreground text-xs">
+            Add or deduct resets
+          </label>
+          <div className="mt-1.5 flex items-center gap-2">
+            <Input
+              id="banked-reset-adjustment"
+              type="number"
+              min={-10000}
+              max={10000}
+              step={1}
+              value={quantity}
+              onChange={(event) => {
+                setQuantity(event.target.value)
+                setStatus("")
+              }}
+              placeholder="e.g. 3 or -1"
+              className="h-9 min-w-0 flex-1"
+            />
+            <AdminConfirm
+              title={`${label} ${change}?`}
+              description={`This adjusts the banked reset balance for @${user.username}.`}
+              confirmLabel={label}
+              onConfirm={apply}
+            >
+              <Button size="sm" variant="outline" disabled={!valid} className="h-9 rounded-full">
+                {label} resets
+              </Button>
+            </AdminConfirm>
+          </div>
+          <span role="status" className="text-muted-foreground text-xs">{status}</span>
+        </div>
+      )}
     </Card>
   )
 }
@@ -865,6 +936,7 @@ export default function AccountPage() {
         <div className="space-y-4">
           <PlanForm user={account} />
           <AllowanceForm user={account} />
+          <BankedResetsCard key={account.username} user={account} />
         </div>
       </div>
 

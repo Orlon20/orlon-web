@@ -48,6 +48,7 @@ type Variant = "sidebar" | "rail"
 
 /** Surfaces opened from account rows. The sidebar owns and renders them. */
 export type AccountSurfaces = {
+  onNavigate: () => void
   openSettings: (tab?: SettingsTab) => void
   openUsage: () => void
   openAuth: (mode: AuthMode) => void
@@ -231,7 +232,7 @@ function AccountMenu({
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem asChild>
-              <Link href="/upgrade" data-icon-motion="upgrade">
+              <Link href="/upgrade" onNavigate={surfaces.onNavigate} data-icon-motion="upgrade">
                 <ArrowCircleUpIcon className="size-4" />
                 <span>Upgrade plan</span>
               </Link>
