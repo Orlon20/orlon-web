@@ -142,8 +142,11 @@ export function SidebarRail({
         data-nav-icons=""
         className={cn(
           "orlon-sidebar-edge bg-sidebar fixed inset-y-0 left-0 z-(--z-nav) hidden w-(--sidebar-rail-width) flex-col items-center px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
-          "ease-layout transition-opacity duration-(--duration-sidebar)",
-          open ? "pointer-events-none opacity-0" : "opacity-100"
+          "ease-standard transition-[opacity,visibility] motion-reduce:transition-none",
+          // Wait for the expanded panel's slide to finish before revealing the rail.
+          open
+            ? "invisible pointer-events-none opacity-0 duration-0"
+            : "visible opacity-100 delay-(--duration-sidebar) duration-(--duration-hover)"
         )}
       >
         <Tooltip>
