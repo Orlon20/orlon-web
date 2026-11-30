@@ -2,7 +2,7 @@
 
 import { LinkMarkdown } from "@/app/components/chat/link-markdown"
 import { CitationChip } from "@/app/components/chat/search-activity"
-import { hasOpenCodeFence, MessageSource, prepareMarkdown } from "@/lib/message-format"
+import { hasOpenCodeFence, MessageSource, prepareMarkdown, WRITING_FENCE_LANGS } from "@/lib/message-format"
 import { cn } from "@/lib/utils"
 import { marked } from "marked"
 import { ComponentProps, memo, useId, useMemo } from "react"
@@ -19,6 +19,7 @@ import { isAdaptiveBlock } from "@/lib/orlon-ui/adaptive"
 import { isUiBlock } from "@/lib/orlon-ui/schema"
 import { useSmartUiScope } from "@/lib/orlon-ui/scope"
 import { copyText } from "@/lib/clipboard"
+import { toast } from "@/components/ui/toast"
 import { useCanvas } from "@/lib/orlon-ui/canvas"
 import { Check, Copy, Images, Loader2, Maximize2 } from "lucide-react"
 import { createContext, useContext, useEffect, useState } from "react"
@@ -178,7 +179,7 @@ function parseMarkdownIntoBlocks(markdown: string) {
   })
 }
 
-const PROSE_FENCE_LANGS = new Set(["text", "txt", "markdown", "md", "writing"])
+const WRITING_ACTION = "text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-11 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:h-8"
 
 function WritingCard({ code }: { code: string }) {
   const [copied, setCopied] = useState(false)
@@ -189,13 +190,15 @@ function WritingCard({ code }: { code: string }) {
     if (await copyText(text)) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1600)
+    } else {
+      toast({ title: "Couldn't copy the text.", status: "error" })
     }
   }
 
   return (
-    <div className="not-prose border-border/65 bg-card/75 my-4 overflow-hidden rounded-2xl border">
-      <div className="flex items-center justify-between px-5 pt-4 pb-1">
-        <span className="text-xs font-medium tracking-tight text-sky-600 dark:text-sky-400/90">
+    <div className="not-prose border-border/65 bg-card my-4 min-w-0 max-w-full overflow-hidden rounded-xl border">
+      <div className="border-border/55 bg-muted/30 flex min-h-11 items-center justify-between border-b pr-1 pl-3.5 sm:pl-4">
+        <span className="text-muted-foreground text-xs font-medium">
           Writing
         </span>
         <div className="flex items-center gap-1">
@@ -203,13 +206,14 @@ function WritingCard({ code }: { code: string }) {
             type="button"
             onClick={copy}
             aria-label={copied ? "Copied" : "Copy text"}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent/70 focus-visible:ring-ring grid size-7 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+            className={cn(WRITING_ACTION, "min-w-[4.75rem] gap-1.5 px-2 text-xs")}
           >
             {copied ? (
               <Check className="size-3.5 text-emerald-500" strokeWidth={2} />
             ) : (
               <Copy className="size-3.5" strokeWidth={1.8} />
             )}
+            {copied ? "Copied" : "Copy"}
           </button>
           <button
             type="button"
@@ -221,13 +225,13 @@ function WritingCard({ code }: { code: string }) {
               })
             }
             aria-label="Expand in Canvas"
-            className="text-muted-foreground hover:text-foreground hover:bg-accent/70 focus-visible:ring-ring grid size-7 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+            className={cn(WRITING_ACTION, "w-11 sm:w-8")}
           >
             <Maximize2 className="size-3.5" strokeWidth={1.8} />
           </button>
         </div>
       </div>
-      <div className="orlon-writing-card text-foreground/90 px-5 pt-1.5 pb-5 text-[14.5px] leading-[1.65]">
+      <div className="orlon-writing-card text-foreground/90 min-w-0 px-3.5 py-3.5 text-[14.5px] leading-[1.65] [overflow-wrap:anywhere] sm:px-4 sm:py-4">
         <ReactMarkdown
           remarkPlugins={remarkPlugins}
           rehypePlugins={rehypePlugins}
@@ -242,27 +246,20 @@ function WritingCard({ code }: { code: string }) {
 
 function FencedCode({ code, language }: { code: string; language?: string }) {
   const complete = useContext(BlockComplete)
-  if (language && PROSE_FENCE_LANGS.has(language.toLowerCase())) {
+  if (language && WRITING_FENCE_LANGS.has(language.toLowerCase())) {
     return <WritingCard code={code} />
   }
   return <CodeBlockView code={code} language={language} complete={complete} />
 }
 
 const WRITING_COMPONENTS: Partial<Components> = {
-  code: function WritingCode({ className, children, ...props }) {
+  pre: function WritingPre({ children }) {
     return (
-      <code
-        className={cn(
-          "bg-foreground/[0.07] text-foreground rounded-md px-1.5 py-0.5 font-mono text-[0.875em] font-medium",
-          className
-        )}
-        {...props}
-      >
+      <pre className="border-border/65 bg-background/65 my-3 max-w-full overflow-x-auto overscroll-x-contain rounded-lg border px-3 py-2.5 font-mono text-[13px] leading-relaxed whitespace-pre [scrollbar-width:thin]">
         {children}
-      </code>
+      </pre>
     )
   },
-  pre: ({ children }) => <>{children}</>,
 }
 
 const INITIAL_COMPONENTS: Partial<Components> = {

@@ -3,6 +3,7 @@
 // raw syntax that would flash on screen. No server or model is involved.
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { marked } from "marked"
 import {
   normalizeLooseUiBlocks,
   normalizeMath,
@@ -85,6 +86,33 @@ test("currency is never treated as math", () => {
 test("literal markdown inside code stays literal", () => {
   const partial = "```md\n# Title\n**bold**"
   assert.equal(stabilizeStreamingTail(partial), partial)
+})
+
+const nestedCode = 'print("$5 and $10, [1], **literal**, \\(x\\)")'
+const writingSources = [{ url: "https://example.com/" }]
+
+test("same-length fences keep the code and following prose in the Writing card", () => {
+  for (const fence of ["```", "~~~"]) {
+    const body = ["Example", "", `${fence}python`, nestedCode, fence, "", "Still in the card."].join("\n")
+    const input = [`${fence}writing`, body, fence, "", "Outside the card."].join("\n")
+    const output = prepareMarkdown(input, writingSources)
+    const [card, after] = marked.lexer(output).filter((token) => token.type !== "space")
+    assert.equal(card.lang, "writing")
+    assert.equal(card.text, body)
+    assert.equal(after.text, "Outside the card.")
+  }
+})
+
+test("valid nested code stays literal during streaming and on completion", () => {
+  const throughInnerClose = ["````md", "", "```python", nestedCode, "```", ""].join("\n")
+  const finished = throughInnerClose + "\nKeep this in the card.\n````"
+  assert.equal(prepareMarkdown(throughInnerClose, writingSources, true), throughInnerClose)
+  assert.equal(prepareMarkdown(finished, writingSources), finished)
+})
+
+test("literal fence markers inside ordinary code are preserved", () => {
+  const input = ["````python", 'example = """', "```writing", nestedCode, "```", '"""', "````"].join("\n")
+  assert.equal(prepareMarkdown(input, writingSources), input)
 })
 
 test("emphasis closes early so it already renders as it will finish", () => {

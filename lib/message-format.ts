@@ -6,6 +6,89 @@ export type MessageSource = {
   title?: string
 }
 
+export const WRITING_FENCE_LANGS = new Set(["text", "txt", "markdown", "md", "writing"])
+
+const fenceMarkers = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)/gm
+const closesFence = (marker: RegExpMatchArray, fence: RegExpMatchArray) =>
+  marker[1].startsWith(fence[1]) && !marker[2].trim()
+
+/** Give a Writing card a longer outer fence when its example reuses the same delimiter. */
+function normalizeWritingFences(markdown: string): string {
+  let outer: RegExpMatchArray | undefined
+  let inner: RegExpMatchArray | undefined
+  let writing = false
+  let width = 0
+  const edits: { at: number; from: string; to: string }[] = []
+  const widen = (marker: RegExpMatchArray) => {
+    if (marker[1].length >= width) return
+    edits.push({
+      at: marker.index! + marker[0].indexOf(marker[1]),
+      from: marker[1],
+      to: marker[1][0].repeat(width),
+    })
+  }
+
+  for (const marker of markdown.matchAll(fenceMarkers)) {
+    if (!outer) {
+      outer = marker
+      width = marker[1].length
+      writing = WRITING_FENCE_LANGS.has(marker[2].trim().split(/\s+/, 1)[0].toLowerCase())
+    } else if (inner) {
+      if (closesFence(marker, inner)) {
+        if (marker[1][0] === outer[1][0]) width = Math.max(width, marker[1].length + 1)
+        inner = undefined
+      }
+    } else if (closesFence(marker, outer)) {
+      if (width > outer[1].length) {
+        widen(outer)
+        widen(marker)
+      }
+      outer = undefined
+    } else if (writing && marker[2].trim()) {
+      inner = marker
+      if (marker[1][0] === outer[1][0]) width = Math.max(width, marker[1].length + 1)
+    }
+  }
+  if (outer && width > outer[1].length) widen(outer)
+  if (!edits.length) return markdown
+  const parts: string[] = []
+  let start = 0
+  for (const { at, from, to } of edits) {
+    parts.push(markdown.slice(start, at), to)
+    start = at + from.length
+  }
+  return parts.join("") + markdown.slice(start)
+}
+
+/** Keep text formatting and streaming math detection out of literal code. */
+function mapOutsideCode(
+  markdown: string,
+  text: (value: string) => string,
+  code = (value: string) => value
+): string {
+  // Preserve the existing treatment of code spans and fences inside containers.
+  const inline = (value: string) => value
+    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g)
+    .map((part, index) => index % 2 ? code(part) : text(part)).join("")
+  let start = 0
+  let open: RegExpMatchArray | undefined
+  const parts: string[] = []
+  for (const marker of markdown.matchAll(fenceMarkers)) {
+    if (!open) {
+      parts.push(inline(markdown.slice(start, marker.index)))
+      start = marker.index!
+      open = marker
+    } else if (closesFence(marker, open)) {
+      const end = marker.index! + marker[0].length
+      parts.push(code(markdown.slice(start, end)))
+      start = end
+      open = undefined
+    }
+  }
+  parts.push(open ? code(markdown.slice(start)) : inline(markdown.slice(start)))
+  return parts.join("")
+}
+
 /** Only http(s) links become clickable. Relative and unsafe model URLs stay text. */
 export function safeExternalUrl(value: unknown): string | null {
   if (typeof value !== "string") return null
@@ -30,16 +113,12 @@ export function safeExternalUrl(value: unknown): string | null {
  * such as "$2+2$" and "$x+1$" remain math. Code spans and fences are untouched.
  */
 export function protectCurrency(markdown: string): string {
-  return markdown
-    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g)
-    .map((part, index) => {
-      if (index % 2 === 1) return part
-      return part.replace(
-        /(^|[^\\$])\$(?=\d(?:[\d,]*\d)?(?:\.\d+)?(?:[kKmMbBtT](?=$|[\s,.!?;:/\-–—)\]"'*_]))?(?=$|[\s,.!?;:)–—\]"'*_]|\/(?=[$A-Za-z\s])|-(?=[$\s])|\+(?=$|[\s,.!?;:)–—\]"'*_])))/g,
-        "$1\\$"
-      )
-    })
-    .join("")
+  return mapOutsideCode(markdown, (part) => {
+    return part.replace(
+      /(^|[^\\$])\$(?=\d(?:[\d,]*\d)?(?:\.\d+)?(?:[kKmMbBtT](?=$|[\s,.!?;:/\-–—)\]"'*_]))?(?=$|[\s,.!?;:)–—\]"'*_]|\/(?=[$A-Za-z\s])|-(?=[$\s])|\+(?=$|[\s,.!?;:)–—\]"'*_])))/g,
+      "$1\\$"
+    )
+  })
 }
 
 /**
@@ -48,23 +127,19 @@ export function protectCurrency(markdown: string): string {
  * are rewritten to the forms it renders properly. Code is untouched.
  */
 export function normalizeMath(markdown: string): string {
-  return markdown
-    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g)
-    .map((part, index) => {
-      if (index % 2 === 1) return part
-      return part
-        .replace(
-          /\\\[([\s\S]+?)\\\]/g,
-          (_, tex: string) => `\n$$\n${tex.trim()}\n$$\n`
-        )
-        .replace(/\\\((.+?)\\\)/g, (_, tex: string) => `$${tex.trim()}$`)
-        .replace(
-          /^([ \t]*)\$\$(?!\s*$)(.+?)\$\$[ \t]*$/gm,
-          (_, indent: string, tex: string) =>
-            `${indent}$$\n${indent}${tex.trim()}\n${indent}$$`
-        )
-    })
-    .join("")
+  return mapOutsideCode(markdown, (part) => {
+    return part
+      .replace(
+        /\\\[([\s\S]+?)\\\]/g,
+        (_, tex: string) => `\n$$\n${tex.trim()}\n$$\n`
+      )
+      .replace(/\\\((.+?)\\\)/g, (_, tex: string) => `$${tex.trim()}$`)
+      .replace(
+        /^([ \t]*)\$\$(?!\s*$)(.+?)\$\$[ \t]*$/gm,
+        (_, indent: string, tex: string) =>
+          `${indent}$$\n${indent}${tex.trim()}\n${indent}$$`
+      )
+  })
 }
 
 /** Citation numbers can only point at sources the backend actually supplied. */
@@ -74,37 +149,34 @@ export function linkCitations(
 ): string {
   if (!sources.length) return markdown
   const links = sources.map((source) => safeExternalUrl(source.url))
-  return markdown
-    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g)
-    .map((part, index) => {
-      if (index % 2 === 1) return part
-      return part.replace(
-        // Straight after a word ("revenue[1]") and in adjacent groups
-        // ("[1][2]"), which models write often. A number that continues an
-        // ordinary link label ("[a][1]") is left alone, as are existing
-        // links and footnote definitions ("(", ":").
-        /(?<![\\])\[(\d{1,2})\](?![(:])/g,
-        (whole, number: string, offset: number, text: string) => {
-          const before = text.slice(0, offset)
-          if (before.endsWith("]") && !/\[\d{1,2}\]$/.test(before)) {
-            return whole
-          }
-          const sourceIndex = Number(number) - 1
-          const url = links[sourceIndex]
-          if (!url) return whole
-          const title = sources[sourceIndex].title
-            ?.replace(/["\\\r\n]+/g, " ")
-            .slice(0, 160)
-          return `[${number}](${url}${title ? ` \"${title}\"` : ""})`
+  return mapOutsideCode(markdown, (part) => {
+    return part.replace(
+      // Straight after a word ("revenue[1]") and in adjacent groups
+      // ("[1][2]"), which models write often. A number that continues an
+      // ordinary link label ("[a][1]") is left alone, as are existing
+      // links and footnote definitions ("(", ":").
+      /(?<![\\])\[(\d{1,2})\](?![(:])/g,
+      (whole, number: string, offset: number, text: string) => {
+        const before = text.slice(0, offset)
+        if (before.endsWith("]") && !/\[\d{1,2}\]$/.test(before)) {
+          return whole
         }
-      )
-    })
-    .join("")
+        const sourceIndex = Number(number) - 1
+        const url = links[sourceIndex]
+        if (!url) return whole
+        const title = sources[sourceIndex].title
+          ?.replace(/["\\\r\n]+/g, " ")
+          .slice(0, 160)
+        return `[${number}](${url}${title ? ` \"${title}\"` : ""})`
+      }
+    )
+  })
 }
 
 function lastUnclosedMath(markdown: string): number {
-  const withoutCode = markdown.replace(
-    /```[\s\S]*?(?:```|$)|`[^`\n]*`/g,
+  const withoutCode = mapOutsideCode(
+    markdown,
+    (value) => value,
     (code) => " ".repeat(code.length)
   )
   const display = /(^|[^\\])\$\$/g
@@ -146,22 +218,18 @@ function lastUnclosedMath(markdown: string): number {
  * sources list then links. Code is never touched.
  */
 export function normalizeCitations(markdown: string): string {
-  return markdown
-    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g)
-    .map((part, index) => {
-      if (index % 2 === 1) return part
-      return part
-        .replace(/【\s*(?:sources?\s*)?(\d{1,2})(?:†[^】]*)?\s*】/gi, "[$1]")
-        .replace(/\[\s*sources?\s+(\d{1,2})\s*\]/gi, "[$1]")
-        .replace(
-          /\(\s*sources?\s*((?:\[\d{1,2}\](?:\s*(?:,|and|&)\s*(?:sources?\s*)?)*)+)\)/gi,
-          (_, group: string) =>
-            (group.match(/\[\d{1,2}\]/g) ?? []).join("")
-        )
-        .replace(/\(\s*sources?\s*\)/gi, "")
-        .replace(/\bsources?\s+(\[\d{1,2}\])/gi, "$1")
-    })
-    .join("")
+  return mapOutsideCode(markdown, (part) => {
+    return part
+      .replace(/【\s*(?:sources?\s*)?(\d{1,2})(?:†[^】]*)?\s*】/gi, "[$1]")
+      .replace(/\[\s*sources?\s+(\d{1,2})\s*\]/gi, "[$1]")
+      .replace(
+        /\(\s*sources?\s*((?:\[\d{1,2}\](?:\s*(?:,|and|&)\s*(?:sources?\s*)?)*)+)\)/gi,
+        (_, group: string) =>
+          (group.match(/\[\d{1,2}\]/g) ?? []).join("")
+      )
+      .replace(/\(\s*sources?\s*\)/gi, "")
+      .replace(/\bsources?\s+(\[\d{1,2}\])/gi, "$1")
+  })
 }
 
 /** Convert valid, loose key/value specs while preserving surrounding Markdown. */
@@ -227,10 +295,9 @@ export function prepareMarkdown(
   sources: readonly MessageSource[] = [],
   streaming = false
 ): string {
+  const structured = normalizeLooseUiBlocks(normalizeWritingFences(markdown))
   const prepared = linkCitations(
-    protectCurrency(
-      normalizeMath(normalizeCitations(normalizeLooseUiBlocks(markdown)))
-    ),
+    protectCurrency(normalizeMath(normalizeCitations(structured))),
     sources
   )
   if (!streaming) return prepared
@@ -242,9 +309,9 @@ export function prepareMarkdown(
 
 function openCodeFence(markdown: string) {
   let open: RegExpMatchArray | undefined
-  for (const marker of markdown.matchAll(/^ {0,3}(`{3,}|~{3,})([^\r\n]*)/gm)) {
+  for (const marker of markdown.matchAll(fenceMarkers)) {
     if (!open) open = marker
-    else if (marker[1].startsWith(open[1]) && !marker[2].trim()) open = undefined
+    else if (closesFence(marker, open)) open = undefined
   }
   return open
 }

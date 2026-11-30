@@ -245,16 +245,16 @@ export function CodeBlockView({
   }
 
   return (
-    <div className="not-prose border-border/60 bg-card my-4 overflow-hidden rounded-xl border">
-      <div className="bg-muted/40 flex h-9 items-center justify-between pr-1 pl-4">
-        <span className="text-muted-foreground font-mono text-xs">{label}</span>
-        <div className="flex items-center">
+    <div className="not-prose border-border/65 bg-card my-4 min-w-0 max-w-full overflow-hidden rounded-xl border">
+      <div className="border-border/55 bg-muted/30 flex min-h-11 items-center justify-between border-b pr-1 pl-3.5 sm:pl-4">
+        <span className="text-muted-foreground min-w-0 truncate font-mono text-xs">{label}</span>
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={copy}
             data-icon-motion={copied ? "none" : "copy"}
             aria-label={copied ? "Copied" : "Copy code"}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-colors outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-11 min-w-[4.75rem] items-center justify-center gap-1.5 rounded-lg px-2 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:h-8"
           >
             {copied ? (
               <SuccessCheck />
@@ -268,7 +268,7 @@ export function CodeBlockView({
               <button
                 type="button"
                 aria-label="More code actions"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring grid size-7 place-items-center rounded-md transition-colors outline-none focus-visible:ring-[3px]"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:size-8"
               >
                 <Ellipsis className="size-3.5" strokeWidth={1.8} />
               </button>
@@ -315,7 +315,7 @@ export function CodeBlockView({
       </div>
       <div
         className={cn(
-          "relative [scrollbar-width:thin] overflow-x-auto",
+          "relative min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]",
           collapsed && "max-h-[calc(24*1.6*13px+28px)] overflow-y-hidden"
         )}
       >
