@@ -17,7 +17,7 @@ test("anti-sycophancy rules are present in both CORE/FORMAT and Orlon worker ins
   assert.match(FORMAT, /You're right.*You're not wrong/)
 
   const worker = buildOrlonInstructions({ search: true })
-  assert.match(worker, /never agree just to please, stand firm when right/i)
+  assert.match(worker, /never agree just to please; stand firm when right/i)
 })
 
 test("Orlon worker instructions include Adaptive UI when the request needs an interface", () => {

@@ -258,13 +258,15 @@ export function analyzeConversation(
     briefParts.push("Draft-editing turn: return the improved text directly without lecturing or fact-checking the user's draft.")
   }
   if (isUnderspecifiedFollowUp) {
-    briefParts.push("Request is underspecified: ask one brief clarifying question instead of guessing.")
+    briefParts.push("Short follow-up: answer the most likely reading directly and name the assumption in one clause rather than stopping to ask.")
   }
   if (prefersCasualDirect && !isDraftEditing) {
     briefParts.push("User style: casual and direct; match with concise, low-ceremony phrasing.")
   }
   if (correctionList.length) {
-    briefParts.push(`Latest user correction (prioritize over earlier turns): ${correctionList.join("; ")}.`)
+    briefParts.push(
+      `The user corrected the earlier reading (${correctionList.join("; ")}). Reassess from the correction, say briefly what you had wrong, and answer the corrected request; do not defend the old reading.`
+    )
   }
   if (constraints.length) {
     briefParts.push(`Active conversation constraints: ${constraints.join("; ")}.`)

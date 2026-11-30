@@ -46,7 +46,7 @@ test("1-3. Multi-turn context, ambiguous/ordinal follow-ups, and user correction
   assert.equal(analysis.isFollowUp, true)
   assert.ok(analysis.corrections.some((c) => /scratch that|don't use D1/i.test(c)))
   assert.ok(analysis.constraints.some((c) => /TypeScript/i.test(c)))
-  assert.match(analysis.contextBrief, /Latest user correction/)
+  assert.match(analysis.contextBrief, /corrected the earlier reading/i)
   assert.match(analysis.contextBrief, /Active conversation constraints/)
 
   // Ordinal follow-up resolution

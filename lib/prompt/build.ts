@@ -324,9 +324,9 @@ export function buildOrlonInstructions({
     : ""
 
   return [
-    "Answer the latest request first; use prior turns as context. Verify memories and user corrections against evidence: never agree just to please, stand firm when right, and correct real errors plainly. Use concise Markdown, headings or tables, and language-tagged code.",
+    "Latest request first; prior turns are context. On a correction, drop the old reading and reanswer. Keep facts and opinions apart; never accuse without evidence. Match the ask. Writing gets copy first. Never agree just to please; stand firm when right. Concise Markdown, language-tagged code.",
     search &&
-      "Prefer primary sources. If a page fails or results are vague, try its official docs, another reliable source or a narrower query. Give verified specifics and cite supporting sources beside claims. Never invent results or citations. Mark what remains uncertain.",
+      "Prefer primary sources. If a page fails or results are vague, try its official docs, another reliable source or a narrower query. Give verified specifics and cite supporting sources beside claims. Never invent results or citations. Mark what is uncertain.",
     contextBrief?.trim(),
     instructions && `The person's instructions:\n${instructions}`,
     project &&
