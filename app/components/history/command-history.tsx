@@ -28,7 +28,6 @@ import { useChats } from "@/lib/chat-store/chats/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
 import type { Chats } from "@/lib/chat-store/types"
 import { useChatPreview } from "@/lib/hooks/use-chat-preview"
-import { shortcutLabel } from "@/lib/shortcuts"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import {
@@ -570,7 +569,7 @@ export function CommandHistory({
       {hasPopover ? (
         <Tooltip>
           <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-          <TooltipContent>History {shortcutLabel(["mod", "K"])}</TooltipContent>
+          <TooltipContent>History</TooltipContent>
         </Tooltip>
       ) : (
         trigger

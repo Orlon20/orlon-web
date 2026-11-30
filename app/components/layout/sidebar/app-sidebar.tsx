@@ -45,7 +45,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useParams, usePathname, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react"
+import { useCallback, useEffect, useId, useMemo, useState } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
 import { ShapesIcon, SquarePenIcon } from "./nav-icons"
@@ -392,68 +392,16 @@ function ProjectsSection() {
 
 function ChatHistory({
   currentChatId,
-  query = "",
-  searchInput,
-  searchResults,
   onSignIn,
 }: {
   currentChatId: string
-  query?: string
-  searchInput: RefObject<HTMLInputElement | null>
-  searchResults: RefObject<HTMLElement | null>
   onSignIn?: () => void
 }) {
   const { chats, pinnedChats, isLoading } = useChats()
   const { projects } = useProjects()
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const groups = useMemo(() => groupChatsByDate(chats, "") ?? [], [chats])
-  const needle = query.trim().toLowerCase()
-  const matches = useMemo(
-    () =>
-      needle
-        ? chats.filter((c) =>
-            (c.title || "Untitled").toLowerCase().includes(needle)
-          )
-        : [],
-    [chats, needle]
-  )
-
   if (isLoading) return null
-
-  // Searching: one flat list of matching titles, filtered as you type.
-  if (needle) {
-    return (
-      <section
-        ref={searchResults}
-        aria-label="Search results"
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return
-          const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href^="/c/"]'))
-          const index = links.findIndex((link) => link === event.target)
-          if (index < 0) return
-          const next = event.key === "ArrowUp" ? index - 1 : index + 1
-          event.preventDefault()
-          if (next < 0) searchInput.current?.focus({ preventScroll: true })
-          else links[next]?.focus()
-        }}
-      >
-        <h3 className={SIDEBAR_LABEL} aria-live="polite">
-          {matches.length
-            ? `${matches.length} ${matches.length === 1 ? "chat" : "chats"}`
-            : "No matching chats"}
-        </h3>
-        <div className="flex flex-col gap-1">
-          {matches.map((chat) => (
-            <SidebarItem
-              key={chat.id}
-              chat={chat}
-              currentChatId={currentChatId}
-            />
-          ))}
-        </div>
-      </section>
-    )
-  }
 
   if (pinnedChats.length === 0 && groups.length === 0) {
     if (projects.length) return <ProjectsSection />
@@ -570,14 +518,6 @@ export function AppSidebar() {
   // Pro is the highest plan: there is no upgrade to offer, so no row.
   const showFooterAction = !isPro && pathname !== "/upgrade"
 
-  // Phones search the list in place. A search belongs to the page it was
-  // typed on, so navigating (or closing the drawer) clears it.
-  const [search, setSearch] = useState({ text: "", path: pathname })
-  const searchInput = useRef<HTMLInputElement>(null)
-  const searchResults = useRef<HTMLElement>(null)
-  const query = search.path === pathname ? search.text : ""
-  const setQuery = (text: string) => setSearch({ text, path: pathname })
-
   // The mobile drawer always closes after navigating.
   useEffect(() => {
     setOpenMobile(false)
@@ -585,19 +525,13 @@ export function AppSidebar() {
 
 
   const closeMobile = () => {
-    if (isMobile) {
-      setOpenMobile(false)
-      setQuery("")
-    }
+    if (isMobile) setOpenMobile(false)
   }
 
   const handleClose = () => {
-    if (isMobile) {
-      setOpenMobile(false)
-      setQuery("")
-    } else setSidebarOpen(false)
+    if (isMobile) setOpenMobile(false)
+    else setSidebarOpen(false)
   }
-  const searching = isMobile && query.trim().length > 0
 
   // Surfaces opened from account rows render here, outside the sidebar. On
   // phones the sidebar is a modal Sheet that unmounts its content on close,
@@ -690,65 +624,23 @@ export function AppSidebar() {
       >
         <SidebarHeader className="gap-0 p-2 pb-0.5 max-md:px-3 max-md:pt-2.5 max-md:pb-1.5">
           {isMobile ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex h-9 items-center justify-between">
-                <Link
-                  href="/home"
-                  onClick={() => closeMobile()}
-                  aria-label={`${APP_NAME} home`}
-                  className="text-foreground hover:bg-accent focus-visible:ring-ring -ml-1.5 grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
-                >
-                  <OrlonIcon className="h-auto w-[22px]" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring -mr-1.5 grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
-                  aria-label="Close sidebar"
-                >
-                  <X className="size-[18px]" strokeWidth={1.8} />
-                </button>
-              </div>
-              <label className="border-border/55 bg-background/50 focus-within:bg-background focus-within:border-border focus-within:ring-ring/30 ease-standard relative flex h-9.5 w-full shrink-0 items-center rounded-xl border transition-colors duration-(--duration-hover) focus-within:ring-1">
-                <Search
-                  className="text-muted-icon pointer-events-none absolute left-3 size-4"
-                  strokeWidth={1.8}
-                />
-                <input
-                  type="search"
-                  ref={searchInput}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value.slice(0, 100))}
-                  onKeyDown={(e) => {
-                    if (e.key === "ArrowDown" && query.trim()) {
-                      const match = searchResults.current?.querySelector<HTMLAnchorElement>('a[href^="/c/"]')
-                      if (match) {
-                        e.preventDefault()
-                        match.focus()
-                      }
-                    }
-                    if (e.key === "Escape" && query) {
-                      e.stopPropagation()
-                      setQuery("")
-                    }
-                  }}
-                  placeholder="Search chats"
-                  aria-label="Search chats"
-                  enterKeyHint="search"
-                  autoComplete="off"
-                  className="placeholder:text-muted-foreground h-full w-full min-w-0 bg-transparent pr-9 pl-9 text-sm outline-none [&::-webkit-search-cancel-button]:hidden"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => setQuery("")}
-                    aria-label="Clear search"
-                    className="text-muted-icon hover:text-foreground hover:bg-accent active:bg-selected focus-visible:ring-ring absolute right-2 grid size-7 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
-                  >
-                    <X className="size-3.5" strokeWidth={2} />
-                  </button>
-                )}
-              </label>
+            <div className="flex h-9 items-center justify-between">
+              <Link
+                href="/home"
+                onClick={() => closeMobile()}
+                aria-label={`${APP_NAME} home`}
+                className="text-foreground hover:bg-accent focus-visible:ring-ring -ml-1.5 grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+              >
+                <OrlonIcon className="h-auto w-[22px]" />
+              </Link>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring -mr-1.5 grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+                aria-label="Close sidebar"
+              >
+                <X className="size-[18px]" strokeWidth={1.8} />
+              </button>
             </div>
           ) : (
             <div className="flex h-10 items-center justify-between">
@@ -835,7 +727,7 @@ export function AppSidebar() {
           <ScrollArea className={cn("h-full [&_[data-slot=scroll-area-viewport]>div]:!block", !isMobile && "orlon-edge-fade-y")}>
             <div className="px-2 pb-3 max-md:px-3">
               {isMobile && (
-                <nav aria-label="Main" hidden={searching} className="pt-1.5 pb-2">
+                <nav aria-label="Main" className="pt-1.5 pb-2">
                   <MobileShortcuts
                     pathname={pathname}
                     signedIn={signedIn}
@@ -847,9 +739,6 @@ export function AppSidebar() {
               <div aria-hidden="true" className="bg-border/45 mx-3 h-px max-md:mx-0" />
               <ChatHistory
                 currentChatId={currentChatId}
-                query={searching ? query : ""}
-                searchInput={searchInput}
-                searchResults={searchResults}
                 onSignIn={() => surfaces.openAuth("login")}
               />
             </div>
