@@ -617,10 +617,7 @@ export function AppSidebar() {
       <Sidebar
         variant="sidebar"
         collapsible="offcanvas"
-        // A flat panel: the surface and the rail do the separating, so no
-        // outer border, rounding or shadow is needed. Phones get the same
-        // surface as desktop (the mobile sheet's own defaults are overridden).
-        className="bg-sidebar select-none md:border-none"
+        className="orlon-sidebar-edge bg-sidebar select-none md:border-none"
       >
         <SidebarHeader className="gap-0 p-2 pb-0.5 max-md:px-3 max-md:pt-2.5 max-md:pb-1.5">
           {isMobile ? (

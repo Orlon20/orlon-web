@@ -141,7 +141,7 @@ export function SidebarRail({
         aria-hidden={open}
         data-nav-icons=""
         className={cn(
-          "bg-sidebar fixed inset-y-0 left-0 z-(--z-nav) hidden w-(--sidebar-rail-width) flex-col items-center px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
+          "orlon-sidebar-edge bg-sidebar fixed inset-y-0 left-0 z-(--z-nav) hidden w-(--sidebar-rail-width) flex-col items-center px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none md:flex",
           "ease-layout transition-opacity duration-(--duration-sidebar)",
           open ? "pointer-events-none opacity-0" : "opacity-100"
         )}

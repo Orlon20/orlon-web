@@ -1336,6 +1336,26 @@ code {
   }
 }
 
+@media (min-width: 48rem) {
+  .orlon-sidebar-edge {
+    border-radius: 0 0.875rem 0.875rem 0;
+  }
+  .orlon-sidebar-edge > [data-slot="sidebar-inner"] {
+    border-radius: inherit;
+  }
+  .orlon-sidebar-edge::after {
+    position: absolute;
+    inset: 0;
+    border-right: 1px solid color-mix(in oklab, var(--sidebar-border) 75%, var(--sidebar));
+    border-radius: inherit;
+    background:
+      radial-gradient(1.25rem 1rem at top right, color-mix(in oklab, var(--sidebar-foreground) 2%, transparent), transparent),
+      radial-gradient(1.25rem 1rem at bottom right, color-mix(in oklab, var(--sidebar-foreground) 2%, transparent), transparent);
+    content: "";
+    pointer-events: none;
+  }
+}
+
 /* AI replies: one clear hierarchy. Headings step down in size and weight,
    lists sit close to their text, quotes read as asides (no italics or
    curly quotes), and whatever comes first starts flush with the reply. */
