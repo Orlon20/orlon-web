@@ -565,18 +565,25 @@ export function useChatCore({
         return false
       }
 
+      // The allowance check and the chat creation are independent round
+      // trips, and both sat between the person pressing send and the first
+      // token. They run together, so a send waits for the slower one, not the
+      // sum. A chat created for a send that the allowance then refuses is
+      // harmless: it is the chat the next message would have used anyway.
+      const chatIdPromise = ensureChatExists(
+        uid,
+        input.trim() || submittedFiles[0]?.name || "New chat"
+      )
       const allowed = Boolean(imageRequest) || await checkLimitsAndNotify(uid)
       if (!allowed || abortSubmitRef.current) {
+        void chatIdPromise.catch(() => null)
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
         setInput(input)
         if (submittedFiles.length) setFiles(submittedFiles)
         return false
       }
 
-      const currentChatId = await ensureChatExists(
-        uid,
-        input.trim() || submittedFiles[0]?.name || "New chat"
-      )
+      const currentChatId = await chatIdPromise
       if (!currentChatId || abortSubmitRef.current) {
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
         if (!currentChatId) {

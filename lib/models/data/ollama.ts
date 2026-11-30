@@ -56,6 +56,9 @@ async function detectOllamaModels(): Promise<ModelConfig[]> {
       headers: {
         "Content-Type": "application/json",
       },
+      // A local runtime that is asleep or wedged must never hold up a chat
+      // request. Two seconds is far longer than a healthy probe needs.
+      signal: AbortSignal.timeout(2000),
     })
 
     if (!response.ok) {

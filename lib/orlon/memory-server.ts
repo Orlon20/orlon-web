@@ -42,6 +42,9 @@ export async function readDirectMemories(
   }
 ): Promise<string[]> {
   if (options?.privateMode) return []
+  // A greeting or a sum cannot be improved by a saved preference, so the
+  // request never leaves the server for one.
+  if (!wantsMemories(latest)) return []
   try {
     const reply = await requestMemory(request, token, { timeout: 1800 })
     if (!reply.ok) return []
@@ -67,6 +70,18 @@ const TRIVIAL_NO_MEMORY =
   /^(?:hi|hello|hey|thanks(?:\s+(?:so\s+much|a\s+lot|for\s+that))?|thank\s+you(?:\s+(?:so\s+much|very\s+much))?|ok|okay|yo|sup|got\s+it|cool|nice|great|good\s+(?:morning|afternoon|evening))[\s!.]*$/i
 const PURE_MATH_NO_MEMORY =
   /^(?:what(?:'s| is)\s+)?[-+]?\d+(?:\.\d+)?\s*(?:%\s+of|[%+\-*/^]|plus|minus|times|divided by|mod)\s*[-+]?\d+(?:\.\d+)?\s*[?]?$/i
+
+/** Whether a turn is worth a memory round trip at all.
+ *
+ * Greetings, thanks and pure arithmetic cannot be improved by a saved
+ * preference, so the request never leaves the server for them. This is a
+ * deterministic string test: it costs nothing and saves a network hop. */
+export function wantsMemories(latest: string): boolean {
+  const text = latest.trim()
+  if (!text) return false
+  return !TRIVIAL_NO_MEMORY.test(text) && !PURE_MATH_NO_MEMORY.test(text)
+}
+
 
 const CONTRADICTION_GROUPS: RegExp[][] = [
   [/\bmetric\b/i, /\bimperial\b/i],

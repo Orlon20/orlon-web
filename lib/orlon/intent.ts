@@ -89,6 +89,24 @@ function normalizeInformal(text: string): string {
   return out
 }
 
+/**
+ * The reasoning effort a turn actually needs.
+ *
+ * A greeting, a thank-you or a one-line factual question is answered just as
+ * well with light reasoning, and asking for more only delays the first token.
+ * An explicit "high" is the person's own choice and is never lowered. When the
+ * turn is not trivial, the person's choice (or no choice at all, which leaves
+ * the decision to the model) stands.
+ */
+export function effortForTurn(
+  requested: EffortLevel | null | undefined,
+  intent: Pick<IntentProfile, "recommendedEffort" | "complexity">
+): EffortLevel | undefined {
+  if (requested === "high") return "high"
+  if (intent.complexity === "low") return "low"
+  return requested ?? undefined
+}
+
 export function classifyIntent(
   rawText: string,
   options: {

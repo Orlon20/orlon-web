@@ -52,6 +52,10 @@ export async function getAllModels(): Promise<ModelConfig[]> {
     return dynamicModelsCache
   } catch (error) {
     console.warn("Failed to load dynamic models, using static models:", error)
+    // Cache the fallback too. Without this, every request retried the failing
+    // probe and paid its timeout again.
+    dynamicModelsCache = STATIC_MODELS
+    lastFetchTime = now
     return STATIC_MODELS
   }
 }

@@ -11,10 +11,11 @@ import {
   prepareModelMessages,
 } from "@/lib/orlon/capabilities"
 import { analyzeConversation } from "@/lib/orlon/context"
-import { classifyIntent } from "@/lib/orlon/intent"
+import { classifyIntent, effortForTurn } from "@/lib/orlon/intent"
 import { readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
 import { readBoundedText } from "@/lib/orlon/route-utils"
 import { getSession, sessionToken } from "@/lib/orlon/session"
+import { createTimer, serverTimingHeader, type Timer } from "@/lib/orlon/timing"
 import { cleanProjectInstructions } from "@/lib/projects/model"
 import { adaptiveDecision } from "@/lib/orlon-ui/adaptive-router"
 import { buildOrlonInstructions, buildSystemPrompt } from "@/lib/prompt/build"
@@ -205,6 +206,23 @@ function parseChatRequest(
 
 const DEPTHS = new Set(["quick", "standard", "research", "deep"])
 
+/**
+ * Attach the stage timings to a response without touching its body.
+ *
+ * `Server-Timing` is visible to the browser's network panel and to curl, so a
+ * slow answer can be attributed to the stage that caused it. The stream is
+ * passed through untouched, so no token is delayed by the measurement.
+ */
+function withTiming(response: Response, timer: Timer) {
+  try {
+    response.headers.set("Server-Timing", serverTimingHeader(timer))
+  } catch {
+    // A locked or immutable response keeps its headers; the answer is what
+    // matters, not the measurement.
+  }
+  return response
+}
+
 /** The chat's project as the app sends it; anything malformed is ignored. */
 function projectOf(value: unknown) {
   if (!value || typeof value !== "object") return undefined
@@ -244,6 +262,9 @@ export async function POST(req: Request) {
     )
   }
 
+  const timer = createTimer()
+  const finishBody = timer.stage("body")
+
   try {
     const raw = await readBoundedText(req, MAX_BODY_CHARS)
     if (raw === null) {
@@ -264,6 +285,7 @@ export async function POST(req: Request) {
       })
     }
 
+    finishBody()
     const parsed = parseChatRequest(body)
     if ("error" in parsed) {
       return new Response(JSON.stringify({ error: parsed.error }), {
@@ -362,7 +384,13 @@ export async function POST(req: Request) {
       )
     }
     const token = sessionToken(req)
-    const allModels = await getAllModels()
+    const finishRoute = timer.stage("route")
+
+    // Orlon's own ids are never provider models, so the catalog is not read for
+    // them. That keeps a cold-cache model lookup (a disk read, or an Ollama
+    // probe that can hang) off the path to the first token.
+    const isOrlonModel = model.startsWith("orlon/")
+    const allModels = isOrlonModel ? [] : await getAllModels()
     const modelConfig = allModels.find((m) => m.id === model)
     const capabilities = normalizeCapabilities(modelConfig)
     const thinkingEffort = parseThinkingEffort(requestedThinkingEffort)
@@ -411,9 +439,11 @@ export async function POST(req: Request) {
     }
 
     const allowWeb = intent.tools.webSearch
+    finishRoute()
 
     // Orlon model ids use the worker's research, sources, and Smart UI.
     if (!modelConfig || !modelConfig.apiSdk) {
+      const finishPipeline = timer.stage("pipeline")
       const lastAssistantMessage = messages.slice(0, Math.max(0, lastUserIndex)).findLast((m) => m.role === "assistant")
       const previousAnswer =
         typeof lastAssistantMessage?.content === "string"
@@ -438,7 +468,7 @@ export async function POST(req: Request) {
           previousAnswer,
         }),
         timeZone,
-        effort: thinkingEffort,
+        effort: effortForTurn(thinkingEffort, intent),
         conversationId: conversationOf(messages) ?? undefined,
         depth: searchDepth,
         deep: deepConfirmed,
@@ -446,6 +476,7 @@ export async function POST(req: Request) {
         web: allowWeb,
         edited: Boolean(editCutoffTimestamp),
       })
+      finishPipeline()
 
       if (result.type === "error") {
         // The full Orlon pipeline lives in the private WEB worker. When that
@@ -467,7 +498,10 @@ export async function POST(req: Request) {
             thinkingEffort,
             adultConfirmed,
           })
-          if (direct.type === "response") return direct.response
+          if (direct.type === "response") {
+            withTiming(direct.response, timer)
+            return direct.response
+          }
           logChatFailure("orlon-direct", direct.code, direct.status)
           return createErrorResponse({
             message: direct.message,
@@ -483,14 +517,17 @@ export async function POST(req: Request) {
         })
       }
 
+      withTiming(result.response, timer)
       return result.response
     }
 
+    const finishAuth = timer.stage("auth")
     const supabase = await validateAndTrackUsage({
       userId,
       model,
       isAuthenticated,
     })
+    finishAuth()
 
     // The body flag selects a legacy auth path. Only a verified session can
     // unlock a provider model or bypass the guest allowance.
@@ -509,48 +546,67 @@ export async function POST(req: Request) {
       })
     }
 
-    // Increment message count for successful validation (skip for Unlimited models)
+    // Increment message count for successful validation (skip for Unlimited models).
+    // Usage accounting never blocks the answer: the stream starts now and the
+    // write finishes in the background.
     if (supabase && !modelConfig?.unlimited) {
-      await incrementMessageCount({ supabase, userId })
+      void incrementMessageCount({ supabase, userId })
     }
 
     const userMessage = messages[messages.length - 1]
 
-    // If editing, delete messages from cutoff BEFORE saving the new user message
-    if (supabase && editCutoffTimestamp) {
-      try {
-        await supabase
-          .from("messages")
-          .delete()
-          .eq("chat_id", chatId)
-          .eq("user_id", userId)
-          .gte("created_at", editCutoffTimestamp)
-      } catch (err) {
-        console.error("Failed to delete messages from cutoff:", err)
+    // Saving the person's message is bookkeeping, not part of the answer. The
+    // edit cutoff still has to be cleared before the new message is written, so
+    // the two run as one ordered chain while the stream starts.
+    const persistUserMessage = (async () => {
+      if (!supabase) return
+      // If editing, delete messages from cutoff BEFORE saving the new user message
+      if (editCutoffTimestamp) {
+        try {
+          await supabase
+            .from("messages")
+            .delete()
+            .eq("chat_id", chatId)
+            .eq("user_id", userId)
+            .gte("created_at", editCutoffTimestamp)
+        } catch (err) {
+          console.error("Failed to delete messages from cutoff:", err)
+        }
       }
-    }
 
-    if (supabase && userMessage?.role === "user") {
-      await logUserMessage({
-        supabase,
-        userId,
-        chatId,
-        content: userMessage.content,
-        attachments: userMessage.experimental_attachments as Attachment[],
-        model,
-        isAuthenticated,
-        message_group_id,
-      })
-    }
+      if (userMessage?.role === "user") {
+        await logUserMessage({
+          supabase,
+          userId,
+          chatId,
+          content: userMessage.content,
+          attachments: userMessage.experimental_attachments as Attachment[],
+          model,
+          isAuthenticated,
+          message_group_id,
+        })
+      }
+    })().catch((err) => {
+      console.error("Failed to save the person's message:", err)
+    })
 
-    let apiKey: string | undefined
-    if (verifiedAccount) {
-      const { getEffectiveApiKey } = await import("@/lib/user-keys")
-      const provider = getProviderForModel(model)
-      apiKey =
-        (await getEffectiveApiKey(legacyAccount ? userId : null, provider as ProviderWithoutOllama)) ||
-        undefined
-    }
+    const finishPrepare = timer.stage("prepare")
+    // The key and the saved notes are independent reads. Both are needed for
+    // the first token, so neither waits for the other.
+    const [apiKey, memories] = await Promise.all([
+      (async () => {
+        if (!verifiedAccount) return undefined
+        const { getEffectiveApiKey } = await import("@/lib/user-keys")
+        const provider = getProviderForModel(model)
+        return (
+          (await getEffectiveApiKey(
+            legacyAccount ? userId : null,
+            provider as ProviderWithoutOllama
+          )) || undefined
+        )
+      })(),
+      directMemories(),
+    ])
 
     const searching = allowWeb && capabilities.webSearch
     const preparedMessages = prepareModelMessages(messages, capabilities)
@@ -562,17 +618,24 @@ export async function POST(req: Request) {
     const prompt = buildSystemPrompt({
       messages: preparedMessages,
       instructions,
-      memories: await directMemories(),
+      memories,
       project,
       contextBrief: contextAnalysis.contextBrief,
       search: searching,
       timeZone,
     })
     const provider = modelConfig.apiSdk(apiKey, { enableSearch: searching })
-    return createDataStreamResponse({
-      headers: { "Cache-Control": "no-store", "X-Accel-Buffering": "no" },
+    finishPrepare()
+    const finishStream = timer.stage("stream")
+    const streamResponse = createDataStreamResponse({
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Accel-Buffering": "no",
+        "Server-Timing": serverTimingHeader(timer),
+      },
       onError: extractErrorMessage,
       execute(writer) {
+        finishStream()
         const files = preparedMessages.findLast((message) => message.role === "user")?.experimental_attachments ?? []
         const phase = files.some((file) => file.contentType?.startsWith("image/"))
           ? "image"
@@ -619,14 +682,21 @@ export async function POST(req: Request) {
 
           onFinish: async ({ response }) => {
             if (supabase) {
-              await storeAssistantMessage({
-                supabase,
-                chatId,
-                messages:
-                  response.messages as unknown as import("@/app/types/api.types").Message[],
-                message_group_id,
-                model,
-              })
+              try {
+                await storeAssistantMessage({
+                  supabase,
+                  chatId,
+                  messages:
+                    response.messages as unknown as import("@/app/types/api.types").Message[],
+                  message_group_id,
+                  model,
+                })
+              } catch (saveError) {
+                console.error(
+                  "Failed to store assistant message; response was streamed to client:",
+                  saveError
+                )
+              }
             }
           },
         })
@@ -634,6 +704,9 @@ export async function POST(req: Request) {
         result.mergeIntoDataStream(writer, { sendSources: true, sendReasoning: false })
       },
     })
+    // Bookkeeping finishes on its own; a failed write is logged, not surfaced.
+    void persistUserMessage
+    return streamResponse
   } catch (err: unknown) {
     const error = err as {
       code?: string
