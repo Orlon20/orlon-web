@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { activityLabel, activityTracker, initialActivityLabel } from "../lib/orlon/chat-activity.ts"
+import { activityHistory, activityLabel, activityTracker, initialActivityLabel } from "../lib/orlon/chat-activity.ts"
 import { orlonTurnOf } from "../lib/orlon/chat-annotations.ts"
 import { orlonPipelineStream } from "../app/api/chat/orlon-pipeline.ts"
 
@@ -43,6 +43,27 @@ test("real tool frames drive safe statuses across consecutive, concurrent and fa
   assert.equal(final.steps.length,7)
   assert.equal(final.steps.filter(s=>s.state==="active").length,0)
   assert.equal(final.steps.filter(s=>s.state==="failed").length,1)
+})
+
+test("image and 3D steps stay out of the Activity list under a finished answer", () => {
+  const step = (id, phase, state = "completed") => ({ id, phase, state })
+  const steps = [
+    step("a", "understanding"),
+    step("b", "image"),
+    step("c", "creation"),
+    step("d", "model3d"),
+    step("e", "generation"),
+    step("f", "documentReply"),
+    step("g", "search"),
+    step("h", "search", "active"),
+  ]
+  assert.deepEqual(
+    activityHistory(steps).map((s) => s.id),
+    ["a", "b", "g"]
+  )
+  // A picture on its own leaves nothing to list.
+  assert.deepEqual(activityHistory([step("c", "creation")]), [])
+  assert.deepEqual(activityHistory([step("d", "model3d")]), [])
 })
 
 test("plain conversations never report a search based on intent alone",async(t)=>{

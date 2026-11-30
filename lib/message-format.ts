@@ -8,9 +8,63 @@ export type MessageSource = {
 
 export const WRITING_FENCE_LANGS = new Set(["text", "txt", "markdown", "md", "writing"])
 
+/** Fence languages Orlon renders as native UI pieces instead of code. */
+const UI_FENCE_LANGS =
+  "orlon-ui|orlon_ui|orlonui|orlon-images|orlon_images|adaptive-ui|adaptive_ui|intelligent-ui|intelligent_ui|smart-ui|smart_ui|interactive-ui|interactive_ui|adaptive"
+
 const fenceMarkers = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)/gm
 const closesFence = (marker: RegExpMatchArray, fence: RegExpMatchArray) =>
   marker[1].startsWith(fence[1]) && !marker[2].trim()
+
+const inlineUiFence = new RegExp(
+  "^(.*?)[ \\t]*(`{3,}[ \\t]*(?:" + UI_FENCE_LANGS + ")(?![\\w-]))[ \\t]*(.*)$",
+  "i"
+)
+
+/**
+ * A fence only counts when it starts its own line. Models often write one
+ * mid-sentence ("here is the flow: ```orlon-ui"), and markdown then treats the
+ * fence as plain text: the payload leaks as a paragraph, and the closing fence
+ * opens a language-less block that swallows the rest of the reply into code.
+ * Move such a fence onto its own line, and any payload sharing its line below
+ * it, so the block parses as the piece it was meant to be.
+ */
+export function normalizeInlineUiFences(markdown: string): string {
+  if (!markdown.includes("```")) return markdown
+  const out: string[] = []
+  let fence: string | undefined
+  for (const line of markdown.split("\n")) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+    if (fence) {
+      // Inside a fence nothing is rewritten; only its closing marker counts.
+      if (marker && marker[1].startsWith(fence) && !line.slice(marker[0].length).trim())
+        fence = undefined
+      out.push(line)
+      continue
+    }
+    if (marker) {
+      fence = marker[1]
+      out.push(line)
+      continue
+    }
+    const found = inlineUiFence.exec(line)
+    // A code span that merely mentions the language ("` ```orlon-ui `") keeps
+    // its inline meaning: it starts or ends with a backtick.
+    if (!found || !found[1].trim() || found[1].trimEnd().endsWith("`")) {
+      out.push(line)
+      continue
+    }
+    const [, before, opener, payload] = found
+    const close = /(`{3,})\s*$/.exec(payload)
+    const body = close ? payload.slice(0, close.index).trim() : payload.trim()
+    out.push(before.trimEnd(), opener.trimEnd())
+    if (body) out.push(body)
+    // A fence that also closed on this line leaves nothing open.
+    if (close) out.push(close[1])
+    else fence = /^(`{3,})/.exec(opener)?.[1] ?? "```"
+  }
+  return out.join("\n")
+}
 
 /** Give a Writing card a longer outer fence when its example reuses the same delimiter. */
 function normalizeWritingFences(markdown: string): string {
@@ -295,7 +349,9 @@ export function prepareMarkdown(
   sources: readonly MessageSource[] = [],
   streaming = false
 ): string {
-  const structured = normalizeLooseUiBlocks(normalizeWritingFences(markdown))
+  const structured = normalizeLooseUiBlocks(
+    normalizeWritingFences(normalizeInlineUiFences(markdown))
+  )
   const prepared = linkCitations(
     protectCurrency(normalizeMath(normalizeCitations(structured))),
     sources

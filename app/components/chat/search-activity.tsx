@@ -24,7 +24,7 @@ import type {
   OrlonSource,
   OrlonTurn,
 } from "@/lib/orlon/chat-annotations"
-import { activityLabel } from "@/lib/orlon/chat-activity"
+import { activityHistory, activityLabel } from "@/lib/orlon/chat-activity"
 import { cn } from "@/lib/utils"
 import {
   ArrowUpRight,
@@ -178,8 +178,10 @@ export function SearchActivity({
   const label = live && current && (waiting || (current.phase !== "generation" && current.phase !== "documentReply"))
     ? activityLabel(current)
     : live && waiting ? fallbackLabel : null
-  const history = !live && showHistory
-    ? turn?.steps.filter((step) => step.phase !== "generation" && step.phase !== "documentReply" && step.state !== "active")
+  // Image and 3D generation already show their own result, so their steps are
+  // not repeated in the Activity list under the answer.
+  const history = !live && showHistory && turn
+    ? activityHistory(turn.steps)
     : null
   const isCreatingImage = Boolean(live && waiting && current?.phase === "creation")
   return (

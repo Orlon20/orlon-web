@@ -59,6 +59,24 @@ export function activityLabel(step: PublicActivity) {
   return step.state === "active" ? active : completed
 }
 
+/**
+ * The steps worth listing under a finished answer. The reply itself is not a
+ * step, and an image or 3D model already appears as its own result, so
+ * repeating "Generated an image" in a collapsed Activity list adds nothing.
+ */
+const SILENT_IN_HISTORY: ReadonlySet<ActivityPhase> = new Set([
+  "generation",
+  "documentReply",
+  "creation",
+  "model3d",
+])
+
+export function activityHistory(steps: readonly PublicActivity[]) {
+  return steps.filter(
+    (step) => !SILENT_IN_HISTORY.has(step.phase) && step.state !== "active"
+  )
+}
+
 export function publicActivity(
   id: unknown,
   phase: unknown,

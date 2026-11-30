@@ -122,6 +122,45 @@ test("emphasis closes early so it already renders as it will finish", () => {
   assert.equal(stabilizeStreamingTail("**bold*"), "**bold**")
 })
 
+const inlineSpec = JSON.stringify({
+  v: 1,
+  type: "flow",
+  title: "How a page is built",
+  steps: [
+    { title: "Write code", detail: "HTML, CSS, JS" },
+    { title: "Build", detail: "A local build runs" },
+  ],
+})
+const inlineProse = "If you actually meant event website ideas, galleries come to mind."
+
+test("a UI fence written mid-sentence still parses as a block", () => {
+  const cases = [
+    // A fence opened right after a sentence.
+    `Here is the flow: \`\`\`orlon-ui\n${inlineSpec}\n\`\`\`\n${inlineProse}`,
+    // A fence opened after a quoted mention of its language.
+    `I'll show it as "orlon-ui" \`\`\`orlon-ui\n${inlineSpec}\n\`\`\`\n${inlineProse}`,
+    // A payload sharing the opener's line.
+    `Flow: \`\`\`orlon-ui ${inlineSpec}\n\`\`\`\n${inlineProse}`,
+  ]
+  for (const input of cases) {
+    const tokens = marked.lexer(prepareMarkdown(input)).filter((t) => t.type !== "space")
+    assert.deepEqual(tokens.map((t) => t.type), ["paragraph", "code", "paragraph"], input)
+    assert.equal(tokens[1].lang, "orlon-ui")
+    assert.equal(tokens[1].text, inlineSpec)
+    // The prose after the block stays prose instead of being swallowed.
+    assert.match(tokens[2].text, /galleries come to mind/)
+  }
+})
+
+test("ordinary code fences and inline mentions are left alone", () => {
+  const code = "Run:\n\n```js\nconst a = 1\n```\n\nDone."
+  assert.equal(prepareMarkdown(code), code)
+  const mention = "Write ` ```orlon-ui ` to start a block."
+  assert.equal(prepareMarkdown(mention), mention)
+  const fencedInside = "````md\n```orlon-ui\nnot a block\n```\n````"
+  assert.equal(prepareMarkdown(fencedInside), fencedInside)
+})
+
 test("a UI spec written as loose key:value lines becomes a real block", () => {
   const input = [
     "Help me write a welcome message for new team members",
