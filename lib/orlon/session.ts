@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto"
 import { validateCsrfToken } from "@/lib/csrf"
+import { parseKoFiBilling, type KoFiBilling } from "./billing"
 import { ORLON_API_BASE_URL } from "./catalog"
 
 /**
@@ -33,6 +34,7 @@ export type OrlonUser = {
   plan: OrlonPlan | null
   planStatus: "active" | "expired" | "free" | null
   planUntil: number | null
+  billing?: KoFiBilling | null
   /** "kofi" for a paid membership, "owner" for an Orlon grant. */
   planSource: "kofi" | "owner" | null
   /** The paid plan that recently ended, if any. */
@@ -83,6 +85,7 @@ export function publicUser(user: RawUser): OrlonUser {
       : null,
     planUntil:
       known && typeof user.planUntil === "number" ? user.planUntil : null,
+    ...(known && Object.hasOwn(user, "billing") ? { billing: parseKoFiBilling(user.billing) } : {}),
     planSource:
       known && (user.planSource === "kofi" || user.planSource === "owner")
         ? user.planSource

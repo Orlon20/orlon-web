@@ -126,11 +126,11 @@ function BulkPlanDialog({
     if (!targetUsers.length) return
     setResult(null)
     const data = await action.mutateAsync({
-      path: "/users/plan",
+      path: "/users/manual-access",
       body: { users: targetUsers, plan, days: Number(days) },
     })
     const count = Number((data as { updated?: number })?.updated ?? targetUsers.length)
-    setResult(`Updated ${count} account${count === 1 ? "" : "s"} to ${PLAN_LABEL[plan]}.`)
+    setResult(`Updated manual access for ${count} account${count === 1 ? "" : "s"}.`)
     setPicked(new Set())
     setNames("")
     onClearSelection()
@@ -140,9 +140,9 @@ function BulkPlanDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Bulk plan</DialogTitle>
+          <DialogTitle>Bulk manual access</DialogTitle>
           <DialogDescription>
-            Select accounts below to apply the same plan in one click.
+            Give selected accounts the same manual access.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -242,7 +242,7 @@ function BulkPlanDialog({
                 value={plan}
                 onValueChange={(v) => setPlan(v as AdminPlan)}
                 options={[
-                  { value: "free", label: "Free" },
+                  { value: "free", label: "No manual grant" },
                   { value: "go", label: "Go" },
                   { value: "plus", label: "Plus" },
                   { value: "pro", label: "Pro" },

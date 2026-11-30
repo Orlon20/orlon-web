@@ -105,6 +105,7 @@ function AccountMenu({
   const name = profile?.name?.trim() || user.username
   const plan = user.plan ? PLAN_LABELS[user.plan] : null
   const isPaid = user.plan !== null && user.plan !== "free"
+  const isPro = user.plan === "pro" && user.planStatus !== "expired"
   const planLine = plan
     ? user.planStatus === "expired"
       ? `${plan} plan · Expired`
@@ -236,7 +237,7 @@ function AccountMenu({
             <GearSixIcon className="size-4" />
             <span>Settings</span>
           </DropdownMenuItem>
-          {isPaid ? (
+          {!isPro && (isPaid ? (
             <DropdownMenuItem
               onSelect={() => surfaces.openSettings("subscription")}
               data-icon-motion="credit-card"
@@ -251,7 +252,7 @@ function AccountMenu({
                 <span>Upgrade plan</span>
               </Link>
             </DropdownMenuItem>
-          )}
+          ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">

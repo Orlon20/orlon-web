@@ -79,21 +79,27 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
 
 function PlanForm({ user }: { user: AdminUser }) {
   const action = useAdminAction()
-  const [plan, setPlan] = useState<AdminPlan>(planOf(user))
-  const [days, setDays] = useState("0")
+  const [plan, setPlan] = useState<AdminPlan>(user.manualGrant?.plan ?? "free")
+  const [days, setDays] = useState(user.manualGrant?.until ? "keep" : "0")
   const [saved, setSaved] = useState<string | null>(null)
 
   const save = async () => {
     setSaved(null)
     await action.mutateAsync({
-      path: `/user/${user.username}/plan`,
-      body: { plan, days: Number(days) },
+      path: `/user/${user.username}/manual-access`,
+      body: days === "keep" ? { plan, until: user.manualGrant?.until } : { plan, days: Number(days) },
     })
-    setSaved("Plan saved. Their devices pick it up within a minute.")
+    setSaved("Manual access saved.")
   }
 
   return (
-    <Card title="Plan and access" hint="Grant or renew a membership tier.">
+    <Card title="Manual access" hint="Give temporary or ongoing access while Ko-fi handles billing.">
+      {user.billing && (
+        <Info
+          label="Ko-fi membership"
+          value={`${PLAN_LABEL[user.billing.plan]} · ${user.billing.status === "active" ? "Active" : "Ended"}`}
+        />
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5 text-[12px]">
           <span className="text-muted-foreground">Plan</span>
@@ -101,7 +107,7 @@ function PlanForm({ user }: { user: AdminUser }) {
             value={plan}
             onValueChange={(v) => setPlan(v as AdminPlan)}
             options={[
-              { value: "free", label: "Free" },
+              { value: "free", label: "No manual grant" },
               { value: "go", label: "Go" },
               { value: "plus", label: "Plus" },
               { value: "pro", label: "Pro" },
@@ -115,6 +121,7 @@ function PlanForm({ user }: { user: AdminUser }) {
             value={days}
             onValueChange={setDays}
             options={[
+              ...(user.manualGrant?.until ? [{ value: "keep", label: "Keep current end date" }] : []),
               { value: "0", label: "Until changed" },
               { value: "7", label: "7 days" },
               { value: "30", label: "30 days" },
@@ -132,19 +139,20 @@ function PlanForm({ user }: { user: AdminUser }) {
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <AdminConfirm
-          title="Change this plan?"
+          title="Change manual access?"
           description={
             <p>
-              Set <strong>@{user.username}</strong> to {PLAN_LABEL[plan]}. Their
-              limits and model access update on the next request.
+              {plan === "free"
+                ? `Remove manual access from @${user.username}.`
+                : `Grant ${PLAN_LABEL[plan]} access to @${user.username}.`}
             </p>
           }
-          confirmLabel="Save plan"
+          confirmLabel="Save access"
           requireText={user.username}
           onConfirm={save}
         >
           <Button size="sm" className="h-8 rounded-full px-3">
-            Save plan
+            Save access
           </Button>
         </AdminConfirm>
         {saved && (

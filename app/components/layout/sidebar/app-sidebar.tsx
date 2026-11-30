@@ -35,7 +35,7 @@ import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useProjects } from "@/lib/projects/provider"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
-import { ArrowCircleUpIcon, CreditCardIcon } from "@phosphor-icons/react"
+import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
   ChevronDown,
   FolderOpen,
@@ -564,12 +564,11 @@ export function AppSidebar() {
   const isPro = signedIn && plan === "pro"
   const footerActionLabel = !signedIn
     ? "Explore plans"
-    : isPro
-      ? "Manage subscription"
-      : plan === "plus"
-        ? "Upgrade to Pro"
-        : "Upgrade plan"
-  const showFooterAction = isPro || pathname !== "/upgrade"
+    : plan === "plus"
+      ? "Upgrade to Pro"
+      : "Upgrade plan"
+  // Pro is the highest plan: there is no upgrade to offer, so no row.
+  const showFooterAction = !isPro && pathname !== "/upgrade"
 
   // Phones search the list in place. A search belongs to the page it was
   // typed on, so navigating (or closing the drawer) clears it.
@@ -858,34 +857,20 @@ export function AppSidebar() {
         </SidebarContent>
 
         <SidebarFooter className="gap-0 px-2 pt-1 pb-2.5 max-md:px-3">
-          {showFooterAction &&
-            (isPro ? (
-              <button
-                type="button"
-                onClick={() => surfaces.openSettings("subscription")}
-                className="text-foreground/85 hover:bg-accent hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] font-normal transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
-              >
-                <CreditCardIcon
-                  className="text-muted-icon size-[18px] shrink-0"
-                  weight="regular"
-                  aria-hidden="true"
-                />
-                <span className="truncate">{footerActionLabel}</span>
-              </button>
-            ) : (
-              <Link
-                href="/upgrade"
-                onClick={() => closeMobile()}
-                className="text-foreground/85 hover:bg-accent hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-10 items-center gap-3 rounded-[10px] px-3 text-[0.9375rem] font-normal transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
-              >
-                <ArrowCircleUpIcon
-                  className="text-muted-icon size-[18px] shrink-0"
-                  weight="regular"
-                  aria-hidden="true"
-                />
-                <span className="truncate">{footerActionLabel}</span>
-              </Link>
-            ))}
+          {showFooterAction && (
+            <Link
+              href="/upgrade"
+              onClick={() => closeMobile()}
+              className="text-foreground/85 hover:bg-accent hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-10 items-center gap-3 rounded-[10px] px-3 text-[0.9375rem] font-normal transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
+            >
+              <ArrowCircleUpIcon
+                className="text-muted-icon size-[18px] shrink-0"
+                weight="regular"
+                aria-hidden="true"
+              />
+              <span className="truncate">{footerActionLabel}</span>
+            </Link>
+          )}
           <div aria-hidden="true" className="bg-border/45 mx-3 mb-1.5 h-px max-md:mx-0" />
           <SidebarAccount surfaces={surfaces} />
         </SidebarFooter>

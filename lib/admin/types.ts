@@ -160,6 +160,8 @@ export type AdminUser = {
   plan?: AdminPlan | null
   planUntil?: number | null
   planSince?: number | null
+  manualGrant?: { plan: Exclude<AdminPlan, "free">; until: number | null } | null
+  billing?: { plan: Exclude<AdminPlan, "free">; until: number | null; status: "active" | "expired" } | null
   suspended?: boolean
   suspendedUntil?: number | null
   suspendReason?: string | null

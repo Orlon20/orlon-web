@@ -1,4 +1,5 @@
 import type { OrlonPlans } from "./account-provider"
+import { KOFI_ACCOUNT_URL } from "./billing"
 import { orlonFetch } from "./route-utils"
 import type { OrlonPlan } from "./session"
 
@@ -60,7 +61,7 @@ export async function fetchPlans(request: Request): Promise<OrlonPlans | null> {
   return {
     plans,
     kofi,
-    manageUrl: kofi ? "https://ko-fi.com/account/" : null,
+    manageUrl: kofi ? KOFI_ACCOUNT_URL : null,
     period:
       data.period === "month" || data.period === "year" ? data.period : "month",
   }

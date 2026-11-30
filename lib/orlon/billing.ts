@@ -1,0 +1,40 @@
+export const KOFI_ACCOUNT_URL = "https://ko-fi.com/account/"
+
+export type KoFiBilling = {
+  plan: "go" | "plus" | "pro"
+  status: "active" | "expired"
+  until: number | null
+}
+
+export function parseKoFiBilling(value: unknown): KoFiBilling | null {
+  if (!value || typeof value !== "object") return null
+  const { plan, status, until } = value as Record<string, unknown>
+  if (
+    (plan !== "go" && plan !== "plus" && plan !== "pro") ||
+    (status !== "active" && status !== "expired") ||
+    (until !== null && (typeof until !== "number" || !Number.isFinite(until)))
+  ) return null
+  return { plan, status, until }
+}
+
+type PlanFields = {
+  billing?: KoFiBilling | null
+  plan?: string | null
+  planSource?: string | null
+  planStatus?: string | null
+  planLapsed?: string | null
+  planUntil?: number | null
+}
+
+/** The legacy account response carries Ko-fi billing in the effective plan fields. */
+export function koFiBillingOf(user: PlanFields): KoFiBilling | null {
+  if (user.billing !== undefined) return user.billing
+  if (user.planSource !== "kofi") return null
+  const expired = user.planStatus === "expired"
+  const plan = expired ? user.planLapsed : user.plan
+  return parseKoFiBilling({
+    plan,
+    status: expired ? "expired" : "active",
+    until: user.planUntil ?? null,
+  })
+}

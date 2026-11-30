@@ -11,6 +11,7 @@ import {
   useOrlonAccount,
   useOrlonPlans,
 } from "@/lib/orlon/account-provider"
+import { KOFI_ACCOUNT_URL, koFiBillingOf } from "@/lib/orlon/billing"
 import { cn } from "@/lib/utils"
 import { ArrowUpRight, Check } from "lucide-react"
 import Link from "next/link"
@@ -82,15 +83,16 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
   }
 
   const { user } = account
-  const { plan, planLapsed, planSource } = user
+  const { plan, planSource } = user
   const expired = user.planStatus === "expired"
   const paid = plan !== null && plan !== "free" && !expired
-  const kofi = planSource === "kofi"
+  const billing = koFiBillingOf(user)
   const info = catalog?.plans.find((item) => item.id === plan)
   const perks = info?.perks.slice(0, 5) ?? []
   const until = formatDate(user.planUntil)
-  const showBilling = Boolean(until || planSource)
-  const canManage = kofi && Boolean(catalog?.manageUrl)
+  const billingUntil = formatDate(billing?.until ?? null)
+  const billingInfo = catalog?.plans.find((item) => item.id === billing?.plan)
+  const manageUrl = catalog?.manageUrl ?? KOFI_ACCOUNT_URL
 
   return (
     <div className="flex flex-col gap-6 pb-8">
@@ -108,11 +110,6 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
               )}
             </div>
             {info?.tagline && <p className="text-muted-foreground mt-1 text-sm leading-5">{info.tagline}</p>}
-            {paid && kofi && info?.price && (
-              <p className="text-muted-foreground mt-2 text-sm">
-                Listed price <span className="text-foreground font-medium tabular-nums">${info.price}</span> / {catalog?.period ?? "month"}
-              </p>
-            )}
           </div>
           <Button variant={plan === "pro" ? "outline" : "default"} className={SETTINGS_ACTION} asChild>
             <Link href="/upgrade" onNavigate={onNavigate}>
@@ -120,9 +117,9 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
             </Link>
           </Button>
         </div>
-        {expired && planLapsed && (
+        {expired && planSource === "owner" && (
           <p className="text-warning px-4 py-3 text-sm sm:px-5">
-            Your {PLAN_LABELS[planLapsed]} membership has ended.
+            Your manual access has ended.
           </p>
         )}
       </Group>
@@ -140,29 +137,33 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
         </Group>
       )}
 
-      {(showBilling || canManage) && (
-        <Group label="Billing" index={2}>
-          {until && (
-            <Row label={expired ? "Ended on" : kofi ? "Renews or ends" : "Access until"}>{until}</Row>
-          )}
-          {planSource && (
-            <Row label={kofi ? "Billing provider" : "Plan access"}>
-              {kofi ? "Ko-fi membership" : "Granted by Orlon"}
-            </Row>
-          )}
-          {canManage && catalog?.manageUrl && (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-4">
-              <p className="text-muted-foreground text-xs leading-5">Payments, receipts, and cancellation</p>
-              <Button variant="outline" size="sm" className={cn(SETTINGS_ACTION, "whitespace-normal")} asChild>
-                <a href={catalog.manageUrl} target="_blank" rel="noopener noreferrer">
-                  Manage on Ko-fi
-                  <ArrowUpRight aria-hidden className="size-4" strokeWidth={1.8} />
-                </a>
-              </Button>
-            </div>
-          )}
-        </Group>
-      )}
+      <Group label="Billing" index={2}>
+        {billing && (
+          <Row label="Ko-fi membership">
+            Orlon {PLAN_LABELS[billing.plan]}{billing.status === "expired" ? " · Ended" : ""}
+          </Row>
+        )}
+        {billingUntil && (
+          <Row label={billing?.status === "expired" ? "Access ended" : "Access through"}>{billingUntil}</Row>
+        )}
+        {billing?.status === "active" && billingInfo?.price && (
+          <Row label="Listed price">
+            <span className="tabular-nums">${billingInfo.price} / {catalog?.period ?? "month"}</span>
+          </Row>
+        )}
+        {planSource === "owner" && (
+          <Row label="Orlon grant">{expired ? "Ended" : until ? `Access through ${until}` : "No end date"}</Row>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+          <p className="text-muted-foreground text-xs leading-5">Update payment details, view receipts, or cancel</p>
+          <Button variant="outline" size="sm" className={cn(SETTINGS_ACTION, "whitespace-normal")} asChild>
+            <a href={manageUrl} target="_blank" rel="noopener noreferrer">
+              Manage on Ko-fi
+              <ArrowUpRight aria-hidden className="size-4" strokeWidth={1.8} />
+            </a>
+          </Button>
+        </div>
+      </Group>
     </div>
   )
 }

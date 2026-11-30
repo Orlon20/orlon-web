@@ -2,6 +2,7 @@
 
 import { fetchClient } from "@/lib/fetch"
 import { useModel } from "@/lib/model-store/provider"
+import type { KoFiBilling } from "@/lib/orlon/billing"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, useCallback, useContext, useMemo } from "react"
@@ -15,6 +16,7 @@ export type OrlonAccountUser = {
   plan: OrlonPlan | null
   planStatus: "active" | "expired" | "free" | null
   planUntil: number | null
+  billing?: KoFiBilling | null
   planSource: "kofi" | "owner" | null
   planLapsed: Exclude<OrlonPlan, "free"> | null
   verified: boolean
@@ -275,6 +277,7 @@ export function OrlonAccountProvider({
   const refresh = useCallback(async (): Promise<OrlonAccountState> => {
     const next = await fetchAccount(true)
     const previous = queryClient.getQueryData<OrlonAccountState>(ACCOUNT_KEY)
+    if (next.state === "unsure" && previous?.state === "signedIn") return next
     const planOf = (a?: OrlonAccountState) =>
       a && "user" in a ? `${a.user.plan}:${a.user.planStatus}` : a?.state
     if (planOf(previous) !== planOf(next)) await settle(next)

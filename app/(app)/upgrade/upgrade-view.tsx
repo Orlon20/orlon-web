@@ -9,6 +9,7 @@ import {
   PLAN_LABELS,
   useOrlonAccount,
   useOrlonPlans,
+  type OrlonPlan,
   type OrlonPlanInfo,
   type OrlonPlans,
 } from "@/lib/orlon/account-provider"
@@ -19,6 +20,7 @@ import {
   planIsUpgrade,
   type PlanAction,
 } from "@/lib/orlon/plan-actions"
+import { KOFI_ACCOUNT_URL, koFiBillingOf } from "@/lib/orlon/billing"
 import { buildComparison, type CompareCell } from "@/lib/orlon/plan-compare"
 import { cn } from "@/lib/utils"
 import {
@@ -36,15 +38,45 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BillingEmailDialog } from "./billing-email-dialog"
 const INHERITED = /^everything in /i
 
+type PendingCheckout = {
+  state: "waiting" | "delayed"
+  plan: OrlonPlan
+  owner: string
+  since: number
+}
+
 type Checkout =
   | { state: "idle" }
-  | { state: "waiting"; plan: string; since: number }
-  | { state: "active"; plan: string }
-  | { state: "delayed"; plan: string; since: number }
+  | PendingCheckout
+  | { state: "active"; plan: OrlonPlan; owner: string }
 
-// Ko-fi confirms through Orlon's server; we only ever *read* the result.
 const POLL_MS = 6000
 const PATIENCE_MS = 3 * 60_000
+const CHECKOUT_KEY = "orlon-kofi-checkout"
+const CHECKOUT_MAX_AGE = 24 * 60 * 60_000
+const ownerOf = (user: { username: string; created: number | null }) =>
+  `${user.username}:${user.created ?? ""}`
+
+function storedCheckout(owner: string): PendingCheckout | null {
+  try {
+    const attempt = JSON.parse(sessionStorage.getItem(CHECKOUT_KEY) ?? "null")
+    const now = Date.now()
+    if (
+      attempt?.owner !== owner ||
+      (attempt.plan !== "go" && attempt.plan !== "plus" && attempt.plan !== "pro") ||
+      !Number.isFinite(attempt.since) || attempt.since > now ||
+      now - attempt.since >= CHECKOUT_MAX_AGE
+    ) return null
+    return {
+      state: now - attempt.since > PATIENCE_MS ? "delayed" : "waiting",
+      owner,
+      plan: attempt.plan,
+      since: attempt.since,
+    }
+  } catch {
+    return null
+  }
+}
 
 function Expand({
   open,
@@ -213,7 +245,7 @@ const FAQ = [
   },
   {
     q: "How long does it take to activate?",
-    a: "Usually under a minute. This page checks automatically after you return from Ko-fi, so there's no need to refresh.",
+    a: "This page checks with Orlon when you return from Ko-fi. If the payment is delayed, check again from this page.",
   },
   {
     q: "Which email should I use on Ko-fi?",
@@ -221,7 +253,7 @@ const FAQ = [
   },
   {
     q: "How do I change or cancel my plan?",
-    a: "Memberships are managed on your Ko-fi account. When a membership ends, your account returns to Free.",
+    a: "Change or cancel in Ko-fi Account & Billing. You keep access through the paid period shown in Orlon Settings.",
   },
 ]
 
@@ -248,13 +280,33 @@ export function UpgradeView({
   const setCheckoutState = useCallback((next: Checkout) => {
     checkoutRef.current = next
     setCheckout(next)
+    try {
+      if (next.state === "waiting" || next.state === "delayed") {
+        sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify(next))
+      } else {
+        sessionStorage.removeItem(CHECKOUT_KEY)
+      }
+    } catch {
+      // The current page can still check without browser storage.
+    }
   }, [])
 
   const signedIn = account.state === "signedIn"
   const user = signedIn ? account.user : null
-  const paidMembership = Boolean(
-    user?.plan && user.plan !== "free" && user.planStatus !== "expired"
-  )
+  const billing = user ? koFiBillingOf(user) : null
+  const paidMembership = billing?.status === "active"
+  const expiredMembership = billing?.status === "expired"
+  const manageUrl = data?.manageUrl ?? (billing ? KOFI_ACCOUNT_URL : null)
+  const checkoutOwner = user ? ownerOf(user) : null
+  useEffect(() => {
+    if (!checkoutOwner || checkoutRef.current.state !== "idle") return
+    const timer = window.setTimeout(() => {
+      if (checkoutRef.current.state !== "idle") return
+      const saved = storedCheckout(checkoutOwner)
+      if (saved) setCheckoutState(saved)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [checkoutOwner, setCheckoutState])
   // An expired membership means the account is effectively on Free.
   const currentPlan = user
     ? user.planStatus === "expired"
@@ -276,19 +328,11 @@ export function UpgradeView({
       }),
     [plans, signedIn, currentPlan, user?.planStatus, user?.planLapsed]
   )
-  // A pending message is only honest while the clicked plan is still an
-  // upgrade that exists in the catalog. A downgrade or an already-active
-  // plan must never look like a payment is waiting.
-  const pendingTarget =
-    checkout.state === "waiting" || checkout.state === "delayed"
-      ? checkout.plan
-      : null
   const pendingPlan =
-    pendingTarget &&
-    signedIn &&
-    plans.some((plan) => plan.id === pendingTarget) &&
-    planIsUpgrade(pendingTarget, currentPlan)
-      ? pendingTarget
+    (checkout.state === "waiting" || checkout.state === "delayed") &&
+    checkout.owner === checkoutOwner &&
+    plans.some((plan) => plan.id === checkout.plan)
+      ? checkout.plan
       : null
 
   // The phone comparison shows one plan at a time. Start on the plan they
@@ -331,17 +375,16 @@ export function UpgradeView({
       if (
         still.state !== current.state ||
         still.plan !== current.plan ||
+        still.owner !== current.owner ||
         still.since !== current.since
       ) {
         return
       }
-      if (
-        next.state === "signedIn" &&
-        next.user.planStatus !== "expired" &&
-        next.user.plan &&
-        PLAN_RANK[next.user.plan] >= PLAN_RANK[current.plan]
-      ) {
-        setCheckoutState({ state: "active", plan: next.user.plan })
+      const billing = next.state === "signedIn" && ownerOf(next.user) === current.owner
+        ? koFiBillingOf(next.user)
+        : null
+      if (billing?.status === "active" && PLAN_RANK[billing.plan] >= PLAN_RANK[current.plan]) {
+        setCheckoutState({ state: "active", plan: billing.plan, owner: current.owner })
       }
     } catch {
       // A network hiccup is not an activation. Keep waiting (or delayed).
@@ -351,21 +394,19 @@ export function UpgradeView({
   }, [refresh, setCheckoutState])
 
   useEffect(() => {
-    if (checkout.state !== "waiting" || !pendingPlan) return
+    if ((checkout.state !== "waiting" && checkout.state !== "delayed") || !pendingPlan) return
     const onFocus = () => {
       if (!document.hidden) void check()
     }
-    const timer = window.setInterval(() => {
+    onFocus()
+    const timer = checkout.state === "waiting" ? window.setInterval(() => {
+      if (document.hidden) return
       if (Date.now() - checkout.since > PATIENCE_MS) {
-        setCheckoutState({
-          state: "delayed",
-          plan: checkout.plan,
-          since: checkout.since,
-        })
+        setCheckoutState({ ...checkout, state: "delayed" })
       } else {
         void check()
       }
-    }, POLL_MS)
+    }, POLL_MS) : undefined
     window.addEventListener("focus", onFocus)
     document.addEventListener("visibilitychange", onFocus)
     return () => {
@@ -376,16 +417,16 @@ export function UpgradeView({
   }, [checkout, pendingPlan, check, setCheckoutState])
 
   /* eslint-disable react-hooks/purity -- checked in the click handler, never during render */
-  const startCheckout = (plan: string) => {
+  const startCheckout = (plan: OrlonPlan) => {
     // Only an upgrade can be bought here. Lower tiers are managed on Ko-fi.
-    if (!signedIn || !planIsUpgrade(plan, currentPlan)) return false
+    if (!checkoutOwner || !planIsUpgrade(plan, currentPlan)) return false
     // Reopening the same waiting checkout should not restart its patience.
     const current = checkoutRef.current
-    if (current.state === "waiting" && current.plan === plan) return true
+    if (current.state === "waiting" && current.plan === plan && current.owner === checkoutOwner) return false
     // Guard against double clicks opening several Ko-fi tabs.
     if (Date.now() - lastOpen.current < 2000) return false
     lastOpen.current = Date.now()
-    setCheckoutState({ state: "waiting", plan, since: Date.now() })
+    setCheckoutState({ state: "waiting", plan, owner: checkoutOwner, since: Date.now() })
     return true
   }
   /* eslint-enable react-hooks/purity */
@@ -407,7 +448,7 @@ export function UpgradeView({
     currentPlan,
     planStatus: user?.planStatus ?? null,
     lapsedPlan: user?.planLapsed ?? null,
-    manageUrl: data?.manageUrl ?? null,
+    manageUrl,
     primaryPlanId,
     pendingPlan,
   }
@@ -432,13 +473,13 @@ export function UpgradeView({
           Dismiss
         </button>
       </>
-    ) : checkout.state === "active" && signedIn ? (
+    ) : checkout.state === "active" && checkout.owner === checkoutOwner ? (
       <>
         <CircleCheck className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.8} />
         <span>
           {PLAN_LABELS[checkout.plan as keyof typeof PLAN_LABELS] ??
             "Your plan"}{" "}
-          is active. Your new models and limits are ready.
+          payment confirmed by Ko-fi.
         </span>
         <Link
           href="/"
@@ -464,8 +505,8 @@ export function UpgradeView({
           className="text-foreground focus-visible:ring-ring ml-auto shrink-0 rounded-full text-xs underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
           onClick={() => {
             setCheckoutState({
+              ...checkout,
               state: "waiting",
-              plan: checkout.plan,
               since: Date.now(),
             })
           }}
@@ -512,27 +553,22 @@ function formatPerk(perk: string): string {
               {banner}
             </div>
           )}
-          {user?.planStatus === "expired" && user.planLapsed && !banner && (
+          {expiredMembership && !banner && (
             <div className={cn(SETTINGS_CARD, "mt-4 flex items-start gap-2.5 p-3 text-sm")}>
               <CircleAlert
                 className="text-warning mt-0.5 size-4 shrink-0"
                 strokeWidth={1.8}
               />
               <p>
-                Your {PLAN_LABELS[user.planLapsed]} membership has ended.{" "}
-                {data?.manageUrl ? (
-                  <a
-                    href={data.manageUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-foreground focus-visible:ring-ring rounded-lg underline underline-offset-4 outline-none hover:no-underline focus-visible:ring-[3px]"
-                  >
-                    Renew it on Ko-fi
-                  </a>
-                ) : (
-                  "Renew it on Ko-fi"
-                )}{" "}
-                to get it back.
+                Your {PLAN_LABELS[billing.plan]} membership has ended.{" "}
+                <a
+                  href={manageUrl ?? KOFI_ACCOUNT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-foreground focus-visible:ring-ring rounded-lg underline underline-offset-4 outline-none hover:no-underline focus-visible:ring-[3px]"
+                >
+                  Renew on Ko-fi
+                </a>
               </p>
             </div>
           )}
@@ -686,7 +722,7 @@ function formatPerk(perk: string): string {
                     <span className="text-foreground break-words">{user.email}</span>.
                     Payments and renewals reach this account automatically.
                   </>
-                ) : user?.planStatus === "expired" ? (
+                ) : expiredMembership ? (
                   <>
                     Renew on Ko-fi with{" "}
                     <span className="text-foreground break-words">{user.email}</span> and
@@ -705,7 +741,7 @@ function formatPerk(perk: string): string {
               <p className="text-muted-foreground">
                 {paidMembership
                   ? "Use the same email as your Orlon account on Ko-fi so payments and renewals reach this account."
-                  : user?.planStatus === "expired"
+                  : expiredMembership
                     ? "Use the same email as your Orlon account when you renew on Ko-fi."
                     : "Use the same email as your Orlon account when you pay on Ko-fi."}
               </p>
@@ -736,9 +772,9 @@ function formatPerk(perk: string): string {
                     : "Link another email first"}
                 </button>
               )}
-              {data.manageUrl && user?.plan && user.plan !== "free" && (
+              {manageUrl && billing && (
                 <a
-                  href={data.manageUrl}
+                  href={manageUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
