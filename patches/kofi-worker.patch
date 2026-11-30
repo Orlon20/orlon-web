@@ -1,0 +1,688 @@
+diff --git a/proxy/src/accounts.js b/proxy/src/accounts.js
+index 01a9934..e537f4c 100644
+--- a/proxy/src/accounts.js
++++ b/proxy/src/accounts.js
+@@ -1,5 +1,6 @@
+ import {activityStreak} from './streak.js';
+ import {registryKofi} from './kofi.js';
++import {adminPlanFields,PAID_PLANS,planAccess,resolveEntitlement,withPlanAccess} from './entitlement.js';
+ import {registryWhatsNew} from './whats-new.js';
+ import {accountResets,registryResetJobs} from './usage-resets.js';
+ import {CATALOG_ADDITIONS,MODELS,PLANS,PLAN_LINEUP} from './config.js';
+@@ -327,20 +328,42 @@ export class Registry{
+       return Response.json({ok:true});
+     });
+     if(url.pathname.startsWith('/tomb/')){const t=await this.storage.get('x:'+decodeURIComponent(url.pathname.slice(6)));return t?Response.json(t):Response.json({},{status:404})}
+-    if(url.pathname==='/rename'&&request.method==='POST'){
++    if(url.pathname==='/rename'&&request.method==='POST')return this.storage.transaction(async tx=>{
+       const from=String(body.from||''),to=String(body.to||'');
+       if(!USERNAME.test(to))return Response.json({error:'bad_username'},{status:400});
+-      const old=await this.storage.get('u:'+from);if(!old)return Response.json({error:'missing'},{status:404});
+-      if(await this.storage.get('u:'+to))return Response.json({error:'taken'},{status:409});
++      const old=await tx.get('u:'+from);if(!old)return Response.json({error:'missing'},{status:404});
++      if(await tx.get('u:'+to))return Response.json({error:'taken'},{status:409});
+       const next={...old,username:to};
+-      await this.storage.put('u:'+to,next);await this.storage.delete('u:'+from);
++      if(Number.isFinite(old.accountCreated)){
++        // Existing verified payment aliases key on email, including aliases other than the login email.
++        for(const [key,owner] of await tx.list({prefix:'ko:'})){
++          if(owner.username===from&&owner.created===old.accountCreated)await tx.put(key,{...owner,username:to});
++        }
++      }
++      await tx.put('u:'+to,next);await tx.delete('u:'+from);
+       return Response.json({ok:true,user:next});
+-    }
++    });
++    if(url.pathname.startsWith('/plan-grant/')&&request.method==='POST')return this.storage.transaction(async tx=>{
++      const key='u:'+decodeURIComponent(url.pathname.slice('/plan-grant/'.length));
++      const rec=await tx.get(key);
++      if(!rec)return Response.json({error:'No such user.'},{status:404});
++      const {plan,until,since}=body;
++      if(plan!=='free'&&!PAID_PLANS.includes(plan))return Response.json({error:'Invalid plan.'},{status:400});
++      const owner=plan==='free'?null:{plan,until:Number.isFinite(until)?until:null,since};
++      const next=withPlanAccess(rec,{...planAccess(rec),owner});
++      await tx.put(key,next);
++      return Response.json({ok:true,...adminPlanFields(next)});
++    });
+     if(url.pathname.startsWith('/user/')){
+       const name=decodeURIComponent(url.pathname.slice(6)),rec=await this.storage.get('u:'+name);
+       if(request.method==='GET')return rec?Response.json(rec):Response.json({},{status:404});
+       if(!rec)return Response.json({},{status:404});
+-      if(request.method==='POST'){await this.storage.put('u:'+name,{...rec,...body});return Response.json({ok:true})}
++      if(request.method==='POST')return this.storage.transaction(async tx=>{
++        const key='u:'+name,current=await tx.get(key);
++        if(!current)return Response.json({},{status:404});
++        await tx.put(key,{...current,...body});
++        return Response.json({ok:true});
++      });
+       if(request.method==='DELETE'){await this.storage.delete('u:'+name);if(url.searchParams.get('tomb'))await this.storage.put('x:'+name,{at:Date.now()});await this.storage.put('count',Math.max(0,((await this.storage.get('count'))||1)-1));return Response.json({ok:true})}
+     }
+     if(url.pathname==='/export'){const all=await this.storage.list();return Response.json({entries:[...all]})}   // backups only (src/backup.js)
+@@ -451,7 +474,13 @@ export class Registry{
+     const now=Date.now(),d=new Date(now).toISOString().slice(0,10),key='m:'+d,hour=new Date(now).getUTCHours();
+     const m=(await this.storage.get(key))||emptyDay();
+     const tot=(await this.storage.get('tot'))||{req:0,cost:0,tin:0,tout:0,signups:0,chars:0};
+-    const users=async(name,fn)=>{if(!name)return;const u=await this.storage.get('u:'+name);if(u){fn(u);await this.storage.put('u:'+name,u)}};
++    const users=async(name,fn)=>{
++      if(!name)return;
++      await this.storage.transaction(async tx=>{
++        const key='u:'+name,u=await tx.get(key);
++        if(u){fn(u);await tx.put(key,u)}
++      });
++    };
+     if(e.k==='req'){
+       const kind=['chat','speak','stt','auth','models'].includes(e.kind)?e.kind:'other';
+       m.req[kind]=(m.req[kind]||0)+1;m.hours[hour]++;tot.req++;
+@@ -506,7 +535,7 @@ if(kind==='chat')u.chats=(u.chats||0)+1;if(kind==='speak'||kind==='stt')u.voice=
+   /** What free people do: do they start, come back, hit limits, try features. Counted from each person's own record. */
+   async analytics(){
+     const now=Date.now(),all=[...(await this.storage.list({prefix:'u:'})).values()];
+-    const paid=v=>['go','plus','pro'].includes(v.plan)&&(!v.planUntil||v.planUntil>now);
++    const paid=v=>resolveEntitlement(v,now).status==='active';
+     const free=all.filter(v=>!paid(v)&&!v.suspended);
+     const day=ms=>new Date(ms).toISOString().slice(0,10),addDays=(d,n)=>day(Date.parse(d+'T00:00:00Z')+n*86400000);
+     const recent=free.filter(v=>now-(v.created||0)<30*86400000);
+@@ -541,7 +570,7 @@ if(kind==='chat')u.chats=(u.chats||0)+1;if(kind==='speak'||kind==='stt')u.voice=
+     for(let i=days-1;i>=0;i--){const d=new Date(now-i*86400000).toISOString().slice(0,10);const m=(await this.storage.get('m:'+d))||emptyDay();out.push({day:d,...m,signupsTotal:(await this.storage.get('d:'+d))||0})}
+     const distinct=async n=>{const set=new Set();for(let i=0;i<n;i++){const d=new Date(now-i*86400000).toISOString().slice(0,10);for(const [k] of await this.storage.list({prefix:'a:'+d+':'}))set.add(k.split(':')[2])}return set.size};
+     const all=await this.storage.list({prefix:'u:'});let active=0,suspended=0,withEmail=0;const byProv={},domains={},plans={free:0,go:0,plus:0,pro:0};
+-    for(const [,v] of all){const pl=['go','plus','pro'].includes(v.plan)&&(!v.planUntil||v.planUntil>now)?v.plan:'free';plans[pl]++;if(now-(v.lastSeen||0)<86400000)active++;if(v.suspended)suspended++;if(v.email){withEmail++;const dm=v.email.split('@')[1];domains[dm]=(domains[dm]||0)+1}for(const p of (v.providers&&v.providers.length?v.providers:['password']))byProv[p]=(byProv[p]||0)+1}
++    for(const [,v] of all){const pl=resolveEntitlement(v,now).plan;plans[pl]++;if(now-(v.lastSeen||0)<86400000)active++;if(v.suspended)suspended++;if(v.email){withEmail++;const dm=v.email.split('@')[1];domains[dm]=(domains[dm]||0)+1}for(const p of (v.providers&&v.providers.length?v.providers:['password']))byProv[p]=(byProv[p]||0)+1}
+     const top=[...all.values()].sort((x,y)=>(y.cost||0)-(x.cost||0)).slice(0,10).map(u=>({username:u.username,cost:u.cost||0,requests:u.requests||0,chats:u.chats||0,voice:u.voice||0,country:u.country||null}));
+     return{users:(await this.storage.get('count'))||0,active24h:active,suspended,withEmail,days:out,dau:await distinct(1),wau:await distinct(7),mau:await distinct(30),totals:(await this.storage.get('tot'))||{},plans,providers:byProv,domains,top};
+   }
+diff --git a/proxy/src/admin.js b/proxy/src/admin.js
+index a9d1514..0ec0d79 100644
+--- a/proxy/src/admin.js
++++ b/proxy/src/admin.js
+@@ -8,6 +8,8 @@ import {discoverModels,findCandidate,allOpenRouter} from './discover.js';
+ import {wipeSync} from './sync.js';
+ import {LIMITS,PLANS,CHAT_MAX_PRICE} from './config.js';
+ import {cleanNotes,VERSION} from './whats-new.js';
++import {adminPlanFields,resolveEntitlement} from './entitlement.js';
++import {applyKofi} from './kofi.js';
+ import {suspendedCache,configCache,hashPassword} from './accounts.js';
+ import {ACCOUNT_ADMIN_SCRIPT} from './account-admin-ui.js';
+ import {MARK,CORE,FAVICON,WORDMARK} from './logo.js';
+@@ -220,6 +222,7 @@ export async function handleAdmin(request,env,{url,now=Date.now()}){
+         ]);
+         rows[i]={
+           ...u,
++          ...adminPlanFields(u,now),
+           profile:profile?{name:profile.name||'',color:profile.color||'',hasPhoto:typeof profile.image==='string'&&profile.image.length>0,at:profile.at||0}:null,
+           googleProfile:profile?.googleImage?{name:profile.name||null,image:profile.googleImage}:null,
+           spend,
+@@ -229,13 +232,13 @@ export async function handleAdmin(request,env,{url,now=Date.now()}){
+     await Promise.all(Array.from({length:Math.min(8,list.users.length)},worker));
+     return json({total:list.total,users:rows});
+   }
+-  if(request.method==='POST'&&path==='/users/plan'){
++  if(request.method==='POST'&&['/users/plan','/users/manual-access'].includes(path)){
+     // Give the same plan to several people at once.
+     const b=await request.json().catch(()=>({})),plan=String(b.plan||'');if(!PLANS[plan])return json({error:'Pick Free, Plus or Pro.'},400);
+     const days=Number(b.days)>0?Math.min(Number(b.days),3650):0,names=(Array.isArray(b.users)?b.users:[]).map(String).filter(n=>/^[a-z0-9_.]{3,24}$/.test(n)).slice(0,200);
+-    const patch=plan==='free'?{plan:'free',planUntil:null,planSince:null}:{plan,planUntil:days?now+days*86400000:null,planSince:now};let done=0;
+-    for(const n of names){const r=await registry(env).fetch('https://reg/user/'+n,{method:'POST',body:JSON.stringify(patch)});if(r.ok){done++;suspendedCache.delete(n)}}
+-    await audit(env,'Gave '+done+' '+(done===1?'person':'people')+' '+(PLANS[plan].name)+(days?' for '+days+' days':''));return json({ok:true,updated:done});
++    const grant={plan,until:days?now+days*86400000:null,since:now};let done=0;
++    for(const n of names){const r=await registry(env).fetch('https://reg/plan-grant/'+n,{method:'POST',body:JSON.stringify(grant)});if(r.ok){done++;suspendedCache.delete(n)}}
++    await audit(env,(plan==='free'?'Removed manual access for ':'Granted '+PLANS[plan].name+' access to ')+done+' '+(done===1?'account':'accounts'));return json({ok:true,updated:done});
+   }
+   // Switches and the announcement shown in the app.
+   if(path==='/controls'){
+@@ -262,12 +265,12 @@ export async function handleAdmin(request,env,{url,now=Date.now()}){
+   // Ko-fi memberships: payments, the ones waiting for an account, and assigning one by hand when the emails differ.
+   if(request.method==='GET'&&path==='/kofi'){const r=await(await registry(env).fetch('https://reg/kofi')).json();return json({...r,configured:!!env.KOFI_VERIFICATION_TOKEN,page:env.KOFI_PAGE||null,webhook:new URL(request.url).origin+'/kofi/webhook'})}
+   if(request.method==='POST'&&path==='/kofi/test'){
+-    // A pretend membership payment for one account, so the owner can try the whole flow without paying or copying the token.
++    // Simulations have no effect on account access or payment history.
+     const b=await request.json().catch(()=>({})),name=String(b.username||'').trim().replace(/^@/,'').toLowerCase(),plan=['go','plus','pro'].includes(b.plan)?b.plan:null;
+     if(!plan)return json({error:'Pick Go, Plus or Pro.'},400);
+     const u=await registry(env).fetch('https://reg/user/'+encodeURIComponent(name));if(!u.ok)return json({error:'There is no account called @'+name+'.'},404);
+-    const rec=await u.json();const r=await(await registry(env).fetch('https://reg/kofi/pay',{method:'POST',body:JSON.stringify({tx:'test-'+crypto.randomUUID(),at:Date.now(),email:rec.email||'',user:name,plan,type:'Test',tier:'Orlon '+PLANS[plan].name+' (test)',amount:'0.00',currency:'USD',from:'Dashboard test'})})).json();
+-    suspendedCache.delete(name);await audit(env,'Sent a test Ko-fi '+PLANS[plan].name+' payment for @'+name);return json(r);
++    const {record,...preview}=applyKofi(await u.json(),plan,now,now);
++    return json({result:'simulated',wouldApply:Boolean(record),until:preview.until});
+   }
+   if(request.method==='POST'&&path==='/kofi/assign'){
+     const b=await request.json().catch(()=>({})),email=String(b.email||'').trim().toLowerCase(),name=String(b.username||'').trim().replace(/^@/,'').toLowerCase();
+@@ -277,7 +280,7 @@ export async function handleAdmin(request,env,{url,now=Date.now()}){
+     await audit(env,'Gave @'+name+' the Ko-fi payments from '+email);return json(r);
+   }
+   if(request.method==='POST'&&path==='/reports/dismiss'){const b=await request.json().catch(()=>({}));await registry(env).fetch('https://reg/report/dismiss',{method:'POST',body:JSON.stringify({id:String(b.id||'')})});return json({ok:true})}
+-  const m=path.match(/^\/user\/([a-z0-9_.]{3,24})(?:\/(suspend|unlock|delete|plan|limits|note|rename|warn|clearwarn|signout|password|usage|badge))?$/);
++  const m=path.match(/^\/user\/([a-z0-9_.]{3,24})(?:\/(suspend|unlock|delete|plan|manual-access|limits|note|rename|warn|clearwarn|signout|password|usage|badge))?$/);
+   if(m){
+     const name=m[1],action=m[2];
+     const rec=await registry(env).fetch('https://reg/user/'+name);if(!rec.ok)return json({error:'No such user.'},404);
+@@ -287,7 +290,8 @@ export async function handleAdmin(request,env,{url,now=Date.now()}){
+         account(env,name).fetch('https://acct/get',{method:'POST',body:'{}'}).then(r=>r.json()).catch(()=>({})),
+         account(env,name).fetch('https://acct/profile').then(r=>r.ok?r.json():null).catch(()=>null),
+       ]);
+-      return json({...(await rec.json()),providers:acct.providers||[],
++      const user=await rec.json();
++      return json({...user,...adminPlanFields(user,now),providers:acct.providers||[],
+         profile:profile?{name:profile.name||'',color:profile.color||'',image:profile.image||null,at:profile.at||0}:null,
+         googleProfile:profile?.googleImage?{name:profile.name||null,image:profile.googleImage}:null,
+         ...await resetState(env,name),spend:await spendOf(env,'acct:'+name,keys)});
+@@ -304,7 +308,7 @@ export async function handleAdmin(request,env,{url,now=Date.now()}){
+     }
+     if(request.method==='GET'&&action==='usage'){
+       const user=await rec.json(),cfg=await(await registry(env).fetch('https://reg/config')).json();
+-      const plan=PLANS[user.plan]&&(!user.planUntil||user.planUntil>now)?user.plan:'free';
++      const plan=resolveEntitlement(user,now).plan;
+       const reset=await resetState(env,name),base='acct:'+name,key=cycleKey(base,reset);
+       const limits=limitsFor(plan,cfg,{daily:user.limitDaily,weekly:user.limitWeekly,imageDaily:user.limitImageDaily,imageWeekly:user.limitImageWeekly});
+       const current=await Promise.all(['','image:'].map(prefix=>spendOf(env,prefix+key,keys)));
+@@ -327,15 +331,19 @@ export async function handleAdmin(request,env,{url,now=Date.now()}){
+       const patch=on?{suspended:true,suspendedUntil:until,suspendReason:String(b.reason||'').trim().slice(0,200)||null}:{suspended:false,suspendedUntil:null,suspendReason:null};
+       await registry(env).fetch('https://reg/user/'+name,{method:'POST',body:JSON.stringify(patch)});suspendedCache.delete(name);await audit(env,(on?'Suspended @'+name+(until?' for '+Math.round(Number(b.hours))+'h':' with no end date'):'Lifted the suspension on @'+name));return json({ok:true,...patch});
+     }
+-    if(request.method==='POST'&&action==='plan'){
++    if(request.method==='POST'&&['plan','manual-access'].includes(action)){
+       // Grant or change a plan: free, plus or pro, for a number of days or until changed (no days).
+       const b=await request.json().catch(()=>({})),plan=String(b.plan||'');
+       if(!PLANS[plan])return json({error:'Pick Free, Plus or Pro.'},400);
+       const days=Number(b.days)>0?Math.min(Number(b.days),3650):0;
+       // An exact end date can be given instead of days (support fixing up a membership that ran out or ended early).
+       const until=Number.isFinite(Number(b.until))&&Number(b.until)>0&&Number(b.until)<now+3650*86400000?Math.trunc(Number(b.until)):0;
+-      const patch=plan==='free'?{plan:'free',planUntil:null,planSince:null}:{plan,planUntil:until||(days?now+days*86400000:null),planSince:now};
+-      await registry(env).fetch('https://reg/user/'+name,{method:'POST',body:JSON.stringify(patch)});suspendedCache.delete(name);await audit(env,'Set @'+name+' to '+PLANS[plan].name+(days?' for '+days+' days':''));return json({ok:true,...patch});
++      const grant={plan,until:until||(days?now+days*86400000:null),since:now};
++      const result=await registry(env).fetch('https://reg/plan-grant/'+name,{method:'POST',body:JSON.stringify(grant)});
++      if(!result.ok)return json({error:'Could not save manual access.'},result.status===404?404:503);
++      suspendedCache.delete(name);
++      await audit(env,plan==='free'?'Removed manual access from @'+name:'Granted '+PLANS[plan].name+' access to @'+name);
++      return json(await result.json());
+     }
+     if(request.method==='POST'&&action==='limits'){
+       // A person's own allowance, instead of their plan's. Leave a box empty to use the plan's.
+@@ -1063,11 +1071,11 @@ async function loadKofi(){
+  const setup=r.configured?'<p class="hint">Connected. In Ko-fi, Settings → API → Webhook URL is <code>'+esc(r.webhook)+'</code>. Membership tiers named <b>Go</b>, <b>Plus</b> and <b>Pro</b> give that plan for 31 days, renewing each month.'+(r.page?' Upgrade buttons open <code>'+esc(r.page)+'</code>.':' Set KOFI_PAGE so the upgrade buttons know your Ko-fi page.')+'</p>':'<p class="hint">Not connected yet. Run <code>npx wrangler secret put KOFI_VERIFICATION_TOKEN</code> with the token from Ko-fi → Settings → API, set KOFI_PAGE in wrangler.toml, deploy, then paste <code>'+esc(r.webhook)+'</code> into Ko-fi as the webhook URL.</p>';
+  const waiting=(r.waiting||[]).map(w=>'<tr><td>'+esc(w.email)+'</td><td>'+w.payments.map(p=>esc((p.tier||p.plan||'')+' · '+stamp(p.at))).join('<br>')+'</td><td><input class="kofi-user" data-email="'+esc(w.email)+'" placeholder="username" aria-label="Orlon username for '+esc(w.email)+'"> <button class="ghost" data-kofi-assign="'+esc(w.email)+'">Give plan</button></td></tr>').join('');
+  const log=(r.log||[]).map(x=>'<tr><td>'+stamp(x.t)+'</td><td>'+esc(x.from||'')+'<br><span class="hint">'+esc(x.email||'')+'</span></td><td>'+esc(x.tier||x.type||'')+'</td><td>'+esc((x.amount||'')+' '+(x.currency||''))+'</td><td>'+(x.user?'@'+esc(x.user):'')+'</td><td>'+esc(RES[x.result]||x.result||'')+(x.reason?'<br><span class="hint">'+esc(x.reason)+'</span>':'')+'</td></tr>').join('');
+- const test='<p class="hint">Try it without paying: a pretend membership payment for one account, exactly like a real one from Ko-fi. Set the plan back on the person’s page afterwards.</p><div class="release-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="kofi-test-user" placeholder="username" aria-label="Username for the test payment"><select id="kofi-test-plan" class="tsel" aria-label="Plan"><option value="go">Orlon Go</option><option value="plus">Orlon Plus</option><option value="pro">Orlon Pro</option></select><button id="kofi-test-send" class="ghost">Send a test payment</button></div>';
++ const test='<p class="hint">Preview how a Ko-fi payment would affect an account.</p><div class="release-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="kofi-test-user" placeholder="username" aria-label="Username for the test payment"><select id="kofi-test-plan" class="tsel" aria-label="Plan"><option value="go">Orlon Go</option><option value="plus">Orlon Plus</option><option value="pro">Orlon Pro</option></select><button id="kofi-test-send" class="ghost">Preview payment</button></div>';
+  box.innerHTML=panel('Ko-fi',setup)+panel('Test',test)
+-  +panel('Waiting for an account','<p class="hint">Paid with an email that has no Orlon account yet. It applies by itself when that email signs up, or give it to an account here.</p><div class="tw"><table><thead><tr><th>Email</th><th>Payments</th><th></th></tr></thead><tbody>'+(waiting||'<tr><td colspan="3" class="empty">Nothing waiting.</td></tr>')+'</tbody></table></div>')
++  +panel('Waiting for an account','<p class="hint">Waiting for the payer to verify or link this email to their Orlon account.</p><div class="tw"><table><thead><tr><th>Email</th><th>Payments</th><th></th></tr></thead><tbody>'+(waiting||'<tr><td colspan="3" class="empty">Nothing waiting.</td></tr>')+'</tbody></table></div>')
+   +panel('Recent payments','<div class="tw"><table><thead><tr><th>When</th><th>From</th><th>Tier</th><th>Amount</th><th>Account</th><th>Result</th></tr></thead><tbody>'+(log||'<tr><td colspan="6" class="empty">No payments yet.</td></tr>')+'</tbody></table></div>');
+- $('kofi-test-send').onclick=async()=>{const name=$('kofi-test-user').value.trim();if(!name){$('kofi-test-user').focus();return}const r=await api('/kofi/test','POST',{username:name,plan:$('kofi-test-plan').value});const RES={applied:'Plan given',kept:'Kept their current plan',duplicate:'Already sent'};toast(r.error||((RES[r.result]||r.result)+(r.reason?': '+r.reason:'')));loadKofi()};
++ $('kofi-test-send').onclick=async()=>{const name=$('kofi-test-user').value.trim();if(!name){$('kofi-test-user').focus();return}const r=await api('/kofi/test','POST',{username:name,plan:$('kofi-test-plan').value});toast(r.error||(r.wouldApply?'Would record a paid period':'Existing paid period would stay in place'))};
+  for(const b of box.querySelectorAll('[data-kofi-assign]'))b.onclick=async()=>{const input=[...box.querySelectorAll('.kofi-user')].find(i=>i.dataset.email===b.dataset.kofiAssign);const name=(input&&input.value||'').trim();if(!name){input&&input.focus();return}const res=await api('/kofi/assign','POST',{email:b.dataset.kofiAssign,username:name});toast(res.error||('Gave @'+name+' '+(res.applied||0)+' payment'+(res.applied===1?'':'s')));loadKofi()};
+ }
+ // ---- What's new: the notes the app shows once after each update
+diff --git a/proxy/src/auth-routes.js b/proxy/src/auth-routes.js
+index 6c5303e..ac8ff05 100644
+--- a/proxy/src/auth-routes.js
++++ b/proxy/src/auth-routes.js
+@@ -5,7 +5,7 @@ import {LIMITS,PLANS} from './config.js';
+ import {guestLimit,guestKey,effortAccess} from './core.js';
+ import {sendMail,mailEnabled} from './mail.js';
+ import {wipeSync} from './sync.js';
+-import {resolveEntitlement,publicEntitlement} from './entitlement.js';
++import {resolveBilling,resolveEntitlement,publicEntitlement} from './entitlement.js';
+ import {loadConfig,checkSignup,hashPassword,signToken,verifyToken,verifySession,bearer,enabledProviders,PROVIDERS,identityFrom,usernameFrom,sha256b64,otpHash,USERNAME,EMAIL} from './accounts.js';
+ import {badgeOf} from './badges.js';
+ 
+@@ -36,7 +36,7 @@ export async function standing(env,username,now=Date.now()){
+   for(let attempt=0;attempt<2&&!res;attempt++)res=await stub.fetch('https://reg/user/'+encodeURIComponent(username)).catch(()=>null);
+   if(res&&res.status===404)return free({missing:true});
+   if(!res||!res.ok)return free({known:false});
+-  const r=await res.json(),ent=resolveEntitlement(r,now),fields=publicFields(ent);
++  const r=await res.json(),ent=resolveEntitlement(r,now),fields={...publicFields(ent),billing:resolveBilling(r,now)};
+   const custom={daily:r.limitDaily??null,weekly:r.limitWeekly??null,imageDaily:r.limitImageDaily??null,imageWeekly:r.limitImageWeekly??null};
+   if(!r.suspended)return{known:true,missing:false,sus:null,...fields,custom};
+   if(r.suspendedUntil&&r.suspendedUntil<=now){await stub.fetch('https://reg/user/'+encodeURIComponent(username),{method:'POST',body:JSON.stringify({suspended:false,suspendedUntil:null,suspendReason:null})}).catch(()=>{});return{known:true,missing:false,sus:null,...fields,custom}}
+@@ -61,7 +61,7 @@ export async function handleAuth(request,env,{url,fetch:upstream=fetch,now=Date.
+   const planFields=async(username,st)=>{
+     st=st||await standing(env,username,now);
+     if(!st.known)return{planKnown:false};
+-    return{planKnown:true,...publicEntitlement(st.entitlement),...effortAccess(st.plan,await loadConfig(env,now))};
++    return{planKnown:true,...publicEntitlement(st.entitlement,st.billing),...effortAccess(st.plan,await loadConfig(env,now))};
+   };
+   if(!env.AUTH_SECRET||!env.ACCOUNTS||!env.AUTH_INDEX)return err('unavailable','Accounts aren’t available right now.',503);
+   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+diff --git a/proxy/src/entitlement.js b/proxy/src/entitlement.js
+index ed3f09e..23018a2 100644
+--- a/proxy/src/entitlement.js
++++ b/proxy/src/entitlement.js
+@@ -1,20 +1,65 @@
+-// The one place that decides which plan a person is on. Everything that shows or enforces a plan (the account, usage,
+-// model list, chat limits, the website and the app) reads the result of this, so they can never disagree.
++// Resolve account access from Ko-fi paid periods and a separate manual grant.
+ export const PAID_PLANS=['go','plus','pro'];
++const rank=plan=>PAID_PLANS.indexOf(plan);
++const endOf=record=>record.until??Infinity;
++
++export function planAccess(rec){
++  if(rec?.planAccess)return rec.planAccess;
++  const empty={kofi:{},owner:null};
++  if(!PAID_PLANS.includes(rec?.plan))return empty;
++  const legacy={plan:rec.plan,until:Number.isFinite(rec.planUntil)&&rec.planUntil!==0?rec.planUntil:null,since:rec.planSince??null};
++  return rec.planSource==='kofi'
++    ? {...empty,kofi:{[rec.plan]:legacy}}
++    : {...empty,owner:legacy};
++}
++
++function choose(records,now){
++  const active=records.filter(record=>endOf(record)>now);
++  if(active.length){
++    return active.reduce((best,record)=>
++      rank(record.plan)>rank(best.plan)||record.plan===best.plan&&endOf(record)>endOf(best)?record:best);
++  }
++  return records.reduce((best,record)=>!best||endOf(record)>endOf(best)?record:best,null);
++}
++
++/** Ko-fi billing can still be active while a higher manual grant supplies access. */
++export function resolveBilling(rec,now=Date.now()){
++  const record=choose(Object.values(planAccess(rec).kofi),now);
++  if(!record)return null;
++  return {plan:record.plan,until:record.until,status:endOf(record)>now?'active':'expired'};
++}
+ 
+-/** The plan an account record holds right now.
+- *  status: 'active'  a paid plan whose period has not ended (or has no end date, as granted by the owner),
+- *          'expired' a paid plan whose period ended (cancelled, or a payment did not arrive),
+- *          'free'    never paid.
+- *  A lapsed plan is Free for limits and models; `lapsed` says which plan it was so the page can say so honestly. */
+ export function resolveEntitlement(rec,now=Date.now()){
+-  const held=rec&&PAID_PLANS.includes(rec.plan)?rec.plan:null;
+-  const until=Number.isFinite(rec?.planUntil)?rec.planUntil:null;
+-  const source=rec?.planSource==='kofi'?'kofi':'owner';
+-  if(held&&(!until||until>now))return{plan:held,status:'active',until,source,lapsed:null};
+-  if(held)return{plan:'free',status:'expired',until,source,lapsed:held};
+-  return{plan:'free',status:'free',until:null,source:null,lapsed:null};
++  const access=planAccess(rec);
++  const records=Object.values(access.kofi).map(record=>({...record,source:'kofi'}));
++  if(access.owner)records.push({...access.owner,source:'owner'});
++  const effective=choose(records,now);
++  if(!effective)return {plan:'free',status:'free',until:null,source:null,lapsed:null};
++  if(endOf(effective)>now){
++    return {plan:effective.plan,status:'active',until:effective.until,source:effective.source,lapsed:null};
++  }
++  return {plan:'free',status:'expired',until:effective.until,source:effective.source,lapsed:effective.plan};
++}
++
++/** Keep the existing flat fields readable by older clients and rollback builds. */
++export function withPlanAccess(rec,access,now=Date.now()){
++  const next={...rec,planAccess:access};
++  const effective=resolveEntitlement(next,now);
++  const plan=effective.lapsed??effective.plan;
++  const record=effective.source==='owner'?access.owner:access.kofi[plan];
++  return {...next,plan,planUntil:effective.until,planSource:effective.source,planSince:record?.since??null};
++}
++
++export function adminPlanFields(rec,now=Date.now()){
++  const {plan,until,source,status}=resolveEntitlement(rec,now);
++  return {
++    plan,planUntil:until,planSource:source,planStatus:status,
++    billing:resolveBilling(rec,now),manualGrant:planAccess(rec).owner,
++  };
+ }
+ 
+-/** What clients may see about the entitlement. */
+-export const publicEntitlement=e=>({plan:e.plan,planStatus:e.status,planUntil:e.until,planSource:e.source,...(e.lapsed?{planLapsed:e.lapsed}:{})});
++export const publicEntitlement=(e,billing)=>({
++  plan:e.plan,planStatus:e.status,planUntil:e.until,planSource:e.source,
++  ...(e.lapsed?{planLapsed:e.lapsed}:{}),
++  ...(billing?{billing}:{}),
++});
+diff --git a/proxy/src/index.js b/proxy/src/index.js
+index a18d9c1..c4615cf 100644
+--- a/proxy/src/index.js
++++ b/proxy/src/index.js
+@@ -259,7 +259,8 @@ async function route(request,env,ctx,{fetch:upstream=globalThis.fetch,now=new Da
+   if(env.AUTH_SECRET&&bearer(request)&&!who)return fail('signed_out','Please sign in again.',401);
+   // Signing in is required to chat or use voice (the model list and sign-in itself stay open).
+   if(env.AUTH_SECRET&&!who&&request.method==='POST')return fail('signed_out','Please sign in to keep chatting.',401);
+-  const st=who&&!who.g&&who.u?await recentStanding(env,who.u,now.getTime()):null,sus=st?.sus||null,plan=st?.plan||'free',allow=limitsFor(plan,cfg,st?.custom);
++  const freshEntitlement=url.pathname==='/v1/usage'||url.pathname==='/v1/code/models';
++  const st=who&&!who.g&&who.u?await recentStanding(env,who.u,now.getTime(),freshEntitlement):null,sus=st?.sus||null,plan=st?.plan||'free',allow=limitsFor(plan,cfg,st?.custom);
+   if(sus)return fail('suspended',suspendedMessage(sus),403,sus);
+   const guest=!!who?.g;
+   // If the plan could not be read, say so instead of treating a paying person as Free.
+@@ -315,7 +316,7 @@ async function route(request,env,ctx,{fetch:upstream=globalThis.fetch,now=new Da
+     const [s,v,i]=await Promise.all([spend(),...['voice:','image:'].map(prefix=>env.USAGE.get(env.USAGE.idFromName(prefix+ledgerKey)).fetch('https://usage/spend',{method:'POST',body:JSON.stringify(keys)}).then(r=>r.json()))]);
+     const streak=who&&!guest&&env.ACCOUNTS?await accountStub(env,who.u).fetch('https://account/streak').then(r=>r.ok?r.json():null).catch(()=>null):null;
+     const periods=(used,limits)=>({day:{spent:used.day,limit:limits.daily,resetsAt:keys.dayResetsAt},week:{spent:used.week,limit:limits.weekly,resetsAt:keys.weekResetsAt},month:{spent:used.month||0,limit:limits.monthly,resetsAt:keys.monthResetsAt,known:used.monthKnown!==false}});
+-    return json({plan,...(st?publicEntitlement(st.entitlement):{}),streak,...effortAccess(plan,cfg),...periods(s,allow.chat),voice:periods(v,allow.voice),images:periods(i,allow.images),banked_resets_count:reset?.banked_resets_count||0,last_usage_reset_at:reset?.last_usage_reset_at||null});
++    return json({plan,...(st?publicEntitlement(st.entitlement,st.billing):{}),streak,...effortAccess(plan,cfg),...periods(s,allow.chat),voice:periods(v,allow.voice),images:periods(i,allow.images),banked_resets_count:reset?.banked_resets_count||0,last_usage_reset_at:reset?.last_usage_reset_at||null});
+   }
+   if(request.method==='POST'&&['/v1/usage/redeem','/api/user/usage/redeem-banked-reset'].includes(url.pathname)){
+     if(!who||guest)return fail('signed_out','Sign in to use a banked reset.',401);
+@@ -1048,10 +1049,10 @@ async function handleImage(request,env,ctx,{device,keys,ledgerKey,baseKey=ledger
+ 
+ // A suspended account is looked up at most once a minute per server instance.
+ const suspendedAt=suspendedCache;
+-async function recentStanding(env,username,now){
++async function recentStanding(env,username,now,fresh=false){
+   const hit=suspendedAt.get(username);
+   const over=v=>v&&((v.sus?.until&&v.sus.until<=now)||(v.planUntil&&v.planUntil<=now));
+-  if(hit&&now-hit.at<20000&&!over(hit.value))return hit.value;
++  if(!fresh&&hit&&now-hit.at<20000&&!over(hit.value))return hit.value;
+   const value=await standing(env,username,now);
+   if(value.known)suspendedAt.set(username,{at:now,value});   // an unreadable registry is never remembered as "Free"
+   return value;
+diff --git a/proxy/src/kofi.js b/proxy/src/kofi.js
+index 53bf954..61bf4d2 100644
+--- a/proxy/src/kofi.js
++++ b/proxy/src/kofi.js
+@@ -4,10 +4,11 @@
+ // donations are only logged.
+ import {PLANS} from './config.js';
+ import {planSpec} from './core.js';
+-import {EMAIL,loadConfig} from './accounts.js';
++import {EMAIL,loadConfig,suspendedCache} from './accounts.js';
++import {planAccess,withPlanAccess} from './entitlement.js';
+ 
+ export const KOFI_PERIOD=31*86400000,KOFI_GRACE=3*86400000;
+-const RANK={free:0,go:1,plus:2,pro:3};
++const MAX_BODY=32*1024;
+ const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ const registry=env=>env.REGISTRY.get(env.REGISTRY.idFromName('main'));
+ 
+@@ -15,19 +16,43 @@ const registry=env=>env.REGISTRY.get(env.REGISTRY.idFromName('main'));
+  *  unknown tiers buy nothing. */
+ export function kofiPlan(data){
+   if(!data||data.type!=='Subscription')return null;
+-  // "Plus", "Orlon Plus" and "Orlon Plus (monthly)" all count; the plan is the word after an optional "Orlon".
+-  const tier=String(data.tier_name||'').trim().toLowerCase().replace(/^orlon\s+/,'').split(/[^a-z]/)[0];
+-  return ['go','plus','pro'].includes(tier)?tier:null;
++  if(typeof data.tier_name!=='string')return null;
++  const tier=/^(?:orlon\s+)?(go|plus|pro)(?:\s*\(monthly\))?$/i.exec(data.tier_name.trim());
++  return tier?.[1].toLowerCase()??null;
+ }
+ 
+-/** What a payment of `plan` at time `at` does to an account record. Returns the patch (or null when nothing
+- *  should change) and a short reason for the log. A plan the owner granted with no end date is never shortened. */
+-export function applyKofi(rec,plan,at){
+-  const active=rec&&RANK[rec.plan]&&(!rec.planUntil||rec.planUntil>at)?rec.plan:'free';
+-  if(active!=='free'&&!rec.planUntil&&RANK[active]>=RANK[plan])return{patch:null,reason:'kept '+PLANS[active].name+' (no end date)'};
+-  if(RANK[active]>RANK[plan])return{patch:null,reason:'kept '+PLANS[active].name+' until '+new Date(rec.planUntil).toISOString().slice(0,10)};
+-  if(active===plan){const until=Math.max(rec.planUntil,at)+KOFI_PERIOD;return{patch:{plan,planUntil:until,planSource:'kofi'},reason:'renewed '+PLANS[plan].name}}
+-  return{patch:{plan,planUntil:at+KOFI_PERIOD+KOFI_GRACE,planSince:at,planSource:'kofi'},reason:(active==='free'?'started ':'upgraded to ')+PLANS[plan].name};
++/** Each payment covers one period measured from the provider's timestamp. */
++export function applyKofi(rec,plan,at,now=Date.now()){
++  const access=planAccess(rec);
++  const current=access.kofi[plan];
++  const until=at+KOFI_PERIOD+KOFI_GRACE;
++  if(current&&(!current.until||current.until>=until))return {result:'kept',until:current.until};
++  if(until<=now)return {result:'expired',until};
++  const paid={plan,until,since:current?.until>at?current.since:at};
++  return {
++    result:'applied',until,
++    record:withPlanAccess(rec,{...access,kofi:{...access.kofi,[plan]:paid}},now),
++  };
++}
++
++async function readPayment(request){
++  if(!request.body||Number(request.headers.get('content-length'))>MAX_BODY)return null;
++  const reader=request.body.getReader();
++  const bytes=new Uint8Array(MAX_BODY);
++  let length=0;
++  try{
++    for(;;){
++      const {value,done}=await reader.read();
++      if(done)break;
++      if(length+value.length>MAX_BODY){await reader.cancel();return null}
++      bytes.set(value,length);
++      length+=value.length;
++    }
++    const form=await new Response(bytes.subarray(0,length),{headers:{'Content-Type':request.headers.get('content-type')||''}}).formData();
++    const value=JSON.parse(String(form.get('data')||''));
++    return value&&typeof value==='object'&&!Array.isArray(value)?value:null;
++  }catch{return null}
++  finally{reader.releaseLock()}
+ }
+ 
+ /** Equal-time comparison, so the verification token cannot be guessed one character at a time. */
+@@ -40,23 +65,32 @@ function same(a,b){
+ /** POST /kofi/webhook. Mailbox ownership is resolved inside the registry transaction. */
+ export async function kofiWebhook(request,env){
+   if(!env.KOFI_VERIFICATION_TOKEN||!env.REGISTRY)return json({error:'Ko-fi is not set up.'},503);
+-  let data=null;
+-  try{const form=await request.formData();data=JSON.parse(String(form.get('data')||''))}catch{return json({error:'bad_request'},400)}
+-  if(!data||!same(data.verification_token||'',env.KOFI_VERIFICATION_TOKEN))return json({error:'forbidden'},403);
+-  const tx=data.kofi_transaction_id||data.message_id;
+-  if(typeof tx!=='string'||!tx.trim()||tx.length>128)return json({error:'bad_request'},400);
+-  const email=typeof data.email==='string'?data.email.trim().toLowerCase():'',plan=kofiPlan(data);
+-  const at=Date.parse(data.timestamp),amount=Number(data.amount);
+-  if(plan&&(!EMAIL.test(email)||data.is_subscription_payment!==true||!Number.isFinite(at)||at>Date.now()+300_000||!Number.isFinite(amount)||amount<=0))return json({error:'bad_request'},400);
++  const data=await readPayment(request);
++  if(!data)return json({error:'bad_request'},400);
++  if(typeof data.verification_token!=='string'||!same(data.verification_token,env.KOFI_VERIFICATION_TOKEN))return json({error:'forbidden'},403);
++  const validId=value=>typeof value==='string'&&value===value.trim()&&value.length>0&&value.length<=128;
++  const tx=validId(data.kofi_transaction_id)?data.kofi_transaction_id:null;
++  const messageId=validId(data.message_id)?data.message_id:null;
++  if(!tx&&!messageId)return json({error:'bad_request'},400);
++  const email=typeof data.email==='string'?data.email.trim().toLowerCase():'';
++  const plan=kofiPlan(data);
++  const at=typeof data.timestamp==='string'?Date.parse(data.timestamp):NaN;
++  const amount=typeof data.amount==='number'||typeof data.amount==='string'?String(data.amount):'';
++  const currency=typeof data.currency==='string'?data.currency:'';
++  if(plan&&(email.length>320||!EMAIL.test(email)||data.is_subscription_payment!==true||
++    !Number.isFinite(at)||at>Date.now()+300_000||!/^\d{1,12}(?:\.\d{1,4})?$/.test(amount)||
++    Number(amount)<=0||!/^[A-Z]{3}$/.test(currency)))return json({error:'bad_request'},400);
+   const reg=registry(env);
+   const busy=()=>json({error:'payment_processing_unavailable'},503);
+   try{
+     const res=await reg.fetch('https://reg/kofi/pay',{method:'POST',body:JSON.stringify({
+-      tx,at:at||Date.now(),email:email.slice(0,320),plan,type:String(data.type||'').slice(0,30),tier:data.tier_name?String(data.tier_name).slice(0,40):null,
++      tx:tx||messageId,messageId,at:Number.isFinite(at)?at:Date.now(),email:email.slice(0,320),plan,type:String(data.type||'').slice(0,30),tier:data.tier_name?String(data.tier_name).slice(0,40):null,
+       amount:String(data.amount||'').slice(0,20),currency:String(data.currency||'').slice(0,8),from:String(data.from_name||'').slice(0,60),
+       first:data.is_first_subscription_payment===true})});
+     if(!res.ok)return busy();
+-    return json(await res.json());
++    const result=await res.json();
++    if(result.username)suspendedCache.delete(result.username);
++    return json({result:result.result, ...(result.until!==undefined?{until:result.until}:{})});
+   }catch{return busy()}
+ }
+ 
+@@ -72,21 +106,31 @@ export async function registryKofi(storage,url,body){
+   const give=async(username,plan,at)=>{
+     const rec=await storage.get('u:'+username);
+     if(!rec)return{result:'missing'};
+-    const {patch,reason}=applyKofi(rec,plan,at);
+-    if(patch&&patch.planUntil<=Date.now())return{result:'expired',reason:'paid period already over'};
+-    if(patch)await storage.put('u:'+username,{...rec,...patch});
+-    return{result:patch?'applied':'kept',reason,until:patch?.planUntil||null};
++    const {record,...outcome}=applyKofi(rec,plan,at);
++    if(record)await storage.put('u:'+username,record);
++    return outcome;
+   };
+   if(url.pathname==='/kofi/pay'){
+-    if(await storage.get('kt:'+body.tx))return Response.json({result:'duplicate'});
+-    await storage.put('kt:'+body.tx,Date.now());
++    const txKey='kt:'+body.tx;
++    const messageKey=body.messageId?'km:'+body.messageId:null;
++    const seen=await storage.get(txKey)??(messageKey?await storage.get(messageKey)??await storage.get('kt:'+body.messageId):null);
++    if(seen){
++      await storage.put(txKey,seen);
++      if(messageKey)await storage.put(messageKey,seen);
++      return Response.json({result:'duplicate'});
++    }
++    const at=Date.now();
++    await storage.put(txKey,at);
++    if(messageKey)await storage.put(messageKey,at);
+     const base={tx:body.tx,type:body.type,tier:body.tier,amount:body.amount,currency:body.currency,from:body.from,email:body.email};
+     if(!body.plan){await log({...base,result:'thanks'});return Response.json({result:'thanks'})}
+-    const owner=body.type==='Test'&&body.user?{username:body.user}:await linked(body.email);
+-    if(owner){const r=await give(owner.username,body.plan,body.at);await log({...base,user:owner.username,plan:body.plan,...r});return Response.json(r)}
++    const owner=await linked(body.email);
++    if(owner){const r=await give(owner.username,body.plan,body.at);await log({...base,user:owner.username,plan:body.plan,...r});return Response.json({...r,username:owner.username})}
+     // Keep the payment pending until the mailbox is linked.
+-    const key='kp:'+body.email,list=(await storage.get(key))||[];list.push({tx:body.tx,plan:body.plan,at:body.at,from:body.from,tier:body.tier});
+-    await storage.put(key,list.slice(-24));await log({...base,plan:body.plan,result:'waiting'});
++    const key='kp:'+body.email,list=(await storage.get(key))||[];const current=list.filter(payment=>payment.at+KOFI_PERIOD+KOFI_GRACE>at);
++    if(body.at+KOFI_PERIOD+KOFI_GRACE<=at){await log({...base,plan:body.plan,result:'expired'});return Response.json({result:'expired'})}
++    current.push({tx:body.tx,plan:body.plan,at:body.at,from:body.from,tier:body.tier});
++    await storage.put(key,current.sort((a,b)=>a.at-b.at).slice(-24));await log({...base,plan:body.plan,result:'waiting'});
+     return Response.json({result:'waiting'});
+   }
+   if(url.pathname==='/kofi/claim'){
+diff --git a/proxy/src/usage-resets.js b/proxy/src/usage-resets.js
+index 1e05221..55362d9 100644
+--- a/proxy/src/usage-resets.js
++++ b/proxy/src/usage-resets.js
+@@ -1,3 +1,4 @@
++import {resolveEntitlement} from './entitlement.js';
+ // Account-owned reset cycles: one transaction changes the allowance cycle, credit balance and audit.
+ // Spending is never deleted. In-flight requests finish charging the cycle in which they started.
+ const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
+@@ -80,7 +81,7 @@ export async function adminUsageReset(request,env,path,now){
+   let updated=0,skipped=0;
+   for(const u of page.users){
+     const active=!u.suspended||(u.suspendedUntil&&u.suspendedUntil<=job.at);
+-    const tier=['go','plus','pro'].includes(u.plan)&&(!u.planUntil||u.planUntil>job.at)?u.plan:'free';
++    const tier=resolveEntitlement(u,job.at).plan;
+     if(!active||u.created>job.at||(job.scope!=='all'&&tier!==job.scope)){skipped++;continue}
+     const r=await send(accountStub(env,u.username),'/usage-resets',{action:job.kind==='grant'?'grant':'reset',amount:job.amount,request_id:job.id,actor:'admin',target:job.scope});
+     if(r.status===404){skipped++;continue}
+diff --git a/proxy/test/kofi.test.js b/proxy/test/kofi.test.js
+index 8b34a91..1f7216d 100644
+--- a/proxy/test/kofi.test.js
++++ b/proxy/test/kofi.test.js
+@@ -20,7 +20,7 @@ function setup(extra={}){
+   };
+   const ns=(Cls)=>({idFromName:n=>n,get:id=>{const key=Cls.name+id;if(!objs.has(key))objs.set(key,new Cls({storage:storage()},{}));const o=objs.get(key);return{storage:o.storage,fetch:(u,i)=>o.fetch(new Request(u,i))}}});
+   const env={RESEND_KEY:'re_test',KOFI_VERIFICATION_TOKEN:'kofi-token-for-tests',KOFI_PAGE:'https://ko-fi.com/orlon',AUTH_SECRET:'test-secret',ADMIN_KEY:'admin-key-for-tests',ACCOUNTS:ns(Account),AUTH_INDEX:ns(AuthIndex),REGISTRY:ns(Registry),SYNC:ns(ChatStore),USAGE:ns(DeviceUsage),RATE_IP:{limit:async()=>({success:true})},RATE_DEVICE:{limit:async()=>({success:true})},...extra};
+-  const call=async(path,{method='GET',body,token,fetch:f}={})=>handle(new Request('https://proxy.test'+path,{method,headers:{'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.7',...(token?{Authorization:'Bearer '+token}:{})},body:body&&JSON.stringify(body),redirect:'manual'}),env,{waitUntil(){}},{fetch:f});
++  const call=async(path,{method='GET',body,token,fetch:f}={})=>handle(new Request('https://proxy.test'+path,{method,headers:{'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.7','X-Quark-Device':'kofi-test-device-0001',...(token?{Authorization:'Bearer '+token}:{})},body:body&&JSON.stringify(body),redirect:'manual'}),env,{waitUntil(){}},{fetch:f});
+   return{call,env};
+ }
+ const pay=(call,fields)=>{const data={verification_token:'kofi-token-for-tests',message_id:'m-'+Math.random(),timestamp:new Date().toISOString(),type:'Subscription',from_name:'Zoe',amount:'5.00',currency:'USD',email:'zoe@example.com',is_subscription_payment:true,is_first_subscription_payment:true,kofi_transaction_id:'tx-'+Math.random(),tier_name:'Plus',...fields};
+@@ -48,16 +48,17 @@ test('only Go, Plus and Pro membership tiers buy a plan',()=>{
+   assert.equal(kofiPlan({type:'Subscription',tier_name:'Orlon Gold'}),null);
+   for(const d of [{type:'Donation'},{type:'Shop Order',tier_name:'Plus'},{type:'Subscription',tier_name:'Gold'},{type:'Subscription'}])assert.equal(kofiPlan(d),null);
+ });
+-test('plan maths: start, renew, upgrade, never shorten a higher or open-ended plan',()=>{
++test('payment periods preserve legacy paid time and never accumulate grace',()=>{
+   const at=Date.parse('2026-11-01T00:00:00Z');
+-  assert.deepEqual(applyKofi({plan:'free'},'plus',at).patch,{plan:'plus',planUntil:at+KOFI_PERIOD+KOFI_GRACE,planSince:at,planSource:'kofi'});
+-  const renew=applyKofi({plan:'plus',planUntil:at+3*86400000},'plus',at);assert.equal(renew.patch.planUntil,at+3*86400000+KOFI_PERIOD,'renewal adds a month to what is left');
+-  assert.equal(applyKofi({plan:'plus',planUntil:at+86400000},'pro',at).patch.plan,'pro');
+-  assert.equal(applyKofi({plan:'go',planUntil:at+86400000},'plus',at).patch.plan,'plus','Go to Plus is an upgrade');
+-  assert.equal(applyKofi({plan:'plus',planUntil:at+86400000*5},'go',at).patch,null,'a Go payment never lowers an active Plus');
+-  assert.equal(applyKofi({plan:'pro',planUntil:at+86400000*10},'plus',at).patch,null);
+-  assert.equal(applyKofi({plan:'pro',planUntil:null},'pro',at).patch,null,'an admin-granted Pro with no end date stays');
+-  assert.equal(applyKofi({plan:'plus',planUntil:at-1},'plus',at).patch.planSince,at,'an expired plan starts fresh');
++  const start=applyKofi({plan:'free'},'plus',at,at).record;
++  assert.equal(start.planUntil,at+KOFI_PERIOD+KOFI_GRACE);
++  const renewedAt=at+30*86400000;
++  const renewed=applyKofi(start,'plus',renewedAt,renewedAt).record;
++  assert.equal(renewed.planUntil,renewedAt+KOFI_PERIOD+KOFI_GRACE);
++  assert.equal(applyKofi(renewed,'plus',at,renewedAt).result,'kept');
++  const legacy={plan:'pro',planSource:'kofi',planUntil:at+90*86400000};
++  assert.equal(applyKofi(legacy,'pro',at,at).until,legacy.planUntil);
++  assert.equal(applyKofi({plan:'free'},'plus',at,at+100*86400000).result,'expired');
+ });
+ test('a Plus payment from the account email gives Plus; a retried webhook applies once',async()=>{
+   const{call,env}=setup();call.env=env;await verify(call,(await signup(call)).token);
+@@ -163,12 +164,12 @@ test('the plans form one ladder: every allowance steps up with the price, and th
+   assert.equal(planSpec('go',{plans:{go:{daily:0.5}}}).daily,spec[1].daily,'the owner can\'t raise Go past its ceiling');
+   assert.equal(planSpec('go',{plans:{go:{daily:0.02}}}).daily,0.02,'but can lower it');
+ });
+-test('the dashboard can send a test membership payment for an account',async()=>{
++test('the dashboard previews a payment without creating a subscription',async()=>{
+   const{call,env}=setup();call.env=env;await signup(call);
+   assert.equal((await call('/api/admin/kofi/test',{method:'POST',body:{username:'zoe_lee',plan:'go'}})).status,401,'admin only');
+   const r=await (await call('/api/admin/kofi/test',{method:'POST',token:env.ADMIN_KEY,body:{username:'@Zoe_Lee',plan:'go'}})).json();
+-  assert.equal(r.result,'applied');assert.equal((await planOf(env)).plan,'go');
+-  const list=await (await call('/api/admin/kofi',{token:env.ADMIN_KEY})).json();assert.equal(list.log[0].from,'Dashboard test');
++  assert.equal(r.result,'simulated');assert.equal(r.wouldApply,true);assert.equal((await planOf(env)).plan||'free','free');
++  const list=await (await call('/api/admin/kofi',{token:env.ADMIN_KEY})).json();assert.equal(list.log.length,0);
+   assert.equal((await call('/api/admin/kofi/test',{method:'POST',token:env.ADMIN_KEY,body:{username:'nobody',plan:'go'}})).status,404);
+   assert.equal((await call('/api/admin/kofi/test',{method:'POST',token:env.ADMIN_KEY,body:{username:'zoe_lee',plan:'gold'}})).status,400);
+ });
+@@ -187,3 +188,89 @@ test('What’s new: the dashboard saves notes per version, checks them, and the
+   assert.equal((await call('/api/admin/whats-new?v=2.9.0',{method:'DELETE',token:env.ADMIN_KEY})).status,200);
+   assert.deepEqual(await (await call('/v1/whats-new?v=2.9.0')).json(),{notes:null},'deleted');
+ });
++
++test('both provider IDs protect a payment from repeat activation',async()=>{
++  const {call,env}=setup();call.env=env;
++  await verify(call,(await signup(call)).token);
++  const message_id='provider-message';
++  const kofi_transaction_id='provider-transaction';
++  assert.equal((await(await pay(call,{message_id,kofi_transaction_id:null})).json()).result,'applied');
++  assert.equal((await(await pay(call,{message_id,kofi_transaction_id})).json()).result,'duplicate');
++  assert.equal((await(await pay(call,{message_id:'retry-delivery',kofi_transaction_id})).json()).result,'duplicate');
++  const audit=await(await env.REGISTRY.get('main').fetch('https://reg/kofi')).json();
++  assert.equal(audit.log.length,1);
++});
++
++test('only verified subscription payments from recognized tiers can add paid access',async()=>{
++  const {call,env}=setup();call.env=env;
++  await verify(call,(await signup(call)).token);
++  assert.equal((await pay(call,{verification_token:null})).status,403);
++  assert.equal((await pay(call,{amount:'1e99'})).status,400);
++  assert.equal((await pay(call,{currency:''})).status,400);
++  assert.equal((await pay(call,{is_subscription_payment:false})).status,400);
++  assert.equal((await(await pay(call,{tier_name:'Pro tip'})).json()).result,'thanks');
++  assert.equal((await planOf(env)).plan||'free','free');
++});
++
++test('Ko-fi renewals and single or bulk admin grants coexist across clients',async()=>{
++  const {call,env}=setup();call.env=env;
++  const {token}=await signup(call);
++  await verify(call,token);
++  const model='qwen/qwen3-coder-next';
++  await env.REGISTRY.get('main').fetch('https://reg/config',{method:'PUT',body:JSON.stringify({codeTiers:{[model]:'pro'}})});
++  configCache.at=0;
++  const admin=(path,body)=>call('/api/admin'+path,{method:'POST',token:env.ADMIN_KEY,body});
++  const account=async()=>(await(await call('/v1/auth/me',{token})).json()).user;
++  const usage=async()=>await(await call('/v1/usage',{token})).json();
++  const codeModel=async()=>{
++    const reply=await call('/v1/code/models',{token});
++    assert.equal(reply.status,200);
++    return (await reply.json()).data.find(item=>item.id===model);
++  };
++  assert.equal((await admin('/user/zoe_lee/manual-access',{plan:'pro',days:7})).status,200);
++  const paid=await(await pay(call,{tier_name:'Plus'})).json();
++  for(const view of [await account(),await usage()]){
++    assert.equal(view.plan,'pro');
++    assert.equal(view.planSource,'owner');
++    assert.deepEqual(view.billing,{plan:'plus',status:'active',until:paid.until});
++  }
++  assert.equal((await codeModel()).locked,false);
++  const renewed=await(await pay(call,{tier_name:'Plus',timestamp:new Date(Date.now()+60000).toISOString()})).json();
++  assert.ok(renewed.until>paid.until);
++  const cleared=await(await admin('/users/manual-access',{plan:'free',users:['zoe_lee']})).json();
++  assert.equal(cleared.updated,1);
++  for(const view of [await account(),await usage()]){
++    assert.equal(view.plan,'plus');
++    assert.equal(view.planSource,'kofi');
++    assert.equal(view.planUntil,renewed.until);
++  }
++  assert.equal((await codeModel()).locked,true);
++});
++
++test('verified payment aliases still renew a renamed account',async()=>{
++  const {call,env}=setup();call.env=env;
++  const {token}=await signup(call);
++  await verify(call,token);
++  const email='checkout@example.com';
++  await verify(call,token,'billing-email',email);
++  assert.equal((await(await pay(call,{email})).json()).result,'applied');
++  const renamed=await call('/api/admin/user/zoe_lee/rename',{method:'POST',token:env.ADMIN_KEY,body:{username:'zoe_new'}});
++  assert.equal(renamed.status,200);
++  const renewal=await(await pay(call,{email,timestamp:new Date(Date.now()+60000).toISOString()})).json();
++  assert.equal(renewal.result,'applied');
++  assert.equal((await planOf(env,'zoe_new')).planUntil,renewal.until);
++});
++
++test('expiry removes a canceled membership at the end of its last paid period',async()=>{
++  const {resolveEntitlement,resolveBilling,withPlanAccess}=await import('../src/entitlement.js');
++  const {call,env}=setup();call.env=env;
++  await verify(call,(await signup(call)).token);
++  const {until}=await(await pay(call,{tier_name:'Pro'})).json();
++  const rec=await planOf(env);
++  assert.equal(resolveEntitlement(rec,until-1).plan,'pro');
++  assert.equal(resolveEntitlement(rec,until).plan,'free');
++  assert.equal(resolveBilling(rec,until).status,'expired');
++  const manual=withPlanAccess(rec,{...rec.planAccess,owner:{plan:'go',until:null,since:0}},until);
++  assert.equal(resolveEntitlement(manual,until).plan,'go');
++  assert.equal(resolveBilling(manual,until).plan,'pro');
++});
