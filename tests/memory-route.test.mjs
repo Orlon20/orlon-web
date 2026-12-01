@@ -84,7 +84,9 @@ test("direct chat uses bounded account-wide context only while memory is enabled
   t.mock.method(globalThis, "fetch", async () => Response.json(state))
   const memories = await readDirectMemories(request(), token, "Can you use metric units?")
   assert.equal(memories[0], example.text)
-  assert.equal(memories.length, 4)
+  // The budget is a maximum, not a target. Notes with no overlap, no shared
+  // concept and no style role are left out rather than padding the prompt.
+  assert.deepEqual(memories, [example.text])
   assert.ok(memories.every((note) => note.length <= 140 && !note.includes("Project-only")))
   const prompt = buildSystemPrompt({ messages: [], memories })
   assert.match(prompt.turn, /reference data/)

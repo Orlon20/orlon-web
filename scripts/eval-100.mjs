@@ -10,7 +10,7 @@
 import { performance } from "node:perf_hooks"
 import { register } from "node:module"
 
-register("../tests/ts-resolve-hook.mjs", import.meta.url)
+register("../tests/ts-loader.mjs", import.meta.url)
 
 const { analyzeConversation } = await import("../lib/orlon/context.ts")
 const { selectDirectMemories } = await import("../lib/orlon/memory-server.ts")

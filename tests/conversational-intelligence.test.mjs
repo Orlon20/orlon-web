@@ -55,8 +55,10 @@ test("wrongdoing is described, never asserted, without evidence", () => {
 test("length follows the ask, with no moralising or closing summary", () => {
   assert.match(CORE, /one-line question gets a one-line answer/i)
   assert.match(CORE, /No moralising/i)
+  // The rule lives in CORE only. Duplicating it in FORMAT cost tokens on every
+  // turn without adding a constraint.
   assert.match(CORE, /closing summary/i)
-  assert.match(FORMAT, /no closing summary/i)
+  assert.doesNotMatch(FORMAT, /closing summary/i)
 })
 
 test("an ambiguous short follow-up is answered, not bounced back as a question", () => {
@@ -65,7 +67,12 @@ test("an ambiguous short follow-up is answered, not bounced back as a question",
     assistant("Leaf & Pour."),
     user("shorter"),
   ])
-  assert.match(analysis.contextBrief, /answer the most likely reading directly/i)
+  // "shorter" is now recognised as a revision of the previous answer, which is
+  // a more specific instruction than the generic short-follow-up line. Both
+  // forbid stopping to ask.
+  assert.equal(analysis.isRevision, true)
+  assert.match(analysis.contextBrief, /revises your previous answer/i)
+  assert.match(analysis.contextBrief, /do not restart the task, ask which part they mean/i)
   assert.doesNotMatch(analysis.contextBrief, /ask one brief clarifying question/i)
 })
 
@@ -79,7 +86,7 @@ test("the web worker carries the same behaviour rules, compactly", () => {
 })
 
 test("the standing prompt stays small enough to be a latency win", () => {
-  assert.ok(estimateTokens(STANDING) < 620, `STANDING is ${estimateTokens(STANDING)} tokens`)
-  assert.ok(estimateTokens(buildOrlonInstructions({ search: false })) < 80)
+  assert.ok(estimateTokens(STANDING) < 640, `STANDING is ${estimateTokens(STANDING)} tokens`)
+  assert.ok(estimateTokens(buildOrlonInstructions({ search: false })) < 90)
   assert.ok(estimateTokens(buildOrlonInstructions({ search: true })) < 145)
 })

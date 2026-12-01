@@ -1,4 +1,5 @@
 import { NON_AUTH_ALLOWED_MODELS, SYSTEM_PROMPT_DEFAULT } from "@/lib/config"
+import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { CHAT_IMAGE, IMAGE_DATA_URL, IMAGE_ID } from "@/lib/create-image/chat"
 import { imageIntent } from "@/lib/create-image/intent"
 import { errorReference } from "@/lib/errors"
@@ -15,10 +16,19 @@ import { classifyIntent, effortForTurn } from "@/lib/orlon/intent"
 import { readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
 import { readBoundedText } from "@/lib/orlon/route-utils"
 import { getSession, sessionToken } from "@/lib/orlon/session"
+import { annotateTruncation } from "@/lib/orlon/stream-parts"
 import { createTimer, serverTimingHeader, type Timer } from "@/lib/orlon/timing"
 import { cleanProjectInstructions } from "@/lib/projects/model"
 import { adaptiveDecision } from "@/lib/orlon-ui/adaptive-router"
 import { buildOrlonInstructions, buildSystemPrompt } from "@/lib/prompt/build"
+import { keepAlive } from "@/lib/server/background"
+import { shouldRefuseUntrackedChat } from "@/lib/server/usage-availability"
+import {
+  recordTotalMessages,
+  releaseUsage,
+  type UsageReservation,
+} from "@/lib/usage"
+import type { SupabaseClientType } from "@/app/types/api.types"
 import {
   localThinkingOptions,
   parseThinkingEffort,
@@ -27,7 +37,6 @@ import type { ProviderWithoutOllama } from "@/lib/user-keys"
 import { Attachment } from "@ai-sdk/ui-utils"
 import { createDataStreamResponse, Message as MessageAISDK, streamText, ToolSet } from "ai"
 import {
-  incrementMessageCount,
   logUserMessage,
   storeAssistantMessage,
   validateAndTrackUsage,
@@ -239,6 +248,19 @@ export async function POST(req: Request) {
   let requestId = ""
   let requestModel = ""
   let attachmentCount = 0
+  // A message taken from the allowance before inference. If the request fails
+  // before a reply is streamed, the slot is handed back; once streaming starts
+  // it stays spent, because the tokens may already have been produced.
+  let reserved: UsageReservation | null = null
+  let reservedOn: SupabaseClientType | null = null
+  const refundReservation = async () => {
+    if (!reserved || !reservedOn) return
+    const reservation = reserved
+    reserved = null
+    await releaseUsage(reservedOn, reservation).catch((error) => {
+      console.error("Failed to return the reserved message:", error)
+    })
+  }
   const logChatFailure = (
     where: string,
     code: string | undefined,
@@ -457,7 +479,7 @@ export async function POST(req: Request) {
           search: allowWeb,
           instructions,
           project,
-          adaptive: adaptiveDecision(lastUserText).offered || intent.tools.adaptiveUi,
+          adaptive: adaptiveDecision(lastUserText).offered,
           contextBrief: [
             contextAnalysis.contextBrief,
             selectedLocalMemories.length
@@ -466,6 +488,7 @@ export async function POST(req: Request) {
           ].filter(Boolean).join("\n"),
           latest: lastUserText,
           previousAnswer,
+          complexity: intent.complexity,
         }),
         timeZone,
         effort: effortForTurn(thinkingEffort, intent),
@@ -494,8 +517,9 @@ export async function POST(req: Request) {
             memories: await directMemories(),
             project,
             contextBrief: contextAnalysis.contextBrief,
+            complexity: intent.complexity,
             timeZone,
-            thinkingEffort,
+            thinkingEffort: effortForTurn(thinkingEffort, intent) ?? null,
             adultConfirmed,
           })
           if (direct.type === "response") {
@@ -522,12 +546,36 @@ export async function POST(req: Request) {
     }
 
     const finishAuth = timer.stage("auth")
-    const supabase = await validateAndTrackUsage({
+    const { supabase, reservation } = await validateAndTrackUsage({
       userId,
       model,
       isAuthenticated,
+      unlimited: Boolean(modelConfig?.unlimited),
     })
     finishAuth()
+    reserved = reservation
+    reservedOn = supabase
+
+    // Fail closed when usage tracking is expected but unavailable: without it
+    // the daily allowance cannot be enforced at all. Development on a machine
+    // with no Supabase configured keeps a narrow local fallback.
+    if (!supabase && shouldRefuseUntrackedChat({
+      isSupabaseEnabled,
+      nodeEnv: process.env.NODE_ENV,
+    })) {
+      logChatFailure("usage-tracking-unavailable", "USAGE_TRACKING_UNAVAILABLE", 503)
+      return new Response(
+        JSON.stringify({ error: "Service temporarily unavailable" }),
+        { status: 503 }
+      )
+    }
+    if (!supabase) {
+      console.warn("Chat continuing without Supabase usage tracking.", {
+        model,
+        hasUserId: Boolean(userId),
+        isSupabaseEnabled,
+      })
+    }
 
     // The body flag selects a legacy auth path. Only a verified session can
     // unlock a provider model or bypass the guest allowance.
@@ -539,6 +587,7 @@ export async function POST(req: Request) {
       !NON_AUTH_ALLOWED_MODELS.includes(model) &&
       modelConfig.providerId !== "ollama"
     ) {
+      await refundReservation()
       return createErrorResponse({
         statusCode: 401,
         code: "sign_in_required",
@@ -546,19 +595,15 @@ export async function POST(req: Request) {
       })
     }
 
-    // Increment message count for successful validation (skip for Unlimited models).
-    // Usage accounting never blocks the answer: the stream starts now and the
-    // write finishes in the background.
-    if (supabase && !modelConfig?.unlimited) {
-      void incrementMessageCount({ supabase, userId })
-    }
-
+    // The allowance was already taken atomically inside
+    // `validateAndTrackUsage`, before any model was contacted. Unlimited
+    // models never reserve, so nothing is refunded for them.
     const userMessage = messages[messages.length - 1]
 
     // Saving the person's message is bookkeeping, not part of the answer. The
     // edit cutoff still has to be cleared before the new message is written, so
     // the two run as one ordered chain while the stream starts.
-    const persistUserMessage = (async () => {
+    const persistUserMessage = keepAlive((async () => {
       if (!supabase) return
       // If editing, delete messages from cutoff BEFORE saving the new user message
       if (editCutoffTimestamp) {
@@ -586,9 +631,18 @@ export async function POST(req: Request) {
           message_group_id,
         })
       }
-    })().catch((err) => {
-      console.error("Failed to save the person's message:", err)
-    })
+    })())
+
+    // The lifetime total is a statistic, not an allowance: nothing reads it to
+    // decide whether a request may run. It is still recorded, in the
+    // background, so the account pages do not quietly stop counting.
+    if (reservation && supabase) {
+      void keepAlive(
+        recordTotalMessages(supabase, userId).catch((error) => {
+          console.error("Failed to record the lifetime message total:", error)
+        })
+      )
+    }
 
     const finishPrepare = timer.stage("prepare")
     // The key and the saved notes are independent reads. Both are needed for
@@ -623,6 +677,7 @@ export async function POST(req: Request) {
       contextBrief: contextAnalysis.contextBrief,
       search: searching,
       timeZone,
+      complexity: intent.complexity,
     })
     const provider = modelConfig.apiSdk(apiKey, { enableSearch: searching })
     finishPrepare()
@@ -635,7 +690,50 @@ export async function POST(req: Request) {
       },
       onError: extractErrorMessage,
       execute(writer) {
+        // The reply is starting: the reserved message is now spent, even if
+        // the person stops the answer a moment later.
+        reserved = null
         finishStream()
+        // The reply is saved exactly once, whichever way the stream ends: a
+        // normal finish, a provider error, or the person closing the tab. The
+        // write is registered with the runtime (see `keepAlive`) so it is not
+        // cut off when the response closes.
+        let saved = false
+        let streamedText = ""
+        const saveReply = (reply: import("@/app/types/api.types").Message[]) => {
+          if (saved || !supabase || reply.length === 0) return
+          saved = true
+          void keepAlive(
+            storeAssistantMessage({
+              supabase,
+              chatId,
+              messages: reply,
+              message_group_id,
+              model,
+            })
+          )
+        }
+        // A client that disconnects mid-answer, or a provider that fails after
+        // some text, still deserves the part of the reply it already paid for,
+        // and history must not show a question with no answer at all. The
+        // normal `onFinish` usually still runs; this waits briefly and only
+        // fills the gap when it does not, so a later complete save always wins.
+        const schedulePartialSave = () => {
+          void keepAlive(
+            (async () => {
+              await new Promise((resolve) => setTimeout(resolve, 1_500))
+              if (saved || !streamedText.trim()) return
+              saveReply([
+                {
+                  role: "assistant",
+                  content: [{ type: "text", text: streamedText }],
+                },
+              ])
+            })()
+          )
+        }
+        const onAbort = () => schedulePartialSave()
+        req.signal.addEventListener("abort", onAbort, { once: true })
         const files = preparedMessages.findLast((message) => message.role === "user")?.experimental_attachments ?? []
         const phase = files.some((file) => file.contentType?.startsWith("image/"))
           ? "image"
@@ -652,9 +750,14 @@ export async function POST(req: Request) {
           messages: preparedMessages,
           tools: {} as ToolSet,
           maxSteps: 10,
+          // The Anthropic SDK defaults to 4096 output tokens while Orlon's own
+          // pipeline allows 8192, so a long answer was silently cut in half on
+          // this path. Thinking options below set their own larger budget.
+          ...(modelConfig?.providerId === "anthropic" ? { maxTokens: 8192 } : {}),
           ...localThinkingOptions(modelConfig, resolvedEffort ?? null),
           abortSignal: req.signal,
           onChunk: ({ chunk }) => {
+            if (chunk.type === "text-delta") streamedText += chunk.textDelta
             if (preparing && chunk.type === "text-delta") {
               preparing = false
               writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "completed" } })
@@ -665,6 +768,9 @@ export async function POST(req: Request) {
               preparing = false
               writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "failed" } })
             }
+            // Keep whatever was already produced instead of leaving the
+            // question unanswered in history.
+            if (!req.signal.aborted) schedulePartialSave()
             const statusCode =
               typeof (err as { statusCode?: unknown })?.statusCode === "number"
                 ? (err as { statusCode: number }).statusCode
@@ -680,28 +786,29 @@ export async function POST(req: Request) {
             // Don't set streamError anymore - let the AI SDK handle it through the stream
           },
 
-          onFinish: async ({ response }) => {
-            if (supabase) {
-              try {
-                await storeAssistantMessage({
-                  supabase,
-                  chatId,
-                  messages:
-                    response.messages as unknown as import("@/app/types/api.types").Message[],
-                  message_group_id,
-                  model,
-                })
-              } catch (saveError) {
-                console.error(
-                  "Failed to store assistant message; response was streamed to client:",
-                  saveError
-                )
-              }
-            }
+          onFinish: ({ response }) => {
+            // The reply is already on screen. Persisting it is bookkeeping,
+            // and it must survive the request ending: `keepAlive` holds the
+            // invocation open until the write settles, without delaying the
+            // close of the stream the person is reading.
+            saveReply(
+              response.messages as unknown as import("@/app/types/api.types").Message[]
+            )
           },
         })
         writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "active" } })
-        result.mergeIntoDataStream(writer, { sendSources: true, sendReasoning: false })
+        // A reply that stops at the model's output limit is reported from
+        // inside the stream: the SDK closes the writer before `onFinish`, so an
+        // annotation written there would never arrive.
+        writer.merge(
+          annotateTruncation(
+            result.toDataStream({
+              sendSources: true,
+              sendReasoning: false,
+              experimental_sendFinish: true,
+            })
+          ) as Parameters<typeof writer.merge>[0]
+        )
       },
     })
     // Bookkeeping finishes on its own; a failed write is logged, not surfaced.
@@ -713,6 +820,8 @@ export async function POST(req: Request) {
       message?: string
       statusCode?: number
     }
+    // Nothing was streamed, so the message is not spent.
+    await refundReservation()
     logChatFailure(
       "route",
       error.code,
@@ -722,7 +831,10 @@ export async function POST(req: Request) {
     return createErrorResponse({
       code: error.code,
       statusCode: error.statusCode,
-      message: error.code === "DAILY_LIMIT_REACHED" ? error.message : extractErrorMessage(err),
+      message:
+        error.code === "DAILY_LIMIT_REACHED" || error.code === "USAGE_BUSY"
+          ? error.message
+          : extractErrorMessage(err),
     })
   }
 }

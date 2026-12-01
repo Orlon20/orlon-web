@@ -10,6 +10,8 @@
     "type-check": "tsc --noEmit",
     "test": "node scripts/run-tests.mjs",
     "test:security": "node --import ./tests/register-ts.mjs --test tests/*.test.mjs",
+    "eval": "node scripts/intelligence-eval.mjs",
+    "eval:live": "node scripts/intelligence-eval.mjs --live",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",

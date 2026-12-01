@@ -140,11 +140,12 @@ export function classifyIntent(
   if (intents.length === 0) intents.push("conversation")
 
   const followUpWithoutSearch =
-    Boolean(options.context?.isFollowUp) &&
+    Boolean(options.context?.isAnaphoric) &&
     !options.enableSearch &&
     !options.searchDepth &&
     !CURRENT_SIGNALS.test(text) &&
     !DISCOVER_SIGNALS.test(text) &&
+    !/\b(?:ceo|founder|president|prime minister|net worth|market cap|head of|leader of|release date|when did|when is)\b/i.test(text) &&
     !/https?:\/\//i.test(text) &&
     !/\b(?:search|look ?up|google|browse|sources?|cite|citations?)\b/i.test(text)
 
@@ -155,31 +156,41 @@ export function classifyIntent(
     !CURRENT_SIGNALS.test(text) &&
     !RESEARCH_SIGNALS.test(text)
 
+  // One search decision. `needsWebSearch` already knows about current facts,
+  // explicit lookups, building and editing; duplicating that reasoning here is
+  // what let "build me a tool to compare mortgages" reach the search layer.
   const webSearch =
     !isGen &&
     !isImageAnalysis &&
     !followUpWithoutSearch &&
     !imageOnlyRetrieval &&
-    (isImageRetrieval && RESEARCH_SIGNALS.test(text)
-      ? true
-      : needsWebSearch(text, {
-          enabled: options.enableSearch,
-          depth: options.searchDepth,
-        }))
+    needsWebSearch(text, {
+      enabled: options.enableSearch,
+      depth: options.searchDepth,
+    })
 
   // Complexity & effort estimation (avoid wasting reasoning tokens on trivial turns).
+  // Plain arithmetic is answered in one step; treating it as a maths turn only
+  // adds reasoning latency to "what is 18% of 240?".
+  const isArithmetic =
+    /^(?:what(?:'s| is)\s+)?[-+]?\d+(?:\.\d+)?\s*(?:%\s*of|[%+\-*/^]|plus|minus|times|divided by|mod)\s*[-+]?\d+(?:\.\d+)?\s*[?]?$/i.test(
+      text.trim()
+    )
   const multiIntent = intents.filter((i) => i !== "follow_up").length >= 2
   const longOrAttached = text.length > 350 || Boolean(options.hasFileAttachment)
   const deepDomain =
     intents.includes("troubleshooting") ||
     intents.includes("coding") ||
-    intents.includes("math") ||
+    (intents.includes("math") && !isArithmetic) ||
     intents.includes("research")
 
   let complexity: "low" | "medium" | "high" = "low"
-  if (multiIntent || (deepDomain && longOrAttached)) {
+  if (!isArithmetic && (multiIntent || (deepDomain && longOrAttached))) {
     complexity = "high"
-  } else if (deepDomain || webSearch || isImageAnalysis || text.length > 100) {
+  } else if (
+    !isArithmetic &&
+    (deepDomain || webSearch || isImageAnalysis || text.length > 100)
+  ) {
     complexity = "medium"
   }
 

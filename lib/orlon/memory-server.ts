@@ -66,6 +66,13 @@ const MEMORY_STOPWORDS = new Set([
 ])
 const STANDING_PREFERENCE =
   /\b(name|prefer|always|never|timezone|metric|imperial|language|stack|work|role|live|located|pronouns?|currency)\b/i
+/**
+ * How the person wants answers written. A style preference applies to every
+ * reply, so it is kept even when the turn shares no words with it; a factual
+ * note about a project is only useful when the turn is about that project.
+ */
+const RESPONSE_PREFERENCE =
+  /\b(?:concise|brief|short(?:er)?|detailed|verbose|long[- ]form|formal|informal|casual|tone|style|bullets?|tables?|markdown|emoji|step[- ]by[- ]step|plain english|no jargon|explain(?:ations?)?|examples?)\b/i
 const TRIVIAL_NO_MEMORY =
   /^(?:hi|hello|hey|thanks(?:\s+(?:so\s+much|a\s+lot|for\s+that))?|thank\s+you(?:\s+(?:so\s+much|very\s+much))?|ok|okay|yo|sup|got\s+it|cool|nice|great|good\s+(?:morning|afternoon|evening))[\s!.]*$/i
 const PURE_MATH_NO_MEMORY =
@@ -218,11 +225,12 @@ export function selectDirectMemories(
     let semanticMatches = 0
     for (const c of conceptsOf(tokens)) if (queryConcepts.has(c)) semanticMatches += 1
     const standingBoost = STANDING_PREFERENCE.test(item.text) ? 0.5 : 0
+    const preferenceBoost = RESPONSE_PREFERENCE.test(item.text) ? 1.5 : 0
     const projectBoost = item.isProject ? 2 : 0
     kept.push({
       text: item.text,
       tokens,
-      score: overlap + semanticMatches * 0.65 + standingBoost + projectBoost,
+      score: overlap + semanticMatches * 0.65 + standingBoost + preferenceBoost + projectBoost,
       order: item.order,
     })
   }
@@ -236,6 +244,10 @@ export function selectDirectMemories(
   const budget = isComplex ? 6 : 4
 
   return kept
+    // A memory with no lexical overlap, no shared concept, no standing
+    // preference and no project scope is unrelated to this turn. Injecting it
+    // only costs tokens and risks pulling the answer off-subject.
+    .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || b.order - a.order)
     .slice(0, budget)
     .map(({ text }) => text)

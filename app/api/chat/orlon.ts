@@ -1,7 +1,10 @@
 import { ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { randomBytes } from "crypto"
 import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
 import { getSession } from "@/lib/orlon/session"
+import { budgetMessages } from "@/lib/orlon/context"
+import { logTokenBudget, estimateTextTokens } from "@/lib/orlon/token-budget"
 import { buildSystemPrompt } from "@/lib/prompt/build"
 import {
   orlonThinkingFields,
@@ -47,6 +50,13 @@ export type OrlonChatResult =
   | { type: "response"; response: Response }
   | { type: "error"; message: string; status: number; code?: string }
 
+/**
+ * A message the upstream sent for the person to read (an in-band `error`
+ * chunk). It is safe to show; anything else the stream throws is not, and is
+ * replaced with a plain sentence.
+ */
+class UpstreamError extends Error {}
+
 type OrlonChatOptions = {
   model: string
   messages: IncomingMessage[]
@@ -56,6 +66,7 @@ type OrlonChatOptions = {
   /** The chat's project, with its shared instructions. */
   project?: { name: string; instructions: string }
   contextBrief?: string
+  complexity?: "low" | "medium" | "high"
   timeZone?: string
   /** A complete system prompt for single-purpose callers (the prompt
    *  improver); replaces the chat prompt entirely. */
@@ -164,6 +175,7 @@ function toOrlonMessages(
     memories?: string[]
     project?: { name: string; instructions: string }
     contextBrief?: string
+    complexity?: "low" | "medium" | "high"
     timeZone?: string
     rawSystem?: string
     listings?: string
@@ -173,7 +185,7 @@ function toOrlonMessages(
   // Two system turns, like Orlon's own web app: the standing prompt is the
   // same for everyone (so it caches), the turn part carries only what this
   // turn needs. This route never adds web search, so none is promised.
-  const prompt = buildSystemPrompt({
+  const prompt = options.rawSystem ? null : buildSystemPrompt({
     messages,
     instructions: options.instructions,
     memories: options.memories,
@@ -182,20 +194,27 @@ function toOrlonMessages(
     timeZone: options.timeZone,
     search: false,
     listings: options.listings,
+    complexity: options.complexity,
   })
-  const lastUserIndex = messages.reduce(
+  // Keep prompt selection on the original history (including UI references),
+  // but only send the budgeted conversational messages to the public API.
+  const history = budgetMessages(messages.filter(
+    (message): message is IncomingMessage & { role: "user" | "assistant" } =>
+      message.role === "user" || message.role === "assistant"
+  ))
+  const lastUserIndex = history.reduce(
     (last, message, index) => (message.role === "user" ? index : last),
     -1
   )
 
   if (options.rawSystem) {
     result.push({ role: "system", content: options.rawSystem })
-  } else {
+  } else if (prompt) {
     result.push({ role: "system", content: prompt.standing })
     if (prompt.turn) result.push({ role: "system", content: prompt.turn })
   }
 
-  for (const [index, message] of messages.entries()) {
+  for (const [index, message] of history.entries()) {
     if (message.role !== "user" && message.role !== "assistant") continue
 
     let text = messageText(message)
@@ -243,15 +262,20 @@ async function readError(
     const code = typeof data?.code === "string" ? data.code : undefined
 
     if (typeof error === "string" && error) {
-      return { message: error, code }
+      return {
+        message: safeUpstreamMessage(error, { status: response.status, code }),
+        code,
+      }
     }
 
     if (error && typeof error === "object") {
+      const message =
+        typeof error.message === "string" && error.message ? error.message : fallback
       return {
-        message:
-          typeof error.message === "string" && error.message
-            ? error.message
-            : fallback,
+        message: safeUpstreamMessage(message, {
+          status: response.status,
+          code: typeof error.code === "string" ? error.code : code,
+        }),
         code: typeof error.code === "string" ? error.code : code,
       }
     }
@@ -259,7 +283,9 @@ async function readError(
     // Use the fallback below.
   }
 
-  return { message: fallback }
+  return {
+    message: safeUpstreamMessage("", { status: response.status }),
+  }
 }
 
 async function guestToken(
@@ -326,6 +352,7 @@ export async function orlonChatStream({
   memories,
   project,
   contextBrief,
+  complexity,
   timeZone,
   rawSystem,
   thinkingEffort,
@@ -337,6 +364,7 @@ export async function orlonChatStream({
     memories,
     project,
     contextBrief,
+    complexity,
     timeZone,
     rawSystem,
   })
@@ -380,6 +408,18 @@ export async function orlonChatStream({
     }
   }
 
+  logTokenBudget("direct-request", {
+    model,
+    messageCount: orlonMessages.length,
+    systemEstimate: orlonMessages.filter((m) => m.role === "system")
+      .reduce((sum, m) => sum + estimateTextTokens(typeof m.content === "string" ? m.content : ""), 0),
+    conversationEstimate: orlonMessages.filter((m) => m.role !== "system")
+      .reduce((sum, m) => sum + (typeof m.content === "string"
+        ? estimateTextTokens(m.content)
+        : m.content.reduce((n, p) => n + (p.type === "text" ? estimateTextTokens(p.text) : 0), 0)), 0),
+    imageCount: orlonMessages.reduce((n, m) => n + (Array.isArray(m.content)
+      ? m.content.filter((p) => p.type === "image_url").length : 0), 0),
+  })
   let upstream: Response
   try {
     upstream = await fetch(`${ORLON_API_BASE_URL}/v1/chat`, {
@@ -467,6 +507,8 @@ export async function orlonChatStream({
       let finishReason: FinishReason = "stop"
       let promptTokens = 0
       let completionTokens = 0
+      let reportedPromptTokens = false
+      let reportedCompletionTokens = false
       let finished = false
       let receivedFinishReason = false
 
@@ -477,6 +519,11 @@ export async function orlonChatStream({
           promptTokens > 0 || completionTokens > 0
             ? { promptTokens, completionTokens }
             : undefined
+        logTokenBudget("direct-finish", {
+          model,
+          providerPromptTokens: reportedPromptTokens ? promptTokens : null,
+          providerCompletionTokens: reportedCompletionTokens ? completionTokens : null,
+        })
         writer.write(
           formatDataStreamPart("finish_message", {
             finishReason,
@@ -518,15 +565,17 @@ export async function orlonChatStream({
                         : typeof chunk.error?.message === "string"
                           ? chunk.error.message
                           : "The model stopped answering."
-                    throw new Error(errorMessage)
+                    throw new UpstreamError(errorMessage)
                   }
 
                   if (chunk?.usage) {
                     if (typeof chunk.usage.prompt_tokens === "number") {
                       promptTokens = chunk.usage.prompt_tokens
+                      reportedPromptTokens = true
                     }
                     if (typeof chunk.usage.completion_tokens === "number") {
                       completionTokens = chunk.usage.completion_tokens
+                      reportedCompletionTokens = true
                     }
                   }
 
@@ -580,7 +629,12 @@ export async function orlonChatStream({
     onError: (error) => {
       if (request.signal.aborted) return ""
       console.error("Orlon stream error:", error)
-      return "The model could not finish this reply."
+      // A message the upstream wrote for the person is shown as written.
+      // Everything else (a network failure, a parser error) becomes a plain
+      // sentence: internal error text is never surfaced.
+      return error instanceof UpstreamError && error.message
+        ? safeUpstreamMessage(error.message)
+        : "The model could not finish this reply."
     },
   })
 

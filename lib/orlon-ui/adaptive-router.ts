@@ -120,12 +120,24 @@ export type AdaptiveDecision = {
     | "stays-text"
     | "editing-text"
     | "not-interactive"
+    | "native-covers"
     | "offered"
 }
 
+/**
+ * Whether Adaptive UI is offered on this turn.
+ *
+ * `nativeKinds` is the set of native structured pieces already selected for
+ * the turn (compare, chart, steps…). When one of those is present and the
+ * person did not ask for something interactive, Adaptive UI is not offered:
+ * the module itself says never to rebuild a chart, table, list or comparison,
+ * so sending it would spend about 500 tokens on an instruction not to use the
+ * feature and would put two conflicting presentations in front of the model.
+ */
 export function adaptiveDecision(
   latest: string,
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = process.env,
+  nativeKinds: readonly string[] = []
 ): AdaptiveDecision {
   if (!adaptiveUiEnabled(env)) return { offered: false, reason: "flag-off" }
   if (STAYS_TEXT.test(latest)) return { offered: false, reason: "stays-text" }
@@ -133,7 +145,9 @@ export function adaptiveDecision(
   if (CASUAL.test(latest.trim())) return { offered: false, reason: "casual" }
   if (latest.trim().split(/\s+/).length < 4)
     return { offered: false, reason: "too-short" }
-  return wantsAdaptive(latest)
-    ? { offered: true, reason: "offered" }
-    : { offered: false, reason: "not-interactive" }
+  if (!wantsAdaptive(latest)) return { offered: false, reason: "not-interactive" }
+  const askedForTool = INTERACTIVE_SIGNALS.some((signal) => signal.test(latest))
+  if (nativeKinds.length > 0 && !askedForTool)
+    return { offered: false, reason: "native-covers" }
+  return { offered: true, reason: "offered" }
 }

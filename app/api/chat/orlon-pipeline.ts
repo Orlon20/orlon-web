@@ -18,9 +18,11 @@ import {
   type OrlonSource,
 } from "@/lib/orlon/chat-annotations"
 import { activityTracker } from "@/lib/orlon/chat-activity"
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { webFetch } from "@/lib/orlon/legacy-web"
 import { deviceId, SESSION_COOKIE, sessionToken } from "@/lib/orlon/session"
 import { isThin } from "@/lib/orlon/thin-answer"
+import { logTokenBudget, estimateTextTokens } from "@/lib/orlon/token-budget"
 import {
   createDataStreamResponse,
   formatDataStreamPart,
@@ -58,6 +60,13 @@ export type PipelineOptions = {
   web?: boolean
   /** The local history changed (an edit), so Orlon's copy must be aligned. */
   edited?: boolean
+  /**
+   * How long an empty answer may have taken before it is not worth retrying.
+   * A route that is deterministically out of output room fails again after the
+   * same wait, so a slow empty answer is reported at once instead of doubling
+   * the delay. Exposed so the behaviour can be tested without a 20s sleep.
+   */
+  emptyRetryBudgetMs?: number
 }
 
 export type PipelineResult =
@@ -358,6 +367,18 @@ export async function orlonPipelineStream(
     // cut after 30s; the timer is cleared when the response headers land, so
     // it never limits the stream that follows. A client abort still cancels
     // the response body through the request signal.
+    logTokenBudget("pipeline-request", {
+      model: options.model,
+      linkedConversation: Boolean(conversation),
+      web: options.web ?? null,
+      depth: depth ?? null,
+      instructionsEstimate: estimateTextTokens(body.instructions ?? ""),
+      messageEstimate: estimateTextTokens(body.message),
+      attachmentTextEstimate: (body.attachments ?? []).reduce(
+        (sum, attachment) => sum + estimateTextTokens(attachment.text ?? ""), 0
+      ),
+      imageCount: (body.attachments ?? []).filter((attachment) => Boolean(attachment.image)).length,
+    })
     const headerTimeout = new AbortController()
     const timer = setTimeout(() => headerTimeout.abort(), 30_000)
     return webFetch(`/api/chat/stream`, {
@@ -445,6 +466,7 @@ export async function orlonPipelineStream(
         body: ReadableStream<Uint8Array>,
         holdDone: boolean
       ) => {
+        const startedAt = Date.now()
         const track = activityTracker(text, ++attempt)
         const turn = {
           conversationId: "",
@@ -590,35 +612,58 @@ export async function orlonPipelineStream(
               ? Number(data.status)
               : 0
             // Keep the backend code so the page can say "you've hit your
-            // usage limit" or "sign in" instead of a generic error.
+            // usage limit" or "sign in" instead of a generic error, but never
+            // pass provider text or a credential through.
+            const safe = safeUpstreamMessage(message, { status, code })
             writer.write(
               formatDataStreamPart(
                 "error",
                 code || status
-                  ? JSON.stringify({ error: message, code, status })
-                  : message
+                  ? JSON.stringify({ error: safe, code, status })
+                  : safe
               )
             )
           }
         }
         if (!turn.done && !turn.failed && !request.signal.aborted) throw new Error("Interrupted stream")
-        return turn
+        return { ...turn, elapsedMs: Date.now() - startedAt }
       }
 
       let result = await pump(first, mayEscalate)
 
-      if (
-        mayEscalate &&
-        result.done &&
+      // A turn can come back with nothing at all: some routes spend the whole
+      // output budget on hidden reasoning and report `finish: length` with no
+      // content. Measured live against orlon/auto.
+      //
+      // The retry is deliberately bounded. It helps a transient empty reply,
+      // but it cannot rescue a route that is deterministically out of room: a
+      // live test of the same question at low effort on the same route came
+      // back empty again after twelve seconds. So a slow empty answer is not
+      // retried, because doubling a thirteen-second wait to reach the same
+      // error is worse than saying so at once.
+      const EMPTY_RETRY_BUDGET_MS = options.emptyRetryBudgetMs ?? 20_000
+      const canRetry =
+        Boolean(result.done) &&
         !result.failed &&
         !request.signal.aborted &&
-        result.conversationId &&
-        result.userMessageId &&
+        Boolean(result.conversationId) &&
+        Boolean(result.userMessageId)
+      const empty =
+        canRetry &&
+        !result.text.trim() &&
+        result.elapsedMs <= EMPTY_RETRY_BUDGET_MS
+      const thin =
+        canRetry &&
+        Boolean(result.text.trim()) &&
+        mayEscalate &&
         isThin(result.text, result.searched)
-      ) {
-        // Hide the thin answer at once and say what's happening; take it
-        // back out of Orlon's copy, then ask again at Research depth.
-        annotate({ type: ORLON_ANNOTATION.escalate, at: streamed })
+
+      if (empty || thin) {
+        // Hide what came back (nothing, or a thin answer) and say what is
+        // happening; take it back out of Orlon's copy, then ask again. The
+        // truncate keeps the question and the charge single: the retry replaces
+        // the first attempt rather than adding a second message to the chat.
+        if (thin) annotate({ type: ORLON_ANNOTATION.escalate, at: streamed })
         annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "active" } })
         const cut = await webFetch(
           `/api/conversations/${result.conversationId}/truncate`,
@@ -630,16 +675,21 @@ export async function orlonPipelineStream(
             signal: request.signal,
           }
         ).catch(() => null)
+        const retryBody = empty ? { ...baseBody, effort: "low" } : baseBody
         const again = cut?.ok
-          ? await ask(result.conversationId, "research").catch(() => null)
+          ? await ask(
+              result.conversationId,
+              empty ? undefined : "research",
+              retryBody
+            ).catch(() => null)
           : null
-        const thin = result
+        const previous = result
         if (again?.ok && again.body) {
           annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "completed" } })
           result = await pump(again.body, false)
         } else {
           annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "failed" } })
-          annotate({ ...thin.done, content: thin.text })
+          annotate({ ...previous.done, content: previous.text })
         }
       } else if (mayEscalate && result.done) {
         annotate(result.done)
@@ -661,7 +711,8 @@ export async function orlonPipelineStream(
         writer.write(
           formatDataStreamPart("finish_message", {
             finishReason: "stop",
-            usage: { promptTokens: 0, completionTokens: 0 },
+            // The private worker does not expose provider usage in this stream.
+            // Omit unknown usage rather than falsely reporting zero tokens.
           })
         )
       }
@@ -683,16 +734,21 @@ async function errorOf(upstream: Response) {
   } | null
   const error =
     typeof data?.error === "object" ? data.error : { message: data?.error }
+  const code =
+    typeof data?.code === "string"
+      ? data.code
+      : typeof error?.code === "string"
+        ? error.code
+        : undefined
   return {
-    message:
-      (typeof error?.message === "string" && error.message) ||
-      "Orlon couldn't answer right now. Try again.",
+    // The worker may forward a provider payload. Only a message written for the
+    // person survives; everything else becomes a status-appropriate sentence,
+    // so no credential or provider internal reaches the browser.
+    message: safeUpstreamMessage(error?.message, {
+      status: upstream.status,
+      code,
+    }),
     status: upstream.status || 502,
-    code:
-      typeof data?.code === "string"
-        ? data.code
-        : typeof error?.code === "string"
-          ? error.code
-          : undefined,
+    code,
   }
 }

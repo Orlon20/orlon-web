@@ -122,3 +122,16 @@ test("initialActivityLabel derives accurate pre-stream status from real attachme
     "Reading your document"
   )
 })
+
+test("a truncated reply is recorded so the app can say so", () => {
+  const turn = orlonTurnOf([
+    { type: "orlon-turn", conversationId: "c1", searched: false, research: false },
+    { type: "orlon-truncated", truncated: true },
+  ])
+  assert.equal(turn?.truncated, true)
+  // Absent means a normal, complete reply.
+  assert.equal(
+    orlonTurnOf([{ type: "orlon-turn", searched: false, research: false }])?.truncated,
+    undefined
+  )
+})

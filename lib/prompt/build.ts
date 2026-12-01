@@ -55,6 +55,8 @@ export type PromptOptions = {
   project?: { name: string; instructions: string }
   /** Compact, token-bounded context brief (corrections, constraints, referents). */
   contextBrief?: string
+  /** Turn complexity from intent classification, used to keep trivial turns lean. */
+  complexity?: "low" | "medium" | "high"
 }
 
 export type BuiltPrompt = {
@@ -74,12 +76,12 @@ const UI_TRIGGERS: Record<UiKind, RegExp> = {
   flow: /\b(process|workflow|pipeline|flow ?chart|diagram|architecture|lifecycle|how .* works?)\b/i,
   stats: /\b(stats?|key (figures|numbers|metrics)|kpis?|at a glance|summary of numbers|metrics)\b/i,
   compare:
-    /\b(compare|comparison|vs\.?|versus|better|which (one|is|should)|difference between|pros and cons|or the)\b/i,
+    /\b(?:compare|comparison|compared (?:to|with)|vs\.?|versus|difference between|pros and cons|trade-?offs?|which (?:one|should (?:i|you|we))|which\b[^.!?\n]{0,40}\b(?:better|best|cheaper|faster|safer|worse)\b|better than)\b/i,
   timeline:
     /\b(timeline|history of|chronolog\w*|when did|milestones?|schedule|itinerary|over the years)\b/i,
   quiz: /\b(quiz|test me|practi[cs]e (questions?|test)|flashcards?|exam prep|check my understanding)\b/i,
   choices:
-    /\b(help me (choose|decide|pick)|not sure (what|which)|which (should|would) (i|you)|what are my options|give me (a few )?options)\b/i,
+    /\b(not sure (what|which)|which (should|would) (i|you)|what are my options|give me (a few )?options|(?:two|three|a few|several) options)\b/i,
   // Offered on substantive requests only (see buildSystemPrompt).
   followups: /$^/,
   palette: /\b(colou?rs?|palette|hex|brand(ing)?|theme|design system)\b/i,
@@ -131,6 +133,15 @@ export function wantsFollowups(text: string) {
   const t = text.trim()
   if (t.split(/\s+/).length < 8) return false
   if (TASK_WORD.test(t)) return false
+  // A factual lookup has one answer, and chips after it only repeat the
+  // question. They earn their ~130 tokens after advice, plans and open-ended
+  // requests, where the next step is genuinely a choice.
+  if (
+    /^(?:what|who|when|where|which|how (?:much|many|old|long|far|tall|big))\b/i.test(t) &&
+    !/\b(?:should|recommend|suggest|ideas?|options?|plan|better|instead)\b/i.test(t)
+  ) {
+    return false
+  }
   return true
 }
 
@@ -167,14 +178,28 @@ const WORKED =
   /\b(solve|simplify|derivative|differentiate|integra(l|te)|prove|equation|factori[sz]e|limit of|evaluate|debug|function|regex|algorithm|code|script|sql|compile)\b|[a-z0-9)]\s*[\^=]\s*[a-z0-9(]/i
 const NOT_FOR_WORKED = new Set<UiKind>(["steps", "flow", "stats", "timeline"])
 
+// A technical turn is not a writing turn. "Write a function that formats an
+// email address" used to offer the draft (email) piece purely because it
+// contains "write" and "email". Kept narrow so "write a post about our new API"
+// still gets the draft piece.
+const CODE_TASK =
+  /\b(function|class|regex|sql|code|script|query|schema|hook|refactor|debug|compile|algorithm|unit test|helper)\b|```/i
+
 export function selectUiKinds(
   latest: string,
   previousAnswer: string
 ): UiKind[] {
-  const kinds = new Set<UiKind>(usedKinds(previousAnswer))
+  // Old widget schemas are useful only when the new turn refers back to them.
+  // Carrying them on every unrelated question can add hundreds of tokens.
+  const refersBack = /\b(?:it|this|that|these|those|them|same|previous|above|again|instead|first|second|third|last|option)\b|^(?:why|how|more|less|expand|shorten|continue|update|change|edit|fix)\b/i.test(latest.trim())
+  const kinds = new Set<UiKind>(refersBack ? usedKinds(previousAnswer) : [])
   const worked = WORKED.test(latest)
+  if (worked) {
+    for (const kind of NOT_FOR_WORKED) kinds.delete(kind)
+  }
   for (const kind of Object.keys(UI_TRIGGERS) as UiKind[]) {
     if (worked && NOT_FOR_WORKED.has(kind)) continue
+    if (kind === "draft" && CODE_TASK.test(latest)) continue
     if (UI_TRIGGERS[kind].test(latest)) kinds.add(kind)
   }
   return [...kinds]
@@ -190,7 +215,11 @@ function zoneOf(value: string | undefined) {
   }
 }
 
-function today(now: Date, zone: string) {
+const TIME_OF_DAY_CUE =
+  /\b(what time|current time|right now|tonight|this (?:morning|afternoon|evening)|open now|hours today)\b/i
+const DATE_CUE = /\b(today|tomorrow|yesterday|current date|what (?:day|date|month|year)|this (?:week|month|year)|next (?:week|month|year)|last (?:week|month|year))\b/i
+
+function today(now: Date, zone: string, includeTime = false) {
   const day = now.toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -198,6 +227,9 @@ function today(now: Date, zone: string) {
     year: "numeric",
     timeZone: zone,
   })
+  if (!includeTime) {
+    return `Today is ${day.replace(",", "")} (${zone}).`
+  }
   const time = now.toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
@@ -254,7 +286,18 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
     modules.push("context")
   }
 
-  parts.push(today(options.now ?? new Date(), zoneOf(options.timeZone)))
+  const needsExactTime = TIME_OF_DAY_CUE.test(latest)
+  const isTrivialTurn =
+    options.complexity === "low" &&
+    !options.search &&
+    !needsExactTime &&
+    !DATE_CUE.test(latest) &&
+    !hasAttachments(lastUser) &&
+    parts.length === 0
+
+  if (!isTrivialTurn) {
+    parts.push(today(options.now ?? new Date(), zoneOf(options.timeZone), needsExactTime))
+  }
 
   if (options.search) {
     parts.push(RESEARCH)
@@ -296,7 +339,7 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
   // Adaptive UI is offered after the native pieces, so the model reads the
   // lighter options first and only reaches for a generated interface when none
   // of them fits. Off unless the deployment enables it.
-  if (adaptiveDecision(latest).offered) {
+  if (adaptiveDecision(latest, process.env, kinds).offered) {
     parts.push(ADAPTIVE_UI)
     modules.push("adaptive-ui")
   }
@@ -313,20 +356,41 @@ export function buildOrlonInstructions({
   contextBrief,
   latest,
   previousAnswer,
+  complexity,
 }: Pick<PromptOptions, "search" | "instructions" | "project" | "contextBrief"> & {
   adaptive?: boolean
   latest?: string
   previousAnswer?: string
+  complexity?: "low" | "medium" | "high"
 }) {
   const uiKinds = latest ? selectUiKinds(latest, previousAnswer ?? "") : []
   const uiGuide = uiKinds.length
     ? [UI_BASE, ...uiKinds.map((k) => `- ${UI_SPECS[k]}`)].join("\n")
     : ""
+  // The same conflict rule as the direct path: never offer an interface for an
+  // answer a native piece already presents.
+  const offerAdaptive =
+    Boolean(adaptive) &&
+    Boolean(latest) &&
+    adaptiveDecision(latest!, process.env, uiKinds).offered
+
+  if (
+    complexity === "low" &&
+    !search &&
+    !contextBrief?.trim() &&
+    !instructions?.trim() &&
+    !project &&
+    !uiGuide &&
+    !offerAdaptive &&
+    !previousAnswer
+  ) {
+    return ""
+  }
 
   return [
-    "Latest request first; prior turns are context. On a correction, drop the old reading and reanswer. Keep facts and opinions apart; never accuse without evidence. Match the ask. Writing gets copy first. Never agree just to please; stand firm when right. Concise Markdown, language-tagged code.",
+    "Latest request first; prior turns are context. On a correction, drop the old reading and reanswer. Keep facts and opinions apart; never accuse without evidence. Match the ask: brief for simple, complete for complex. Writing gets copy first. Never agree just to please; stand firm when right. Markdown only where it helps; language-tagged code.",
     search &&
-      "Prefer primary sources. If a page fails or results are vague, try its official docs, another reliable source or a narrower query. Give verified specifics and cite supporting sources beside claims. Never invent results or citations. Mark what is uncertain.",
+      "Prefer primary sources. If a page fails, try its official docs, another reliable source or a narrower query. Give verified specifics and cite supporting sources beside claims. Never invent results or citations. Mark uncertainty.",
     contextBrief?.trim(),
     instructions && `The person's instructions:\n${instructions}`,
     project &&
@@ -334,7 +398,7 @@ export function buildOrlonInstructions({
         ? ` Follow its shared instructions, with the current request taking priority:\n${project.instructions}`
         : ""}`,
     uiGuide,
-    adaptive && ADAPTIVE_UI,
+    offerAdaptive && ADAPTIVE_UI,
   ].filter(Boolean).join("\n\n")
 }
 

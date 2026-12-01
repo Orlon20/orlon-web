@@ -11,6 +11,8 @@ export const ORLON_ANNOTATION = {
   done: "orlon-done",
   /** The first answer was thin and is being redone more thoroughly. */
   escalate: "orlon-escalate",
+  /** The model stopped at its output limit; the answer is incomplete. */
+  truncated: "orlon-truncated",
 } as const
 
 export type OrlonSource = {
@@ -35,6 +37,8 @@ export type OrlonTurn = {
   content?: string
   /** The reply was redone: the text before this offset is the thin first try. */
   cutAt?: number
+  /** The model stopped at its output limit, so the answer is incomplete. */
+  truncated?: boolean
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -98,6 +102,9 @@ export function orlonTurnOf(annotations: unknown): OrlonTurn | null {
       // The redo brings its own sources.
       turn.sources = []
       turn.content = undefined
+    } else if (a.type === ORLON_ANNOTATION.truncated) {
+      found = true
+      turn.truncated = a.truncated !== false
     } else if (a.type === ORLON_ANNOTATION.done) {
       found = true
       if (typeof a.conversationId === "string" && a.conversationId)

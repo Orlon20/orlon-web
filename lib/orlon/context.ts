@@ -13,7 +13,21 @@ export type ContextMessage = {
 }
 
 export type ConversationAnalysis = {
+  /** The turn continues the conversation rather than starting a new subject. */
   isFollowUp: boolean
+  /**
+   * The turn points back at earlier material instead of naming its own
+   * subject: a pronoun, an ordinal ("the second one"), a continuation
+   * ("and dinner?") or a revision ("make it shorter").
+   *
+   * This is stricter than `isFollowUp` on purpose. It is what suppresses a web
+   * search and what resolves a referent, so a short question that names its
+   * own subject ("who is the ceo of figma") must not qualify: the old shared
+   * heuristic silently dropped search for any message under 28 characters.
+   */
+  isAnaphoric: boolean
+  /** The turn asks to change the previous answer rather than ask something new. */
+  isRevision: boolean
   isTopicSwitch: boolean
   corrections: string[]
   constraints: string[]
@@ -26,7 +40,23 @@ export const GENERATED_UI_FENCE_RE =
   /```(?:orlon-ui|orlon-images|adaptive-ui|intelligent-ui|smart-ui|interactive-ui|adaptive)\b[\s\S]*?```/g
 
 const ANAPHORIC_FOLLOWUP =
-  /^(?:why\??|how\??|what about|and\s+(?:for|with|what)|same\s+(?:for|thing)|do\s+the\s+same|make\s+(?:it|that|this)|can\s+you\s+(?:make|shorten|expand|explain|simplify|fix|update|change|translate|rewrite)\s+(?:it|that|this)|(?:the\s+)?(?:first|second|third|last|previous)\s+one\b|(?:fix|explain|update|improve|shorten|expand|compare|add)\s+(?:it|that|this|those|them)\b)/i
+  /^(?:why\??|how\??|what about|and\s+(?:for|with|what)|same\s+(?:for|thing)|do\s+the\s+same|make\s+(?:it|that|this)|can\s+you\s+(?:make|shorten|expand|explain|simplify|fix|update|change|translate|rewrite)\s+(?:it|that|this)|(?:the\s+)?(?:first|second|third|last|previous|other)\s+one\b|(?:fix|explain|update|improve|shorten|expand|compare|add)\s+(?:it|that|this|those|them)\b)/i
+
+/**
+ * A fragment that continues the previous turn: "and dinner?", "so what next?"
+ */
+const CONTINUATION = /^(?:and|but|so|then|also|plus)\b/i
+
+/**
+ * A turn that revises the previous answer instead of asking something new.
+ *
+ * These arrive constantly in real use ("make it better", "no, the other one",
+ * "combine those", "continue") and used to carry no instruction at all: the
+ * model would often restart from scratch and drop everything that had not been
+ * mentioned. Matching here lets the brief say what to preserve.
+ */
+const REVISION =
+  /^(?:please\s+)?(?:make\s+(?:it|that|this|them|those)\b|(?:do|try)\s+(?:it\s+)?again\b|once\s+more|one\s+more|another\s+(?:version|one|take|pass|go)\b|continue|carry\s+on|keep\s+going|go\s+on|shorter|longer|better|improve\b|rewrite|re-?write|redo|re-?do|combine|merge|no,?\s+(?:the\s+)?other|the\s+other\s+one|instead\b|not\s+that\b|same\s+but|now\s+(?:do|make|try)\b)/i
 
 const SOCIAL_ACK =
   /^(?:hi|hello|hey|thx|thanks(?:\s+(?:so\s+much|a\s+lot))?|thank\s+you(?:\s+(?:so\s+much|very\s+much))?|ok|okay|got\s+it|cool|nice|great)[\s!.]*$/i
@@ -168,6 +198,24 @@ export function analyzeConversation(
       hasOrdinalOrEntityRef ||
       (latest.length > 0 && latest.length <= 28))
 
+  const isRevision =
+    priorUsers.length > 0 &&
+    !SOCIAL_ACK.test(latest) &&
+    REVISION.test(latest.trim())
+
+  // A real backward reference, not merely a short message. This is what may
+  // suppress a web search, so it stays strict: a 24-character question about
+  // something new ("who is the ceo of figma") must still reach the search
+  // layer even in the middle of a long conversation.
+  const isAnaphoric =
+    priorUsers.length > 0 &&
+    !EXPLICIT_TOPIC_SWITCH.test(latest) &&
+    !SOCIAL_ACK.test(latest) &&
+    (isRevision ||
+      ANAPHORIC_FOLLOWUP.test(latest) ||
+      hasOrdinalOrEntityRef ||
+      CONTINUATION.test(latest))
+
   let isTopicSwitch = false
   if (priorUsers.length > 0 && latest) {
     if (EXPLICIT_TOPIC_SWITCH.test(latest)) {
@@ -237,31 +285,28 @@ export function analyzeConversation(
     }
   }
 
-  const allUserTexts = [...priorUsers.map(extractMessageText), ...(latest ? [latest] : [])].filter(Boolean)
   const isDraftEditing = DRAFT_EDIT_TURN_RE.test(latest)
-  const casualShorthandCount = allUserTexts.filter((t) =>
-    /\b(?:pls|thx|hw|wat|rn|idk|imrpove|ur|u)\b/.test(t.toLowerCase()) || (t.length > 10 && t === t.toLowerCase())
-  ).length
-  const prefersCasualDirect = allUserTexts.length >= 1 && casualShorthandCount >= Math.ceil(allUserTexts.length / 2) && allUserTexts.some((t) => t.length < 120)
 
   const isUnderspecifiedFollowUp =
     isFollowUp &&
+    !isRevision &&
     !isDraftEditing &&
     latest.length <= 24 &&
     !hasOrdinalOrEntityRef &&
     lastAssistantText.length > 0 &&
-    lastAssistantText.length < 80 &&
     !/```/.test(lastAssistantText)
 
   const briefParts: string[] = []
   if (isDraftEditing) {
-    briefParts.push("Draft-editing turn: return the improved text directly without lecturing or fact-checking the user's draft.")
+    briefParts.push("Draft-editing turn: return the improved text directly, changing only what the request asks for and keeping the rest of their wording intact. Do not lecture or fact-check the draft.")
+  }
+  if (isRevision && !isDraftEditing) {
+    briefParts.push(
+      "This turn revises your previous answer. Change only what was asked and keep everything else (structure, facts, wording, tone) intact. Return the revised version in full; do not restart the task, ask which part they mean, or summarise what you changed."
+    )
   }
   if (isUnderspecifiedFollowUp) {
     briefParts.push("Short follow-up: answer the most likely reading directly and name the assumption in one clause rather than stopping to ask.")
-  }
-  if (prefersCasualDirect && !isDraftEditing) {
-    briefParts.push("User style: casual and direct; match with concise, low-ceremony phrasing.")
   }
   if (correctionList.length) {
     briefParts.push(
@@ -280,11 +325,13 @@ export function analyzeConversation(
 
   return {
     isFollowUp,
+    isAnaphoric,
+    isRevision,
     isTopicSwitch,
     corrections: correctionList,
     constraints,
     referentSummary,
-    contextBrief: briefParts.join(" ").slice(0, 520),
+    contextBrief: briefParts.join(" ").slice(0, 620),
   }
 }
 
@@ -338,9 +385,13 @@ export function budgetMessages<T extends ContextMessage>(
     }
   }
 
-  // If still over budget, drop oldest middle turns (after index 0, before last 4).
+  // If still over budget, drop the oldest turns. Whole messages are dropped
+  // from the front and the window is re-aligned to a user message, so roles
+  // keep alternating: Anthropic rejects two consecutive user turns, and an
+  // assistant turn with no question above it is worse than no context at all.
   while (result.length > 5 && estimateAll(result) > safeBudget) {
-    result.splice(1, 1)
+    result.shift()
+    while (result.length > 4 && result[0]?.role !== "user") result.shift()
   }
 
   return result

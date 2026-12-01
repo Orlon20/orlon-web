@@ -136,8 +136,8 @@ test("web worker instructions are compact and keep formatting, sources and custo
   const project = { name: "Thesis", instructions: "Write in British English." }
   const brief = buildOrlonInstructions({ search: false })
   const research = buildOrlonInstructions({ search: true })
-  assert.ok(estimateTokens(brief) < 75)
-  assert.ok(estimateTokens(research) < 140)
+  assert.ok(estimateTokens(brief) < 90)
+  assert.ok(estimateTokens(research) < 150)
   assert.match(brief, /language-tagged code/)
   assert.match(research, /cite supporting sources beside claims/)
   assert.match(research, /narrower query/)

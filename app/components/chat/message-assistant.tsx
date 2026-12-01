@@ -355,9 +355,9 @@ export function MessageAssistant({
               error={{
                 requestId: messageId,
                 category: "empty",
-                title: "The model didn't return a response",
+                title: "No answer came back",
                 message:
-                  "Try again. If it keeps happening, choose another model.",
+                  "This model stopped before writing anything. Try again, or pick another model for this question.",
                 reference: errorReference(messageId),
                 retryAfterMs: 0,
                 retry: true,
@@ -388,6 +388,13 @@ export function MessageAssistant({
               </MessageContent>
             </SmartUiScopeProvider>
           </CitationSourcesProvider>
+        )}
+
+        {turn?.truncated && !isLastStreaming && !image && (
+          <p className="text-muted-foreground text-xs">
+            This answer reached the model&apos;s length limit and stopped
+            there. Ask it to continue if you need the rest.
+          </p>
         )}
 
         {orlonSources.length > 0

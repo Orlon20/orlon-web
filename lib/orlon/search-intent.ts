@@ -23,7 +23,21 @@ const NO_LOOKUP =
 const FENCED_CODE =
   /^ {0,3}(`{3,}|~{3,})[^\r\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm
 const STATIC =
-  /\b(write|draft|rewrite|compose|email|letter|essay|poem|story|translate|summari[sz]e|explain|how (?:do|can|should) (?:i|we)|how to|code|function|class|javascript|typescript|python|css|html|regex|sql|debug|fix|cors|webhook|crashing|hanging|slow|429|refactor|optimi[sz]e|brainstorm|outline|pros and cons|unit test|type error|stack trace|interactive|calculator|widget|turn this into|executive summary|solve|calculate|equation|integral|derivative|prove|multiply|divide)\b/i
+  /\b(write|draft|rewrite|compose|email|letter|essay|poem|story|translate|summari[sz]e|explain|how (?:do|can|should) (?:i|we)|how to|code|function|class|javascript|typescript|python|css|html|regex|sql|debug|fix|cors|webhook|crashing|hanging|slow|429|refactor|optimi[sz]e|brainstorm|outline|pros and cons|unit test|type error|stack trace|interactive|calculator|widget|turn this into|executive summary|solve|calculate|equation|integral|derivative|prove|multiply|divide|tagline|slogan|jingle|headline|brand name|product name|haiku|limerick)\b/i
+/** A unit conversion: arithmetic on numbers already in the message. */
+const UNITS =
+  /\b(?:convert|how many)\b[^.!?\n]{0,40}\b(?:miles?|km|kilometres?|kilometers?|pounds?|lbs?|kg|kilograms?|ounces?|oz|grams?|feet|foot|inches?|metres?|meters?|centimetres?|centimeters?|celsius|fahrenheit|kelvin|litres?|liters?|gallons?|pints?|stone)\b/i
+/**
+ * Making a thing, rather than asking about the world.
+ *
+ * "Build me a tool to compare mortgage payments" used to reach the search
+ * layer because it contains "compare". The material is in the request; a
+ * lookup only adds latency and citations to work the person is about to own.
+ * This is checked after current-facts signals, so "explain the latest React
+ * release" still searches.
+ */
+const BUILDING =
+  /\b(?:build|make|create|generate|write|code|develop|design|scaffold|prototype|implement)\b[^.!?\n]{0,50}\b(?:tool|widget|calculator|converter|dashboard|simulator|tracker|planner|app|application|page|component|script|function|class|program|game|interface|ui|form|chart|spreadsheet|template|workflow|automation|endpoint|bot|macro|snippet)\b|\b(?:calculator|converter|dashboard|simulator|tracker|planner|checklist|template)\b[^.!?\n]{0,40}\b(?:for|to|that)\b/i
 const MATH_ONLY =
   /^(?:what(?:'s| is)\s+)?[-+]?\d+(?:\.\d+)?\s*(?:%\s+of|[%+\-*/^]|plus|minus|times|divided by|mod)\s*[-+]?\d+(?:\.\d+)?\s*[?]?$/i
 // Editing text the person already has: their draft, a paragraph, a sentence, a
@@ -37,7 +51,7 @@ const EDITING =
 const EDITING_DEGREE =
   /\b(?:make|makes)\s+(?:it|this|that|these|those)\s+(?:more|less|clearer|clear|shorter|longer|simpler|simpler|formal|informal|professional|friendly|concise|punchy|direct|natural|readable|warmer|colder|specific|general)\b|\b(?:clearer|more concise|less formal|more formal|more professional|reads better|sound(?:s)? (?:friendlier|better|nicer|more))\b/i
 const EDITING_PREFIX =
-  /^\s*(?:please\s+)?(?:improve|imrpove|improv|imporve|polish|refine|tighten|edit|revise|reword|rephrase|proofread|proof-read|clean up|fix|shorten|condense|trim|expand|rewrite|re-?write|restructure|format|summari[sz]e|paraphrase|translate)(?:\s+(?:this|the\s+following))?\s*:/i
+  /^\s*(?:please\s+)?(?:improve|imrpove|improv|imporve|polish|refine|tighten|edit|revise|reword|rephrase|proofread|proof-read|clean up|fix|shorten|condense|trim|expand|rewrite|re-?write|restructure|format|summari[sz]e|paraphrase|translate)(?:\s+(?:this|the\s+following))?(?:\s+(?:to|in|into|by|for)\s+[^:\n]{1,40})?\s*:/i
 // The text to work on is pasted into the message itself.
 const PASTED = /(?::\s*\n?\s*\S{20,})|(?:^|\n)\s*>|\n\s*["“]|(?:here(?:'s| is) (?:my|the|a) (?:text|draft|paragraph|email|copy|version))/i
 const LEADING_GREETING = /^(?:hi|hello|hey|good (?:morning|afternoon|evening))[,!.]\s+(?=\S)/i
@@ -94,6 +108,11 @@ function isFuzzyEditingPrefix(text: string): boolean {
   )
 }
 
+// Textbook knowledge: stable, well-documented facts with no current-fact
+// marker. Searching for these adds a round trip and, on providers with a
+// built-in web plugin, a billed search, to answer something the model knows.
+const TEXTBOOK =
+  /^(?:what|who)\s+(?:is|are|was|were)\s+(?:the\s+)?(?:capital|population|currency|official language|meaning|definition|boiling point|melting point|speed of light|largest|smallest|longest|tallest|deepest|formula for|difference between)\b|\bwhat does\s+[^?]{2,40}\s+mean\b|^(?:define|explain|describe)\b/i
 const PERSONAL_STATEMENT =
   /^(?:please\s+)?(?:remember(?:\s+that)?\s+|note\s+that\s+|fyi[,:]?\s+|for\s+context[,:]?\s+|(?:what(?:'?s|\s+is|\s+did)|who(?:'?s|\s+is)|where(?:'?s|\s+is))\s+(?:my\b|i\b|we\b)|(?:can|do)\s+you\s+(?:remember|know)\s+(?:my\b|what\s+i\b)|my\s+(?:name|friend(?:'s|s)?\s+name|freind(?:'s|s)?\s+name|dog(?:'s|s)?\s+name|cat(?:'s|s)?\s+name|age|job|role|goal|favorite|favourite|preference|timezone|birthday|email|phone)\s+(?:is|are)\b|i(?:'m|\s+am|\s+live|\s+work|\s+use|\s+prefer|\s+like|\s+love|\s+hate|\s+usually|\s+always|\s+never)\b|call\s+me\b)/i
 
@@ -113,12 +132,25 @@ export function needsWebSearch(
   if (!value) return false
   // A supplied address is a page to read, not a reason to search.
   if (/https?:\/\//i.test(value)) return true
-  if (EXPLICIT.test(value) || CURRENT.test(value) || LOOKUP.test(value) || DISCOVER.test(value)) return true
+  if (EXPLICIT.test(value)) return true
+  // "improve this: …", "shorten this to 50 words: …": the material is pasted
+  // in the message. Words inside it ("today", "latest") describe the text, not
+  // an information need, so this is checked before the current-facts signals.
+  if (EDITING_PREFIX.test(value) || isFuzzyEditingPrefix(value)) return false
+  if (CURRENT.test(value)) return true
+  if (BUILDING.test(value)) return false
+  if (LOOKUP.test(value) || DISCOVER.test(value)) return true
   if (CASUAL.test(value) || SOCIAL.test(value) || PERSONAL_STATEMENT.test(value) || STATIC.test(value) || MATH_ONLY.test(value)) return false
+  // A stable, textbook fact needs no lookup. This is checked after the
+  // current-facts signals, so "what is the population of Tokyo this year"
+  // still searches.
+  if (TEXTBOOK.test(value)) return false
+  // A unit conversion is arithmetic on numbers already in the message.
+  if (UNITS.test(value)) return false
   // Editing text the person already has never needs a lookup: the material is
   // in the message or in the last turn, and a search only adds latency and
   // citations to someone's own draft.
-  if (EDITING.test(value) || EDITING_DEGREE.test(value) || EDITING_PREFIX.test(value) || isFuzzyEditingPrefix(value)) return false
+  if (EDITING.test(value) || EDITING_DEGREE.test(value)) return false
   if (PASTED.test(value) && EDITING.test(value)) return false
   // A short fragment such as "test" or "hello" is not an information need.
   if (value.length < 20 && !/[?]/.test(value)) {
