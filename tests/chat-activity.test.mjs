@@ -135,3 +135,15 @@ test("a truncated reply is recorded so the app can say so", () => {
     undefined
   )
 })
+
+test("a model without web search says so when the turn needed current information", () => {
+  const turn = orlonTurnOf([
+    { type: "orlon-turn", searched: false, research: false },
+    { type: "orlon-no-search", noSearch: true },
+  ])
+  assert.equal(turn?.noSearch, true)
+  assert.equal(
+    orlonTurnOf([{ type: "orlon-turn", searched: false, research: false }])?.noSearch,
+    undefined
+  )
+})

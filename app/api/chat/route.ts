@@ -797,6 +797,12 @@ export async function POST(req: Request) {
           },
         })
         writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "active" } })
+        // The turn needed current information, but this model has no web
+        // search: say so, rather than letting a training-data answer look
+        // current. The model itself is already told (see NO_SEARCH).
+        if (allowWeb && !searching) {
+          writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.noSearch, noSearch: true })
+        }
         // A reply that stops at the model's output limit is reported from
         // inside the stream: the SDK closes the writer before `onFinish`, so an
         // annotation written there would never arrive.

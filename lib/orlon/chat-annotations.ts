@@ -13,6 +13,8 @@ export const ORLON_ANNOTATION = {
   escalate: "orlon-escalate",
   /** The model stopped at its output limit; the answer is incomplete. */
   truncated: "orlon-truncated",
+  /** The turn needed current information, but this model cannot search. */
+  noSearch: "orlon-no-search",
 } as const
 
 export type OrlonSource = {
@@ -39,6 +41,12 @@ export type OrlonTurn = {
   cutAt?: number
   /** The model stopped at its output limit, so the answer is incomplete. */
   truncated?: boolean
+  /**
+   * The turn needed current information, but the selected model has no web
+   * search. The answer is from training data, and the person is told so
+   * instead of being left to assume it is up to date.
+   */
+  noSearch?: boolean
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -105,6 +113,9 @@ export function orlonTurnOf(annotations: unknown): OrlonTurn | null {
     } else if (a.type === ORLON_ANNOTATION.truncated) {
       found = true
       turn.truncated = a.truncated !== false
+    } else if (a.type === ORLON_ANNOTATION.noSearch) {
+      found = true
+      turn.noSearch = a.noSearch !== false
     } else if (a.type === ORLON_ANNOTATION.done) {
       found = true
       if (typeof a.conversationId === "string" && a.conversationId)

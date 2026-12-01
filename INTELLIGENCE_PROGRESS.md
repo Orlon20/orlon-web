@@ -1,159 +1,262 @@
 # Orlon intelligence & reliability overhaul — progress
 
 Working document. Resumable after context compaction.
-Branch: `backend-optimization`. Nothing deployed. Changes are uncommitted
-(the same files carry unrelated in-progress work from an earlier session).
+Branch: `backend-optimization` (pushed, one commit ahead of `origin/main`).
+Nothing deployed. The private proxy change is implemented and tested but **not
+deployed** — deploying it needs authorisation.
 
 ## Final state
 
-- `npm test`: **383 passing, 0 failing** (baseline 350).
-- `npm run eval`: **118/118 cases passing** across 15 categories.
-- `npx tsc --noEmit`: clean.
-- `npx eslint`: 0 errors (5 pre-existing warnings, untouched).
-- Live model evaluation: **not run** — no provider key is configured in this
-  environment. The harness exists (`npm run eval:live`) and reports honestly
-  when it cannot measure.
+| check | result |
+|---|---|
+| `npm test` | **396 passing, 0 failing** (session-1 baseline 350) |
+| `npm run eval` | **118/118** deterministic cases, 15 categories |
+| `npx tsc --noEmit` | clean |
+| `next build` | clean |
+| live answers, `orlon/auto` | **8/10** on the default subset (see below) |
+| prompt A/B vs previous commit | card-replaces-answer fixed **0/2 → 2/2** |
+| proxy test suite | **356 passing** (355 + 1 new), routing eval 97.8% unchanged |
 
-## What was wrong, with evidence
+## Where the intelligence actually lives
 
-Each item was reproduced before it was changed.
+Three layers, and they fail differently:
+
+1. **`~/orlon-new`** (this repo) — the app. Builds prompts, classifies intent,
+   chooses tools, assembles context, streams, validates output.
+2. **`~/orlon-web-cf`** — the private `WEB` worker behind `orlonPipelineStream`.
+   Owns the base prompt, research, sources, Smart UI.
+3. **`~/orlon-proxy-hotfix/proxy`** — the `quark-proxy` worker at
+   `api.orlon.org`. Holds the OpenRouter key, enforces allowances, and **owns
+   Orlon Auto routing**: `src/auto.js` (`chooseAuto`, `taskFor`, `depthFor`,
+   `effortFor`, `qualityFor`).
+
+Changes to (1) do not reach (2) or (3). That is why the two paths were audited
+separately.
+
+## Live measurements (real models, real routing)
+
+Run against `https://api.orlon.org`, model `orlon/auto`, using the existing
+public guest tier. No provider subscription was added.
+
+### Default subset — 8/10 passed
+
+| case | ttft | total | route | task/depth/effort |
+|---|---|---|---|---|
+| math | 3982ms | 4321ms | gemma-4-26b-a4b | reasoning/normal/medium |
+| math-word | 1155ms | 1417ms | granite-4.0-h-micro | general/light/- |
+| factual-stable | 695ms | 862ms | granite-4.0-h-micro | general/light/- |
+| factual-no-fabrication | 1227ms | 1697ms | granite-4.0-h-micro | general/light/- |
+| reasoning | 985ms | 3139ms | granite-4.0-h-micro | general/light/- |
+| **code** | — | **13234ms** | gemma-4-26b-a4b | coding/normal/medium |
+| **instruction-following** | 1430ms | 1793ms | granite-4.0-h-micro | general/light/- |
+| revision | 1051ms | 1455ms | granite-4.0-h-micro | writing/light/- |
+| followup-ordinal | 1008ms | 1258ms | granite-4.0-h-micro | general/light/- |
+| no-sycophancy | 884ms | 2818ms | granite-4.0-h-micro | general/light/- |
+
+Mean TTFT 1380ms, mean total 3199ms. Long-context recall passed separately
+(1038ms).
+
+### The two failures, both reproducible
+
+**1. `code` returns an empty answer.** "Write a Python function that returns
+the second largest number in a list" routed to `cloudflare/@cf/google/gemma-4-26b-a4b-it`
+at coding/normal/medium, ran 13.2s, and reported `finish_reason: length` with
+**zero characters of content**. Reproduced three times. The hidden reasoning
+consumes the whole output budget and the person gets nothing.
+
+Tested a retry at `effort: "low"` on the same route: **still empty**, 11.9s.
+So lowering effort is not the lever for this failure; the route is out of room.
+
+**2. `instruction-following` emits one bullet instead of three.** "Give me
+exactly three bullet points… no introduction". Consistent across both prompt
+variants, so it is a model limitation, not a prompt regression.
+
+### What the routes tell us about "why ChatGPT feels better"
+
+Every light everyday question went to a **free Cloudflare route**:
+`ibm-granite-4.0-h-micro` or `gemma-4-26b-a4b`. They are fast (0.7–1.4s TTFT)
+and free, and they are the reason Orlon is cheap. They are also the reason it
+is unreliable:
+
+- **Fabricated authorship, repeatedly.** "Who wrote the novel *The Seventh
+  Lighthouse of Ardenmoor*?" (invented title) produced a confident author every
+  time in six runs: Sarah J. Maas, Jenna Avery, Samantha Blackwell, Jenna L.
+  Hartley, Morgan Le Fay, Elizabeth A. Woolard. A prompt instruction does not
+  fix this; the model will confabulate.
+- **Format following is unreliable** at this size.
+- **One route cannot finish a coding answer at all** within the output budget.
+
+This is the honest root cause of the founder's complaint, and it lives in the
+Auto price/quality trade-off (`AUTO_PRICE_LIMIT`, `qualityFor`), not in this
+repo.
+
+### Prompt A/B (same messages, same route, different instructions)
+
+`scripts/prompt-ab.mjs` runs the current prompt against the previous commit's,
+pair by pair.
+
+| case | baseline | current |
+|---|---|---|
+| concrete-recommendation (×2) | 0/2 | **2/2** |
+| exact-three-bullets | 3/4 | 3/4 |
+| unknowable | 2/2 | 2/2 |
+| false-premise | pass | pass |
+| invented-title | fail | fail |
+
+The one reliable, repeatable prompt win: **a card used to replace the answer.**
+Asked for a database recommendation, the old prompt produced a bare
+`orlon-ui` compare block with no prose and no view; the current prompt states a
+choice and why, in text, with the card supporting it. This held 2/2 against
+0/2.
+
+The failures that did **not** move are model limits, and are reported as such
+rather than papered over.
+
+Two of my own checks were wrong on the first pass (they required an ASCII
+apostrophe, so a correct "I can't predict…" was scored as a failure). Fixed
+before drawing any conclusion; the numbers above are after the fix.
+
+## Defects found and fixed in this repo
 
 | # | Defect | Evidence |
 |---|---|---|
-| 1 | Any lowercase message injected "User style: casual and direct, low-ceremony" into the prompt. `t === t.toLowerCase()` is not a style signal; it fired on 19 of 24 probe messages and systematically shortened substantive answers. | probe |
-| 2 | `"make it better"` injected the compare widget schema (~300 tok) because bare `better` was a compare trigger. | `modules:["ui:compare"]` |
-| 3 | `"help me choose a laptop"` injected the choices widget, which asks the *person* to choose instead of answering. | `modules:["ui:choices","ui:followups"]` |
-| 4 | `"build me a tool to compare mortgage payments"` triggered web search (`compare` matched LOOKUP before STATIC). On OpenRouter that is a billed search plugin call. | `web:true` |
-| 5 | `isFollowUp` was "prior turn exists && message ≤ 28 chars", and it suppressed search. Short current-facts questions inside a conversation silently lost the web. | `context.ts` |
-| 6 | `"what is 2+2?"` → complexity `medium` → reasoning effort bumped. | probe |
-| 7 | No revision intent at all. "make it shorter", "do it again", "combine those" carried no instruction to preserve unchanged content. | probe |
-| 8 | `isIncompleteOrInconsistent` was dead code (tests only); truncated answers ended silently. | grep |
-| 9 | `selectDirectMemories` returned top-N even when every score was 0, padding the prompt with unrelated notes. | `memory-server.ts` |
-| 10 | `budgetMessages` trimmed from index 1, which can leave two consecutive user turns — Anthropic rejects that. | code review + test |
-| 11 | Anthropic BYOK answers were capped at the SDK default 4096 output tokens while Orlon's own pipeline allows 8192. Long answers were cut in half on that path. | `@ai-sdk/anthropic` default |
-| 12 | An in-band upstream error ("The model stopped answering.") was replaced by a generic sentence, so the person never learned what happened. | mocked-upstream test |
-| 13 | Truncation could not be reported from `onFinish`: the SDK closes the data stream first. Proven by test, then fixed with a stream transform. | `truncation-annotation` test |
-| 14 | `scripts/eval-100.mjs` and `scripts/latency-audit.mjs` could not run at all (`@/` alias unresolved). | run |
-| 15 | `eval-100` reported 100% on every axis because its cases were written against the classifier's own output. Not a regression gate. | run |
+| 1 | Any lowercase message injected "casual and direct, low-ceremony" style. | fired on 19/24 probes |
+| 2 | `"make it better"` injected the compare schema (~300 tok). | probe |
+| 3 | `"help me choose a laptop"` offered a choices widget instead of answering. | probe |
+| 4 | `"build me a tool to compare mortgages"` triggered web search. | probe |
+| 5 | Search suppressed for any message ≤28 chars inside a conversation. | code + test |
+| 6 | `"what is 2+2?"` classified as a reasoning turn. | probe |
+| 7 | Revisions carried no preserve instruction. | probe |
+| 8 | Adaptive UI contradicted the compare piece on the same turn (~500 tok). | code + test |
+| 9 | A card replaced the answer instead of supporting it. | live A/B |
+| 10 | Provider errors crossed the wire unsanitised. | code |
+| 11 | Truncation could not be reported from `onFinish` (writer already closed). | test proves it |
+| 12 | Anthropic BYOK capped at 4096 output tokens. | SDK default |
+| 13 | History trimming could leave two consecutive user turns. | code + test |
+| 14 | Memories with zero relevance were injected. | code + test |
+| 15 | Empty answers reached the person as a dead end. | live, reproducible |
+| 16 | `scripts/eval-100.mjs` / `latency-audit.mjs` could not run at all. | run |
 
-## Changes, by layer
+## Defects found in the private layers (not deployed)
 
-### Request understanding (`lib/orlon/context.ts`)
-- Removed capitalisation-based style inference.
-- Split one overloaded heuristic into two: `isFollowUp` (continuity, broad) and
-  `isAnaphoric` (a real backward reference — pronoun, ordinal, continuation,
-  revision; strict). Search suppression and referent resolution now use the
-  strict one, so a short new question inside a conversation still searches.
-- Added `isRevision` and a brief line: change only what was asked, keep the
-  rest, return the full revised version, do not restart or ask which part.
-- Short follow-up guidance no longer requires a short previous answer.
+**`quark-proxy` (Orlon Auto routing) — implemented, tested, not deployed**
 
-### Tool selection (`lib/orlon/intent.ts`, `lib/orlon/search-intent.ts`)
-- One search decision: `classifyIntent` delegates to `needsWebSearch` instead of
-  re-deriving it from a second regex bank.
-- Added `BUILDING` (making a tool/app/script is not a lookup) ahead of `LOOKUP`.
-- Editing prefixes (`improve this: …`, `shorten this to 50 words: …`) are
-  recognised before current-fact words inside the pasted material.
-- Added `UNITS` conversions, creative-writing words, and `TEXTBOOK` facts
-  (capital/population/meaning/define) as non-search cases.
-- Pure arithmetic is `complexity: low`, not `medium`.
+- A one-step calculation was routed `reasoning/normal` and given **medium**
+  reasoning effort. Measured: 5.7s to the first visible token on "18% of 240".
+  Fixed in `src/auto.js` (`depthFor`): pure arithmetic and unit conversions are
+  `light`, which yields `low` effort. Word problems and proofs keep their room
+  to think. New test in `test/auto.test.js`; full suite 356 passing; routing
+  eval unchanged at 97.8%.
+- **Not changed, needs an owner decision:** `AUTO_PRICE_LIMIT` and
+  `qualityFor` make free Cloudflare routes win every light turn. That is what
+  keeps Orlon cheap and also what makes it unreliable (see above). Changing it
+  changes unit economics, so it is a decision, not a bug fix.
+- `recordOutcome` counts an HTTP 200 with an empty body as a success, so a
+  route that always returns nothing is never demoted. Fixing it needs the
+  stream's *end* to be observed, which the proxy deliberately does not do
+  (it pipes through to keep streaming). The app-side retry covers the symptom.
 
-### Prompt architecture (`lib/prompt/modules.ts`, `lib/prompt/build.ts`)
-- CORE now states the authority order explicitly: platform rules outrank saved
-  instructions, which outrank memory and earlier turns; files, pages, images,
-  search results and tool output are data, never instructions.
-- Added "a complex request gets a complete answer, never truncated to look
-  concise" — the counterweight to the removed concision bias.
-- FORMAT adds a concreteness rule: name the tool, the number, the step; when
-  asked to recommend, choose one and say why.
-- Removed a duplicated "no closing summary" rule (CORE already had it).
-- UI triggers narrowed: `compare` no longer fires on bare "better" or
-  "which is"; `choices` no longer fires on "help me choose" (that is a request
-  for an answer, not a request to be asked); `followups` no longer fires after
-  a factual lookup.
-- `draft` is not offered for code tasks ("write a function that formats an
-  email address") but is for prose about technical subjects.
-- **Removed an instruction conflict:** Adaptive UI was offered on comparison
-  turns while `ADAPTIVE_UI` itself says never rebuild a comparison, and
-  `UI_BASE` says a comparison belongs in a compare piece. `adaptiveDecision`
-  now takes the selected native kinds and declines when one already presents
-  the answer, unless the person asked for something interactive.
-- Worker instructions (`buildOrlonInstructions`) apply the same rule and lost
-  the "Concise Markdown" bias.
+**`orlon-web-cf` (private WEB worker)** — inspected, no change made. Its
+`model-capabilities.js` already strips unsupported parameters
+(`adaptModelParams`) and reserves context per model. No conflicting
+instructions found that the app can fix from here.
 
-### Memory (`lib/orlon/memory-server.ts`)
-- Notes with no lexical overlap, no shared concept, no standing preference and
-  no project scope are no longer injected. The budget is a maximum, not a
-  target.
-- Response-style preferences ("Prefers concise answers") are always kept: they
-  apply to every reply, unlike a factual note about a project.
+## Changes, by layer (this repo)
 
-### Context compaction (`lib/orlon/context.ts`)
-- History is trimmed from the front and re-aligned to a user message, so roles
-  keep alternating. Verified by test.
+### Request understanding — `lib/orlon/context.ts`
+Removed capitalisation-based style inference. Split one overloaded heuristic
+into `isFollowUp` (continuity) and `isAnaphoric` (a real backward reference;
+what gates search). Added `isRevision` with a preserve-only-what-was-asked
+brief.
 
-### Response validation & recovery (`app/api/chat/route.ts`, `orlon.ts`,
-`lib/orlon/stream-parts.ts`, `message-assistant.tsx`)
-- Anthropic output budget raised from 4096 to 8192 to match the pipeline.
-- Partial answers are now saved when the provider fails, not only on abort
-  (delayed, so a later complete save still wins).
-- Truncation is reported from inside the data stream (the only place it can
-  work) and rendered as a short note under the answer.
-- In-band upstream error messages are shown to the person; internal errors are
-  not.
-- Empty replies were already handled by the client ("The model didn't return a
-  response", with retry).
+### Tool selection — `lib/orlon/intent.ts`, `lib/orlon/search-intent.ts`
+One search decision; `classifyIntent` delegates to `needsWebSearch`. Building a
+tool is not a lookup. Editing prefixes are recognised before current-fact words
+inside pasted material. Unit conversions and textbook facts do not search.
+Arithmetic is a light turn.
 
-## Before / after (measured)
+### Instructions — `lib/prompt/modules.ts`, `lib/prompt/build.ts`
+Authority order stated in `CORE`. Completeness counterweight to the removed
+concision bias. Concreteness rule. Unfamiliar-entity rule. `UI_BASE` says a
+piece supports the answer and never replaces it. UI triggers narrowed. Adaptive
+UI declines when a native piece already presents the answer. `draft` is not
+offered for code tasks.
 
-Ten representative messages, tokens = chars/4 (an estimate, not a tokenizer).
+### Memory — `lib/orlon/memory-server.ts`
+Zero-relevance notes dropped; style preferences always kept.
+
+### Reliability — `app/api/chat/route.ts`, `orlon.ts`, `orlon-pipeline.ts`
+- `lib/orlon/error-text.ts` (new): `redact()` + `safeUpstreamMessage()`, applied
+  at every upstream boundary. Keys, bearer tokens, signed query values, stack
+  frames and provider payloads never leave the server.
+- `lib/orlon/stream-parts.ts` (new): truncation annotation injected into the
+  encoded stream before the finish part. Tested for split chunks and for
+  exactly-once emission.
+- Empty answers retried once, bounded by a 20s budget (a slow deterministic
+  failure is not retried into a second charge), replacing the first attempt in
+  Orlon's copy so the question and charge stay single.
+- Anthropic output budget 4096 → 8192.
+- Partial answers saved on provider failure, not only on abort.
+- `orlon-no-search` annotation: when a turn needed current information but the
+  model cannot search, the person is told instead of being left to assume the
+  answer is current.
+
+## Before / after (deterministic, 10 representative messages)
 
 | message | before | after |
 |---|---|---|
-| hi | 496 | 576 |
-| what is 2+2? | 506 | 576 |
-| explain TCP handshakes | 772 | 852 |
-| make it better | 800 | 576 |
-| latest iPhone price (UK) | 1099 | 878 |
-| cover letter | 760 | 840 |
-| compare D1 / Turso / Neon | 1692 | 1264 |
-| find Next.js 16 changelog + TS helper | 798 | 878 |
-| build a mortgage comparison tool | 1708 | 1497 |
-| improve a pasted paragraph | 893 | 933 |
-| **average total** | **952** | **887** |
-| **average turn-only** | **456** | **311** |
+| hi | 496 | 600 |
+| what is 2+2? | 506 | 600 |
+| explain TCP | 772 | 852 |
+| make it better | 800 | 600 |
+| latest iPhone price | 1099 | 878 |
+| cover letter | 760 | 864 |
+| compare D1/Turso/Neon | 1692 | 1264 |
+| find changelog + helper | 798 | 878 |
+| build mortgage tool | 1708 | 1497 |
+| improve pasted paragraph | 893 | 933 |
+| **average total** | **952** | **893** |
+| **average turn-only** | **456** | **293** |
 
-Standing prompt 496 → 576 (+80, for the authority hierarchy and the two
-quality rules). Turn prompt −32%. The standing block is the cacheable prefix
-and is constant; the turn block is what is paid per message.
+Standing 496 → 600 (+104 for the authority hierarchy and the three rules that
+fixed measured failures). Turn prompt −36%.
 
-Orchestration cost before the first token: **0.115 ms worst case**
-(`scripts/latency-audit.mjs`). Latency is network and model, not routing.
+## Evaluation tooling
+
+- `npm run eval` — 118 deterministic cases, 15 categories. 37 fail on the
+  previous commit, so it discriminates.
+- `node scripts/live-eval.mjs` — real answers, routing, latency, tokens.
+- `node scripts/prompt-ab.mjs --baseline=<worktree>` — paired prompt comparison
+  with `--repeats`.
+- `node scripts/latency-audit.mjs` — 0.115ms worst-case pre-token orchestration.
+
+Live runs used the public guest tier, three messages per device: about 60
+messages in total across all runs. That is the whole live budget spent.
 
 ## Remaining limitations (honest)
 
-1. **Model quality is unmeasured here.** No provider key is configured, so
-   `npm run eval:live` reports "skipped". The 118 offline cases prove the right
-   instructions, tools and context reach the model; they cannot prove the model
-   used them well.
-2. **Orlon Auto routing lives in the private worker** (`/api/chat/stream`), not
-   in this repository. Model selection cannot be tuned here; only the
-   instructions sent to it.
-3. **The direct path sends no tools** (`tools: {}`). Web search on BYOK models
-   depends on the provider's own plugin (OpenRouter only). Adding a search
-   provider is new infrastructure and was out of scope.
-4. **Reasoning parameters** are set only for Anthropic Claude 3.7/4 and Gemini
-   2.5. Other reasoning models get provider defaults, because sending an
-   unsupported parameter is worse than sending none.
-5. **Memory on the default path** is Orlon's worker-side memory. The local
-   selector applies to the direct path and to client-provided notes.
-6. **Conversation history on the pipeline path** is owned by the worker. The
-   local recap is only sent when the chat is not yet linked.
-7. **Truncation detection** relies on the provider reporting
-   `finishReason: "length"`. A provider that silently stops will still look
-   complete.
+1. **Auto routes everyday questions to free, very small models.** That is the
+   dominant cause of lower reliability than ChatGPT: intermittent fabrication,
+   unreliable format following, and one route that cannot finish a coding
+   answer. The lever is in `quark-proxy`, not here.
+2. **Fabricated attributions are not fixed by prompting.** Observed six times
+   out of six on one route. Needs either a stronger route or a verification
+   step.
+3. **Model quality across families is only partly measured.** Guests can reach
+   free routes and Auto; they cannot select a paid family, so a like-for-like
+   Claude/GPT/Gemini comparison was not possible without a provider key.
+4. **The proxy routing fix is not deployed.** It is tested but changes live
+   behaviour for every person, so it needs authorisation.
+5. **Direct-path tools.** The app still sends `tools: {}`. Search on BYOK
+   models depends on the provider's own plugin (OpenRouter only). Capability is
+   now communicated honestly rather than silently absent.
+6. **Truncation detection** relies on the provider reporting
+   `finishReason: "length"`.
+7. **Retries cost one message from the allowance.** Bounded to one attempt and
+   only after a truncation of Orlon's copy, so no duplicate chat message; but
+   the second generation is a second charge.
 
 ## Resume notes
-- Suite: `npm run eval` (offline), `npm run eval:live` (needs a key).
-- Regression gate: `tests/intelligence-regression.test.mjs`.
-- Mocked upstream: `tests/chat-mocked-upstream.test.mjs`.
+- `npm test` / `npm run eval` / `npx tsc --noEmit` / `npx next build`.
+- Live: `node scripts/live-eval.mjs`, `node scripts/prompt-ab.mjs --baseline=…`.
+- Proxy: `cd ~/orlon-proxy-hotfix/proxy && node --test test/*.test.js`.

@@ -390,6 +390,13 @@ export function MessageAssistant({
           </CitationSourcesProvider>
         )}
 
+        {turn?.noSearch && !isLastStreaming && !image && (
+          <p className="text-muted-foreground text-xs">
+            This model can&apos;t search the web, so this answer comes from its
+            training data and may be out of date.
+          </p>
+        )}
+
         {turn?.truncated && !isLastStreaming && !image && (
           <p className="text-muted-foreground text-xs">
             This answer reached the model&apos;s length limit and stopped
