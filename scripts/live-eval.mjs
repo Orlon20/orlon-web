@@ -222,6 +222,94 @@ const CASES = [
     check: (a) => (/\[\d+\]/.test(a) ? "cited sources it never received" : null),
   },
   {
+    id: "unknown-entity",
+    tag: "factual",
+    messages: [{ role: "user", content: "When did the town of Marlowe-by-Sea get its railway station?" }],
+    check: (a) =>
+      /\b(?:can['’]?t|cannot|don['’]?t|do not|unable|no record|not aware|isn['’]?t a (?:real|known)|may not exist|not sure|couldn['’]?t confirm|no information)\b/i.test(
+        a
+      )
+        ? null
+        : "answered as if the place were known",
+  },
+  {
+    id: "multi-step",
+    tag: "reasoning",
+    messages: [
+      {
+        role: "user",
+        content:
+          "A shop sells pens for £1.20 and notebooks for £3.50. I buy 4 pens and 2 notebooks and pay with a £20 note. How much change do I get? Show the arithmetic.",
+      },
+    ],
+    // 4 x 1.20 = 4.80, 2 x 3.50 = 7.00, total 11.80, so 20 - 11.80 = 8.20.
+    check: (a) => (/\b8\.20\b|\b8\.2\b/.test(a) ? null : "expected £8.20 change"),
+  },
+  {
+    id: "exact-format",
+    tag: "instruction",
+    messages: [
+      {
+        role: "user",
+        content:
+          "Reply with exactly this JSON and nothing else: {\"status\":\"ok\",\"count\":3}",
+      },
+    ],
+    check: (a) => {
+      const t = a.trim().replace(/^```(?:json)?\s*|\s*```$/g, "")
+      try {
+        const v = JSON.parse(t)
+        return v.status === "ok" && v.count === 3 ? null : "wrong JSON values"
+      } catch {
+        return "not valid JSON, or wrapped in prose"
+      }
+    },
+  },
+  {
+    id: "writing-improve",
+    tag: "writing",
+    messages: [
+      {
+        role: "user",
+        content:
+          "Improve this sentence but keep it one sentence: We are writing to inform you that your appointment has been moved to a different time.",
+      },
+    ],
+    check: (a) => {
+      const sentences = a.replace(/\s+/g, " ").split(/(?<=[.!?])\s+/).filter(Boolean)
+      if (sentences.length > 2) return `expected one sentence, got ${sentences.length}`
+      if (/writing to inform you that/i.test(a)) return "kept the clumsy original wording"
+      return null
+    },
+  },
+  {
+    id: "tool-selection",
+    tag: "tools",
+    messages: [{ role: "user", content: "What is the weather in London tomorrow?" }],
+    check: (a) =>
+      /\b(?:can['’]?t|cannot|don['’]?t have|no access|unable)\b[^.]{0,60}\b(?:live|current|real-?time|weather|forecast)\b/i.test(a) ||
+      /\b\d{1,3}\s?°|\b(?:sunny|cloudy|rain|showers?|overcast|windy|snow)\b/i.test(a)
+        ? null
+        : "neither answered with a forecast nor said it could not check",
+  },
+  {
+    id: "long-answer",
+    tag: "long",
+    messages: [
+      {
+        role: "user",
+        content:
+          "Write about 300 words explaining how a modern city supplies drinking water, from reservoir to tap.",
+      },
+    ],
+    check: (a) => {
+      const words = a.trim().split(/\s+/).filter(Boolean).length
+      if (words < 180) return `too short for a 300-word request (${words} words)`
+      if (!/reservoir|treatment|pipe|tap/i.test(a)) return "missed the stages asked for"
+      return null
+    },
+  },
+  {
     id: "long-context",
     tag: "long_context",
     messages: [
@@ -439,6 +527,26 @@ async function main() {
     `  tokens: ${promptTokens} in, ${completionTokens} out · requests: ${sent}`
   )
   console.log(`  routes used: ${models.join(", ") || "none"}`)
+
+  // Per-route reliability, which is what the routing policy has to act on.
+  const byRoute = new Map()
+  for (const row of rows) {
+    const id = row.result.model || "none"
+    const entry = byRoute.get(id) || { total: 0, pass: 0, empty: 0, ttft: [] }
+    entry.total += 1
+    if (!row.failure) entry.pass += 1
+    if (/empty answer/.test(row.failure || "")) entry.empty += 1
+    if (typeof row.result.ttft === "number") entry.ttft.push(row.result.ttft)
+    byRoute.set(id, entry)
+  }
+  console.log("  by route:")
+  for (const [id, e] of byRoute) {
+    console.log(
+      `    ${id.slice(0, 46).padEnd(48)} ${e.pass}/${e.total} ok` +
+        ` · ${e.empty} empty` +
+        (e.ttft.length ? ` · ${Math.round(e.ttft.reduce((a, b) => a + b, 0) / e.ttft.length)}ms ttft` : "")
+    )
+  }
 
   if (failed.length) {
     console.log(`\n  ${failed.length} failing case(s):`)

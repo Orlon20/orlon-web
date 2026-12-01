@@ -256,6 +256,76 @@ messages in total across all runs. That is the whole live budget spent.
    only after a truncation of Orlon's copy, so no duplicate chat message; but
    the second generation is a second charge.
 
+---
+
+# Phase 3 — model quality and routing
+
+## Where routing lives
+
+`~/orlon-proxy-hotfix/proxy` (`quark-proxy`, api.orlon.org) owns Orlon Auto:
+`src/auto.js`. Nothing in the app can change which model answers an `orlon/*`
+turn.
+
+## What was wrong
+
+`qualityFor` scored *price* as a proxy for quality (`log10` of the output price)
+and punished free routes by three points. `depthFor` called any general question
+under 500 characters "light", and the light scoring rewarded free/cheap routes.
+Together: every ordinary short question went to the cheapest route.
+
+Measured live as a guest, every light question landed on `granite-4.0-h-micro`
+or `gemma-4-26b-a4b`. Two failures reproduced:
+
+- **`code`**: `finish_reason: length` with **zero content**, three times out of
+  three, after 13s. The start probe counted `reasoning_content` as "started", so
+  the empty answer was passed through as a success.
+- **attribution**: asked who wrote an invented novel, six runs produced six
+  different confident authors.
+
+## Changes (quark-proxy, committed locally, NOT deployed)
+
+- Three levels: `lightweight` (greeting, one calculation, a conversion only),
+  `standard` (conversation, facts, advice, writing, explanations, coding up to
+  normal depth), `advanced` (deep coding, real maths, multi-step analysis,
+  anything verified). A short message is not automatically a simple task.
+- `MODEL_PROFILES`: per-family priors for general, reasoning, coding, factual,
+  instruction, tools and structured. Owner leaderboard scores and measured
+  health override them; `cfg.quality` lets the dashboard replace a model.
+- `AUTO_POLICIES`: `economy` (faithful reproduction of the old scoring),
+  `balanced` (default), `premium`. None can raise the price ceiling.
+- Free routes serve lightweight work only, and only when no paid route fits.
+- Empty response protection: reasoning alone is not an answer; a stream that
+  ends without content fails at the start probe so the existing retry moves on;
+  the end of every stream is observed for empty/truncated and recorded.
+- Health: empty answers weigh 2.5x a provider error, truncation 1.5x, and the
+  penalty fades over a 45-minute bounded recovery.
+- `needsVerification`: attributions and quoted titles raise the level and add a
+  factual signal.
+
+## Measured cost and quality (simulation on the real catalog)
+
+`node test/evals/routing-cost.mjs` — 10 representative messages, 800 prompt +
+350 answer tokens. Cost and *choice*, not answer quality.
+
+| pool | policy | mean quality | $/1000 answers |
+|---|---|---|---|
+| guest | any | 1.5 | 0.053 |
+| paid | economy | 6.05 | 0.146 |
+| paid | balanced | **6.60** | **0.211** |
+| paid | premium | 6.60 | 0.211 |
+
+Projection (not a shipped setting): raising the price ceiling 2x gives q7.30 at
+$0.90/1k; 8x gives q7.95 at $2.43/1k; 16x gives q8.20 at $3.96/1k.
+
+**The price ceiling, not the policy, now limits quality.** Within it the best
+affordable routes are a frontier small model or an open 120B.
+
+## Live evaluation (14 + 6 cases, guest tier)
+
+11/14 and 5/6. The guest pool is two Cloudflare routes, unchanged by design
+(cost control), so guest answers did not improve. Failures: invented
+attribution, empty coding answer, one bullet instead of three.
+
 ## Resume notes
 - `npm test` / `npm run eval` / `npx tsc --noEmit` / `npx next build`.
 - Live: `node scripts/live-eval.mjs`, `node scripts/prompt-ab.mjs --baseline=…`.
