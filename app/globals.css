@@ -325,52 +325,52 @@
   --info-foreground: #0a1520;
 }
 
-/* Keep the OLED canvas black and give controls and floating surfaces their own depth. */
+/* Keep the OLED canvas black and give controls and floating surfaces crisp, subtle depth. */
 .amoled {
   color-scheme: dark;
   --background: #000000;
-  --foreground: #f4f4f4;
-  --card: #121212;
-  --card-foreground: #f4f4f4;
-  --popover: #1b1b1b;
-  --popover-foreground: #f4f4f4;
-  --border-floating: #363636;
-  --menu-highlight: #292929;
-  --primary: #f4f4f4;
+  --foreground: #f2f2f4;
+  --card: #0c0c0e;
+  --card-foreground: #f2f2f4;
+  --popover: #141417;
+  --popover-foreground: #f2f2f4;
+  --border-floating: rgba(255, 255, 255, 0.12);
+  --menu-highlight: rgba(255, 255, 255, 0.09);
+  --primary: #f2f2f4;
   --primary-foreground: #000000;
-  --secondary: #191919;
-  --secondary-foreground: #f4f4f4;
-  --muted: #1d1d1d;
-  --muted-foreground: #b1b1b1;
-  --accent: #202020;
-  --accent-foreground: #f4f4f4;
+  --secondary: #151518;
+  --secondary-foreground: #f2f2f4;
+  --muted: #18181c;
+  --muted-foreground: #9696a0;
+  --accent: #1d1d22;
+  --accent-foreground: #f2f2f4;
   --destructive: oklch(0.6 0.18 15);
   --destructive-foreground: oklch(0.95 0.01 20);
-  --border: #2a2a2a;
-  --input: #383838;
-  --ring: #c4c4c4;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: rgba(255, 255, 255, 0.45);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: #0a0a0a;
-  --sidebar-foreground: #f4f4f4;
-  --sidebar-primary: #f4f4f4;
+  --sidebar: #060607;
+  --sidebar-foreground: #f2f2f4;
+  --sidebar-primary: #f2f2f4;
   --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #1a1a1a;
-  --sidebar-accent-foreground: #f4f4f4;
-  --sidebar-border: #2a2a2a;
-  --sidebar-ring: #c4c4c4;
+  --sidebar-accent: rgba(255, 255, 255, 0.07);
+  --sidebar-accent-foreground: #f2f2f4;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: rgba(255, 255, 255, 0.45);
   /* Selected sits one step above hover so the two never read the same. */
-  --selected: #292929;
-  --muted-icon: #9c9c9c;
+  --selected: #232329;
+  --muted-icon: #8e8e98;
 
-  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.9);
-  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.95);
-  --overlay: rgb(0 0 0 / 0.72);
+  --elevation-menu: 0 16px 40px -10px rgb(0 0 0 / 0.92);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.96);
+  --overlay: rgb(0 0 0 / 0.78);
 
-  --composer: #141414;
+  --composer: #0e0e11;
   --accent-brand: var(--foreground);
   --success: #83c99a;
   --success-foreground: #0d1a12;

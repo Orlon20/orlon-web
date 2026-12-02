@@ -483,8 +483,9 @@ export async function POST(req: Request) {
     const allowWeb = intent.tools.webSearch
     finishRoute()
 
-    // Orlon model ids use the worker's research, sources, and Smart UI.
-    if (!modelConfig || !modelConfig.apiSdk) {
+    // Route all hosted models through the Orlon API pipeline (sources, research, Smart UI, unified billing);
+    // only explicit local Ollama models use a direct local SDK adapter.
+    if (modelConfig?.providerId !== "ollama" || !modelConfig.apiSdk) {
       const finishPipeline = timer.stage("pipeline")
       const lastAssistantMessage = messages.slice(0, Math.max(0, lastUserIndex)).findLast((m) => m.role === "assistant")
       const previousAnswer =

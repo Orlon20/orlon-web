@@ -190,7 +190,7 @@ export function MessageUser({
         </div>
       ) : children.trim() ? (
         <MessageContent
-          className="bg-accent/90 border-border/55 prose dark:prose-invert orlon-reply-type text-foreground animate-in fade-in-0 slide-in-from-bottom-1 relative max-w-[84%] rounded-2xl border px-3.5 py-2 leading-[1.5] shadow-xs duration-(--duration-dialog) motion-reduce:animate-none sm:max-w-[70%] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_16px_-6px_rgba(0,0,0,0.4)] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
+          className="bg-accent/75 border-border/50 prose dark:prose-invert orlon-reply-type text-foreground animate-in fade-in-0 slide-in-from-bottom-1 relative max-w-[84%] rounded-2xl border px-3.5 py-2 leading-[1.5] shadow-xs duration-(--duration-dialog) motion-reduce:animate-none sm:max-w-[70%] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_4px_16px_-6px_rgba(0,0,0,0.5)] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
           markdown={true}
           ref={contentRef}
           components={{
