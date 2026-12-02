@@ -66,3 +66,33 @@ completed work. Unrelated uncommitted changes were left out: 21 files in the
 app, 46 in the WEB worker, 32 in quark-proxy (including one other session's edit
 inside `accounts.test.js` and `index.js`, staged hunk by hunk).
 
+
+## App deploy — 2026-12-02
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `d0114d6e-dfe7-4364-81f9-34966f828fd6` | `backend-optimization` @ `e81461e` | `06242023-e094-4d93-ab70-4d9900729e34` |
+
+Only the app was deployed; `quark-proxy` and `orlon-web` are unchanged.
+
+```bash
+# Roll the app back to the version that was live before this deploy
+cd /home/john/orlon-new
+npx wrangler rollback 06242023-e094-4d93-ab70-4d9900729e34 --name orlon-v3-prod
+```
+
+The replaced version had been deployed from the working folder with 20
+uncommitted files from the frontend session. Those were committed first
+(`e81461e`) so this deploy kept them; the live CSS was checked for markers of
+both that work and the new work after deploying.
+
+Built from a clean worktree at `e81461e` (own reflinked `node_modules`; a
+symlinked one fails Turbopack's root check). Checks before deploy: 450/450
+tests, deploy isolation, tsc, eval 118/118.
+
+Smoke test after deploy: `/`, `/home`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf` all 200;
+`/api/orlon/item-image` returns a verified picture; `/api/orlon/web-image`
+refuses a non-https internal address (422); the landing page has no
+Discover section and no `chat.orlon.ai` link; a live guest turn stating an
+answer preference was acknowledged without a web search (first text 6.3s).
