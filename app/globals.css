@@ -268,60 +268,64 @@
 }
 
 .dark {
-  --background: #141414;
-  --foreground: #f5f5f5;
-  --card: #1e1e1e;
-  --card-foreground: #f5f5f5;
-  --popover-foreground: #f5f5f5;
-  --primary: #f5f5f5;
-  --primary-foreground: #141414;
-  --secondary: #262626;
-  --secondary-foreground: #f5f5f5;
-  --muted: #292929;
-  --muted-foreground: #a3a3a3;
-  --accent: #292929;
-  --accent-foreground: #f5f5f5;
-  --destructive: oklch(0.6 0.18 15);
-  --destructive-foreground: oklch(0.95 0.01 20);
-  --border: rgba(255, 255, 255, 0.085);
-  --input: rgba(255, 255, 255, 0.115);
-  --ring: rgba(255, 255, 255, 0.45);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  /* A step below the composer so the panel separates from the workspace
-     while staying in the same visual system. */
-  --sidebar: #1a1a1b;
-  --sidebar-foreground: #f5f5f5;
-  --sidebar-primary: #f5f5f5;
-  --sidebar-primary-foreground: #141414;
-  --sidebar-accent: rgba(255, 255, 255, 0.07);
-  --sidebar-accent-foreground: #f5f5f5;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: rgba(255, 255, 255, 0.45);
-  --selected: #2d2d30;
-  --muted-icon: #929298;
+  /* Graphite: one cool-neutral ramp (a whisper of blue, never visibly
+     tinted), layered darkest to lightest: frame, workspace, cards, the
+     composer, then menus. Every surface, line and text role comes from it. */
+  --background: #18181b;
+  --foreground: #ececef;
+  --card: #1f1f23;
+  --card-foreground: #ececef;
+  --popover-foreground: #ececef;
+  --primary: #ececef;
+  --primary-foreground: #18181b;
+  --secondary: #232327;
+  --secondary-foreground: #ececef;
+  --muted: #26262b;
+  --muted-foreground: #9d9da6;
+  --accent: #26262b;
+  --accent-foreground: #ececef;
+  --destructive: oklch(0.66 0.16 20);
+  --destructive-foreground: oklch(0.96 0.01 20);
+  --border: rgba(236, 236, 245, 0.075);
+  --input: rgba(236, 236, 245, 0.11);
+  --ring: rgba(236, 236, 245, 0.42);
+  /* Calm series hues that sit on graphite without glowing. */
+  --chart-1: oklch(0.72 0.08 250);
+  --chart-2: oklch(0.74 0.08 165);
+  --chart-3: oklch(0.8 0.09 80);
+  --chart-4: oklch(0.72 0.07 300);
+  --chart-5: oklch(0.71 0.1 25);
+  /* The frame around the workspace: the darkest step. */
+  --sidebar: #121214;
+  --sidebar-foreground: #ececef;
+  --sidebar-primary: #ececef;
+  --sidebar-primary-foreground: #18181b;
+  --sidebar-accent: rgba(236, 236, 245, 0.06);
+  --sidebar-accent-foreground: #ececef;
+  --sidebar-border: rgba(236, 236, 245, 0.07);
+  --sidebar-ring: rgba(236, 236, 245, 0.42);
+  --selected: #2a2a30;
+  --muted-icon: #8d8d97;
 
-  /* Menus sit a clear step above the sidebar and composer (#1e1e1e),
-     with a lighter hairline, so they never melt into what they cover. */
-  --popover: #242426;
-  --border-floating: rgba(255, 255, 255, 0.13);
-  --menu-highlight: rgba(255, 255, 255, 0.09);
+  /* Menus sit a clear step above the composer, with a lighter hairline, so
+     they never melt into what they cover. */
+  --popover: #26262b;
+  --border-floating: rgba(236, 236, 245, 0.12);
+  --menu-highlight: rgba(236, 236, 245, 0.08);
   --elevation-menu:
-    0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -6px rgb(0 0 0 / 0.55);
-  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.7);
-  --overlay: rgb(0 0 0 / 0.5);
+    0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -6px rgb(0 0 0 / 0.5);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.65);
+  --overlay: rgb(8 8 10 / 0.55);
 
   color-scheme: dark;
-  --composer: var(--card);
+  /* The composer is raised one step above the cards. */
+  --composer: #222226;
   --accent-brand: var(--foreground);
-  --success: #83c99a;
-  --success-foreground: #0d1a12;
-  --warning: #e5bd77;
+  --success: #7fc497;
+  --success-foreground: #0c1a11;
+  --warning: #e2bb74;
   --warning-foreground: #1d1608;
-  --info: #8bbce8;
+  --info: #8db7e2;
   --info-foreground: #0a1520;
 }
 

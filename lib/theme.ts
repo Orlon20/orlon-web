@@ -51,7 +51,7 @@ export type ThemeOption = {
   palette: ThemePalette
 }
 
-export const DEFAULT_THEME: ThemeId = "amoled"
+export const DEFAULT_THEME: ThemeId = "dark"
 export const DEFAULT_ACCENT: AccentId = "neutral"
 export const THEME_STORAGE_KEY = "theme"
 export const ACCENT_STORAGE_KEY = "orlon-accent"
@@ -103,7 +103,7 @@ if(theme!=="system"&&!valid(theme)){
     }
   }catch(e){}
 }
-if(!theme)theme="amoled";
+if(!theme)theme="dark";
 else if(theme==="system")theme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
 if(valid(theme)){root.classList.remove.apply(root.classList,themes);root.classList.add(theme)}
 var accent=read("orlon-accent");
@@ -122,11 +122,11 @@ const PORCELAIN: ThemePalette = {
   composer: "#ffffff",
 }
 const GRAPHITE: ThemePalette = {
-  bg: "#141414",
-  side: "#1e1e1e",
-  bubble: "#292929",
-  line: "#3a3a3a",
-  composer: "#1e1e1e",
+  bg: "#18181b",
+  side: "#121214",
+  bubble: "#26262b",
+  line: "#34343a",
+  composer: "#222226",
 }
 const AMOLED: ThemePalette = {
   bg: "#000000",
