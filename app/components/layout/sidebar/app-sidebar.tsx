@@ -37,7 +37,7 @@ import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
-  ChevronDown,
+  ArrowUpRight,
   FolderOpen,
   Search,
   SquareTerminal,
@@ -45,10 +45,10 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useParams, usePathname, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useId, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
-import { ShapesIcon, SquarePenIcon } from "./nav-icons"
+import { SquarePenIcon } from "./nav-icons"
 import {
   NAV_ICON,
   NAV_ICON_ACTIVE,
@@ -63,12 +63,12 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // Sidebar grid: 8px panel inset + 12px row padding puts every 18px icon's
 // centre 29px from the edge and every label at 50px (12px icon gap). Hover
 // and selected surfaces match the composer's quiet controls: a flat fill, a
-// small radius, no outline. Rows are 40px on desktop (the same vertical
-// rhythm as the collapsed rail) and stay 44px on touch.
-const SIDEBAR_ROW = `text-foreground/65 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
+// small radius, no outline. Rows are 36px with 14px labels on desktop, the
+// density people know from other assistants, and stay 44px on touch.
+const SIDEBAR_ROW = `group/row text-foreground/80 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-9 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.875rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
-  "text-muted-foreground px-3 pt-3 pb-1.5 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
+  "text-muted-foreground px-3 pt-4 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
 
 const ICON = NAV_ICON
 
@@ -103,233 +103,72 @@ function NavLink({
   )
 }
 
-function useAutoCollapse(
-  open: boolean,
-  onCollapse: () => void,
-  delayMs = 10_000
-) {
-  const [activityTick, setActivityTick] = useState(0)
-  const reset = useCallback(() => setActivityTick((t) => t + 1), [])
-
-  useEffect(() => {
-    if (!open) return
-    const timer = window.setTimeout(onCollapse, delayMs)
-    return () => window.clearTimeout(timer)
-  }, [open, onCollapse, delayMs, activityTick])
-
-  return reset
-}
-
-function CreateSection({
-  pathname,
-  onNavigate,
-}: {
-  pathname: string
-  onNavigate: () => void
-}) {
-  const isInCreate = pathname.startsWith("/create")
-  // Each page mounts its own sidebar, so a Create page starts expanded.
-  const [isOpen, setIsOpen] = useState(isInCreate)
-  const closeCreate = useCallback(() => setIsOpen(false), [])
-  const resetCreateTimer = useAutoCollapse(isOpen, closeCreate)
-  const panelId = useId()
-
-  return (
-    <div onClick={resetCreateTimer}>
-      <Link
-        href="/home#orlon-code"
-        onClick={onNavigate}
-        className={SIDEBAR_ROW}
-      >
-        <SquareTerminal {...ICON} />
-        <span className="truncate">Orlon Code</span>
-      </Link>
-      <button
-        type="button"
-        className={SIDEBAR_ROW}
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        onClick={() => setIsOpen((open) => !open)}
-      >
-        <ShapesIcon {...ICON} />
-        <span className="flex-1 truncate">Create</span>
-        {/* Wrapped so the chevron keeps its quieter tone and turns in step
-            with the panel below. */}
-        <span className="text-muted-icon flex shrink-0" aria-hidden="true">
-          <ChevronDown
-            className={cn(
-              "ease-standard size-4 transition-transform duration-(--duration-dropdown) motion-reduce:transition-none",
-              isOpen && "rotate-180"
-            )}
-            strokeWidth={1.8}
-          />
-        </span>
-      </button>
-      <div
-        id={panelId}
-        className={cn(
-          "ease-standard grid transition-[grid-template-rows] duration-(--duration-dropdown)",
-          isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-        )}
-        inert={!isOpen}
-      >
-        <div className="min-h-0 overflow-hidden" onClick={resetCreateTimer}>
-          <div
-            className={cn(
-              "ease-standard flex flex-col gap-0.5 pt-0.5 transition-opacity duration-(--duration-dropdown)",
-              isOpen ? "opacity-100" : "opacity-0"
-            )}
-          >
-            {CREATE_NAV.map(({ href, label, Icon }) => {
-              const active = pathname === href
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  // Children sit one step in so the group reads as nested
-                  // under Create without a container.
-                  className={cn(
-                    SIDEBAR_ROW,
-                    "pl-7",
-                    active && SIDEBAR_ROW_ACTIVE
-                  )}
-                  aria-current={active ? "page" : undefined}
-                  onClick={onNavigate}
-                >
-                  <Icon {...ICON} />
-                  <span className="truncate">{label}</span>
-                </Link>
-              )
-            })}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/** Phone shortcuts sit above chat history, with Create expanding inline. */
-function MobileShortcuts({
+/**
+ * The app's destinations, one flat list shared by the desktop sidebar and the
+ * phone drawer. Create used to be a group that folded itself away after ten
+ * idle seconds; two destinations do not need a group, and a menu that closes
+ * on its own reads as a glitch.
+ */
+function PrimaryNav({
   pathname,
   signedIn,
   onNavigate,
+  search,
 }: {
   pathname: string
   signedIn: boolean
   onNavigate: () => void
+  /** The desktop search row; the phone header has its own search. */
+  search?: React.ReactNode
 }) {
-  const [createOpen, setCreateOpen] = useState(() => pathname.startsWith("/create/"))
-  const panelId = useId()
-  const inCreate = pathname.startsWith("/create")
-
-  const row =
-    "ease-standard text-foreground/65 hover:bg-accent/70 hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10.5 w-full items-center gap-3 rounded-xl px-3 text-[0.9375rem] leading-5 font-medium outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon"
-  const on =
-    "bg-selected hover:bg-selected text-foreground [&>svg]:text-foreground"
-
+  const inProjects = pathname === "/projects" || pathname.startsWith("/p/")
   return (
-    <div className="flex flex-col gap-0.5">
-      <Link
+    <div className="flex flex-col gap-px">
+      <NavLink
         href="/"
-        onClick={() => {
+        icon={<SquarePenIcon {...ICON} />}
+        label="New chat"
+        className="text-foreground [&>svg]:text-foreground font-medium"
+        active={false}
+        onNavigate={() => {
           triggerNewChat({ signedIn })
           onNavigate()
         }}
-        className={cn(
-          row,
-          "bg-card text-foreground hover:bg-accent border-border/70 mb-1.5 border shadow-2xs active:scale-[0.985] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] [&>svg]:text-foreground"
-        )}
-      >
-        <SquarePenIcon {...ICON} />
-        <span>New chat</span>
-      </Link>
+      />
+      {search}
       {isNavVisible("projects", signedIn) && (
-        <Link
+        <NavLink
           href="/projects"
-          onClick={onNavigate}
-          aria-current={
-            pathname === "/projects" || pathname.startsWith("/p/")
-              ? "page"
-              : undefined
-          }
-          className={cn(
-            row,
-            (pathname === "/projects" || pathname.startsWith("/p/")) && on
-          )}
-        >
-          <FolderOpen {...ICON} />
-          <span className="truncate">Projects</span>
-        </Link>
+          icon={<FolderOpen {...ICON} />}
+          label="Projects"
+          active={inProjects}
+          onNavigate={onNavigate}
+        />
       )}
+      {CREATE_NAV.map(({ href, label, Icon }) => (
+        <NavLink
+          key={href}
+          href={href}
+          icon={<Icon {...ICON} />}
+          label={label}
+          active={pathname === href}
+          onNavigate={onNavigate}
+        />
+      ))}
       <Link
         href="/home#orlon-code"
         onClick={onNavigate}
-        className={row}
+        className={SIDEBAR_ROW}
       >
         <SquareTerminal {...ICON} />
-        <span className="truncate">Orlon Code</span>
-      </Link>
-      <button
-        type="button"
-        aria-expanded={createOpen}
-        aria-controls={panelId}
-        onClick={() => setCreateOpen((o) => !o)}
-        className={cn(
-          row,
-          "justify-between",
-          (inCreate || createOpen) && "text-foreground [&>svg]:text-foreground"
-        )}
-      >
-        <span className="flex min-w-0 items-center gap-3 [&>svg]:size-[18px] [&>svg]:shrink-0 [&>svg]:text-muted-icon">
-          <ShapesIcon {...ICON} />
-          <span className="truncate">Create</span>
-        </span>
-        <ChevronDown
-          className={cn(
-            "text-muted-icon ease-standard size-4 shrink-0 transition-transform duration-(--duration-dropdown)",
-            createOpen && "rotate-180"
-          )}
+        <span className="flex-1 truncate">Orlon Code</span>
+        {/* It opens Orlon's page about the desktop app, outside the chat. */}
+        <ArrowUpRight
+          aria-hidden="true"
+          className="text-muted-icon size-3.5 shrink-0 opacity-0 transition-opacity duration-(--duration-hover) group-hover/row:opacity-100 group-focus-visible/row:opacity-100 max-md:opacity-100"
           strokeWidth={1.8}
         />
-      </button>
-
-      {/* Inline, not a menu: the rows push the chat list down as they open. */}
-      <div
-        id={panelId}
-        className={cn(
-          "ease-standard grid transition-[grid-template-rows] duration-(--duration-dropdown) motion-reduce:transition-none",
-          createOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-        )}
-        inert={!createOpen}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <div
-            className={cn(
-              "ease-standard flex flex-col gap-0.5 pt-1 pl-3 transition-opacity duration-(--duration-dropdown) motion-reduce:transition-none",
-              createOpen ? "opacity-100" : "opacity-0"
-            )}
-          >
-            {CREATE_NAV.map(({ href, label, Icon }) => {
-              const active = pathname === href
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "ease-standard text-foreground/65 hover:bg-accent/70 hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring flex h-10 items-center gap-3 rounded-xl px-3 text-[0.9375rem] leading-5 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] focus-visible:ring-inset motion-reduce:transition-none [&>svg]:size-[17px] [&>svg]:shrink-0 [&>svg]:text-muted-icon",
-                    active && "bg-selected text-foreground [&>svg]:text-foreground"
-                  )}
-                >
-                  <Icon {...ICON} />
-                  <span className="truncate">{label}</span>
-                </Link>
-              )
-            })}
-          </div>
-        </div>
-      </div>
+      </Link>
     </div>
   )
 }
@@ -390,19 +229,11 @@ function ProjectsSection() {
   )
 }
 
-function ChatHistory({
-  currentChatId,
-  onSignIn,
-}: {
-  currentChatId: string
-  onSignIn?: () => void
-}) {
-  const { chats, pinnedChats, isLoading } = useChats()
+function ChatHistory({ currentChatId }: { currentChatId: string }) {
+  const { chats, pinnedChats } = useChats()
   const { projects } = useProjects()
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const groups = useMemo(() => groupChatsByDate(chats, "") ?? [], [chats])
-  if (isLoading) return null
-
   if (pinnedChats.length === 0 && groups.length === 0) {
     if (projects.length) return <ProjectsSection />
     return (
@@ -410,59 +241,29 @@ function ChatHistory({
         <h3 className={SIDEBAR_LABEL}>Chats</h3>
         {/* Desktop keeps the compact, left-aligned note. Phones get the
             quiet centered empty state from the native drawer language. */}
+        {/* A note, not a control. The account pill and the sign-in row above
+            are how a guest signs in; making this paragraph a second button
+            meant the empty state looked like a call to action and competed
+            with them. */}
         <div className="hidden px-3 pt-1 pb-2 md:block">
-          {!signedIn && onSignIn ? (
-            <button
-              type="button"
-              onClick={onSignIn}
-              className="group/sync focus-visible:ring-ring -mx-2 w-[calc(100%+1rem)] rounded-[10px] px-2 py-1.5 text-left transition-colors duration-(--duration-hover) hover:bg-accent/60 outline-none focus-visible:ring-[3px]"
-            >
-              <p className="text-foreground/90 group-hover/sync:text-foreground text-[0.875rem] leading-5 font-medium transition-colors">
-                Sign in to sync chats
-              </p>
-              <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
-                Keep your conversations across devices.
-              </p>
-            </button>
-          ) : (
-            <div>
-              <p className="text-muted-foreground text-[0.875rem] leading-5">
-                {signedIn ? "No chats yet" : "Sign in to sync chats"}
-              </p>
-              <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
-                {signedIn
-                  ? "Your chats will appear here."
-                  : "Keep your conversations across devices."}
-              </p>
-            </div>
-          )}
+          <p className="text-muted-foreground text-[0.875rem] leading-5">
+            {signedIn ? "No chats yet" : "Sign in to sync chats"}
+          </p>
+          <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
+            {signedIn
+              ? "Your chats will appear here."
+              : "Keep your conversations across devices."}
+          </p>
         </div>
-        <div className="px-0 pt-1 pb-3 md:hidden">
-          {!signedIn && onSignIn ? (
-            <button
-              type="button"
-              onClick={onSignIn}
-              className="focus-visible:ring-ring -mx-2 w-[calc(100%+1rem)] rounded-[10px] px-2 py-1.5 text-left transition-colors hover:bg-accent/60 outline-none focus-visible:ring-[3px]"
-            >
-              <p className="text-foreground/90 text-[0.875rem] leading-5 font-medium">
-                Sign in to sync chats
-              </p>
-              <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
-                Keep your conversations across devices.
-              </p>
-            </button>
-          ) : (
-            <div>
-              <p className="text-foreground text-[0.875rem] font-medium">
-                {signedIn ? "No chats yet" : "Sign in to sync chats"}
-              </p>
-              <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
-                {signedIn
-                  ? "Your chats will appear here."
-                  : "Keep your conversations across devices."}
-              </p>
-            </div>
-          )}
+        <div className="px-3 pt-1 pb-3 md:hidden">
+          <p className="text-muted-foreground text-[0.875rem] leading-5">
+            {signedIn ? "No chats yet" : "Sign in to sync chats"}
+          </p>
+          <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
+            {signedIn
+              ? "Your chats will appear here."
+              : "Keep your conversations across devices."}
+          </p>
         </div>
       </section>
     )
@@ -474,12 +275,12 @@ function ChatHistory({
   ]
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-1">
       <ProjectsSection />
       {sections.map((section) => (
         <section key={section.name} aria-label={section.name}>
           <h3 className={SIDEBAR_LABEL}>{section.name}</h3>
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-px">
             {section.chats.map((chat) => (
               <SidebarItem
                 key={chat.id}
@@ -522,7 +323,6 @@ export function AppSidebar() {
   useEffect(() => {
     setOpenMobile(false)
   }, [pathname, setOpenMobile])
-
 
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false)
@@ -652,16 +452,6 @@ export function AppSidebar() {
               </Link>
 
               <div className="flex items-center gap-0.5">
-                <HistoryTrigger
-                  hasSidebar={false}
-                  hasPopover={false}
-                  ariaLabel="Search chats"
-                  // The rail owns ⌘K while this sidebar is closed.
-                  shortcut={open}
-                  tooltip="Search chats"
-                  classNameTrigger={HEADER_ICON_BUTTON}
-                  icon={<Search className="size-[18px]" strokeWidth={1.8} />}
-                />
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
@@ -693,39 +483,48 @@ export function AppSidebar() {
         </SidebarHeader>
 
         {!isMobile && (
-          <nav aria-label="Main" className="flex shrink-0 flex-col gap-px px-2 pb-1.5">
-            <NavLink
-              href="/"
-              icon={<SquarePenIcon {...ICON} />}
-              label="New chat"
-              className="bg-card text-foreground hover:bg-accent border-border/70 mb-1 rounded-[10px] border font-medium shadow-2xs active:scale-[0.985] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] [&>svg]:text-foreground"
-              active={false}
-              onNavigate={() => {
-                triggerNewChat({ signedIn })
-                closeMobile()
-              }}
+          <nav aria-label="Main" className="shrink-0 px-2 pt-1 pb-2">
+            <PrimaryNav
+              pathname={pathname}
+              signedIn={signedIn}
+              onNavigate={closeMobile}
+              // Guests keep no chat list here, so there is nothing to search.
+              search={
+                signedIn ? (
+                  <HistoryTrigger
+                    hasSidebar={false}
+                    hasPopover={false}
+                    ariaLabel="Search chats"
+                    // The rail owns the shortcut while this sidebar is closed.
+                    shortcut={open}
+                    classNameTrigger={cn(SIDEBAR_ROW, "bg-transparent")}
+                    icon={<Search {...ICON} />}
+                    label={
+                      <>
+                        <span className="flex-1 truncate">Search chats</span>
+                        <kbd className="text-muted-foreground font-sans text-[0.75rem] tabular-nums opacity-0 transition-opacity duration-(--duration-hover) group-hover/row:opacity-100">
+                          {shortcutLabel(["mod", "K"])}
+                        </kbd>
+                      </>
+                    }
+                  />
+                ) : undefined
+              }
             />
-            {isNavVisible("projects", signedIn) && (
-              <NavLink
-                href="/projects"
-                icon={<FolderOpen {...ICON} />}
-                label="Projects"
-                active={
-                  pathname === "/projects" || pathname.startsWith("/p/")
-                }
-                onNavigate={closeMobile}
-              />
-            )}
-            <CreateSection pathname={pathname} onNavigate={closeMobile} />
           </nav>
         )}
 
         <SidebarContent className="relative min-h-0 gap-0 overflow-hidden">
-          <ScrollArea className={cn("h-full [&_[data-slot=scroll-area-viewport]>div]:!block", !isMobile && "orlon-edge-fade-y")}>
+          <ScrollArea
+            className={cn(
+              "h-full [&_[data-slot=scroll-area-viewport]>div]:!block",
+              !isMobile && "orlon-edge-fade-y"
+            )}
+          >
             <div className="px-2 pb-3 max-md:px-3">
               {isMobile && (
                 <nav aria-label="Main" className="pt-1.5 pb-2">
-                  <MobileShortcuts
+                  <PrimaryNav
                     pathname={pathname}
                     signedIn={signedIn}
                     onNavigate={closeMobile}
@@ -733,11 +532,11 @@ export function AppSidebar() {
                 </nav>
               )}
               {/* Inset to the rows' text so it separates without boxing. */}
-              <div aria-hidden="true" className="bg-border/45 mx-3 h-px max-md:mx-0" />
-              <ChatHistory
-                currentChatId={currentChatId}
-                onSignIn={() => surfaces.openAuth("login")}
+              <div
+                aria-hidden="true"
+                className="bg-border/45 mx-3 h-px max-md:mx-0"
               />
+              <ChatHistory currentChatId={currentChatId} />
             </div>
           </ScrollArea>
         </SidebarContent>
@@ -757,7 +556,10 @@ export function AppSidebar() {
               <span className="truncate">{footerActionLabel}</span>
             </Link>
           )}
-          <div aria-hidden="true" className="bg-border/45 mx-3 mb-1.5 h-px max-md:mx-0" />
+          <div
+            aria-hidden="true"
+            className="bg-border/45 mx-3 mb-1.5 h-px max-md:mx-0"
+          />
           <SidebarAccount surfaces={surfaces} />
         </SidebarFooter>
       </Sidebar>

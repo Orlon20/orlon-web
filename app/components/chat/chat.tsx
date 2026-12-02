@@ -706,7 +706,7 @@ export function Chat({
                 as="h1"
                 text={stableGreeting}
                 delay={32}
-                className="max-w-[22rem] text-center text-[24px] leading-[1.25] font-semibold tracking-[-0.02em] max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-6 @min-[80rem]/main:max-w-[40rem]"
+                className="max-w-[22rem] text-center text-[24px] leading-[1.2] font-medium tracking-[-0.025em] md:text-[30px] md:tracking-[-0.03em] max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-7 @min-[80rem]/main:max-w-[40rem]"
               />
             </motion.div>
           ) : (

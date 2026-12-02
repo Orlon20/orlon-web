@@ -74,24 +74,13 @@
   @keyframes greeting-word-in {
     from {
       opacity: 0;
-      filter: blur(10px);
-      transform: translate3d(0, 14px, 0) scale(0.96);
+      filter: blur(6px);
+      transform: translate3d(0, 8px, 0);
     }
     to {
       opacity: 1;
       filter: blur(0);
       transform: none;
-    }
-  }
-
-  /* Gentle ambient wave across settled greeting words so the prompt feels alive. */
-  @keyframes greeting-word-wave {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.76;
     }
   }
 
@@ -337,30 +326,32 @@
 }
 
 /* AMOLED: true-black canvas where OLED pixels stay off (#000000 background and
-   sidebar, near-black #040404/#050505 cards and composer, crisp hairline
-   borders) so dark mode feels genuinely AMOLED rather than dark gray. */
+   sidebar). Everything placed on it is one visible step up: cards #0a0a0a,
+   composer #0d0d0d, menus #121212, hairlines #212121. The old near-black
+   steps (#050505, #070707) were indistinguishable from the canvas, so the
+   sidebar, conversation, composer and menus all read as one flat sheet. */
 .amoled {
   color-scheme: dark;
   --background: #000000;
   --foreground: #f4f4f4;
-  --card: #050505;
+  --card: #0a0a0a;
   --card-foreground: #f4f4f4;
-  --popover: #0b0b0b;
+  --popover: #121212;
   --popover-foreground: #f4f4f4;
-  --border-floating: #242424;
-  --menu-highlight: #181818;
+  --border-floating: #2a2a2a;
+  --menu-highlight: #1e1e1e;
   --primary: #f4f4f4;
   --primary-foreground: #000000;
-  --secondary: #080808;
+  --secondary: #0e0e0e;
   --secondary-foreground: #f4f4f4;
-  --muted: #0e0e0e;
+  --muted: #121212;
   --muted-foreground: #a8a8a8;
-  --accent: #141414;
+  --accent: #171717;
   --accent-foreground: #f4f4f4;
   --destructive: oklch(0.6 0.18 15);
   --destructive-foreground: oklch(0.95 0.01 20);
-  --border: #1a1a1a;
-  --input: #222222;
+  --border: #212121;
+  --input: #2a2a2a;
   --ring: #c4c4c4;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
@@ -371,19 +362,19 @@
   --sidebar-foreground: #f4f4f4;
   --sidebar-primary: #f4f4f4;
   --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #141414;
+  --sidebar-accent: #161616;
   --sidebar-accent-foreground: #f4f4f4;
-  --sidebar-border: #171717;
+  --sidebar-border: #1f1f1f;
   --sidebar-ring: #c4c4c4;
   /* Selected sits one step above hover so the two never read the same. */
-  --selected: #1c1c1c;
-  --muted-icon: #888888;
+  --selected: #202020;
+  --muted-icon: #8f8f8f;
 
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.9);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.95);
   --overlay: rgb(0 0 0 / 0.72);
 
-  --composer: #070707;
+  --composer: #0d0d0d;
   --accent-brand: var(--foreground);
   --success: #83c99a;
   --success-foreground: #0d1a12;
@@ -617,9 +608,9 @@
   color-scheme: dark;
   --background: #070c0f;
   --foreground: #e8eef0;
-  --card: #0c1518;
+  --card: #0f1a1e;
   --card-foreground: #e8eef0;
-  --popover: #101b1f;
+  --popover: #142328;
   --popover-foreground: #e8eef0;
   --secondary: #0e1a1e;
   --secondary-foreground: #e8eef0;
@@ -634,7 +625,7 @@
   --border: #1e3a3d;
   --input: #1e3a3d;
   --border-floating: #24454a;
-  --menu-highlight: #132428;
+  --menu-highlight: #1b3035;
   --ring: #c3d3d4;
   --destructive: oklch(0.62 0.19 18);
   --destructive-foreground: oklch(0.96 0.01 20);
@@ -654,7 +645,7 @@
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.85);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.9);
   --overlay: rgb(0 0 0 / 0.7);
-  --composer: #0c1518;
+  --composer: #0f1a1e;
   --accent-brand: var(--foreground);
   --success: #7fd39a;
   --success-foreground: #06170d;
@@ -668,9 +659,9 @@
   color-scheme: dark;
   --background: #0a0812;
   --foreground: #eae7f2;
-  --card: #100c1c;
+  --card: #141022;
   --card-foreground: #eae7f2;
-  --popover: #150f24;
+  --popover: #1a142e;
   --popover-foreground: #eae7f2;
   --secondary: #130f20;
   --secondary-foreground: #eae7f2;
@@ -685,7 +676,7 @@
   --border: #2c2447;
   --input: #2c2447;
   --border-floating: #382d58;
-  --menu-highlight: #1d1730;
+  --menu-highlight: #261e3e;
   --ring: #cec7dd;
   --destructive: oklch(0.62 0.19 18);
   --destructive-foreground: oklch(0.96 0.01 20);
@@ -705,7 +696,7 @@
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.85);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.9);
   --overlay: rgb(0 0 0 / 0.7);
-  --composer: #100c1c;
+  --composer: #141022;
   --accent-brand: var(--foreground);
   --success: #7fd39a;
   --success-foreground: #06170d;
@@ -719,9 +710,9 @@
   color-scheme: dark;
   --background: #050c12;
   --foreground: #e6eef4;
-  --card: #0a1620;
+  --card: #0c1a26;
   --card-foreground: #e6eef4;
-  --popover: #0e1d2a;
+  --popover: #122434;
   --popover-foreground: #e6eef4;
   --secondary: #0b1a25;
   --secondary-foreground: #e6eef4;
@@ -736,7 +727,7 @@
   --border: #17364d;
   --input: #17364d;
   --border-floating: #1e4560;
-  --menu-highlight: #0f2333;
+  --menu-highlight: #182e41;
   --ring: #c2d2dd;
   --destructive: oklch(0.62 0.19 18);
   --destructive-foreground: oklch(0.96 0.01 20);
@@ -756,7 +747,7 @@
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.85);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.9);
   --overlay: rgb(0 0 0 / 0.7);
-  --composer: #0a1620;
+  --composer: #0c1a26;
   --accent-brand: var(--foreground);
   --success: #7fd39a;
   --success-foreground: #06170d;
@@ -987,10 +978,10 @@ html.theme-changing *::after {
      collapses the duration, which leaves the words simply visible. */
   @media (prefers-reduced-motion: no-preference) {
     .greeting-word {
-      animation:
-        greeting-word-in 0.72s var(--ease-standard) var(--word-delay, 0ms) both,
-        greeting-word-wave 5.6s ease-in-out calc(var(--word-delay, 0ms) + 0.9s) infinite;
-      will-change: transform, filter, opacity;
+      /* One entrance, then still. A looping dim-and-brighten "wave" used to
+         run forever after it, which made the greeting look washed out at
+         rest and kept the compositor busy on an idle screen. */
+      animation: greeting-word-in 0.6s var(--ease-standard) var(--word-delay, 0ms) both;
     }
 
     .greeting-halo {

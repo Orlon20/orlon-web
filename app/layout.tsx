@@ -139,7 +139,7 @@ export default async function RootLayout({
     return (
       <html lang="en" suppressHydrationWarning>
         <body
-          className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+          className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
         >
           {/* Reading pages come from a shared cache, so their HTML cannot hold
               one person's appearance. This applies the theme and accent this
@@ -256,7 +256,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
         <Script
           id="orlon-legacy-preferences"
