@@ -26,9 +26,8 @@ const PRODUCT_DESCRIPTION =
 function OpenChatLink({ className }: { className?: string }) {
   return (
     <a
-      href="https://chat.orlon.ai"
-      target="_blank"
-      rel="noopener noreferrer"
+      // The chat is this site's own root; chat.orlon.ai has no DNS record.
+      href="/"
       className={cn(
         "ease-standard group inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-medium text-black transition-[background-color,transform] duration-(--duration-hover) outline-none hover:bg-white/92 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]",
         className
@@ -82,7 +81,7 @@ export function LandingView() {
             {/* The hero's own way in: one primary action, one quiet one. */}
             <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
               <a
-                href="https://chat.orlon.ai"
+                href="/"
                 className="ease-standard inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-medium text-black transition-[background-color,transform] duration-(--duration-hover) outline-none hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]"
               >
                 Start chatting
@@ -120,7 +119,7 @@ export function LandingView() {
         </section>
 
         {/* Announcement */}
-        <section aria-label="Latest release" className="border-y border-white/[0.07] bg-black">
+        <section id="announcements" aria-label="Latest release" className="scroll-mt-20 border-y border-white/[0.07] bg-black">
           <div className={cn(PAGE_WIDTH, "py-5 sm:py-6")}>
             <a
               href="#orlon-code"

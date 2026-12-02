@@ -148,11 +148,11 @@ export function SiteFooter() {
               <li>
                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                 <a href="/" className={FOOTER_LINK}>
-                  Orlon
+                  Orlon Chat
                 </a>
               </li>
               <li>
-                <a href="/code" className={FOOTER_LINK}>
+                <a href="/home#orlon-code" className={FOOTER_LINK}>
                   Orlon Code
                 </a>
               </li>
@@ -162,11 +162,6 @@ export function SiteFooter() {
           <nav aria-label="Company" className="lg:col-span-2">
             <p className={FOOTER_HEADING}>Company</p>
             <ul className="mt-2 space-y-1">
-              <li>
-                <a href="/home#company" className={FOOTER_LINK}>
-                  About
-                </a>
-              </li>
               <li>
                 <a href="/home#mission" className={FOOTER_LINK}>
                   Mission
@@ -183,11 +178,6 @@ export function SiteFooter() {
           <nav aria-label="Resources" className="lg:col-span-2">
             <p className={FOOTER_HEADING}>Resources</p>
             <ul className="mt-2 space-y-1">
-              <li>
-                <a href="/home#orlon-code" className={FOOTER_LINK}>
-                  Orlon Code
-                </a>
-              </li>
               <li>
                 <a
                   href="/downloads/orlon.apk"
