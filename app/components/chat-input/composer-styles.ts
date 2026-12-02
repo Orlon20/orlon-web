@@ -4,8 +4,18 @@
  */
 export const COMPOSER_MAX_WIDTH = "max-w-[760px]"
 
+/**
+ * The composer surface.
+ *
+ * Focus is shown by the border only. It used to add a 3px `--ring` halo and a
+ * wider drop shadow, which on a 700px-wide input read as a glowing box rather
+ * than a focus cue: the input is the only thing on the page that does that, and
+ * at this size the halo is the loudest element in the composition. The border
+ * brightening is unambiguous, matches every other field in the app, and keeps
+ * the surface quiet while a reply streams.
+ */
 export const COMPOSER_SURFACE =
-  "bg-composer ease-standard focus-within:border-ring/45 focus-within:shadow-[0_0_0_3px_color-mix(in_oklch,var(--ring)_10%,transparent),0_6px_24px_-6px_rgba(0,0,0,0.12)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)] dark:focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_0_0_3px_color-mix(in_oklch,var(--ring)_14%,transparent),0_10px_28px_-6px_rgba(0,0,0,0.55)] relative z-10 rounded-3xl border border-input p-0 pt-1 shadow-xs transition-[border-color,box-shadow] duration-(--duration-select) md:min-h-[104px]"
+  "bg-composer ease-standard focus-within:border-ring/45 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)] relative z-10 rounded-3xl border border-input p-0 pt-1 shadow-xs transition-[border-color] duration-(--duration-select) md:min-h-[104px]"
 
 export const COMPOSER_TEXTAREA =
   "min-h-[44px] pl-4 pt-3 text-base leading-[1.3] placeholder:text-muted-foreground sm:text-base md:text-base"

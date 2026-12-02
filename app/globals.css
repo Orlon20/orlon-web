@@ -1190,6 +1190,31 @@ html[data-reduce-motion="on"] ::after {
   }
 }
 
+/* On phones, the chat transcript is the only vertical scroll owner.
+   The outer panel must not acquire a second scroll range when the keyboard
+   resizes the app or a message contains wide content. Keep nested code and
+   table scrolling untouched. */
+@media (width < 48rem) {
+  .orlon-app-shell #main-content:has([data-orlon-surface="chat"]) {
+    min-width: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  [data-orlon-surface="chat"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  [data-orlon-surface="chat"] .chat-scrollbar-hidden > div {
+    overflow-x: hidden;
+  }
+
+  html[data-keyboard="open"] [data-orlon-surface="chat"] .orlon-chat-footer {
+    padding-bottom: 8px;
+  }
+}
+
 /* Conversation scrolling keeps its native behaviour but the scrollbar stays hidden.
    use-stick-to-bottom renders the actual scroll container as an inline-styled child. */
 .chat-scrollbar-hidden > div {
@@ -1289,6 +1314,83 @@ code {
     background: none;
     color: var(--muted-foreground);
     -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* Image generation: an empty frame that quietly develops. One soft band of
+   light travels across the frame and eases back the way it came, so the loop
+   has no seam to flicker on, and a faint halo behind the icon swells and
+   settles on the same clock. Both run slower than a spinner because a picture
+   takes a while and a fast rhythm reads as strobing. */
+@keyframes orlon-develop-sweep {
+  0% {
+    background-position: 135% 0;
+  }
+  50% {
+    background-position: -35% 0;
+  }
+  100% {
+    background-position: 135% 0;
+  }
+}
+@keyframes orlon-develop-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.03);
+  }
+}
+@keyframes orlon-develop-halo {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+.orlon-develop {
+  background-image: linear-gradient(
+    110deg,
+    transparent 30%,
+    color-mix(in oklab, var(--foreground) 13%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: orlon-develop-sweep 4.6s ease-in-out infinite;
+}
+.orlon-develop-halo {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--foreground) 20%, transparent),
+    transparent 74%
+  );
+  animation: orlon-develop-halo 4.6s ease-in-out infinite;
+}
+.orlon-develop-icon {
+  animation: orlon-develop-breathe 4.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orlon-develop,
+  .orlon-develop-halo,
+  .orlon-develop-icon {
+    animation: none;
+  }
+  .orlon-develop {
+    background-image: none;
+  }
+  .orlon-develop-halo {
+    opacity: 0.55;
+  }
+  .orlon-develop-icon {
+    opacity: 0.7;
   }
 }
 
@@ -1684,6 +1786,17 @@ code {
     #000 calc(100% - 2rem),
     transparent 100%
   );
+}
+
+
+/* Mobile chat starts below the fixed header, so the scroll viewport itself
+   clips messages before they can reach the navigation controls. Do not fade
+   the first message again; retain only the composer-side fade. */
+@media (width < 48rem) {
+  .orlon-conversation-fade {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 2rem), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 2rem), transparent 100%);
+  }
 }
 
 

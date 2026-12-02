@@ -3,7 +3,6 @@
 import { SuccessCheck } from "@/app/components/chat/success-check"
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -159,12 +158,10 @@ const Line = memo(function Line({ tokens }: { tokens: ThemedToken[] }) {
 const CodeBody = memo(function CodeBody({
   code,
   language,
-  wrap,
   complete,
 }: {
   code: string
   language: string
-  wrap: boolean
   complete: boolean
 }) {
   const [done, setDone] = useState<Highlighted | null>(null)
@@ -184,10 +181,7 @@ const CodeBody = memo(function CodeBody({
 
   return (
     <pre
-      className={cn(
-        "m-0 bg-transparent px-4 py-3.5 font-mono text-[13px] leading-[1.6]",
-        wrap ? "break-words whitespace-pre-wrap" : "whitespace-pre"
-      )}
+      className="m-0 min-w-0 max-w-full whitespace-pre-wrap [overflow-wrap:anywhere] bg-transparent px-4 py-3.5 font-mono text-[13px] leading-[1.6]"
     >
       <code>
         {highlighted
@@ -216,7 +210,6 @@ export function CodeBlockView({
   const language = normalizeLanguage(rawLanguage)
   const label = LABELS[language] ?? rawLanguage ?? "Code"
   const [copied, setCopied] = useState(false)
-  const [wrap, setWrap] = useState(false)
   const [expanded, setExpanded] = useState(!complete)
   const text = code.replace(/\n$/, "")
   const lineCount = useMemo(() => text.split("\n").length, [text])
@@ -303,23 +296,17 @@ export function CodeBlockView({
                 <SquareTerminal className="size-4" strokeWidth={1.8} />
                 Open in Orlon Code
               </DropdownMenuItem>
-              <DropdownMenuCheckboxItem
-                checked={wrap}
-                onCheckedChange={setWrap}
-              >
-                Wrap lines
-              </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
       <div
         className={cn(
-          "relative min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]",
+          "relative min-w-0 max-w-full overflow-x-hidden",
           collapsed && "max-h-[calc(24*1.6*13px+28px)] overflow-y-hidden"
         )}
       >
-        <CodeBody code={text} language={language} wrap={wrap} complete={complete} />
+        <CodeBody code={text} language={language} complete={complete} />
         <AnimatePresence>
           {collapsed && (
             <motion.div

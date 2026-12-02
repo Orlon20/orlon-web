@@ -420,7 +420,7 @@ export function ChatInput({
         // Do not steal focus back from a menu, file picker or model button.
         const target = event.target as HTMLElement
         if (target.closest("button, a, input, textarea, [role='menu']")) return
-        textareaRef.current?.focus()
+        textareaRef.current?.focus({ preventScroll: true })
       }}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}

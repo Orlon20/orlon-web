@@ -93,7 +93,7 @@ function PromptInput({
           const target = event.target as HTMLElement
           if (target.closest("button, a, input, textarea, [role='menu']"))
             return
-          textareaRef.current?.focus()
+          textareaRef.current?.focus({ preventScroll: true })
         }}
       >
         {children}

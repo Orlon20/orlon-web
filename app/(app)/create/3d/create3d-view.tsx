@@ -1,7 +1,6 @@
 "use client"
 
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
-import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
 import { OrlonAuthDialog } from "@/app/components/layout/account/orlon-auth-dialog"
 import {
@@ -1092,10 +1091,10 @@ export function Create3DView() {
           </motion.div>
         )}
       </AnimatePresence>
-      {/* `legalOnly`: this is a build workspace, so the AI accuracy reminder
-          that sits under a chat does not belong here. The terms line still
-          appears for a guest who has not accepted them yet. */}
-      <ComposerFooter className="shrink-0" legalOnly />
+      {/* A build workspace keeps only the terms line, which the composer dock
+          now carries under its suggestions; the AI accuracy reminder belongs
+          to a conversation, not to building a model. */}
+
 
       <LibraryDialog
         open={libraryOpen}

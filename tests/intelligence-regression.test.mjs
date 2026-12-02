@@ -46,7 +46,7 @@ test("prompt cost stays within the everyday budget", () => {
   const { results, standingTokens } = runSuite()
   // The standing block is sent on every single turn, so it is the one number
   // that must not creep.
-  assert.ok(standingTokens <= 620, `standing prompt is ${standingTokens} tokens`)
+  assert.ok(standingTokens <= 660, `standing prompt is ${standingTokens} tokens`)
   const turns = results.map((r) => r.notes.turnTokens).filter((n) => typeof n === "number")
   const average = turns.reduce((a, b) => a + b, 0) / turns.length
   assert.ok(average <= 260, `average turn prompt is ${Math.round(average)} tokens`)

@@ -4,6 +4,7 @@ import { ButtonNewChat } from "@/app/components/layout/button-new-chat"
 import { HeaderSidebarTrigger } from "@/app/components/layout/header-sidebar-trigger"
 import { UserMenu } from "@/app/components/layout/user-menu"
 import { ProjectPill } from "@/app/components/projects/project-pill"
+import { Button } from "@/components/ui/button"
 import { useSidebar } from "@/components/ui/sidebar"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
@@ -57,12 +58,12 @@ export function Header() {
                     <ButtonNewChat />
                   </div>
                 )}
-                <Link
-                  href="/auth"
-                  className="font-base text-muted-foreground hover:text-foreground text-base transition-colors"
+                <Button
+                  asChild
+                  className="ease-standard h-9 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground shadow-none transition-[background-color,scale] duration-(--duration-hover) hover:bg-primary/90 active:scale-[0.98] max-md:h-10 max-md:px-4 max-md:text-sm"
                 >
-                  Sign in
-                </Link>
+                  <Link href="/auth">Sign in</Link>
+                </Button>
               </div>
             </div>
           ) : (

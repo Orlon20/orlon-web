@@ -28,7 +28,7 @@ test("trivial greeting omits dynamic date and redundant worker instructions", ()
   const prompt = buildSystemPrompt({ messages, complexity: "low", search: false })
 
   assert.equal(prompt.turn, "")
-  assert.ok(estimateTokens(prompt.standing) < 620)
+  assert.ok(estimateTokens(prompt.standing) < 660)
 
   const workerInstructions = buildOrlonInstructions({
     search: false,

@@ -267,3 +267,4 @@ export function rememberGreetingMode(category: string): void {
   if (!mode) return
   document.cookie = `${GREETING_MODE_COOKIE}=${mode}; path=/; max-age=43200; samesite=lax`
 }
+

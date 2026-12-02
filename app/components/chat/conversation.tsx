@@ -119,7 +119,7 @@ export function Conversation({
           scrolling cannot bounce between two nested scrollers. */}
       <ChatContainerRoot
         className={cn(
-          "orlon-conversation-fade relative min-h-0 w-full flex-1",
+          "orlon-conversation-fade relative min-h-0 w-full flex-1 max-md:mt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))]",
           animateOnMount &&
             "animate-in fade-in-0 duration-200 motion-reduce:animate-none"
         )}
@@ -129,7 +129,7 @@ export function Conversation({
           <ScrollStateReporter onChange={onScrollStateChange} />
         )}
         <ChatContainerContent
-          className="flex w-full flex-col items-center pt-20 pb-14 md:pb-16"
+          className="flex w-full flex-col items-center pt-3 pb-14 md:pt-20 md:pb-16"
           style={{
             scrollbarGutter: "stable both-edges",
             scrollbarWidth: "none",

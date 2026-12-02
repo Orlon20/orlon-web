@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import { ComposerLegal } from "./composer-footer"
 import { COMPOSER_MAX_WIDTH } from "./composer-styles"
 
 /**
@@ -45,6 +46,14 @@ export function ComposerDock({
         </div>
       )}
       <div className="order-2 min-w-0 md:order-1">{composer}</div>
+      {/* Directly under the pills, so the space below the composer stays empty
+          instead of carrying a permanent legal band. Hidden with the pills on
+          a phone while the keyboard is open, where there is no room for it. */}
+      {suggestions && (
+        <div className="order-3 mt-2 max-md:in-data-[keyboard=open]:hidden md:order-3 md:mt-3">
+          <ComposerLegal className="mx-auto w-full" />
+        </div>
+      )}
     </div>
   )
 }

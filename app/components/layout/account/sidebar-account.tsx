@@ -149,10 +149,7 @@ function AccountMenu({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className={cn(
-                ACCOUNT_ROW,
-                "group/account data-[state=open]:bg-accent"
-              )}
+              className={cn(ACCOUNT_ROW, "group/account")}
               aria-label={`Account menu for ${name}`}
             >
               {avatar("size-[30px]")}
@@ -179,10 +176,7 @@ function AccountMenu({
                 type="button"
                 // The expanded account row's geometry (48px tall, 6px
                 // inset, 30px avatar), so the avatar doesn't move on toggle.
-                className={cn(
-                  RAIL_BUTTON,
-                  "group/account data-[state=open]:bg-accent h-10 p-0"
-                )}
+                className={cn(RAIL_BUTTON, "group/account h-10 p-0")}
                 aria-label={`Account menu for ${name}`}
               >
                 {avatar("size-[30px]")}

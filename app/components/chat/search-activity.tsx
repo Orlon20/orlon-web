@@ -237,11 +237,12 @@ export function SearchActivity({
             aria-hidden="true"
             className="bg-card/50 border-border/60 relative my-1.5 aspect-square w-full max-w-[min(34rem,68dvh)] overflow-hidden rounded-2xl border md:rounded-[22px]"
           >
-            <div
-              className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_25%,color-mix(in_oklab,var(--foreground)_5%,transparent)_50%,transparent_75%)] bg-[length:220%_100%] motion-safe:animate-[shimmer-sweep_2.6s_linear_infinite]"
-            />
+            <div aria-hidden className="orlon-develop pointer-events-none absolute inset-0" />
             <div className="text-muted-foreground/50 flex size-full items-center justify-center">
-              <ImageIcon className="size-7 stroke-[1.5] motion-safe:animate-pulse" />
+              <span aria-hidden className="relative grid place-items-center">
+                <span className="orlon-develop-halo absolute size-20 rounded-full" />
+                <ImageIcon className="orlon-develop-icon relative size-7 stroke-[1.5]" />
+              </span>
             </div>
           </motion.div>
         )}

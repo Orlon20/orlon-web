@@ -668,7 +668,7 @@ export function Chat({
 
   return (
     <CanvasProvider>
-      <div className="flex h-full min-h-0 w-full">
+      <div className="flex h-full min-h-0 min-w-0 w-full">
         <div data-orlon-surface="chat" className="@container/main relative flex h-full min-h-0 flex-1 flex-col">
       <DialogAuth open={hasDialogAuth} setOpen={setHasDialogAuth} />
       {(imageLibraryOpen || imageLibraryRequested) && (
@@ -746,7 +746,7 @@ export function Chat({
         </AnimatePresence>
 
         <ComposerDock
-          className="@min-[80rem]/main:max-w-[clamp(760px,56cqw,880px)]"
+          className="max-md:shrink-0 @min-[80rem]/main:max-w-[clamp(760px,56cqw,880px)]"
           composer={
             <div ref={composerSurface} className="relative z-(--z-raised) w-full">
               <AnimatePresence initial={false}>
@@ -796,7 +796,7 @@ export function Chat({
         />
       </div>
 
-      <ComposerFooter started={conversationStarted} />
+      <ComposerFooter started={conversationStarted} className="orlon-chat-footer max-md:shrink-0" />
       <FeedbackWidget authUserId={user?.id} />
         </div>
         <CanvasPane />

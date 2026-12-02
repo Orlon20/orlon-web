@@ -11,7 +11,6 @@ import { errorReference } from "@/lib/errors"
 import { chatImageOf } from "@/lib/create-image/chat"
 import { fetchClient } from "@/lib/fetch"
 import { EASE_STANDARD } from "@/lib/motion"
-import { openInOrlonCode } from "@/lib/orlon-code-handoff"
 import { SmartUiScopeProvider } from "@/lib/orlon-ui/scope"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
@@ -25,7 +24,6 @@ import {
   Copy,
   RotateCcw,
   Square,
-  SquareTerminal,
   Volume2,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
@@ -501,19 +499,6 @@ export function MessageAssistant({
                   type="button"
                 >
                   <RotateCcw className="size-4" strokeWidth={1.8} />
-                </button>
-              </MessageAction>
-            ) : null}
-
-            {!image && children.trim() ? (
-              <MessageAction tooltip="Open in Orlon Code" side="bottom">
-                <button
-                  className={ACTION_BUTTON}
-                  aria-label="Open in Orlon Code"
-                  onClick={() => openInOrlonCode({ prompt: children })}
-                  type="button"
-                >
-                  <SquareTerminal className="size-4" strokeWidth={1.8} />
                 </button>
               </MessageAction>
             ) : null}
