@@ -21,7 +21,6 @@ import { activityTracker } from "@/lib/orlon/chat-activity"
 import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { webFetch } from "@/lib/orlon/legacy-web"
 import { deviceId, SESSION_COOKIE, sessionToken } from "@/lib/orlon/session"
-import { isThin } from "@/lib/orlon/thin-answer"
 import { logTokenBudget, estimateTextTokens } from "@/lib/orlon/token-budget"
 import {
   createDataStreamResponse,
@@ -443,12 +442,11 @@ export async function orlonPipelineStream(
   if (!upstream.ok || !upstream.body)
     return { type: "error", ...(await errorOf(upstream)) }
 
-  // Quick is an explicit low-latency choice. Retry thin results at Research
-  // depth only after a search in automatic or Standard mode.
-  const mayEscalate =
-    options.web !== false &&
-    !options.deep &&
-    (!options.depth || options.depth === "standard")
+  // A reply that has started showing is never taken back. Redoing a "thin"
+  // searched answer at Research depth used to hide the streamed text, bring
+  // back the thinking indicator and run a second full search: 10 to 20 more
+  // seconds and a second charge, triggered by any honest "I couldn't confirm".
+  // Only an answer that came back empty, so nothing was shown, is retried.
 
   const first = upstream.body
   const response = createDataStreamResponse({
@@ -460,7 +458,6 @@ export async function orlonPipelineStream(
       let attempt = 0
       const annotate = (value: Record<string, unknown>) =>
         writer.writeMessageAnnotation(value as unknown as JSONValue)
-      let streamed = 0
 
       const pump = async (
         body: ReadableStream<Uint8Array>,
@@ -571,13 +568,11 @@ export async function orlonPipelineStream(
             if (items.length) {
               const block = `\n\n\`\`\`orlon-ui\n${JSON.stringify({ v: 1, type: "gallery", items })}\n\`\`\`\n`
               turn.text += block
-              streamed += block.length
               writer.write(formatDataStreamPart("text", block))
             }
           } else if (event === "delta") {
             if (typeof data.text === "string" && data.text) {
               turn.text += data.text
-              streamed += data.text.length
               writer.write(formatDataStreamPart("text", data.text))
             }
           } else if (event === "done") {
@@ -629,7 +624,7 @@ export async function orlonPipelineStream(
         return { ...turn, elapsedMs: Date.now() - startedAt }
       }
 
-      let result = await pump(first, mayEscalate)
+      let result = await pump(first, false)
 
       // A turn can come back with nothing at all: some routes spend the whole
       // output budget on hidden reasoning and report `finish: length` with no
@@ -652,18 +647,11 @@ export async function orlonPipelineStream(
         canRetry &&
         !result.text.trim() &&
         result.elapsedMs <= EMPTY_RETRY_BUDGET_MS
-      const thin =
-        canRetry &&
-        Boolean(result.text.trim()) &&
-        mayEscalate &&
-        isThin(result.text, result.searched)
-
-      if (empty || thin) {
-        // Hide what came back (nothing, or a thin answer) and say what is
-        // happening; take it back out of Orlon's copy, then ask again. The
-        // truncate keeps the question and the charge single: the retry replaces
-        // the first attempt rather than adding a second message to the chat.
-        if (thin) annotate({ type: ORLON_ANNOTATION.escalate, at: streamed })
+      if (empty) {
+        // Nothing came back, so nothing was shown: say what is happening, take
+        // the empty turn out of Orlon's copy, then ask again. The truncate
+        // keeps the question and the charge single: the retry replaces the
+        // first attempt rather than adding a second message to the chat.
         annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "active" } })
         const cut = await webFetch(
           `/api/conversations/${result.conversationId}/truncate`,
@@ -675,13 +663,11 @@ export async function orlonPipelineStream(
             signal: request.signal,
           }
         ).catch(() => null)
-        const retryBody = empty ? { ...baseBody, effort: "low" } : baseBody
         const again = cut?.ok
-          ? await ask(
-              result.conversationId,
-              empty ? undefined : "research",
-              retryBody
-            ).catch(() => null)
+          ? await ask(result.conversationId, undefined, {
+              ...baseBody,
+              effort: "low",
+            }).catch(() => null)
           : null
         const previous = result
         if (again?.ok && again.body) {
@@ -691,8 +677,6 @@ export async function orlonPipelineStream(
           annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "failed" } })
           annotate({ ...previous.done, content: previous.text })
         }
-      } else if (mayEscalate && result.done) {
-        annotate(result.done)
       }
 
       if (!result.failed && !request.signal.aborted) {

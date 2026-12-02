@@ -199,3 +199,11 @@ test("a diagram is a structured piece, not an image", () => {
   assert.equal(kindOf("Draw a flowchart of the signup process"), "none")
   assert.equal(kindOf("Sketch a wireframe for the settings page"), "none")
 })
+
+test("a described scene with no image word is still a picture", async () => {
+  const { imageIntent } = await import("../lib/create-image/intent.ts")
+  for (const q of ["Create a snowy mountain cabin under the northern lights", "generate a sunset over the ocean", "make a cyberpunk city at night"])
+    assert.equal(imageIntent(q).kind, "generate", q)
+  for (const q of ["create a study plan", "make a dragon story", "Create a website for my bakery", "create a list of fantasy names", "generate a function that renders stars", "write a shader that makes stars"])
+    assert.equal(imageIntent(q).kind, "none", q)
+})

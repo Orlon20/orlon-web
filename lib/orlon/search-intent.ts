@@ -14,6 +14,14 @@ const CURRENT =
   /\b(latest|today|tonight|nowadays|current(?:ly)?|news|prices?|pricing|costs?|stocks?|shares?|weather|forecast|releases?|versions?|changelog|scores?|live score|schedules?|who won|election|this (?:week|month|year)|recent(?:ly)?|up[- ]to[- ]date|right now|status|outage|down right now|exchange rate|interest rate|trending|open today|hours today|near me|202[4-9]|20[3-9]\d)\b/i
 // What happens to a company or a service changes from week to week: closures,
 // bankruptcies, layoffs, takeovers, recalls, outages.
+/**
+ * A question about this person's own conversations ("have i ever talked about
+ * opencode before", "did i mention my sister"). Memory answers it; a web
+ * search only finds strangers' pages about the same words.
+ */
+const ABOUT_OUR_CHATS =
+  /\b(?:have|did|do)\s+(?:i|we)\s+(?:ever\s+)?(?:talk(?:ed)?|ask(?:ed)?|mention(?:ed)?|tell|told|say|said|bring|brought|share|shared|discuss(?:ed)?|chat(?:ted)?)\b|\b(?:what|when)\s+(?:did|have)\s+(?:i|we)\s+(?:say|said|talk|talked|ask|asked|mention|mentioned|discuss|discussed)\b|\b(?:do|can)\s+you\s+(?:remember|recall)\b|\b(?:last time|in (?:another|a previous|an earlier|my other) chats?)\b/i
+
 export const DEVELOPMENTS =
   /\b(?:going out of business|out of business|bankrupt(?:cy)?|chapter 11|closing (?:down|stores?|locations?|shops?)|shut(?:ting)? down|layoffs?|laid off|acquir(?:ed|es|ing|isition)|merg(?:er|ing)|lawsuit|recall(?:ed|s)?|still (?:open|around|in business|alive|available)|discontinued)\b|^(?:is|are)\s+\S+(?:\s+\S+)?\s+(?:down|offline|dead)\b/i
 
@@ -73,6 +81,10 @@ const INFORMAL_NORMALIZATIONS: Array<[RegExp, string]> = [
   [/\bhows\b/gi, "how is"],
   [/\b(is|was|does|did|do|are|has|have|can|could|would|should|wo|were)nt\b/gi, "$1n't"],
   [/\bcant\b/gi, "can't"],
+  [/\bim\b/gi, "i'm"],
+  [/\bive\b/gi, "i've"],
+  [/\bur\b/gi, "your"],
+  [/\bu\b/gi, "you"],
   [/\bpls\b|\bplz\b/gi, "please"],
   [/\bthx\b/gi, "thanks"],
   [/\brn\b/gi, "right now"],
@@ -172,6 +184,7 @@ export function needsWebSearch(
   // was searched like a question and answered with an article about making
   // chatbots brief.
   if (isStandingAnswerPreference(value)) return false
+  if (ABOUT_OUR_CHATS.test(value)) return false
   // Making a picture is creative work on the request itself. There is nothing
   // to look up, and a search before drawing only adds latency.
   if (imageIntent(value).kind !== "none") return false

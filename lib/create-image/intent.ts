@@ -166,6 +166,23 @@ const RETRIEVAL =
 const DISCUSSION =
   /\b(?:explain|describe|analyse|analyze|interpret|critique|review|evaluate|what(?:'s| is| are) (?:in|wrong with|the meaning)|why (?:is|does|do) (?:this|that|it)|how (?:does|do) (?:this|that|it) (?:work|look)|tell me about|what do you (?:think|see)|compare (?:this|these)|read (?:the text|this))\b/i
 
+/**
+ * A described scene with no image word: "Create a snowy mountain cabin under
+ * the northern lights", "generate a sunset over the ocean". Only a creation
+ * verb that opens the request, a concrete visual subject or style, and no
+ * other kind of deliverable count, so "create a study plan" or "make a
+ * dragon story" stay text.
+ */
+const SCENE_OPENING =
+  /^(?:please\s+)?(?:(?:can|could)\s+you\s+)?(?:create|generate|make|design|imagine|visuali[sz]e)\s+(?:me\s+)?(?:an?|the|some)\s+\S/i
+const SCENE_SUBJECT =
+  /\b(?:cabins?|cottages?|houses?|castles?|villages?|cit(?:y|ies)|skylines?|streets?|mountains?|forests?|woods|jungles?|deserts?|oceans?|seas?|beach(?:es)?|lakes?|rivers?|waterfalls?|islands?|landscapes?|scener?y|sunsets?|sunrises?|northern lights|aurora|sky|skies|stars|starry|galax(?:y|ies)|nebula|planets?|space|moon|clouds?|storms?|rain|snow|snowy|fog|foggy|mist|misty|night|dusk|dawn|garden|flowers?|trees?|dragons?|unicorns?|creatures?|monsters?|robots?|astronauts?|knights?|wizards?|warriors?|characters?|cats?|dogs?|fox(?:es)?|wolf|wolves|owls?|horses?|birds?|tigers?|lions?|anime|cyberpunk|steampunk|fantasy|sci-?fi|watercolou?r|oil painting|cinematic|photorealistic|neon|pixel art|low poly|isometric)\b/i
+const NOT_A_PICTURE =
+  /\b(?:website|web ?page|app|application|plan|list|essay|story|stories|poem|song|lyrics|script|function|program|code|email|letter|table|spreadsheet|schedule|budget|resume|cv|quiz|summary|outline|recipe|workout|playlist|game|bot|presentation|slides?|document|report|survey|form|database|names?|slogan|tagline|password|account|business|company|strategy|itinerary|timeline|chart|diagram|study|lesson|course|curriculum|essay|paragraph|description|caption|bio|post|tweet|joke)\b/i
+
+const CODE_DELIVERABLE =
+  /\b(?:functions?|programs?|scripts?|class(?:es)?|methods?|apis?|components?|endpoints?|algorithms?|modules?|hooks?|shaders?)\b/i
+
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
 const tidy = (value: string) =>
@@ -263,6 +280,9 @@ export function imageIntent(
     }
   }
 
+  // Code is never a picture, even when it "renders" or makes "icons".
+  if (CODE_DELIVERABLE.test(message)) return { kind: "none", reason: "code-request" }
+
   // 6. Making a new one. A drawing verb is enough on its own; otherwise an
   //    artifact noun is needed, with a creation verb or as the whole request
   //    ("a wallpaper of a lake at night").
@@ -278,6 +298,15 @@ export function imageIntent(
       prompt: needsSubject ? mergeContext(message, context) : message,
       reason: create ? "artifact-verb" : "artifact-request",
     }
+  }
+
+  // 7. A described scene with no image word at all.
+  if (
+    SCENE_OPENING.test(message) &&
+    SCENE_SUBJECT.test(message) &&
+    !NOT_A_PICTURE.test(message)
+  ) {
+    return { kind: "generate", prompt: message, reason: "scene" }
   }
 
   return { kind: "none", reason: artifact ? "no-request" : "not-an-image" }

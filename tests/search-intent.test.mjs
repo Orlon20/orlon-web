@@ -110,3 +110,10 @@ test("how-it-works questions about stable things answer from knowledge", () => {
   for (const q of ["how does the iphone 17 camera work", "how does the latest gemini model work"])
     assert.equal(needsWebSearch(q), true, q)
 })
+
+test("statements about yourself and questions about past chats never search", () => {
+  for (const q of ["im the owner of the app ur running on", "Have i ever talked about opencode before", "did i mention my sister earlier", "do you remember what i said about my exam"])
+    assert.equal(needsWebSearch(q), false, q)
+  for (const q of ["u know whats the weather in boston", "is u2 touring in 2027"])
+    assert.equal(needsWebSearch(q), true, q)
+})

@@ -21,12 +21,14 @@ test("restoring history keeps the first goal and newest details within budget", 
 })
 
 for (const [mode, options, expected] of [
-  ["automatic", { web: true }, ["auto", "truncate", "research"]],
-  ["standard", { web: true, depth: "standard" }, ["standard", "truncate", "research"]],
+  // A shown answer is never taken back and redone (it wiped the reply and
+  // doubled the wait); an honest "could not verify" stands.
+  ["automatic", { web: true }, ["auto"]],
+  ["standard", { web: true, depth: "standard" }, ["standard"]],
   ["quick", { web: true, depth: "quick" }, ["quick"]],
   ["disabled", { web: false }, ["auto"]],
 ]) {
-  test(`${mode} search retries only when a deeper pass is appropriate`, async (t) => {
+  test(`${mode} search never redoes an answer it already showed`, async (t) => {
     const calls = []
     const conversationId = "a0000000-0000-4000-a000-000000000000"
     const stream = (event, data) => `event: ${event}\r\ndata: ${JSON.stringify(data)}\r\n\r\n`
