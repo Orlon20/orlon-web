@@ -8,6 +8,7 @@
  * allows the search rather than silently lowering answer quality.
  */
 import { imageIntent } from "../create-image/intent"
+import { isStandingAnswerPreference } from "./answer-preference"
 
 const CURRENT =
   /\b(latest|today|tonight|nowadays|current(?:ly)?|news|prices?|pricing|costs?|stocks?|shares?|weather|forecast|releases?|versions?|changelog|scores?|live score|schedules?|who won|election|this (?:week|month|year)|recent(?:ly)?|up[- ]to[- ]date|right now|status|outage|down right now|exchange rate|interest rate|trending|open today|hours today|near me|202[4-9]|20[3-9]\d)\b/i
@@ -152,7 +153,7 @@ function isFuzzyEditingPrefix(text: string): boolean {
 // marker. Searching for these adds a round trip and, on providers with a
 // built-in web plugin, a billed search, to answer something the model knows.
 const TEXTBOOK =
-  /^(?:what|who)\s+(?:is|are|was|were)\s+(?:the\s+)?(?:capital|population|currency|official language|meaning|definition|boiling point|melting point|speed of light|largest|smallest|longest|tallest|deepest|formula for|difference between)\b|\bwhat does\s+[^?]{2,40}\s+mean\b|^(?:define|explain|describe)\b/i
+  /^(?:what|who)\s+(?:is|are|was|were)\s+(?:the\s+)?(?:capital|population|currency|official language|meaning|definition|boiling point|melting point|speed of light|largest|smallest|longest|tallest|deepest|formula for|difference between)\b|\bwhat does\s+[^?]{2,40}\s+mean\b|^(?:define|explain|describe)\b|^(?:how|why)\s+(?:do|does|did|is|are|can)\s+[a-z][a-z\s'-]{2,50}\s+(?:work|happen|form|grow|spread|evolve|fly|float|burn|exist|change|move|die|breathe|sleep)(?:\s+[a-z]+){0,2}\s*\??$/i
 const PERSONAL_STATEMENT =
   /^(?:please\s+)?(?:remember(?:\s+that)?\s+|note\s+that\s+|fyi[,:]?\s+|for\s+context[,:]?\s+|(?:what(?:'?s|\s+is|\s+did)|who(?:'?s|\s+is)|where(?:'?s|\s+is))\s+(?:my\b|i\b|we\b)|(?:can|do)\s+you\s+(?:remember|know)\s+(?:my\b|what\s+i\b)|my\s+(?:name|friend(?:'s|s)?\s+name|freind(?:'s|s)?\s+name|dog(?:'s|s)?\s+name|cat(?:'s|s)?\s+name|age|job|role|goal|favorite|favourite|preference|timezone|birthday|email|phone)\s+(?:is|are)\b|i(?:'m|\s+am|\s+live|\s+work|\s+use|\s+prefer|\s+like|\s+love|\s+hate|\s+usually|\s+always|\s+never)\b|call\s+me\b)/i
 
@@ -167,6 +168,10 @@ export function needsWebSearch(
   // still yields to a typed instruction to answer without sources.
   if (options.depth) return true
   if (NO_LOOKUP.test(value)) return false
+  // "From now on keep your answers short" is an instruction to follow. It
+  // was searched like a question and answered with an article about making
+  // chatbots brief.
+  if (isStandingAnswerPreference(value)) return false
   // Making a picture is creative work on the request itself. There is nothing
   // to look up, and a search before drawing only adds latency.
   if (imageIntent(value).kind !== "none") return false

@@ -12,6 +12,11 @@ import {
   prepareModelMessages,
 } from "@/lib/orlon/capabilities"
 import { analyzeConversation } from "@/lib/orlon/context"
+import {
+  ANSWER_PREFERENCE,
+  answerPreferencesIn,
+  isStandingAnswerPreference,
+} from "@/lib/orlon/answer-preference"
 import { classifyIntent, effortForTurn } from "@/lib/orlon/intent"
 import { readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
 import { readBoundedText } from "@/lib/orlon/route-utils"
@@ -460,6 +465,15 @@ export async function POST(req: Request) {
       return [...new Set([...serverNotes, ...selectedLocalMemories])].slice(0, 6)
     }
 
+    // Answer preferences ("keep your answers short") are rules for every
+    // reply, so they are taken from all saved notes rather than ranked
+    // against the question, and sent as instructions, not as background.
+    const trivialTurn = /^(?:hi|hey|hello|yo|thanks|thank you|thx|ok|okay|cool|nice)[\s!.?]*$/i.test(lastUserText.trim())
+    const standingPreferences = trivialTurn ? [] : answerPreferencesIn(localMemories)
+    const savedFacts = selectedLocalMemories.filter(
+      (note) => !note.startsWith(ANSWER_PREFERENCE)
+    )
+
     const allowWeb = intent.tools.webSearch
     finishRoute()
 
@@ -482,8 +496,14 @@ export async function POST(req: Request) {
           adaptive: adaptiveDecision(lastUserText).offered,
           contextBrief: [
             contextAnalysis.contextBrief,
-            selectedLocalMemories.length
-              ? `Saved context about the person (use quietly, defer to latest request): ${JSON.stringify(selectedLocalMemories)}`
+            isStandingAnswerPreference(lastUserText)
+              ? "The person just set a lasting preference for how you answer. Confirm in one short sentence that you will, then follow it in every later reply. Do not search, explain how, or add anything else."
+              : "",
+            standingPreferences.length
+              ? `How this person wants every answer (their own words; follow these over the default length and format unless the latest message asks otherwise):\n${standingPreferences.map((p) => `- ${p}`).join("\n")}`
+              : "",
+            savedFacts.length
+              ? `Saved context about the person (use quietly, defer to latest request): ${JSON.stringify(savedFacts)}`
               : "",
           ].filter(Boolean).join("\n"),
           latest: lastUserText,

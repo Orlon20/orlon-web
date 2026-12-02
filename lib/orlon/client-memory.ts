@@ -7,6 +7,8 @@
  * brand-new chats recall user-stated context immediately.
  */
 
+import { ANSWER_PREFERENCE, isStandingAnswerPreference } from "./answer-preference"
+
 const STORAGE_PREFIX = "orlon_local_memory_v1:"
 const MAX_ITEMS = 25
 const MAX_NOTE_LEN = 140
@@ -20,6 +22,35 @@ const EXPLICIT_FACT_PATTERNS: RegExp[] = [
 ]
 
 const FORGET_PATTERN = /^\s*(?:please\s+)?forget\s+(?:that\s+)?(.{2,80})$/i
+
+export { ANSWER_PREFERENCE }
+
+/** Groups of preferences that replace each other: a newer one on an axis wins. */
+const AXES: RegExp[] = [
+  /\b(?:short|shorter|brief|concise|long|longer|detail(?:ed)?|in[- ]depth|wordy|rambl\w*|to the point|tl;?dr)\b/i,
+  /\b(?:casual|formal|friendly|professional|chill|slang|tone)\b/i,
+  /\bemojis?\b/i,
+  /\b(?:bullets?|bullet points?|lists?|tables?|headings?)\b/i,
+  /\b(?:metric|imperial|units?)\b/i,
+  /\b(?:simple|simpler|easy|easier|jargon|eli5|like i'?m)\b/i,
+]
+
+export function extractAnswerPreference(text: string): string | null {
+  const trimmed = text.trim()
+  if (!isStandingAnswerPreference(trimmed)) return null
+  const note = cleanNote(trimmed.replace(/[.!?]+$/, ""))
+  return note.length >= 6
+    ? (ANSWER_PREFERENCE + note).slice(0, MAX_NOTE_LEN)
+    : null
+}
+
+/** A newer preference replaces older ones about the same thing. */
+function supersededBy(preference: string) {
+  const axes = AXES.filter((axis) => axis.test(preference))
+  return (item: string) =>
+    item.startsWith(ANSWER_PREFERENCE) &&
+    axes.some((axis) => axis.test(item))
+}
 
 function cleanNote(raw: string): string {
   return raw
@@ -84,8 +115,14 @@ export function updateLocalMemoriesFromTurn(
       return !terms.some((t) => lower.includes(t))
     })
   } else {
-    const fact = extractRememberedFact(text)
-    if (fact) {
+    const preference = extractAnswerPreference(text)
+    const fact = preference ? null : extractRememberedFact(text)
+    if (preference) {
+      const replaces = supersededBy(preference)
+      next = [...next.filter((item) => !replaces(item)), preference].slice(
+        -MAX_ITEMS
+      )
+    } else if (fact) {
       const lower = fact.toLowerCase()
       next = [...next.filter((item) => item.toLowerCase() !== lower), fact].slice(
         -MAX_ITEMS

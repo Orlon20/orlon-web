@@ -103,3 +103,10 @@ test("a follow-up about a company's fate still searches", async () => {
   assert.equal(profile.tools.webSearch, true)
   assert.ok(profile.intents.includes("current_info"))
 })
+
+test("how-it-works questions about stable things answer from knowledge", () => {
+  for (const q of ["how do vaccines work", "why do leaves change color", "how does photosynthesis work?", "how do planes fly"])
+    assert.equal(needsWebSearch(q), false, q)
+  for (const q of ["how does the iphone 17 camera work", "how does the latest gemini model work"])
+    assert.equal(needsWebSearch(q), true, q)
+})

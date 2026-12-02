@@ -72,7 +72,7 @@ const STANDING_PREFERENCE =
  * note about a project is only useful when the turn is about that project.
  */
 const RESPONSE_PREFERENCE =
-  /\b(?:concise|brief|short(?:er)?|detailed|verbose|long[- ]form|formal|informal|casual|tone|style|bullets?|tables?|markdown|emoji|step[- ]by[- ]step|plain english|no jargon|explain(?:ations?)?|examples?)\b/i
+  /^answer preference:|\b(?:concise|brief|short(?:er)?|detailed|verbose|long[- ]form|formal|informal|casual|tone|style|bullets?|tables?|markdown|emoji|step[- ]by[- ]step|plain english|no jargon|explain(?:ations?)?|examples?)\b/i
 const TRIVIAL_NO_MEMORY =
   /^(?:hi|hello|hey|thanks(?:\s+(?:so\s+much|a\s+lot|for\s+that))?|thank\s+you(?:\s+(?:so\s+much|very\s+much))?|ok|okay|yo|sup|got\s+it|cool|nice|great|good\s+(?:morning|afternoon|evening))[\s!.]*$/i
 const PURE_MATH_NO_MEMORY =
