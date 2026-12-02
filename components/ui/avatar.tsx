@@ -6,11 +6,13 @@ import * as React from "react"
 
 function Avatar({
   className,
+  supporter = false,
   ...props
-}: React.ComponentProps<typeof AvatarPrimitive.Root>) {
+}: React.ComponentProps<typeof AvatarPrimitive.Root> & { supporter?: boolean }) {
   return (
     <AvatarPrimitive.Root
       data-slot="avatar"
+      data-supporter={supporter || undefined}
       className={cn(
         "relative flex size-8 shrink-0 overflow-hidden rounded-full",
         className

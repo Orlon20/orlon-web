@@ -38,3 +38,14 @@ export function koFiBillingOf(user: PlanFields): KoFiBilling | null {
     until: user.planUntil ?? null,
   })
 }
+
+export function hasActiveKoFiMembership(
+  user: PlanFields | null,
+  now = Date.now()
+): boolean {
+  const billing = user ? koFiBillingOf(user) : null
+  return (
+    billing?.status === "active" &&
+    (billing.until === null || billing.until > now)
+  )
+}

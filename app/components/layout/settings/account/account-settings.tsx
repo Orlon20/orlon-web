@@ -15,6 +15,7 @@ import { clearGuestChatId } from "@/lib/chat-store/new-chat"
 import { fetchClient } from "@/lib/fetch"
 import { EASE_STANDARD } from "@/lib/motion"
 import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
+import { hasActiveKoFiMembership } from "@/lib/orlon/billing"
 import { READ_ONLY_STAGING } from "@/lib/orlon/read-only"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
@@ -309,7 +310,7 @@ export function AccountSettings() {
           aria-busy={saving === "photo" || undefined}
           className="group/avatar focus-visible:ring-ring relative shrink-0 rounded-full outline-none focus-visible:ring-[3px]"
         >
-          <Avatar className="size-14 sm:size-16">
+          <Avatar supporter={hasActiveKoFiMembership(user)} className="size-14 sm:size-16">
             {profile?.image && <AvatarImage src={profile.image} alt="" />}
             <AvatarFallback className="bg-muted text-xl font-medium">{initials(displayName)}</AvatarFallback>
           </Avatar>

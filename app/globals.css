@@ -380,6 +380,13 @@
   --info-foreground: #0a1520;
 }
 
+[data-slot="avatar"][data-supporter="true"] {
+  box-shadow:
+    0 0 0 1px var(--background),
+    0 0 0 2px color-mix(in oklab, var(--accent-brand) 62%, var(--background)),
+    0 0 9px color-mix(in oklab, var(--accent-brand) 15%, transparent);
+}
+
 .midnight {
   color-scheme: dark;
   --background: #0a0f1a;

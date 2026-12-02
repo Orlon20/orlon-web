@@ -28,6 +28,7 @@ import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
 import { clearGuestChatId } from "@/lib/chat-store/new-chat"
 import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
+import { hasActiveKoFiMembership } from "@/lib/orlon/billing"
 import { PRIVACY_URL, TERMS_URL } from "@/lib/orlon/terms"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
@@ -105,6 +106,7 @@ function AccountMenu({
   const name = profile?.name?.trim() || user.username
   const plan = user.plan ? PLAN_LABELS[user.plan] : null
   const isPaid = user.plan !== null && user.plan !== "free"
+  const supporter = hasActiveKoFiMembership(user)
   const isPro = user.plan === "pro" && user.planStatus !== "expired"
   const planLine = plan
     ? user.planStatus === "expired"
@@ -113,7 +115,7 @@ function AccountMenu({
     : null
 
   const avatar = (size: string) => (
-    <Avatar className={cn(size, "ease-standard")}>
+    <Avatar supporter={supporter} className={cn(size, "ease-standard")}>
       {profile?.image && <AvatarImage src={profile.image} alt="" />}
       <AvatarFallback className="bg-accent text-foreground text-xs font-medium">
         {initials(name)}

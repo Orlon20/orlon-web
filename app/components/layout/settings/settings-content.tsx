@@ -3,6 +3,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { EASE_STANDARD } from "@/lib/motion"
 import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
+import { hasActiveKoFiMembership } from "@/lib/orlon/billing"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { cn } from "@/lib/utils"
 import {
@@ -201,7 +202,10 @@ function AccountCard({
         className
       )}
     >
-      <Avatar className="ease-standard size-11 transition-transform duration-(--duration-hover) group-hover/acct:scale-105">
+      <Avatar
+        supporter={hasActiveKoFiMembership(user)}
+        className="ease-standard size-11 transition-transform duration-(--duration-hover) group-hover/acct:scale-105"
+      >
         {profile?.image && <AvatarImage src={profile.image} alt="" />}
         <AvatarFallback className="bg-accent text-foreground text-sm font-medium">
           {signedIn ? (
