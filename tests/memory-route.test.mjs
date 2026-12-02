@@ -4,6 +4,7 @@ import { test } from "node:test"
 process.env.CSRF_SECRET = "memory-route-test-secret"
 const { generateCsrfToken } = await import("../lib/csrf.ts")
 const { GET, PATCH, DELETE } = await import("../app/api/orlon/memories/route.ts")
+const { GET: getProfile } = await import("../app/api/orlon/profile/route.ts")
 const { readDirectMemories } = await import("../lib/orlon/memory-server.ts")
 const { buildSystemPrompt } = await import("../lib/prompt/build.ts")
 
@@ -69,6 +70,22 @@ test("memory controls preserve account identity and keep responses private", asy
     [`/api/memories/${id}`, "DELETE", null],
     ["/api/memories", "DELETE", null],
   ])
+})
+
+test("adaptive profile distinguishes an older worker from a temporary outage", async (t) => {
+  let status = 404
+  t.mock.method(globalThis, "fetch", async (input) => {
+    assert.equal(new URL(input).pathname, "/api/profile")
+    return Response.json({}, { status })
+  })
+
+  assert.equal((await getProfile(request("GET", { guest: true }))).status, 401)
+  const unsupported = await getProfile(request())
+  assert.equal(unsupported.status, 501)
+  assert.equal(unsupported.headers.get("cache-control"), "no-store")
+
+  status = 502
+  assert.equal((await getProfile(request())).status, 503)
 })
 
 test("direct chat uses bounded account-wide context only while memory is enabled", async (t) => {

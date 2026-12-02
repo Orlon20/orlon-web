@@ -159,12 +159,10 @@ function PromptInputTextarea({
       onKeyDown={handleKeyDown}
       className={cn(
         "text-primary min-h-[44px] w-full resize-none border-none bg-transparent shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0",
-        "overflow-x-hidden overflow-y-hidden",
+        "max-h-(--prompt-max-height) overflow-x-hidden overflow-y-hidden",
         className
       )}
-      style={{
-        maxHeight: maxHeightStyle,
-      }}
+      style={{ "--prompt-max-height": maxHeightStyle } as React.CSSProperties}
       rows={1}
       disabled={disabled}
       {...props}

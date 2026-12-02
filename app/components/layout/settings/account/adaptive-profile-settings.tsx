@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Pencil, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { ToggleRow } from "../appearance/interaction-preferences"
-import { Group, SETTINGS_ACTION, SettingsUnavailable } from "./shared"
+import { Group, SETTINGS_ACTION, SETTINGS_PLAIN_ROWS, SettingsStatus } from "./shared"
 
 const ENDPOINT = "/api/orlon/profile"
 const MAX_LINE = 160
@@ -54,17 +54,20 @@ async function send(action: ProfileChange): Promise<AdaptiveProfile> {
  * Their own lines always win over learned ones.
  */
 export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { accountKey: string; memoryEnabled: boolean }) {
-  const key = ["orlon-profile", accountKey]
+  const key = ["orlon-adaptive-profile", accountKey]
   const queryClient = useQueryClient()
   const profile = useQuery({
     queryKey: key,
     retry: false,
     gcTime: 0,
-    queryFn: async ({ signal }): Promise<AdaptiveProfile> => {
+    queryFn: async ({ signal }): Promise<AdaptiveProfile | null> => {
       const response = await fetch(ENDPOINT, { signal })
-      const body = await response.json().catch(() => null)
-      if (!response.ok) throw new Error(body?.error || "Personalization is unavailable right now.")
-      return body
+      if (response.status === 501) return null
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw new Error(body?.error || "Couldn’t load your adaptive replies.")
+      }
+      return response.json()
     },
   })
   const change = useMutation({
@@ -76,12 +79,25 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
   if (profile.isPending) return null
   if (!profile.data) {
     return (
-      <SettingsUnavailable
-        title="Personalization is unavailable"
-        body={profile.error?.message || "Try again to load what Orlon has learned."}
-        onRetry={() => void profile.refetch()}
-        retrying={profile.isFetching}
-      />
+      <SettingsStatus
+        title="Adaptive replies"
+        action={profile.isError && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className={SETTINGS_ACTION}
+            onClick={() => void profile.refetch()}
+            disabled={profile.isFetching}
+          >
+            {profile.isFetching ? "Retrying…" : "Try again"}
+          </Button>
+        )}
+      >
+        {profile.isError
+          ? "Couldn’t load your reply preferences. You can still manage saved memories above."
+          : "Learning reply preferences is unavailable on this server."}
+      </SettingsStatus>
     )
   }
 
@@ -97,13 +113,14 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
   return (
     <>
       <Group
-        label="How Orlon adapts to you"
+        label="Adaptive replies"
         index={2}
-        footer="Orlon notices how you write and what you ask for, and keeps a few short notes on how to answer you. Something only sticks after it shows up in several chats, and it fades if you change. Lines you write here always win. Orlon never keeps health, beliefs, politics, sexuality, where you live or login details here."
+        className={SETTINGS_PLAIN_ROWS}
+        footer="Orlon learns reply preferences that show up across several chats. Your rules take priority. Sensitive details like health, beliefs, politics, sexuality, location and logins are excluded."
       >
         <ToggleRow
           title="Adapt to me"
-          description={memoryEnabled ? "Learn how you like answers and use it in new replies." : "Turn on saved memory to use this."}
+          description={memoryEnabled ? "Use what Orlon learns about how you like answers." : "Turn on saved memory to enable adaptive replies."}
           checked={active}
           disabled={!memoryEnabled || busy}
           onChange={(value) => change.mutate({ enabled: value })}
@@ -114,7 +131,13 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
         {yours.length > 0 && (
           <ul className="divide-border/60 divide-y">
             {yours.map((line) => (
-              <EditableLine key={line.id} line={line} busy={busy} onSave={(text) => change.mutate({ id: line.id, text })} onRemove={() => change.mutate({ remove: line.id })} />
+              <EditableLine
+                key={line.id}
+                line={line}
+                busy={busy}
+                onSave={(text, done) => change.mutate({ id: line.id, text }, { onSuccess: done })}
+                onRemove={() => change.mutate({ remove: line.id })}
+              />
             ))}
           </ul>
         )}
@@ -155,7 +178,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
                 line={line}
                 busy={busy}
                 hint={hintOf(line)}
-                onSave={(text) => change.mutate({ id: line.id, text })}
+                onSave={(text, done) => change.mutate({ id: line.id, text }, { onSuccess: done })}
                 onRemove={() => change.mutate({ remove: line.id })}
               />
             ))}
@@ -178,7 +201,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
                 <AlertDialogHeader>
                   <AlertDialogTitle>Reset what Orlon learned?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Orlon forgets everything it learned about how to answer you, including your own rules here, and starts again. Saved memories are not affected.
+                    This clears learned preferences and the rules you added here. You can still manage saved memories above.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -213,7 +236,7 @@ function EditableLine({
   line: ProfileLine
   busy: boolean
   hint?: string
-  onSave: (text: string) => void
+  onSave: (text: string, done: () => void) => void
   onRemove: () => void
 }) {
   const [editing, setEditing] = useState<string | null>(null)
@@ -224,8 +247,10 @@ function EditableLine({
           className="flex items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault()
-            if (editing.trim().length >= 3 && editing.trim() !== line.text) onSave(editing.trim())
-            setEditing(null)
+            const text = editing.trim()
+            if (busy || text.length < 3) return
+            if (text === line.text) setEditing(null)
+            else onSave(text, () => setEditing(null))
           }}
         >
           <Input
@@ -233,6 +258,7 @@ function EditableLine({
             value={editing}
             maxLength={MAX_LINE}
             aria-label="Edit this rule"
+            readOnly={busy}
             onChange={(event) => setEditing(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Escape") setEditing(null)

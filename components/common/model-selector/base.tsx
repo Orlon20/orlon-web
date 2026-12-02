@@ -286,11 +286,11 @@ export function ModelSelector({
       disabled={isLoadingModels}
       aria-busy={isLoadingModels}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         {labelModel ? (
           <>
             <ModelIcon model={labelModel as ModelConfig} />
-            <span>{labelModel.name}</span>
+            <span className="truncate">{labelModel.name}</span>
           </>
         ) : isLoadingModels ? (
           <>

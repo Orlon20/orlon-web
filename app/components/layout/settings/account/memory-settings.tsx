@@ -16,10 +16,15 @@ import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import type { AccountMemory, MemoryPreferences } from "@/lib/orlon/memory"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Trash2 } from "lucide-react"
+import { Bookmark, Trash2 } from "lucide-react"
 import { ToggleRow } from "../appearance/interaction-preferences"
 import { AdaptiveProfileSettings } from "./adaptive-profile-settings"
-import { Group, SettingsSkeleton, SettingsUnavailable } from "./shared"
+import {
+  Group,
+  SETTINGS_PLAIN_ROWS,
+  SettingsSkeleton,
+  SettingsUnavailable,
+} from "./shared"
 
 const ENDPOINT = "/api/orlon/memories"
 
@@ -36,7 +41,8 @@ async function requireSuccess(response: Response) {
 export function MemorySettings() {
   const { account, isInitializing } = useOrlonAccount()
   const signedIn = account.state === "signedIn"
-  const key = ["orlon-memory", signedIn ? account.user.created ?? account.user.username : null]
+  const username = signedIn ? account.user.username : null
+  const key = ["orlon-memory", username]
   const queryClient = useQueryClient()
   const memory = useQuery({
     queryKey: key,
@@ -99,8 +105,8 @@ export function MemorySettings() {
 
   const { enabled, history_enabled: history, items } = memory.data
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      <Group label="Personalization">
+    <div className="flex flex-col gap-7 pb-4">
+      <Group label="Memory controls" className={SETTINGS_PLAIN_ROWS}>
         <ToggleRow
           title="Saved memory"
           description="Save useful details and preferences for future chats."
@@ -110,7 +116,9 @@ export function MemorySettings() {
         />
         <ToggleRow
           title="Reference past chats"
-          description="Use relevant parts of earlier chats for context."
+          description={enabled
+            ? "Use relevant parts of earlier chats for context."
+            : "Turn on saved memory to reference past chats."}
           checked={enabled && history}
           disabled={!enabled || change.isPending}
           onChange={(value) => change.mutate({ preferences: { history_enabled: value } })}
@@ -119,11 +127,19 @@ export function MemorySettings() {
 
       <Group label="Saved memories" index={1}>
         {items.length === 0 ? (
-          <p className="text-muted-foreground px-4 py-4 text-sm">
-            {enabled
-              ? "Try saying “Remember that I prefer concise answers” in a chat."
-              : "Turn on saved memory to start saving details."}
-          </p>
+          <div className="flex items-start gap-3 px-4 py-4">
+            <span className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg">
+              <Bookmark aria-hidden="true" className="size-4" strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">No saved memories yet</p>
+              <p className="text-muted-foreground mt-1 text-sm leading-5">
+                {enabled
+                  ? "Try saying “Remember that I prefer concise answers” in a chat."
+                  : "Turn on saved memory to start saving details."}
+              </p>
+            </div>
+          </div>
         ) : (
           <>
             {!enabled && (
@@ -183,7 +199,7 @@ export function MemorySettings() {
       {change.isError && (
         <p role="alert" className="text-destructive px-1 text-sm">{change.error.message}</p>
       )}
-      <AdaptiveProfileSettings accountKey={String(key[1])} memoryEnabled={enabled} />
+      {username && <AdaptiveProfileSettings accountKey={username} memoryEnabled={enabled} />}
     </div>
   )
 }

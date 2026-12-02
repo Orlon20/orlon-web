@@ -480,7 +480,7 @@ export function ChatInput({
         </div>
       )}
       <PromptInput
-        className={cn(COMPOSER_SURFACE, isDragging && "ring-ring/40 ring-1")}
+        className={cn(COMPOSER_SURFACE, "rounded-3xl pt-2", isDragging && "ring-ring/40 ring-1")}
         maxHeight="min(200px, 28dvh)"
         value={value}
         onValueChange={onValueChange}
@@ -517,9 +517,9 @@ export function ChatInput({
             updateCaret(field)
           }}
           onPaste={handlePaste}
-          className={COMPOSER_TEXTAREA}
+          className={cn(COMPOSER_TEXTAREA, "ps-4 pe-4 pt-2 leading-6 placeholder:text-muted-foreground sm:ps-5")}
         />
-        <PromptInputActions className={COMPOSER_ACTIONS}>
+        <PromptInputActions className={cn(COMPOSER_ACTIONS, "mt-0 items-end px-2.5 pb-2.5 md:mt-1 md:px-3 md:pb-2.5")}>
           {voiceActive ? (
             <VoiceWave
               analyser={dictation.analyser}
@@ -528,7 +528,7 @@ export function ChatInput({
               onCancel={dictation.cancel}
             />
           ) : (
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-md:[&_button]:min-h-10 max-md:[&_button]:min-w-10">
               <ButtonPlusMenu
                 onFilesAdded={handleFilesAdded}
                 onImageLibrary={onImageLibrary}
@@ -546,7 +546,7 @@ export function ChatInput({
               <ModelSelector
                 selectedModelId={selectedModel}
                 setSelectedModelId={onSelectModel}
-                className={cn(COMPOSER_CONTROL, "gap-1.5 px-3 md:h-9")}
+                className={cn(COMPOSER_CONTROL, "max-w-full gap-1.5 px-3 max-md:max-w-[min(10rem,38vw)] md:h-9")}
               />
               {hasSearchSupport ? (
                 <ButtonSearch
@@ -557,11 +557,11 @@ export function ChatInput({
               ) : null}
             </div>
           )}
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 max-md:[&_button]:size-10">
             {value.length > 2000 && (
               <span
                 aria-live="polite"
-                className="text-muted-foreground/75 px-1.5 text-[11px] font-medium tabular-nums select-none"
+                className="text-muted-foreground/75 px-1 text-[11px] font-medium tabular-nums select-none"
                 title={`${value.length.toLocaleString()} characters`}
               >
                 {value.length.toLocaleString()}

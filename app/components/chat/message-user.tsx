@@ -105,7 +105,7 @@ export function MessageUser({
       // Focusable by tap, so phones reveal this message's actions on demand.
       tabIndex={-1}
       className={cn(
-        "group flex w-full flex-col items-end gap-0.5 px-3 pb-1.5 outline-none md:px-6 md:pb-2",
+        "group flex w-full flex-col items-end gap-0.5 px-4 pb-1.5 outline-none md:px-6 md:pb-2",
         COMPOSER_MAX_WIDTH,
         className
       )}

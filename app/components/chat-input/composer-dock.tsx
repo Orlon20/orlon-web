@@ -31,7 +31,7 @@ export function ComposerDock({
   return (
     <div
       className={cn(
-        "relative mx-auto flex w-full min-w-0 flex-col px-3 md:px-6",
+        "relative mx-auto flex w-full min-w-0 flex-col px-4 md:px-6",
         COMPOSER_MAX_WIDTH,
         className
       )}

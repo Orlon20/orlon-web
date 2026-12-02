@@ -29,6 +29,7 @@ export type SquishSwitchProps = {
   disabled?: boolean
   id?: string
   ariaLabel?: string
+  ariaDescribedBy?: string
   className?: string
   width?: number
   height?: number
@@ -52,6 +53,7 @@ export function SquishSwitch({
   disabled = false,
   id,
   ariaLabel,
+  ariaDescribedBy,
   className,
   width = 36,
   height = 20,
@@ -203,6 +205,7 @@ export function SquishSwitch({
       aria-checked={on}
       aria-disabled={disabled || undefined}
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       disabled={disabled}
       className={cn("squish-switch", className)}
       data-on={on ? "" : undefined}

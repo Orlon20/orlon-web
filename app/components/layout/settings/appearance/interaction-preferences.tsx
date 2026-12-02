@@ -28,12 +28,12 @@ export function ToggleRow({
       htmlFor={id}
       className={cn(
         "flex min-h-16 items-center justify-between gap-4 px-4 py-3 transition-colors duration-(--duration-hover)",
-        disabled ? "cursor-default opacity-60" : "hover:bg-accent active:bg-selected cursor-pointer"
+        disabled ? "cursor-default" : "hover:bg-accent active:bg-selected cursor-pointer"
       )}
     >
       <span className="min-w-0">
-        <span className="block text-sm font-medium">{title}</span>
-        <span className="text-muted-foreground mt-0.5 block text-sm leading-5">
+        <span className={cn("block text-sm font-medium", disabled && "text-muted-foreground")}>{title}</span>
+        <span id={`${id}-description`} className="text-muted-foreground mt-0.5 block text-sm leading-5">
           {description}
         </span>
       </span>
@@ -43,6 +43,7 @@ export function ToggleRow({
         disabled={disabled}
         onChange={onChange}
         ariaLabel={title}
+        ariaDescribedBy={`${id}-description`}
       />
     </label>
   )

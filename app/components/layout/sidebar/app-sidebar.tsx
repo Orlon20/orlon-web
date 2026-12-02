@@ -118,7 +118,7 @@ function PrimaryNav({
   pathname: string
   signedIn: boolean
   onNavigate: () => void
-  /** The desktop search row; the phone header has its own search. */
+  /** Account-backed chat search. */
   search?: React.ReactNode
 }) {
   const inProjects = pathname === "/projects" || pathname.startsWith("/p/")
@@ -128,7 +128,7 @@ function PrimaryNav({
         href="/"
         icon={<SquarePenIcon {...ICON} />}
         label="New chat"
-        className="text-foreground [&>svg]:text-foreground font-medium"
+        className="bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground"
         active={false}
         onNavigate={() => {
           triggerNewChat({ signedIn })
@@ -229,7 +229,7 @@ function ProjectsSection() {
   )
 }
 
-function ChatHistory({ currentChatId }: { currentChatId: string }) {
+function ChatHistory({ currentChatId, onNavigate }: { currentChatId: string; onNavigate: () => void }) {
   const { chats, pinnedChats } = useChats()
   const { projects } = useProjects()
   const signedIn = useOrlonAccount().account.state === "signedIn"
@@ -239,32 +239,9 @@ function ChatHistory({ currentChatId }: { currentChatId: string }) {
     return (
       <section aria-label="Chats">
         <h3 className={SIDEBAR_LABEL}>Chats</h3>
-        {/* Desktop keeps the compact, left-aligned note. Phones get the
-            quiet centered empty state from the native drawer language. */}
-        {/* A note, not a control. The account pill and the sign-in row above
-            are how a guest signs in; making this paragraph a second button
-            meant the empty state looked like a call to action and competed
-            with them. */}
-        <div className="hidden px-3 pt-1 pb-2 md:block">
-          <p className="text-muted-foreground text-[0.875rem] leading-5">
-            {signedIn ? "No chats yet" : "Sign in to sync chats"}
-          </p>
-          <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
-            {signedIn
-              ? "Your chats will appear here."
-              : "Keep your conversations across devices."}
-          </p>
-        </div>
-        <div className="px-3 pt-1 pb-3 md:hidden">
-          <p className="text-muted-foreground text-[0.875rem] leading-5">
-            {signedIn ? "No chats yet" : "Sign in to sync chats"}
-          </p>
-          <p className="text-muted-foreground mt-0.5 text-[0.8125rem] leading-5">
-            {signedIn
-              ? "Your chats will appear here."
-              : "Keep your conversations across devices."}
-          </p>
-        </div>
+        <p className="text-muted-foreground px-3 py-2 text-sm leading-5">
+          {signedIn ? "No conversations yet" : "Sign in to sync your chats"}
+        </p>
       </section>
     )
   }
@@ -286,6 +263,7 @@ function ChatHistory({ currentChatId }: { currentChatId: string }) {
                 key={chat.id}
                 chat={chat}
                 currentChatId={currentChatId}
+                onNavigate={onNavigate}
               />
             ))}
           </div>
@@ -389,6 +367,27 @@ export function AppSidebar() {
     openAuth: (mode) => openFromSidebar(() => setAuthMode(mode)),
   }
 
+  const searchChats = signedIn ? (
+    <HistoryTrigger
+      hasSidebar={false}
+      hasPopover={false}
+      ariaLabel="Search chats"
+      shortcut={!isMobile && open}
+      classNameTrigger={cn(SIDEBAR_ROW, "bg-transparent")}
+      icon={<Search {...ICON} />}
+      label={
+        <>
+          <span className="flex-1 truncate">Search chats</span>
+          {!isMobile && (
+            <kbd className="text-muted-foreground font-sans text-xs tabular-nums opacity-0 transition-opacity duration-(--duration-hover) group-hover/row:opacity-100 group-focus-visible/row:opacity-100">
+              {shortcutLabel(["mod", "K"])}
+            </kbd>
+          )}
+        </>
+      }
+    />
+  ) : undefined
+
   return (
     <>
       {isMobile && !openMobile && (
@@ -419,21 +418,22 @@ export function AppSidebar() {
         collapsible="offcanvas"
         className="orlon-sidebar-edge bg-sidebar select-none md:border-none"
       >
-        <SidebarHeader className="gap-0 p-2 pb-0.5 max-md:px-3 max-md:pt-2.5 max-md:pb-1.5">
+        <SidebarHeader className="gap-0 px-2 pt-2 pb-2 max-md:px-3">
           {isMobile ? (
-            <div className="flex h-9 items-center justify-between">
+            <div className="flex h-11 items-center justify-between">
               <Link
                 href="/home"
                 onClick={() => closeMobile()}
                 aria-label={`${APP_NAME} home`}
-                className="text-foreground hover:bg-accent focus-visible:ring-ring -ml-1.5 grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+                className="text-foreground hover:bg-accent focus-visible:ring-ring flex h-11 items-center gap-2.5 rounded-xl px-3 outline-none focus-visible:ring-[3px]"
               >
                 <OrlonIcon className="h-auto w-[22px]" />
+                <span className="text-base font-semibold">{APP_NAME}</span>
               </Link>
               <button
                 type="button"
                 onClick={handleClose}
-                className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring -mr-1.5 grid size-9 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
+                className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-xl outline-none focus-visible:ring-[3px]"
                 aria-label="Close sidebar"
               >
                 <X className="size-[18px]" strokeWidth={1.8} />
@@ -445,10 +445,10 @@ export function AppSidebar() {
                 href="/home"
                 onClick={() => closeMobile()}
                 aria-label={`${APP_NAME} home`}
-                // Align the logo with the icons below it.
-                className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring ease-standard ml-0.5 grid size-10 place-items-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring ease-standard flex h-10 items-center gap-2.5 rounded-[10px] px-3 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
               >
-                <OrlonIcon className="h-auto w-[26px] shrink-0" />
+                <OrlonIcon className="h-auto w-[22px] shrink-0" />
+                <span className="text-base font-semibold">{APP_NAME}</span>
               </Link>
 
               <div className="flex items-center gap-0.5">
@@ -488,28 +488,7 @@ export function AppSidebar() {
               pathname={pathname}
               signedIn={signedIn}
               onNavigate={closeMobile}
-              // Guests keep no chat list here, so there is nothing to search.
-              search={
-                signedIn ? (
-                  <HistoryTrigger
-                    hasSidebar={false}
-                    hasPopover={false}
-                    ariaLabel="Search chats"
-                    // The rail owns the shortcut while this sidebar is closed.
-                    shortcut={open}
-                    classNameTrigger={cn(SIDEBAR_ROW, "bg-transparent")}
-                    icon={<Search {...ICON} />}
-                    label={
-                      <>
-                        <span className="flex-1 truncate">Search chats</span>
-                        <kbd className="text-muted-foreground font-sans text-[0.75rem] tabular-nums opacity-0 transition-opacity duration-(--duration-hover) group-hover/row:opacity-100">
-                          {shortcutLabel(["mod", "K"])}
-                        </kbd>
-                      </>
-                    }
-                  />
-                ) : undefined
-              }
+              search={searchChats}
             />
           </nav>
         )}
@@ -528,15 +507,16 @@ export function AppSidebar() {
                     pathname={pathname}
                     signedIn={signedIn}
                     onNavigate={closeMobile}
+                    search={searchChats}
                   />
                 </nav>
               )}
               {/* Inset to the rows' text so it separates without boxing. */}
               <div
                 aria-hidden="true"
-                className="bg-border/45 mx-3 h-px max-md:mx-0"
+                className="bg-border/70 mx-3 h-px"
               />
-              <ChatHistory currentChatId={currentChatId} />
+              <ChatHistory currentChatId={currentChatId} onNavigate={closeMobile} />
             </div>
           </ScrollArea>
         </SidebarContent>

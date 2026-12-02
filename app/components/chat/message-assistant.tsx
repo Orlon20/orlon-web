@@ -324,7 +324,7 @@ export function MessageAssistant({
   return (
     <Message
       className={cn(
-        "group flex w-full flex-1 items-start gap-4 px-3 pb-1.5 md:px-6 md:pb-2",
+        "group flex w-full flex-1 items-start gap-4 px-4 pb-4 md:px-6 md:pb-5",
         COMPOSER_MAX_WIDTH,
         className
       )}

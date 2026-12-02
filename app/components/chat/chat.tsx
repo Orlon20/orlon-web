@@ -702,7 +702,7 @@ export function Chat({
           {showOnboarding ? (
             <motion.div
               key="onboarding"
-              className="pt-app-header flex min-h-0 w-full flex-1 items-center justify-center px-6 pb-[min(8vh,4rem)] md:flex-none md:px-0 md:pt-0 md:pb-0"
+              className="flex min-h-0 w-full flex-1 items-center justify-center px-6 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pb-[min(8vh,4rem)] md:flex-none md:pt-0 md:pb-0"
               initial={false}
               animate={{ opacity: 1 }}
             >
@@ -711,7 +711,7 @@ export function Chat({
                 as="h1"
                 text={stableGreeting}
                 delay={32}
-                className="max-w-[22rem] text-center text-[21px] leading-[1.22] font-medium tracking-[-0.02em] md:text-[26px] md:tracking-[-0.025em] max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-6 @min-[80rem]/main:max-w-[40rem]"
+                className="max-w-[22rem] text-center text-[28px] leading-[1.2] font-medium tracking-tight text-balance max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-7 md:text-[34px] @min-[80rem]/main:max-w-[40rem]"
               />
             </motion.div>
           ) : (
@@ -751,7 +751,7 @@ export function Chat({
         </AnimatePresence>
 
         <ComposerDock
-          className="max-md:shrink-0 @min-[80rem]/main:max-w-[clamp(760px,56cqw,880px)]"
+          className="max-md:shrink-0"
           composer={
             <div ref={composerSurface} className="relative z-(--z-raised) w-full">
               <AnimatePresence initial={false}>
@@ -801,7 +801,7 @@ export function Chat({
         />
       </div>
 
-      <ComposerFooter started={conversationStarted} className="orlon-chat-footer max-md:shrink-0" />
+      <ComposerFooter started={conversationStarted} className="orlon-chat-footer max-md:shrink-0 [&_p]:text-muted-foreground" />
       <FeedbackWidget authUserId={user?.id} />
         </div>
         <CanvasPane />

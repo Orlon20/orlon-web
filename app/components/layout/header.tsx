@@ -6,6 +6,7 @@ import { UserMenu } from "@/app/components/layout/user-menu"
 import { ProjectPill } from "@/app/components/projects/project-pill"
 import { Button } from "@/components/ui/button"
 import { useSidebar } from "@/components/ui/sidebar"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
@@ -15,11 +16,12 @@ import { DialogPublish } from "./dialog-publish"
 
 export function Header() {
   const { user } = useUser()
+  const { account, isInitializing } = useOrlonAccount()
   const { open: isSidebarOpen } = useSidebar()
   const pathname = usePathname()
   const showNewChat = !pathname.startsWith("/create/community")
 
-  const isLoggedIn = !!user
+  const isLoggedIn = account.state === "signedIn" || Boolean(user && !user.anonymous)
 
   // New chat and account live in the sidebar while it is open on desktop,
   // so the header copies step aside. Mobile always keeps them.
@@ -42,9 +44,9 @@ export function Header() {
       }
       className="pointer-events-none fixed top-0 right-0 left-0 z-(--z-nav) h-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] select-none md:top-2 md:right-2 md:left-(--header-left) md:transition-[left] md:duration-(--duration-sidebar) md:ease-(--ease-layout) max-md:left-0"
     >
-      <div className="relative mx-auto flex h-full w-full max-w-[760px] items-center justify-between bg-transparent px-4 sm:px-6 lg:bg-transparent lg:px-0">
+      <div className="relative mx-auto flex h-full w-full max-w-[760px] items-center px-3 sm:px-6">
         <div className="flex flex-1 items-center justify-between">
-          <div className="flex flex-1 items-center gap-2">
+          <div className="flex flex-1 items-center gap-1">
             <HeaderSidebarTrigger />
           </div>
           <Suspense fallback={null}>
@@ -58,17 +60,16 @@ export function Header() {
                     <ButtonNewChat />
                   </div>
                 )}
-                <Button
-                  asChild
-                  className="ease-standard h-9 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-foreground shadow-none transition-[background-color,scale] duration-(--duration-hover) hover:bg-primary/90 active:scale-[0.98] max-md:h-10 max-md:px-4 max-md:text-sm"
-                >
-                  <Link href="/auth">Sign in</Link>
-                </Button>
+                {!isInitializing && (
+                  <Button asChild className="h-9 rounded-full px-4 shadow-none max-md:h-10">
+                    <Link href="/auth">Sign in</Link>
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
             <div className="pointer-events-auto flex flex-1 items-center justify-end gap-2">
-              <DialogPublish />
+              {user && !user.anonymous && <DialogPublish />}
               <div className={duplicateControls}>
                 {/* Desktop starts new chats from the sidebar or its rail. */}
                 {showNewChat && (

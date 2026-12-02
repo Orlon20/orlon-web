@@ -50,6 +50,10 @@ async function forward(request: Request, method: "GET" | "PATCH" | "POST" | "PUT
   try {
     const response = await requestProfile(request, token, { path, method, body })
     if (response.status === 401) return fail(401, "Sign in to manage personalization.")
+    // Older workers serve saved memories but do not have the adaptive profile.
+    if (method === "GET" && response.status === 404) {
+      return fail(501, "Adaptive replies aren’t available here yet.")
+    }
     if (response.status === 422) {
       const reason = await response.json().catch(() => null)
       const detail = reason?.detail ?? reason?.error

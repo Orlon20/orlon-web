@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { useState, type ComponentType } from "react"
+import { useRef, useState, type ComponentType } from "react"
 import { AboutSettings } from "./about-settings"
 import { AccountSettings } from "./account/account-settings"
 import { DataSettings } from "./account/data-settings"
@@ -263,8 +263,13 @@ export function SettingsDesktop({
   const sections = useSections()
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const [chosen, setChosen] = useState<SettingsTab>(initialTab ?? "general")
+  const content = useRef<HTMLDivElement>(null)
   // A section can disappear while open (signing out); fall back.
   const active = sections.find((s) => s.id === chosen) ?? sections[0]
+  const select = (id: SettingsTab) => {
+    setChosen(id)
+    if (id !== active.id) content.current?.scrollTo({ top: 0 })
+  }
 
   return (
     <div className="bg-sidebar flex h-full min-h-0">
@@ -284,7 +289,7 @@ export function SettingsDesktop({
           <p className="text-base font-semibold tracking-tight">Settings</p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-6">
-          <AccountCard onOpen={() => setChosen("account")} className="mb-4" />
+          <AccountCard onOpen={() => select("account")} className="mb-4" />
           {GROUPS.map((group) => {
             const items = sections.filter(
               (s) => s.group === group && (signedIn || s.id !== "account")
@@ -302,7 +307,7 @@ export function SettingsDesktop({
                       <li key={s.id}>
                         <button
                           type="button"
-                          onClick={() => setChosen(s.id)}
+                          onClick={() => select(s.id)}
                           aria-current={on ? "page" : undefined}
                           className={cn(
                             "focus-visible:ring-ring ease-standard relative isolate flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
@@ -339,34 +344,27 @@ export function SettingsDesktop({
         </div>
       </nav>
 
-      <div className="bg-background border-border/60 relative min-w-0 flex-1 overflow-y-auto overscroll-contain md:my-2 md:mr-2 md:rounded-2xl md:border md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+      <div className="bg-background relative min-w-0 flex-1 overflow-hidden md:my-2 md:mr-2 md:rounded-2xl md:border border-border/60 md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close settings"
-          className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard absolute top-4 right-4 hidden size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:grid"
+          className="bg-background text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard absolute end-4 top-4 z-10 hidden size-9 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:grid"
         >
           <X className="size-4" strokeWidth={1.8} />
         </button>
-        <div className="mx-auto w-full max-w-2xl px-5 pt-8 pb-20 sm:px-8 sm:pt-10">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.header
-              key={active.id}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16, ease: EASE_STANDARD }}
-              className="mb-6"
-            >
-              <h2 className="text-[24px] leading-8 font-semibold tracking-tight">
+        <div ref={content} className="h-full overflow-y-auto overscroll-contain">
+          <div className="mx-auto w-full max-w-2xl px-5 pt-10 pb-16 sm:px-8 sm:pt-12">
+            <header className="mb-6">
+              <h2 className="text-[26px] leading-8 font-semibold tracking-tight">
                 {active.label}
               </h2>
               <p className="text-muted-foreground mt-1 text-[14.5px]">
                 {active.description}
               </p>
-            </motion.header>
-          </AnimatePresence>
-          <SectionPage section={active} onNavigate={onClose} />
+            </header>
+            <SectionPage section={active} onNavigate={onClose} />
+          </div>
         </div>
       </div>
     </div>
@@ -410,7 +408,7 @@ export function SettingsMobile({
         <button
           type="button"
           onClick={pop}
-          className="text-foreground/85 hover:bg-accent active:bg-accent focus-visible:ring-ring ease-standard flex h-10 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+          className="text-foreground/85 hover:bg-accent active:bg-accent focus-visible:ring-ring ease-standard flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
         >
           <ChevronLeft className="size-5" strokeWidth={1.8} />
           Settings
@@ -423,7 +421,7 @@ export function SettingsMobile({
           type="button"
           onClick={onClose}
           aria-label="Close settings"
-          className="ml-auto bg-accent hover:bg-accent active:bg-selected focus-visible:ring-ring text-foreground/80 ease-standard grid size-10 place-items-center rounded-full transition-[background-color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-95"
+          className="ml-auto hover:bg-accent active:bg-selected focus-visible:ring-ring text-foreground/80 ease-standard grid size-11 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
         >
           <X className="size-[18px]" strokeWidth={2} />
         </button>

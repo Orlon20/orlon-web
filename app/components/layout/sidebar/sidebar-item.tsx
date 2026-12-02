@@ -11,9 +11,10 @@ import { SidebarItemMenu } from "./sidebar-item-menu"
 type SidebarItemProps = {
   chat: Chat
   currentChatId: string
+  onNavigate: () => void
 }
 
-export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
+export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProps) {
   const [isEditing, setIsEditing] = useState(false)
   const [editTitle, setEditTitle] = useState(chat.title || "")
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -108,10 +109,6 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
     [handleCancel]
   )
 
-  const handleLinkClick = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation()
-  }, [])
-
   // Memoize computed values
   const isActive = useMemo(
     () => chat.id === currentChatId || isEditing || isMenuOpen,
@@ -136,9 +133,7 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
   const menuClassName = useMemo(
     () =>
       cn(
-        "absolute top-0 right-0 flex h-full w-10 items-center justify-center opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100",
-        // Touch has no hover: the open chat keeps its menu visible; other
-        // rows reveal theirs on focus, so the list stays a clean column.
+        "absolute top-0 right-0 flex h-full w-10 items-center justify-center opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 pointer-coarse:opacity-100",
         isActive && "opacity-100"
       ),
     [isActive]
@@ -186,7 +181,8 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
             href={`/c/${chat.id}`}
             className="block w-full rounded-[10px] outline-none max-md:rounded-xl"
             prefetch
-            onClick={handleLinkClick}
+            onClick={(event) => event.stopPropagation()}
+            onNavigate={onNavigate}
             aria-current={chat.id === currentChatId ? "page" : undefined}
           >
             <div
