@@ -179,6 +179,75 @@ export type QuoteSpec = {
   sparkLabel: string
 }
 
+/* Pieces Orlon's web worker writes (see intelligent-ui.js there). */
+export const ITEM_KINDS = ["product", "vehicle", "hotel", "restaurant", "place", "destination"] as const
+export type ItemsSpec = {
+  type: "items"
+  title: string
+  kind: (typeof ITEM_KINDS)[number]
+  near: string
+  items: {
+    name: string
+    label: string
+    subtitle: string
+    facts: string[]
+    price: string
+    url: string | null
+  }[]
+}
+export type RecipeSpec = {
+  type: "recipe"
+  title: string
+  servings: number
+  ingredients: { amount: number | null; unit: string; item: string }[]
+  steps: string[]
+}
+export type TimerSpec = {
+  type: "timer"
+  title: string
+  mode: "countdown" | "stopwatch" | "date"
+  seconds: number
+  target: string
+}
+export type SavingsSpec = {
+  type: "savings"
+  title: string
+  currency: string
+  period: string
+  rows: {
+    current: string
+    currentPrice: number
+    alternative: string
+    alternativePrice: number
+    unverified: boolean
+  }[]
+  note: string
+}
+export type RankSpec = {
+  type: "rank"
+  title: string
+  question: string
+  scoreLabel: string
+  goals: { name: string; rows: { name: string; score: number; note: string }[] }[]
+  note: string
+}
+export type MapSpec = {
+  type: "map"
+  title: string
+  near: string
+  points: { label: string; note: string }[]
+}
+export type DashboardSpec = {
+  type: "dashboard"
+  title: string
+  metrics: {
+    name: string
+    unit: string
+    prefix: string
+    periods: { name: string; labels: string[]; values: number[] }[]
+  }[]
+}
+
 export type UiSpec =
   | ChartSpec
   | CalculatorSpec
@@ -198,6 +267,13 @@ export type UiSpec =
   | AccordionSpec
   | QuoteSpec
   | FollowupsSpec
+  | ItemsSpec
+  | RecipeSpec
+  | TimerSpec
+  | SavingsSpec
+  | RankSpec
+  | MapSpec
+  | DashboardSpec
   | GallerySpec
   | CalloutSpec
   | AccordionSpec
@@ -558,6 +634,150 @@ export function validateSpec(raw: unknown): UiSpec | null {
         sparkLabel,
       }
     }
+    case "items": {
+      const items = arr(d.items, 6)
+        .map(obj)
+        .filter(Boolean)
+        .map((i) => ({
+          name: str(i!.name, 100),
+          label: str(i!.label, 30),
+          subtitle: str(i!.subtitle, 100),
+          facts: arr(i!.facts, 4).map((f) => str(f, 60)).filter(Boolean),
+          price: str(i!.price, 40),
+          url: safeUrl(i!.url),
+        }))
+        .filter((i) => i.name)
+      if (!items.length) return null
+      return {
+        type: "items",
+        title,
+        kind: ITEM_KINDS.find((k) => k === d.kind) ?? "product",
+        near: str(d.near, 60),
+        items,
+      }
+    }
+    case "recipe": {
+      const ingredients = arr(d.ingredients, 30)
+        .map((i) =>
+          typeof i === "string"
+            ? { amount: null, unit: "", item: str(i, 100) }
+            : (() => {
+                const o = obj(i)
+                return o
+                  ? { amount: num(o.amount), unit: str(o.unit, 16), item: str(o.item, 100) }
+                  : null
+              })()
+        )
+        .filter((i): i is RecipeSpec["ingredients"][number] => Boolean(i?.item))
+      const steps = arr(d.steps, 20).map((x) => str(x, 400)).filter(Boolean)
+      if (!ingredients.length || !steps.length) return null
+      const servings = num(d.servings)
+      return {
+        type: "recipe",
+        title,
+        servings: servings && servings > 0 && servings <= 100 ? Math.round(servings) : 0,
+        ingredients,
+        steps,
+      }
+    }
+    case "timer": {
+      const mode = d.mode === "stopwatch" || d.mode === "date" ? d.mode : "countdown"
+      const seconds = Math.round(num(d.seconds) ?? 0)
+      const target = str(d.target, 40)
+      if (mode === "countdown" && !(seconds >= 1 && seconds <= 7 * 86400)) return null
+      if (mode === "date" && !Number.isFinite(Date.parse(target))) return null
+      return { type: "timer", title, mode, seconds, target }
+    }
+    case "savings": {
+      const rows = arr(d.rows, 12)
+        .map(obj)
+        .filter(Boolean)
+        .map((r) => ({
+          current: str(r!.current, 60),
+          currentPrice: num(r!.currentPrice),
+          alternative: str(r!.alternative, 60),
+          alternativePrice: num(r!.alternativePrice),
+          unverified: r!.unverified === true,
+        }))
+        .filter(
+          (r) =>
+            r.current &&
+            r.alternative &&
+            r.currentPrice !== null &&
+            r.alternativePrice !== null &&
+            r.currentPrice >= 0 &&
+            r.alternativePrice >= 0
+        ) as SavingsSpec["rows"]
+      if (!rows.length) return null
+      return {
+        type: "savings",
+        title,
+        currency: /^[A-Z]{3}$/.test(str(d.currency, 3)) ? str(d.currency, 3) : "USD",
+        period: str(d.period, 12) || "month",
+        rows,
+        note: str(d.note, 160),
+      }
+    }
+    case "rank": {
+      const goals = arr(d.goals, 4)
+        .map(obj)
+        .filter(Boolean)
+        .map((g) => ({
+          name: str(g!.name, 40),
+          rows: arr(g!.rows, 8)
+            .map(obj)
+            .filter(Boolean)
+            .map((r) => ({ name: str(r!.name, 60), score: num(r!.score), note: str(r!.note, 80) }))
+            .filter((r) => r.name && r.score !== null && r.score >= 0 && r.score <= 100) as RankSpec["goals"][number]["rows"],
+        }))
+        .filter((g) => g.name && g.rows.length)
+      if (!goals.length) return null
+      return {
+        type: "rank",
+        title,
+        question: str(d.question, 120),
+        scoreLabel: str(d.scoreLabel, 20) || "Score",
+        goals,
+        note: str(d.note, 160),
+      }
+    }
+    case "map": {
+      const points = arr(d.points, 12)
+        .map(obj)
+        .filter(Boolean)
+        .map((p) => ({ label: str(p!.label, 80), note: str(p!.note, 120) }))
+        .filter((p) => p.label)
+      if (!points.length) return null
+      return { type: "map", title, near: str(d.near, 60), points }
+    }
+    case "dashboard": {
+      const metrics = arr(d.metrics, 4)
+        .map(obj)
+        .filter(Boolean)
+        .map((m) => ({
+          name: str(m!.name, 40),
+          unit: str(m!.unit, 12),
+          prefix: str(m!.prefix, 4),
+          periods: arr(m!.periods, 3)
+            .map(obj)
+            .filter(Boolean)
+            .map((p) => ({
+              name: str(p!.name, 12),
+              labels: arr(p!.labels, 60).map((l) => str(l, 20)),
+              values: arr(p!.values, 60).map(num),
+            }))
+            .filter(
+              (p) =>
+                p.name &&
+                p.labels.length >= 2 &&
+                p.labels.length === p.values.length &&
+                p.values.every((v) => v !== null)
+            ) as DashboardSpec["metrics"][number]["periods"],
+        }))
+        .filter((m) => m.name && m.periods.length)
+      if (!metrics.length) return null
+      return { type: "dashboard", title, metrics }
+    }
     default:
       return null
   }
@@ -587,7 +807,7 @@ export const UI_LANGUAGES = new Set([
 ])
 
 const UI_TYPES =
-  "chart|calculator|steps|flow|stats|compare|timeline|quiz|choices|palette|draft|picks|followups|gallery|callout|accordion"
+  "chart|calculator|steps|flow|stats|compare|timeline|quiz|choices|palette|draft|picks|followups|gallery|callout|accordion|quote|items|images|recipe|timer|savings|rank|map|dashboard"
 
 /**
  * Whether a fenced block is a Smart UI piece, even when the model fenced it

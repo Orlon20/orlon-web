@@ -59,6 +59,15 @@ import { AnimatePresence, motion } from "motion/react"
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { BrandLogo } from "./brand-logo"
 import { Chart } from "./charts"
+import {
+  Dashboard,
+  ItemCards,
+  Places,
+  Rank,
+  Recipe,
+  Savings,
+  Timer,
+} from "./rich-pieces"
 
 const SURFACE =
   "not-prose @container/smart-ui bg-card/60 border-border/65 my-4 w-full min-w-0 rounded-2xl border p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm [overflow-wrap:anywhere] sm:p-4"
@@ -2050,6 +2059,13 @@ const RENDER: {
   callout: (s) => <Callout spec={s} />,
   accordion: (s) => <Accordion spec={s} />,
   quote: (s) => <Quote spec={s} />,
+  items: (s) => <ItemCards spec={s} />,
+  recipe: (s) => <Recipe spec={s} />,
+  timer: (s) => <Timer spec={s} />,
+  savings: (s) => <Savings spec={s} />,
+  rank: (s) => <Rank spec={s} />,
+  map: (s) => <Places spec={s} />,
+  dashboard: (s) => <Dashboard spec={s} />,
 }
 
 // Pieces that sit in the text flow instead of on a card surface.
@@ -2073,6 +2089,13 @@ const PLACEHOLDER: Partial<Record<UiSpec["type"], string>> = {
   choices: "h-32",
   stats: "h-24",
   quote: "h-44",
+  items: "h-72",
+  recipe: "h-64",
+  timer: "h-56",
+  savings: "h-40",
+  rank: "h-48",
+  map: "h-48",
+  dashboard: "h-72",
 }
 const LABEL: Partial<Record<UiSpec["type"], string>> = {
   chart: "Drawing the chart",
@@ -2088,6 +2111,13 @@ const LABEL: Partial<Record<UiSpec["type"], string>> = {
   callout: "Highlighting key note",
   palette: "Mixing colours",
   quote: "Checking the quote",
+  items: "Finding pictures",
+  recipe: "Writing the recipe",
+  timer: "Setting the timer",
+  savings: "Adding up the savings",
+  rank: "Ranking the options",
+  map: "Finding the places",
+  dashboard: "Building the dashboard",
 }
 
 /** Readable text from an invalid piece, so the answer still says something. */

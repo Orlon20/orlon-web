@@ -296,6 +296,10 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     // Intelligent UI: validated, native components instead of raw JSON,
     // also when the model fenced the spec as plain json.
     if (isUiBlock(language, codeText(children))) {
+      // Photos from the web ("type":"images") are the same piece as an
+      // orlon-images block, written the worker's way.
+      if (/^\s*\{[^}]{0,40}"type"\s*:\s*"images"/.test(codeText(children)))
+        return <OrlonImagesFromContext source={codeText(children)} />
       return <OrlonUiFromContext source={codeText(children)} />
     }
     // Streaming-safe: the block mounts once its fence opens and grows in

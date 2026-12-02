@@ -27,6 +27,7 @@ import {
   UI_BASE,
   UI_SPECS,
   type UiKind,
+  IMAGES_HINT,
 } from "./modules"
 
 export type PromptMessage = {
@@ -95,6 +96,27 @@ const UI_TRIGGERS: Record<UiKind, RegExp> = {
     /\b(takeaway|tldr|tl;dr|key point|important note|caveat|warning|heads up)\b/i,
   accordion:
     /\b(faq|frequently asked|collapsible|accordion|q&a|deep dive)\b/i,
+  items:
+    /\b(?:recommend\w*|suggest\w*|best|top \d+|which|should i (?:buy|get)|worth (?:it|buying)|gift ideas?)\b[^.!?\n]{0,60}\b(?:laptops?|phones?|headphones|earbuds|cameras?|tvs?|monitors?|tablets?|watch(?:es)?|smartwatch|keyboards?|mouse|chairs?|desks?|bikes?|cars?|shoes|sneakers|backpacks?|hotels?|restaurants?|places to (?:eat|stay|visit)|consoles?|speakers?)\b/i,
+  recipe:
+    /\b(?:recipe|how (?:do i|to|can i) (?:cook|make|bake)|ingredients for|what (?:should|can) i (?:cook|make) for|dinner ideas?|meal prep)\b/i,
+  timer:
+    /\b(?:timer|countdown|pomodoro|stopwatch|time me|study session|set (?:a )?(?:\d+|one|two|five|ten|fifteen|twenty|thirty) ?(?:min(?:ute)?s?|seconds?|hours?))\b/i,
+  savings:
+    /\b(?:cheaper (?:alternatives?|options?)|save money on|alternatives? to (?:my )?\w+ subscription|cancel (?:my )?subscription|paying too much)\b/i,
+}
+
+/**
+ * Something people like to see: a few real photos are a finishing touch
+ * (the way ChatGPT shows pictures of a place or an animal), never filler on
+ * abstract, coding or maths questions.
+ */
+const VISUAL_SUBJECT =
+  /\b(?:what does [^?\n]{2,40} look like|looks? like|pictures? of|photos? of|show me|animals?|species|breeds?|dogs?|cats?|birds?|pandas?|whales?|sharks?|horses?|insects?|reptiles?|flowers?|plants?|trees?|landmarks?|monuments?|castles?|temples?|cathedrals?|palaces?|national parks?|islands?|beaches|mountains?|volcanoes|waterfalls?|places to visit|things to do in|travel to|trip to|visit(?:ing)? [A-Z][a-z]+|architecture|paintings?|artworks?|sculptures?|hairstyles?|outfits?|dishes|cuisine|planets?|galaxy|galaxies|nebulae?)\b/
+const NOT_VISUAL = /\b(?:code|function|bug|error|api|sql|regex|equation|integral|derivative|solve|calculate|essay|email|letter|translate)\b/i
+
+export function wantsPhotos(latest: string) {
+  return VISUAL_SUBJECT.test(latest) && !NOT_VISUAL.test(latest)
 }
 
 const DISCOVER_TRIGGER =
@@ -367,6 +389,7 @@ export function buildOrlonInstructions({
   const uiGuide = uiKinds.length
     ? [UI_BASE, ...uiKinds.map((k) => `- ${UI_SPECS[k]}`)].join("\n")
     : ""
+  const photos = latest && wantsPhotos(latest) ? IMAGES_HINT : ""
   // The same conflict rule as the direct path: never offer an interface for an
   // answer a native piece already presents.
   const offerAdaptive =
@@ -381,6 +404,7 @@ export function buildOrlonInstructions({
     !instructions?.trim() &&
     !project &&
     !uiGuide &&
+    !photos &&
     !offerAdaptive &&
     !previousAnswer
   ) {
@@ -398,6 +422,7 @@ export function buildOrlonInstructions({
         ? ` Follow its shared instructions, with the current request taking priority:\n${project.instructions}`
         : ""}`,
     uiGuide,
+    photos,
     offerAdaptive && ADAPTIVE_UI,
   ].filter(Boolean).join("\n\n")
 }
