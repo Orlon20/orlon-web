@@ -204,7 +204,16 @@ export function linkCitations(
   if (!sources.length) return markdown
   const links = sources.map((source) => safeExternalUrl(source.url))
   return mapOutsideCode(markdown, (part) => {
-    return part.replace(
+    // Tidy the marker before linking it, so the chip sits properly in the
+    // sentence whatever the model wrote. Two shapes are common and both look
+    // wrong rendered: a marker glued to the word ("revenue[1]"), and a marker
+    // pushed after the full stop ("revenue grew.[1]"). Only a word character
+    // before the marker is touched, so "[1][2]" and a markdown reference like
+    // "[a][1]" keep their meaning.
+    const tidy = part
+      .replace(/([A-Za-z0-9)])\.\s*\[(\d{1,2})\]/g, "$1 [$2].")
+      .replace(/([A-Za-z0-9)])[ \t]*\[(\d{1,2})\]/g, "$1 [$2]")
+    return tidy.replace(
       // Straight after a word ("revenue[1]") and in adjacent groups
       // ("[1][2]"), which models write often. A number that continues an
       // ordinary link label ("[a][1]") is left alone, as are existing

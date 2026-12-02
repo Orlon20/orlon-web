@@ -165,14 +165,17 @@ test("a citation straight after a word is linked too", async () => {
     { url: "https://a.example/x" },
     { url: "https://b.example/y" },
   ])
-  assert.ok(out.includes("grew[1](https://a.example/x)"))
+  // Spacing is normalised before the link is added, so a marker glued to a
+  // word still renders with a space in front of the chip.
+  assert.ok(out.includes("grew [1](https://a.example/x)"))
   assert.ok(out.includes(" [2](https://b.example/y)"))
-  // Adjacent citations are both links, so the group stays readable.
+  // Adjacent citations are both links and stay adjacent, with one space in
+  // front of the group.
   assert.ok(
     linkCitations("Both[1][2]", [
       { url: "https://a.example/x" },
       { url: "https://b.example/y" },
-    ]).includes("Both[1](https://a.example/x)[2](https://b.example/y)")
+    ]).includes("Both [1](https://a.example/x)[2](https://b.example/y)")
   )
   // Markdown links and references are left alone.
   assert.equal(
