@@ -52,7 +52,7 @@ const PILL_TINT: Record<string, string> = {
 }
 
 const MotionPromptSuggestion = motion.create(PromptSuggestion)
-const pillStyle = "border-border/55 bg-card/80 text-muted-foreground hover:text-foreground hover:bg-accent/90 hover:border-border/80 hover:-translate-y-px active:bg-selected active:scale-[0.97] h-8 shrink-0 gap-1.5 rounded-full px-3 text-[13px] font-medium shadow-none transition-[background-color,border-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none"
+const pillStyle = "border-border/50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-accent/60 hover:border-border/70 active:bg-selected active:scale-[0.97] h-8 shrink-0 gap-1.5 rounded-full px-3 text-[13px] font-medium shadow-none transition-[background-color,border-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none"
 
 export const Suggestions = memo(function Suggestions({
   onValueChange,

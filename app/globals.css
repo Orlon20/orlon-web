@@ -1500,28 +1500,28 @@ code {
 .orlon-answer > :last-child {
   margin-bottom: 0 !important;
 }
-.orlon-answer :where(h1, h2, h3, h4, h5, h6) {
+.orlon-answer :where(h1, h2, h3, h4, h5, h6):not(:where(.not-prose *)) {
   scroll-margin-top: 5rem;
   color: var(--foreground);
   letter-spacing: -0.01em;
   font-weight: 600;
 }
-.orlon-answer h1 {
+.orlon-answer h1:not(:where(.not-prose *)) {
   font-size: 1.5rem;
   line-height: 1.25;
   margin: 1.75rem 0 0.65rem;
 }
-.orlon-answer h2 {
+.orlon-answer h2:not(:where(.not-prose *)) {
   font-size: 1.25rem;
   line-height: 1.35;
   margin: 1.5rem 0 0.55rem;
 }
-.orlon-answer h3 {
+.orlon-answer h3:not(:where(.not-prose *)) {
   font-size: 1.0625rem;
   line-height: 1.4;
   margin: 1.25rem 0 0.45rem;
 }
-.orlon-answer :where(h4, h5, h6) {
+.orlon-answer :where(h4, h5, h6):not(:where(.not-prose *)) {
   font-size: 0.975rem;
   line-height: 1.45;
   margin: 1.1rem 0 0.35rem;
@@ -1534,14 +1534,16 @@ code {
   font-weight: 600;
   color: var(--foreground);
 }
-.orlon-answer p {
+/* Answer typography stops at native pieces (.not-prose): Smart UI cards lay
+   themselves out, and their own spacing utilities apply. */
+.orlon-answer p:not(:where(.not-prose *)) {
   margin: 0.8em 0;
 }
-.orlon-answer :where(ul, ol) {
+.orlon-answer :where(ul, ol):not(:where(.not-prose *)) {
   margin: 0.65em 0;
   padding-left: 1.35em;
 }
-.orlon-answer li {
+.orlon-answer li:not(:where(.not-prose *)) {
   margin: 0.28em 0;
   padding-left: 0.15em;
 }
@@ -1575,10 +1577,10 @@ code {
 .orlon-writing-card li {
   margin: 0.25em 0;
 }
-.orlon-answer li > :where(ul, ol) {
+.orlon-answer li:not(:where(.not-prose *)) > :where(ul, ol) {
   margin: 0.25em 0;
 }
-.orlon-answer li > p {
+.orlon-answer li:not(:where(.not-prose *)) > p {
   margin: 0.3em 0;
 }
 .orlon-answer :where(ul, ol) > li::marker {
@@ -1588,7 +1590,7 @@ code {
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
-.orlon-answer blockquote {
+.orlon-answer blockquote:not(:where(.not-prose *)) {
   font-style: normal;
   font-weight: 400;
   margin: 1em 0;
@@ -1601,7 +1603,7 @@ code {
 .orlon-answer blockquote p::after {
   content: none;
 }
-.orlon-answer hr {
+.orlon-answer hr:not(:where(.not-prose *)) {
   margin: 1.75em 0;
   border-color: color-mix(in oklch, var(--foreground) 12%, transparent);
 }

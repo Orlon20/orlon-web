@@ -368,11 +368,11 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   table: function TableComponent({ children, node, ...props }) {
     return (
-      <div className="orlon-table not-prose my-5 overflow-x-auto overscroll-x-contain">
+      <div className="orlon-table not-prose border-border my-5 overflow-x-auto overscroll-x-contain rounded-xl border">
         <table
           {...props}
           style={{ display: "table" }}
-          className="[&_thead]:border-border/70 [&_thead]:text-foreground [&_tr+tr]:border-border/45 [&_td]:text-foreground/90 w-full border-collapse text-left text-[13.5px] leading-relaxed [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th]:px-3 [&_th]:py-2.5 [&_th]:align-bottom [&_th]:text-[13px] [&_th]:font-semibold [&_th]:whitespace-nowrap [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_thead]:border-b [&_tr+tr]:border-t"
+          className="[&_thead]:bg-muted/45 [&_thead]:border-border [&_tbody_tr+tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/25 [&_td]:text-foreground/85 [&_td:first-child]:text-foreground w-full border-collapse text-left text-[0.84375rem] leading-5 tabular-nums [&_td]:px-3.5 [&_td]:py-2.5 [&_td]:align-top [&_td:first-child]:font-medium [&_th]:text-foreground/75 [&_th]:px-3.5 [&_th]:py-2.5 [&_th]:align-bottom [&_th]:text-[0.8125rem] [&_th]:font-medium [&_th]:whitespace-nowrap [&_thead]:border-b [&_tbody_tr+tr]:border-t"
         >
           {children}
         </table>

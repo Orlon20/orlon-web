@@ -69,8 +69,10 @@ import {
   Timer,
 } from "./rich-pieces"
 
+// One solid surface for every Smart UI card: a surface step and a hairline,
+// no glass, glow or inner highlight. Padding is 16 on phones, 20 on desktop.
 const SURFACE =
-  "not-prose @container/smart-ui bg-card/60 border-border/65 my-4 w-full min-w-0 rounded-2xl border p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm [overflow-wrap:anywhere] sm:p-4"
+  "not-prose @container/smart-ui bg-card border-border my-5 w-full min-w-0 rounded-2xl border p-4 [overflow-wrap:anywhere] sm:p-5"
 
 function useCopy() {
   const [copied, setCopied] = useState<string | null>(null)
@@ -504,7 +506,7 @@ function Stats({ spec }: { spec: StatsSpec }) {
             <span className="text-muted-foreground text-xs">
               {s.label}
             </span>
-            <span className="mt-0.5 text-[22px] leading-7 font-semibold tracking-tight tabular-nums">
+            <span className="mt-0.5 text-xl leading-7 font-medium tracking-[-0.01em] tabular-nums">
               {s.value}
             </span>
             {s.detail && (
@@ -1630,37 +1632,30 @@ function Gallery({ spec }: { spec: GallerySpec }) {
 
 /* ---------- Callout ---------- */
 
+// Quiet notes: info and tips share the neutral card; only warnings and
+// successes carry their semantic tint, and only as a faint wash and hairline.
 const CALLOUT_TONES: Record<
   CalloutSpec["tone"],
-  {
-    Icon: typeof Info
-    bar: string
-    bg: string
-    icon: string
-  }
+  { Icon: typeof Info; box: string; icon: string }
 > = {
   info: {
     Icon: Info,
-    bar: "bg-foreground/35",
-    bg: "bg-card/55",
+    box: "border-border bg-card/70",
     icon: "text-muted-foreground",
   },
   tip: {
     Icon: Lightbulb,
-    bar: "bg-chart-4",
-    bg: "bg-card/55",
-    icon: "text-chart-4",
+    box: "border-border bg-card/70",
+    icon: "text-foreground/70",
   },
   warning: {
     Icon: AlertTriangle,
-    bar: "bg-warning",
-    bg: "bg-warning/8",
+    box: "border-warning/25 bg-warning/[0.06]",
     icon: "text-warning",
   },
   success: {
     Icon: CheckCircle2,
-    bar: "bg-success",
-    bg: "bg-success/8",
+    box: "border-success/25 bg-success/[0.06]",
     icon: "text-success",
   },
 }
@@ -1670,33 +1665,30 @@ function Callout({ spec }: { spec: CalloutSpec }) {
   const Icon = tone.Icon
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: EASE_STANDARD }}
       className={cn(
-        "not-prose relative my-4 overflow-hidden rounded-xl py-3 pr-4 pl-4.5",
-        tone.bg
+        "not-prose my-4 flex items-start gap-3 rounded-xl border px-4 py-3.5",
+        tone.box
       )}
     >
-      <span
-        aria-hidden
-        className={cn("absolute inset-y-2.5 left-0 w-1 rounded-r-full", tone.bar)}
+      <Icon
+        className={cn("mt-[3px] size-4 shrink-0", tone.icon)}
+        strokeWidth={1.75}
       />
-      <div className="flex items-start gap-2.5">
-        <Icon className={cn("mt-0.5 size-4 shrink-0", tone.icon)} strokeWidth={1.8} />
-        <div className="flex min-w-0 flex-col gap-1">
-          {spec.title && (
-            <p className="text-foreground text-sm font-medium leading-snug">
-              {spec.title}
-            </p>
-          )}
-          <p className="text-foreground/90 text-sm leading-relaxed">{spec.body}</p>
-          {spec.detail && (
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              {spec.detail}
-            </p>
-          )}
-        </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        {spec.title && (
+          <p className="text-foreground text-sm leading-5 font-medium">
+            {spec.title}
+          </p>
+        )}
+        <p className="text-foreground/85 text-sm leading-6">{spec.body}</p>
+        {spec.detail && (
+          <p className="text-foreground/75 mt-1 font-mono text-[0.8125rem] leading-5">
+            {spec.detail}
+          </p>
+        )}
       </div>
     </motion.div>
   )
@@ -1838,9 +1830,11 @@ function QuoteSparkline({
 }) {
   const gradientId = useId()
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
-  const w = 320
-  const h = 72
-  const padY = 6
+  // A wide viewBox drawn at the card's full width: the height follows the
+  // width, so the line always spans the card instead of shrinking to centre.
+  const w = 640
+  const h = 120
+  const padY = 8
   const min = Math.min(...points)
   const max = Math.max(...points)
   const span = max - min || 1
@@ -1884,7 +1878,7 @@ function QuoteSparkline({
       <svg
         viewBox={`0 0 ${w} ${h}`}
         className={cn(
-          "h-[72px] w-full cursor-crosshair overflow-visible select-none",
+          "block h-auto w-full cursor-crosshair overflow-visible select-none",
           up ? "text-success" : "text-destructive"
         )}
         onMouseMove={handleMove}
@@ -2022,7 +2016,7 @@ function Quote({ spec }: { spec: Extract<UiSpec, { type: "quote" }> }) {
       )}
 
       {spec.stats.length > 0 && (
-        <div className="border-border/50 grid grid-cols-3 gap-x-3 gap-y-2 border-t pt-2.5">
+        <div className="border-border/50 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-3 @md/smart-ui:grid-cols-4">
           {spec.stats.map(([label, value]) => (
             <div key={label} className="min-w-0">
               <div className="text-muted-foreground truncate text-[10.5px] leading-tight">

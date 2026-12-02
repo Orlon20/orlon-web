@@ -492,13 +492,13 @@ export function Timer({ spec }: { spec: TimerSpec }) {
       <div className="relative grid size-40 place-items-center">
         {spec.mode === "countdown" && (
           <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90" aria-hidden>
-            <circle cx="60" cy="60" r={R} className="stroke-muted" strokeWidth="5" fill="none" />
+            <circle cx="60" cy="60" r={R} className="stroke-muted" strokeWidth="3" fill="none" />
             <circle
               cx="60"
               cy="60"
               r={R}
               className="stroke-foreground transition-[stroke-dashoffset] duration-300 ease-linear"
-              strokeWidth="5"
+              strokeWidth="3"
               strokeLinecap="round"
               fill="none"
               strokeDasharray={C}

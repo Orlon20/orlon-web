@@ -8,11 +8,11 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react"
 // Calm series colours that sit in Orlon's neutral UI in both themes: the
 // first series is the ink colour itself, the rest are muted hues.
 const COLORS = [
-  "color-mix(in oklch, var(--foreground) 80%, transparent)",
-  "oklch(0.7 0.11 240)",
-  "oklch(0.74 0.11 168)",
-  "oklch(0.79 0.12 78)",
-  "oklch(0.68 0.14 18)",
+  "color-mix(in oklch, var(--foreground) 85%, transparent)",
+  "oklch(0.66 0.07 240)",
+  "oklch(0.7 0.07 168)",
+  "oklch(0.75 0.08 78)",
+  "oklch(0.66 0.09 18)",
 ]
 const PROVENANCE = {
   user: "Your data",
@@ -191,7 +191,10 @@ function CartesianChart({ spec }: { spec: ChartSpec }) {
                   points={points}
                   fill="none"
                   stroke={color}
-                  strokeWidth={2}
+                  // The first series leads; the others are quieter so a goal
+                  // or comparison line reads as context, not a second focus.
+                  strokeWidth={si === 0 ? 2 : 1.5}
+                  strokeDasharray={si === 0 ? undefined : "4 4"}
                   strokeLinejoin="round"
                   strokeLinecap="round"
                   initial={reduce ? false : { pathLength: 0 }}
@@ -209,8 +212,8 @@ function CartesianChart({ spec }: { spec: ChartSpec }) {
                       ? 4
                       : hover === i
                         ? 4
-                        : n <= 12
-                          ? 2.5
+                        : si === 0 && i === n - 1
+                          ? 3
                           : 0
                   }
                   fill={color}
