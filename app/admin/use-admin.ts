@@ -94,7 +94,7 @@ export function useAdminCodeModels(enabled = true) {
 export function useAdminNewModels(enabled = true) {
   return useQuery({
     queryKey: ["admin", "models-new"],
-    queryFn: () => adminFetch<AdminNewModels>("/models/new"),
+    queryFn: () => adminFetch<AdminNewModels>("/models/new?refresh=1"),
     staleTime: 2 * 60_000,
     retry: false,
     refetchOnWindowFocus: false,
