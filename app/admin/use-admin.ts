@@ -4,7 +4,10 @@ import { adminFetch } from "@/lib/admin/client"
 import type {
   AdminAudit,
   AdminCodeModels,
+  AdminDiagIssues,
+  AdminDiagSummary,
   AdminKofi,
+  AdminOAuthAudit,
   AdminWhatsNew,
   AdminConfig,
   AdminControls,
@@ -128,6 +131,45 @@ export function useAdminWhatsNew(enabled = true) {
     queryKey: ["admin", "whats-new"],
     queryFn: () => adminFetch<AdminWhatsNew>("/whats-new"),
     staleTime: STALE,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled,
+  })
+}
+
+/** App crash and bug reports, owner only (reports can contain what people typed). */
+export function useAdminDiagSummary(range: "24h" | "7d" | "30d", enabled = true) {
+  return useQuery({
+    queryKey: ["admin", "diagnostics", "summary", range],
+    queryFn: () => adminFetch<AdminDiagSummary>(`/diagnostics/summary?range=${range}`),
+    staleTime: 15_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled,
+  })
+}
+
+export function useAdminDiagIssues(status: string, q: string, enabled = true) {
+  const params = new URLSearchParams({ status, ...(q.trim() ? { q: q.trim() } : {}), limit: "100" })
+  return useQuery({
+    queryKey: ["admin", "diagnostics", "issues", status, q.trim()],
+    queryFn: () => adminFetch<AdminDiagIssues>(`/diagnostics/issues?${params}`),
+    staleTime: 15_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled,
+  })
+}
+
+/**
+ * The Google sign-in review walks every account, so it runs only when asked
+ * (enabled stays false until the owner presses the button).
+ */
+export function useAdminOAuthAudit(enabled: boolean) {
+  return useQuery({
+    queryKey: ["admin", "oauth-audit"],
+    queryFn: () => adminFetch<AdminOAuthAudit>("/oauth-audit"),
+    staleTime: 5 * 60_000,
     retry: false,
     refetchOnWindowFocus: false,
     enabled,

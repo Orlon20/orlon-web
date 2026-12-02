@@ -32,6 +32,7 @@ import { EASE_STANDARD } from "@/lib/motion"
 import { motion } from "motion/react"
 import {
   Boxes,
+  Bug,
   ChartNoAxesCombined,
   ChevronUp,
   Code2,
@@ -138,6 +139,13 @@ const GROUPS: Array<{
         href: "/admin/settings",
         icon: SlidersHorizontal,
         section: "controls",
+      },
+      {
+        title: "Diagnostics",
+        href: "/admin/diagnostics",
+        icon: Bug,
+        section: "controls",
+        ownerOnly: true,
       },
       {
         title: "Audit log",

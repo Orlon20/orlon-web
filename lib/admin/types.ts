@@ -366,3 +366,47 @@ export type AdminWhatsNewEntry = {
   updated: number
 }
 export type AdminWhatsNew = { entries: Record<string, AdminWhatsNewEntry> }
+
+/** App crash and bug reports, grouped into issues by fingerprint. */
+export type AdminDiagStatus = "open" | "investigating" | "resolved" | "ignored"
+export type AdminDiagSeverity = "low" | "medium" | "high" | "critical"
+export type AdminDiagSummary = {
+  range: "24h" | "7d" | "30d"
+  retentionDays: number
+  counts: { today: number; week: number; uniqueInstalls: number; openIssues: number; totalIssues: number }
+  trend?: { label: string; count: number }[]
+}
+export type AdminDiagIssue = {
+  fingerprint: string
+  error_name: string
+  error_type: string
+  error_message: string
+  feature: string
+  status: AdminDiagStatus
+  severity: AdminDiagSeverity
+  occurrence_count: number
+  install_count: number
+  first_seen: string
+  last_seen: string
+  versions: Record<string, number>
+  devices: Record<string, number>
+  manual_count: number
+  auto_count: number
+  possible_regression?: boolean
+}
+export type AdminDiagIssues = { total: number; issues: AdminDiagIssue[] }
+
+/** Google sign-in links, for a security review of older ones. */
+export type AdminOAuthAudit = {
+  total: number
+  legacy: number
+  passwordLegacy: number
+  links: {
+    username: string
+    email: string | null
+    created: number | null
+    linkedAt: number | null
+    legacy: boolean
+    hasPassword: boolean
+  }[]
+}
