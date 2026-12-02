@@ -1,6 +1,7 @@
 "use client"
 
 import { CodeReleaseDetails } from "./code-release-details"
+import { ChatPreview } from "./chat-preview"
 import { DownloadSplitButton } from "./download-split-button"
 import { SiteFooter, SiteHeader } from "@/components/marketing/site-chrome"
 import type { CodePlatform } from "@/lib/code-platform"
@@ -69,15 +70,14 @@ export function LandingView() {
           />
 
           <div className="relative z-10 mx-auto flex w-full max-w-[1200px] flex-1 flex-col px-5 pt-20 pb-12 sm:px-8 sm:pt-28 sm:pb-16 lg:pt-32">
-            <p className="mb-5 text-[13px] font-medium tracking-[0.04em] text-white/46">
-              Orlon Technologies
-            </p>
-            <h1 className="max-w-4xl text-[clamp(40px,7vw,72px)] font-semibold leading-[0.98] tracking-[-0.035em] text-balance text-white">
-              Software for thinking, building, and creating.
+            <h1 className="max-w-4xl text-[clamp(40px,7vw,76px)] font-semibold leading-[0.98] tracking-[-0.035em] text-balance text-white">
+              Answers you can check.
+              <span className="block text-white/55">Code you can ship.</span>
             </h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-white/64 sm:text-lg sm:leading-8">
-              Tools for asking questions, writing code, and turning ideas into
-              work you can use.
+              Orlon Chat searches the web and cites what it says, makes
+              pictures, and turns answers into tables and tools. Orlon Code
+              brings it to your desktop for real software work.
             </p>
             {/* The hero's own way in: one primary action, one quiet one. */}
             <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -170,8 +170,9 @@ export function LandingView() {
                 <h2 className={PRODUCT_HEADING}>Orlon Chat</h2>
               </div>
               <p className={PRODUCT_DESCRIPTION}>
-                Ask a question, search the web with sources, draft writing, or
-                generate images in one place.
+                Ask anything and get a straight answer with its sources. Compare
+                options side by side, make an image, draft the email, or work
+                through homework step by step. It remembers how you like answers.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <OpenChatLink />
@@ -187,16 +188,8 @@ export function LandingView() {
             </div>
 
             <div className="relative min-w-0 lg:col-span-7">
-              <div className={PRODUCT_FRAME}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Chat screenshot */}
-                <img
-                  src="/landing/real-orlon-chat.png"
-                  alt="Orlon Chat workspace showing a conversation with sources and generated content"
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-[16/10] w-full rounded-lg bg-black object-cover object-top"
-                />
-              </div>
+              {/* Drawn in code, so it always matches the app and stays sharp. */}
+              <ChatPreview />
             </div>
           </div>
         </section>
