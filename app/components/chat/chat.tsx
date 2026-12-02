@@ -5,7 +5,6 @@ import { ComposerDock } from "@/app/components/chat-input/composer-dock"
 import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
 import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
-import { CodeReleaseCard } from "@/app/components/chat/code-release-card"
 import { useModel } from "@/app/components/chat/use-model"
 import { useModel as useModelCatalog } from "@/lib/model-store/provider"
 import { EMPTY_PRIMARY, EmptyState } from "@/app/components/layout/empty-state"
@@ -693,7 +692,12 @@ export function Chat({
         />
       )}
 
-      <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-end md:justify-center">
+      <div
+        className={cn(
+          "flex min-h-0 w-full flex-1 flex-col items-center justify-end md:justify-center",
+          showOnboarding && "md:pt-[min(7vh,4rem)]"
+        )}
+      >
         <AnimatePresence initial={false} mode="popLayout">
           {showOnboarding ? (
             <motion.div
@@ -794,7 +798,6 @@ export function Chat({
               />
             ) : undefined
           }
-          release={showOnboarding ? <CodeReleaseCard /> : undefined}
         />
       </div>
 
