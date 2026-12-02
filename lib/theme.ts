@@ -130,59 +130,59 @@ const GRAPHITE: ThemePalette = {
 }
 const AMOLED: ThemePalette = {
   bg: "#000000",
-  side: "#0a0a0a",
-  bubble: "#191919",
-  line: "#2a2a2a",
-  composer: "#141414",
+  side: "#000000",
+  bubble: "#1c1c21",
+  line: "#26262c",
+  composer: "#111114",
 }
 const MIDNIGHT: ThemePalette = {
-  bg: "#0a0f1a",
-  side: "#0c1424",
-  bubble: "#1d2c47",
-  line: "#2c3b57",
-  composer: "#111a2a",
+  bg: "#0b1019",
+  side: "#070b13",
+  bubble: "#1a2539",
+  line: "#243149",
+  composer: "#141c2c",
 }
 const NORD: ThemePalette = {
-  bg: "#242933",
-  side: "#2a303b",
-  bubble: "#3d4757",
-  line: "#4a5568",
-  composer: "#2e3440",
+  bg: "#2b303b",
+  side: "#242933",
+  bubble: "#3b4252",
+  line: "#4c566a",
+  composer: "#353c4a",
 }
 const FOREST: ThemePalette = {
-  bg: "#0c1310",
-  side: "#0f1712",
-  bubble: "#22362a",
-  line: "#304637",
-  composer: "#131d17",
+  bg: "#0c130f",
+  side: "#080d0a",
+  bubble: "#1c2a22",
+  line: "#26382d",
+  composer: "#152019",
 }
 const MOCHA: ThemePalette = {
-  bg: "#17110e",
-  side: "#1b1410",
-  bubble: "#372a21",
-  line: "#4a3a2e",
-  composer: "#211913",
+  bg: "#17120f",
+  side: "#110d0b",
+  bubble: "#2c231d",
+  line: "#3a2e26",
+  composer: "#221b16",
 }
 const AURORA: ThemePalette = {
-  bg: "#070c0f",
-  side: "#0a1114",
-  bubble: "#132428",
-  line: "#1e3a3d",
-  composer: "#0c1518",
+  bg: "#070b0d",
+  side: "#05080a",
+  bubble: "#162428",
+  line: "#20323a",
+  composer: "#121c20",
 }
 const NEBULA: ThemePalette = {
-  bg: "#0a0812",
-  side: "#0d0a17",
-  bubble: "#1d1730",
-  line: "#2c2447",
-  composer: "#100c1c",
+  bg: "#08070d",
+  side: "#06050a",
+  bubble: "#1d182c",
+  line: "#2a2440",
+  composer: "#161222",
 }
 const TIDE: ThemePalette = {
-  bg: "#050c12",
-  side: "#081119",
-  bubble: "#0f2333",
-  line: "#17364d",
-  composer: "#0a1620",
+  bg: "#060b10",
+  side: "#04080c",
+  bubble: "#162433",
+  line: "#21344a",
+  composer: "#111c27",
 }
 const PAPER: ThemePalette = {
   bg: "#faf7f1",
