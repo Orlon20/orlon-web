@@ -26,8 +26,10 @@ import type {
 } from "@/lib/orlon/chat-annotations"
 import { activityHistory, activityLabel } from "@/lib/orlon/chat-activity"
 import { cn } from "@/lib/utils"
+import { OrlonIcon } from "@/components/icons/orlon"
 import {
   ArrowUpRight,
+  Check,
   ChevronRight,
   ImageIcon,
 } from "lucide-react"
@@ -126,6 +128,17 @@ export function ModelStatus({ label = "Understanding your request" }: { label?: 
   const reduce = useReducedMotion()
   const [visible, setVisible] = useState(label)
   const changedAt = useRef(0)
+  // How long Orlon has been working, shown once it is long enough to wonder
+  // about. Real time only: the label above it is the real step.
+  const [startedAt] = useState(() => Date.now())
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const id = window.setInterval(
+      () => setSeconds(Math.floor((Date.now() - startedAt) / 1000)),
+      1000
+    )
+    return () => window.clearInterval(id)
+  }, [startedAt])
   useEffect(() => {
     if (label === visible) return
     // Coalesce microbursts. A timer may publish only the latest real event.
@@ -139,11 +152,11 @@ export function ModelStatus({ label = "Understanding your request" }: { label?: 
     return () => window.clearTimeout(timer)
   }, [label, visible])
   return (
-    <div role="status" aria-atomic="true" className="text-muted-foreground flex h-7 min-w-0 items-center gap-2.5 text-[13px]">
-      <span aria-hidden className="relative flex size-2 shrink-0 items-center justify-center">
-        <span className="bg-foreground/30 absolute inline-flex size-full rounded-full motion-safe:animate-ping" />
-        <span className="bg-foreground/70 relative inline-flex size-1.5 rounded-full" />
-      </span>
+    <div role="status" aria-atomic="true" className="text-muted-foreground flex h-7 min-w-0 items-center gap-2.5 text-[13.5px]">
+      <OrlonIcon
+        aria-hidden
+        className="text-foreground/80 h-auto w-3.5 shrink-0 motion-safe:animate-[orlon-breathe_1.8s_ease-in-out_infinite]"
+      />
       <span className="sr-only">{visible}</span>
       <span aria-hidden className="relative grid min-w-0 overflow-hidden">
         <AnimatePresence initial={false}>
@@ -156,8 +169,25 @@ export function ModelStatus({ label = "Understanding your request" }: { label?: 
           >{visible}</motion.span>
         </AnimatePresence>
       </span>
+      {seconds >= 4 && (
+        <span aria-hidden className="text-muted-foreground/60 shrink-0 text-xs tabular-nums">
+          {seconds}s
+        </span>
+      )}
     </div>
   )
+}
+
+/**
+ * One line that says what was done, in place of "Activity · 4": the sites
+ * read when there was a search, otherwise the most telling finished step.
+ */
+function activitySummary(steps: ReturnType<typeof activityHistory>, sites: number) {
+  const searched = steps.some((s) => s.phase === "search" || s.phase === "recent" || s.phase === "sources")
+  if (searched && sites > 0) return `Searched ${sites} ${sites === 1 ? "site" : "sites"}`
+  if (searched) return "Searched the web"
+  const telling = steps.find((s) => s.state === "completed" && s.phase !== "understanding")
+  return telling ? activityLabel(telling) : "Worked on your request"
 }
 
 export function SearchActivity({
@@ -184,6 +214,7 @@ export function SearchActivity({
     ? activityHistory(turn.steps)
     : null
   const isCreatingImage = Boolean(live && waiting && current?.phase === "creation")
+  const sites = turn ? new Set(turn.sources.map((x) => hostOf(x.url))).size : 0
   return (
     <>
       <AnimatePresence initial={false}>
@@ -216,20 +247,36 @@ export function SearchActivity({
         )}
       </AnimatePresence>
       {history && history.length > 0 && (
-        <details className="group/activity text-muted-foreground text-xs">
-          <summary className="hover:text-foreground inline-flex cursor-pointer list-none items-center gap-1 py-1 transition-colors duration-(--duration-hover) [&::-webkit-details-marker]:hidden">
+        <details className="group/activity text-muted-foreground text-[13px]">
+          <summary className="hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md px-1 py-1 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden">
+            <span>{activitySummary(history, sites)}</span>
             <ChevronRight
               aria-hidden
               className="size-3.5 transition-transform duration-(--duration-hover) group-open/activity:rotate-90"
               strokeWidth={1.8}
             />
-            <span>Activity</span>
-            <span className="text-muted-foreground/70 tabular-nums">
-              · {history.length}
-            </span>
           </summary>
-          <ol className="border-border/70 my-1 ml-1.5 space-y-1 border-l pl-3">
-            {history.map((step) => <li key={step.id}>{activityLabel(step)}</li>)}
+          <ol className="mt-1 mb-2 flex flex-col gap-1.5 pl-1">
+            {history.map((step) => (
+              <li key={step.id} className="flex items-center gap-2.5">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-4 shrink-0 place-items-center rounded-full",
+                    step.state === "completed" ? "bg-muted text-foreground/70" : "bg-muted/60 text-muted-foreground"
+                  )}
+                >
+                  {step.state === "completed" ? (
+                    <Check className="size-2.5" strokeWidth={3} />
+                  ) : (
+                    <span className="bg-current size-1 rounded-full" />
+                  )}
+                </span>
+                <span className={cn(step.state !== "completed" && "text-muted-foreground/70")}>
+                  {activityLabel(step)}
+                </span>
+              </li>
+            ))}
           </ol>
         </details>
       )}
@@ -299,14 +346,14 @@ export function SourcesRow({ sources }: { sources: OrlonSource[] }) {
             "max-h-[82dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]"
         )}
       >
-        <SheetHeader className="px-5 pt-5 pr-14 pb-3">
+        <SheetHeader className="border-border/50 border-b px-5 pt-5 pr-14 pb-4">
           <SheetTitle className="text-base font-medium">Sources</SheetTitle>
-          <SheetDescription>
-            {items.length} {items.length === 1 ? "page" : "pages"} used in this
-            answer
+          <SheetDescription className="text-[13px]">
+            {items.length} {items.length === 1 ? "page" : "pages"} cited in
+            this answer
           </SheetDescription>
         </SheetHeader>
-        <ol className="divide-border/50 min-h-0 flex-1 divide-y overflow-y-auto px-5 pb-5">
+        <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3">
           {items.map(({ source, n }) => {
             const host = source.site || hostOf(source.url)
             return (
@@ -315,30 +362,30 @@ export function SourcesRow({ sources }: { sources: OrlonSource[] }) {
                   href={source.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="group/source flex items-start gap-3 py-3 no-underline"
+                  className="group/source hover:bg-accent focus-visible:ring-ring flex items-start gap-3 rounded-xl p-2.5 no-underline outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px]"
                 >
-                  <span className="text-muted-foreground w-4 shrink-0 pt-0.5 text-right text-[11px] tabular-nums">
-                    {n}
+                  <span className="relative shrink-0">
+                    <SiteMark url={source.url} className="size-8 rounded-lg" />
+                    <span className="bg-background text-muted-foreground ring-background absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full text-[9px] font-medium tabular-nums ring-2">
+                      {n}
+                    </span>
                   </span>
-                  <SiteMark url={source.url} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
-                    <span className="text-foreground/90 group-hover/source:text-foreground line-clamp-2 text-[13px] leading-5">
+                    <span className="text-muted-foreground block truncate text-xs">
+                      {[host, dateOf(source.published)].filter(Boolean).join(" · ")}
+                    </span>
+                    <span className="text-foreground mt-0.5 line-clamp-2 text-sm leading-5 font-medium">
                       {source.title || host}
                     </span>
-                    <span className="text-muted-foreground mt-0.5 block truncate text-xs">
-                      {[host, dateOf(source.published)]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
                     {source.snippet && (
-                      <span className="text-muted-foreground mt-1 line-clamp-2 text-xs leading-5">
+                      <span className="text-muted-foreground mt-1 line-clamp-2 text-[13px] leading-5">
                         {source.snippet}
                       </span>
                     )}
                   </span>
                   <ArrowUpRight
                     aria-hidden
-                    className="text-muted-foreground/70 group-hover/source:text-foreground mt-0.5 size-3.5 shrink-0 transition-colors"
+                    className="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-0 transition-opacity duration-(--duration-hover) group-hover/source:opacity-100 group-focus-visible/source:opacity-100 max-md:opacity-60"
                     strokeWidth={1.8}
                   />
                 </a>

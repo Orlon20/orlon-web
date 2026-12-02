@@ -65,6 +65,8 @@ export function activityLabel(step: PublicActivity) {
  * repeating "Generated an image" in a collapsed Activity list adds nothing.
  */
 const SILENT_IN_HISTORY: ReadonlySet<ActivityPhase> = new Set([
+  // "Understood your request" is true of every answer and says nothing.
+  "understanding",
   "generation",
   "documentReply",
   "creation",

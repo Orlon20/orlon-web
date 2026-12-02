@@ -59,7 +59,8 @@ test("image and 3D steps stay out of the Activity list under a finished answer",
   ]
   assert.deepEqual(
     activityHistory(steps).map((s) => s.id),
-    ["a", "b", "g"]
+    // "Understood your request" is true of every answer, so it is not listed.
+    ["b", "g"]
   )
   // A picture on its own leaves nothing to list.
   assert.deepEqual(activityHistory([step("c", "creation")]), [])

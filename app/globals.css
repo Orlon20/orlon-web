@@ -1145,6 +1145,19 @@ html.theme-changing *::after {
 }
 
 /* Reduced motion: keep state changes, drop travel and long fades. */
+/* The Orlon mark while it works: a slow breath, not a notification ping. */
+@keyframes orlon-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 /* Settings > Appearance > Accessibility. Text scales from the root, so every
    rem-sized control and the conversation grow together. */
 html[data-text-size="large"] {
