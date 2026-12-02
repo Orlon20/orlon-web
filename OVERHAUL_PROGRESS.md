@@ -65,7 +65,49 @@ so the fix is applied there but left uncommitted (plus a test in
 - Mobile 375px chat (live): no horizontal overflow; header/composer clear of
   content; restored reply identical after refresh.
 
+## Design, sidebar and themes — `b3040fc`
+- **Geist was never applied** (font variable on `<body>`, family resolved on
+  `<html>`): every screen used the system font. Fixed in `app/layout.tsx`.
+- AMOLED: canvas and sidebar stay #000; cards #0a0a0a, composer #0d0d0d,
+  menus #121212, hairlines #212121 (were #050505/#070707/#0b0b0b: one flat
+  sheet). Aurora, Nebula and Tide surfaces raised the same way. Contrast audit
+  of all themes: body text ≥ 11.9:1, muted ≥ 5.6:1.
+- Greeting 30px/500 on desktop; removed the endless dim-and-brighten loop.
+- Sidebar: one flat list for desktop and phone (New chat, Search chats when
+  signed in, Projects, Create 3D, Community images, Orlon Code ↗). Create no
+  longer auto-collapses after 10s. 36px rows, 14px labels.
+- Includes the frontend session's sidebar empty-state edit (same lines).
+
+## Settings — `6085213`
+Personalization (custom instructions), Accessibility (text size, reduce
+motion; applied before paint), Data controls (export JSON, delete all chats),
+Delete account (`/api/orlon/account/delete` → proxy `/v1/auth/delete`), Help
+and legal. Chat deletion now tombstones the account sync copy
+(`/api/orlon/sync/forget`), so deleted chats no longer come back.
+
+## Streaming glitch — `29a6bce`
+use-stick-to-bottom scrolls in rAF (one frame late). Post-paint sampling at
+375px: 7 frames with new text up to 234px under the composer → 0 after a
+same-frame ResizeObserver pin. Reply actions invisible (space kept) until the
+reply ends. Model `<br>` in tables renders as a line break.
+
+## Personalization memory — `7efd80b`
+Standing answer preferences ("i want u to say things shorter") are saved
+without "remember", replace older ones on the same axis, and are sent as
+rules every turn. Stating one no longer triggers a web search. Live: "how do
+vaccines work" after "keep answers short": 552+ words of cited excerpts →
+209 words, no search. Signed-in accounts also have the WEB worker's
+background memory model (unchanged; not tested live: needs an account).
+
 ## Not done yet (honest)
+- Smart UI visual overhaul ("like ChatGPT"), image use in answers, Auto
+  routing/quality, deep research, gallery, Discover, voice, 3D.
+- Guest/free routes still write long and formulaic answers; length
+  preferences are followed loosely. The lever is routing in `quark-proxy`.
+- 23 files of the frontend session's UI work remain uncommitted (backup:
+  `.orlon-wip/other-session-ui.patch`).
+- No production build run (live `next dev` in this folder). Nothing deployed.
+
 Sections 3, 5, 7–14, 16–28 of the brief were not worked in this pass beyond
 the above. Known open items carried from Phase 3: guest/free Auto routes write
 formulaic answers ("In summary…") and can fabricate attributions — a routing
