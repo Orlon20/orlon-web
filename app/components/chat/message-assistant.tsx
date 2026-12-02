@@ -414,7 +414,15 @@ export function MessageAssistant({
           <MessageActions
             role="group"
             aria-label="Response actions"
-            className="-ml-1.5 flex items-center gap-0.5"
+            // Hidden while the reply is still being written, but kept in the
+            // layout: showing the row mid-stream made it ride down the screen
+            // with every line, and adding it at the end made the reply jump.
+            aria-hidden={isLastStreaming || undefined}
+            inert={isLastStreaming || undefined}
+            className={cn(
+              "-ml-1.5 flex items-center gap-0.5 transition-opacity duration-(--duration-hover)",
+              isLastStreaming && "invisible opacity-0"
+            )}
           >
             {!image && (
               <MessageAction tooltip={copied ? "Copied" : "Copy"} side="bottom">

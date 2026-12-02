@@ -1,7 +1,8 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { StickToBottom } from "use-stick-to-bottom"
+import { useEffect } from "react"
+import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom"
 
 export type ChatContainerRootProps = {
   children: React.ReactNode
@@ -17,6 +18,40 @@ export type ChatContainerScrollAnchorProps = {
   className?: string
   ref?: React.RefObject<HTMLDivElement>
 } & React.HTMLAttributes<HTMLDivElement>
+
+/**
+ * Keeps a streaming reply pinned in the same frame it grows.
+ *
+ * use-stick-to-bottom applies even its "instant" scroll inside
+ * requestAnimationFrame, so when a large piece arrives at once (a table row,
+ * a finished paragraph, a card) the new text paints for one frame below the
+ * fold, under the composer, and then the view jumps. Measured on a phone:
+ * single-frame overshoots of up to 234px while a reply streamed. A
+ * ResizeObserver callback runs after layout and before paint, so correcting
+ * there lands in the same frame. It only acts while the view is following
+ * the bottom, and never while the person is selecting text.
+ */
+function SameFramePin() {
+  const { contentRef, state } = useStickToBottomContext()
+  useEffect(() => {
+    const content = contentRef.current
+    if (!content || typeof ResizeObserver === "undefined") return
+    let last = content.getBoundingClientRect().height
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry.contentRect.height
+      const grew = height > last
+      last = height
+      if (!grew || !state.isAtBottom || state.escapedFromLock) return
+      const selection = window.getSelection()
+      if (selection && !selection.isCollapsed) return
+      // The library's own setter, so it knows this scroll was not the person's.
+      state.scrollTop = state.calculatedTargetScrollTop
+    })
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [contentRef, state])
+  return null
+}
 
 function ChatContainerRoot({
   children,
@@ -40,6 +75,7 @@ function ChatContainerRoot({
       role="log"
       {...props}
     >
+      <SameFramePin />
       {children}
     </StickToBottom>
   )

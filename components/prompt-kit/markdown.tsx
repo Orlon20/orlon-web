@@ -11,6 +11,7 @@ import rehypeKatex from "rehype-katex"
 import remarkBreaks from "remark-breaks"
 import remarkGfm from "remark-gfm"
 import remarkMath from "remark-math"
+import { remarkBr } from "@/lib/markdown/remark-br"
 import "katex/dist/katex.min.css"
 import { AdaptiveBlock } from "@/app/components/orlon-ui/adaptive-block"
 import { OrlonUiBlock } from "@/app/components/orlon-ui/orlon-ui-block"
@@ -164,7 +165,7 @@ export type MarkdownProps = {
   streaming?: boolean
 }
 
-const remarkPlugins = [remarkGfm, remarkBreaks, remarkMath]
+const remarkPlugins = [remarkGfm, remarkBreaks, remarkMath, remarkBr]
 // Malformed TeX shows as its source text instead of throwing and blanking the whole message.
 const rehypePlugins: NonNullable<
   ComponentProps<typeof ReactMarkdown>["rehypePlugins"]
