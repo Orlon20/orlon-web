@@ -1,26 +1,15 @@
 "use client"
 
 import { OrlonIcon, OrlonWordmark } from "@/components/icons/orlon"
-import { PlatformIcon } from "@/components/marketing/platform-icon"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { CODE_BUILDS } from "@/lib/code-platform"
 import { EASE_STANDARD } from "@/lib/motion"
 import { cn } from "@/lib/utils"
-import { ArrowUpRight, ChevronDown, Download, Menu, X } from "lucide-react"
+import { ArrowUpRight, Menu, X } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState } from "react"
 
 const FOOTER_LINK =
-  "inline-flex py-1.5 text-[13.5px] text-white/60 transition-colors duration-(--duration-hover) hover:text-white max-sm:py-2"
-const FOOTER_HEADING = "text-xs font-medium tracking-wide text-white/90"
+  "ease-standard inline-flex py-1.5 text-[13.5px] text-white/64 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 max-sm:py-2"
+const FOOTER_HEADING = "text-[11px] font-medium tracking-[0.06em] text-white/46 uppercase"
 
 export type SiteAnchor = { href: string; label: string }
 
@@ -49,95 +38,8 @@ export function SiteHeader({
 
         <nav
           aria-label="Primary"
-          className="hidden items-center justify-center gap-8 text-[13.5px] text-white/70 md:flex"
+          className="hidden items-center justify-center gap-6 text-[13.5px] text-white/64 md:flex"
         >
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="ease-standard inline-flex items-center gap-1 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:text-white data-[state=open]:text-white"
-              >
-                Products
-                <ChevronDown
-                  className="size-3.5 opacity-75 transition-transform duration-(--duration-hover) in-data-[state=open]:rotate-180"
-                  strokeWidth={2}
-                />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="center"
-              sideOffset={14}
-              className="w-[300px] rounded-2xl border-white/12 bg-[#0c0c0e]/95 p-2 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl"
-            >
-              <DropdownMenuItem
-                asChild
-                className="cursor-pointer rounded-xl px-3 py-3 focus:bg-white/[0.08] focus:text-white"
-              >
-                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
-                <a href="/" className="flex items-start justify-between gap-4">
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-white">
-                      Orlon
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-snug text-white/65">
-                      Chat and Create
-                    </span>
-                  </span>
-                  <ArrowUpRight
-                    className="mt-0.5 size-4 shrink-0 text-white/50"
-                    strokeWidth={1.8}
-                  />
-                </a>
-              </DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger className="cursor-pointer rounded-xl px-3 py-3 focus:bg-white/[0.08] data-[state=open]:bg-white/[0.08] [&>svg:last-child]:text-white/50">
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-white">
-                      Orlon Code
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-snug text-white/65">
-                      Desktop coding client
-                    </span>
-                  </span>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent
-                  sideOffset={10}
-                  className="w-64 rounded-2xl border-white/12 bg-[#0c0c0e]/95 p-2 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)] backdrop-blur-xl"
-                >
-                  {CODE_BUILDS.map((build) => (
-                    <DropdownMenuItem
-                      key={build.id}
-                      asChild
-                      className="cursor-pointer rounded-xl px-3 py-2.5 focus:bg-white/[0.08] focus:text-white"
-                    >
-                      <a
-                        href={build.href}
-                        download={build.filename}
-                        className="flex items-center gap-3"
-                      >
-                        <PlatformIcon
-                          platform={build.id}
-                          className="size-4 shrink-0 text-white/80"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium text-white">
-                            {build.label}
-                          </span>
-                          <span className="mt-0.5 block text-xs text-white/65">
-                            {build.format}
-                          </span>
-                        </span>
-                        <Download
-                          className="size-4 shrink-0 text-white/50"
-                          strokeWidth={1.8}
-                        />
-                      </a>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            </DropdownMenuContent>
-          </DropdownMenu>
 
           {anchors.map((anchor) => (
             <a
@@ -250,11 +152,6 @@ export function SiteFooter() {
                 </a>
               </li>
               <li>
-                <a href="/home#orlon-chat" className={FOOTER_LINK}>
-                  Orlon Chat
-                </a>
-              </li>
-              <li>
                 <a href="/code" className={FOOTER_LINK}>
                   Orlon Code
                 </a>
@@ -286,17 +183,11 @@ export function SiteFooter() {
           <nav aria-label="Resources" className="lg:col-span-2">
             <p className={FOOTER_HEADING}>Resources</p>
             <ul className="mt-2 space-y-1">
-              {CODE_BUILDS.map((build) => (
-                <li key={build.id}>
-                  <a
-                    href={build.href}
-                    download={build.filename}
-                    className={FOOTER_LINK}
-                  >
-                    Code for {build.label}
-                  </a>
-                </li>
-              ))}
+              <li>
+                <a href="/home#orlon-code" className={FOOTER_LINK}>
+                  Orlon Code
+                </a>
+              </li>
               <li>
                 <a
                   href="/downloads/orlon.apk"
