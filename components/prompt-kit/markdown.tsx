@@ -127,7 +127,7 @@ function OrlonImagesFromContext({ source }: { source: string }) {
   }
 
   return (
-    <div className="not-prose bg-card/60 border-border/65 my-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm">
+    <div className="not-prose bg-card border-border/60 my-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5">
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-xl">
           <Images className="size-4" strokeWidth={1.8} />
@@ -435,7 +435,11 @@ function MarkdownComponent({
     <div className={className}>
       {blocks.map((block, index) => (
         <MemoizedMarkdownBlock
-          key={`${blockId}-block-${block.start}`}
+          // Position, not character offset: citations are linked and the
+          // streaming tail is stabilised as the reply grows, so an offset
+          // shifts under earlier blocks and remounts them mid-stream, which
+          // reads as a flicker. Position keeps each block's DOM in place.
+          key={`${blockId}-block-${index}`}
           content={block.content}
           components={components}
           streaming={streaming && index === blocks.length - 1}

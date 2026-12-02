@@ -38,7 +38,6 @@ import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
-  ArrowUpRight,
   FolderOpen,
   MessageCircle,
   Search,
@@ -163,11 +162,6 @@ function PrimaryNav({
         <button type="button" className={SIDEBAR_ROW}>
           <SquareTerminal {...ICON} />
           <span className="flex-1 truncate">Orlon Code</span>
-          <ArrowUpRight
-            aria-hidden="true"
-            className="text-muted-icon size-3.5 shrink-0 opacity-0 transition-opacity duration-(--duration-hover) group-hover/row:opacity-100 group-focus-visible/row:opacity-100 max-md:opacity-100"
-            strokeWidth={1.8}
-          />
         </button>
       </OrlonCodePopout>
     </div>

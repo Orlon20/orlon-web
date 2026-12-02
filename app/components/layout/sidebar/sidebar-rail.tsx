@@ -132,11 +132,6 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
-          <OrlonCodePopout>
-            <button type="button" aria-label="Orlon Code" className={RAIL_BUTTON}>
-              <SquareTerminal {...NAV_ICON} />
-            </button>
-          </OrlonCodePopout>
           {CREATE_NAV.map(({ href, label, Icon }) => {
             const active = pathname === href
             return (
@@ -157,6 +152,11 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
+          <OrlonCodePopout>
+            <button type="button" aria-label="Orlon Code" className={RAIL_BUTTON}>
+              <SquareTerminal {...NAV_ICON} />
+            </button>
+          </OrlonCodePopout>
         </nav>
         {mounted && (
           <HistoryTrigger hasSidebar={false} hasPopover={false} shortcutOnly shortcut={!open} />

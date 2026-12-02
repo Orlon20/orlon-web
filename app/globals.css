@@ -369,6 +369,17 @@
   background-color: var(--popover);
   fill: var(--popover);
 }
+/* 3D Creator's greeting: the words sit a little proud of the surface, with a
+   short extrusion below and a soft contact shadow. Static, so it stays quiet
+   and costs nothing while the page idles. */
+.greeting-3d {
+  text-shadow:
+    0 1px 0 color-mix(in srgb, var(--foreground) 18%, transparent),
+    0 2px 0 color-mix(in srgb, var(--background) 60%, #000),
+    0 3px 0 color-mix(in srgb, var(--background) 45%, #000),
+    0 5px 10px rgb(0 0 0 / 0.45);
+}
+
 .dark .orlon-suggestion-pill {
   /* One clear step above the canvas. The pills used to share the composer's
      tone, which left them nearly invisible against the page. */

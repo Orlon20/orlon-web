@@ -2,10 +2,17 @@
 
 import { PlatformIcon } from "@/components/marketing/platform-icon"
 import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { useIsMobile } from "@/app/hooks/use-mobile"
 import { copyText } from "@/lib/clipboard"
 import { CODE_BUILDS, formatReleaseSize } from "@/lib/code-platform"
 import { useCodeRelease } from "@/lib/use-code-release"
@@ -116,6 +123,21 @@ export function OrlonCodeLinks({
 
 export function OrlonCodePopout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const isMobile = useIsMobile()
+
+  // A phone has no room beside the drawer, so the downloads get the centre of
+  // the screen as their own dialog. A desktop keeps them beside the rail,
+  // which stays out of the way while you read.
+  if (isMobile)
+    return (
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>{children}</DialogTrigger>
+        <DialogContent className="w-[min(22rem,calc(100vw-2rem))] gap-0 rounded-2xl p-1.5 max-md:bg-popover">
+          <DialogTitle className="sr-only">Orlon Code downloads</DialogTitle>
+          <OrlonCodeLinks open={open} onNavigate={() => setOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    )
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -124,6 +146,7 @@ export function OrlonCodePopout({ children }: { children: ReactNode }) {
         side="right"
         align="start"
         sideOffset={12}
+        collisionPadding={12}
         className="bg-popover/95 border-border/70 w-[296px] rounded-2xl p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.45)] backdrop-blur-xl"
       >
         <OrlonCodeLinks open={open} onNavigate={() => setOpen(false)} />

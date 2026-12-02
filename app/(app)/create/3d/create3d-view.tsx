@@ -1,6 +1,11 @@
 "use client"
 
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
+import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
+import {
+  COMPOSER_WELCOME_HEADING,
+  COMPOSER_WELCOME_LAYOUT,
+} from "@/app/components/chat-input/composer-styles"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
 import { OrlonAuthDialog } from "@/app/components/layout/account/orlon-auth-dialog"
 import {
@@ -868,17 +873,18 @@ export function Create3DView() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 0.985 }}
             transition={{ duration: 0.2, ease: EASE_STANDARD }}
-            className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center"
+            className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center md:pt-[min(7vh,4rem)]"
           >
-            <div className="pt-app-header flex min-h-0 w-full flex-1 items-center justify-center px-6 pb-[min(8vh,4rem)] md:flex-none md:px-0 md:pt-0 md:pb-0">
+            <div className={COMPOSER_WELCOME_LAYOUT}>
               <GreetingReveal
                 as="h1"
                 text="What would you like to build?"
-                delay={28}
-                className="max-w-[22rem] text-center text-[24px] leading-[1.25] font-medium tracking-[-0.02em] max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-6 md:max-w-none"
+                delay={32}
+                className={cn(COMPOSER_WELCOME_HEADING, "greeting-3d")}
               />
             </div>
             <ComposerDock
+              className="max-md:shrink-0 max-md:in-data-[keyboard=open]:pb-2"
               composer={composer}
               suggestions={
                 <Suggestions
@@ -993,7 +999,7 @@ export function Create3DView() {
             )}
 
             <Stage
-              className={cn("min-h-0 flex-1", stacked && "mx-2.5 mb-2.5")}
+              className={cn("min-h-0 flex-1", stacked && "mx-4 mb-3")}
               onReady={onReady}
               onSelect={setSelected}
               onExport={exportModel}
@@ -1014,14 +1020,14 @@ export function Create3DView() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.18 }}
-                        className="bg-popover/85 border-border/60 shadow-elevated absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1.5 text-xs backdrop-blur-xl"
+                        className="bg-popover/85 border-border/60 absolute top-3 start-3 flex max-w-[calc(100%-7rem)] items-center gap-2 rounded-full border px-3 py-1.5 text-xs backdrop-blur-xl"
                         aria-live="polite"
                       >
                         <Loader2
-                          className="size-3.5 animate-spin"
+                          className="size-3.5 shrink-0 animate-spin"
                           strokeWidth={2}
                         />
-                        <span className="tabular-nums">{running.activity}</span>
+                        <span className="truncate">{running.activity}</span>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -1075,7 +1081,7 @@ export function Create3DView() {
 
             {/* Phones: the composer stays anchored under the model. */}
             {stacked && (
-              <div className="shrink-0 px-3">
+              <div className="shrink-0 px-4 max-md:in-data-[keyboard=open]:pb-2">
                 {turns.at(-1)?.state === "error" && turns.at(-1)?.error && (
                   <div className="mb-2">
                     <ErrorNotice
@@ -1091,11 +1097,7 @@ export function Create3DView() {
           </motion.div>
         )}
       </AnimatePresence>
-      {/* A build workspace keeps only the terms line, which the composer dock
-          now carries under its suggestions; the AI accuracy reminder belongs
-          to a conversation, not to building a model. */}
-
-
+      <ComposerFooter />
       <LibraryDialog
         open={libraryOpen}
         onOpenChange={setLibraryOpen}
@@ -1137,9 +1139,10 @@ function VersionMenu({
         <Button
           variant="ghost"
           size="sm"
+          aria-label="Model versions"
           className="text-muted-foreground hover:text-foreground data-[state=open]:bg-accent h-8 shrink-0 gap-1 rounded-full px-2.5 text-xs tabular-nums"
         >
-          <History className="size-3.5" strokeWidth={1.8} />v
+          <History className="size-3.5" strokeWidth={1.8} />
           {index >= 0 ? index + 1 : count}
           <ChevronDown className="size-3" strokeWidth={2} />
         </Button>
@@ -1268,7 +1271,7 @@ function TurnList({
               transition={{ duration: 0.2, ease: EASE_STANDARD }}
               className="flex flex-col gap-1.5"
             >
-              <p className="bg-accent ml-auto max-w-[85%] rounded-3xl px-4 py-2 text-sm break-words">
+              <p className="bg-accent/75 orlon-reply-type ms-auto max-w-[85%] rounded-2xl px-4 py-2 leading-normal wrap-anywhere">
                 {turn.prompt}
               </p>
               {turn.state === "running" ? (
