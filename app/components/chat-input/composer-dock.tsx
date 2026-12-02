@@ -16,11 +16,14 @@ import { COMPOSER_MAX_WIDTH } from "./composer-styles"
 export function ComposerDock({
   composer,
   suggestions,
+  release,
   mobileExtra,
   className,
 }: {
   composer: React.ReactNode
   suggestions?: React.ReactNode
+  /** A desktop-only card under the pills (the Orlon Code introduction). */
+  release?: React.ReactNode
   /** Community images or saved models shown above the pills on phones. */
   mobileExtra?: React.ReactNode
   className?: string
@@ -46,11 +49,14 @@ export function ComposerDock({
         </div>
       )}
       <div className="order-2 min-w-0 md:order-1">{composer}</div>
+      {release && (
+        <div className="order-3 hidden md:mt-8 md:block">{release}</div>
+      )}
       {/* Directly under the pills, so the space below the composer stays empty
           instead of carrying a permanent legal band. Hidden with the pills on
           a phone while the keyboard is open, where there is no room for it. */}
       {suggestions && (
-        <div className="order-3 mt-2 max-md:in-data-[keyboard=open]:hidden md:order-3 md:mt-3">
+        <div className="order-3 mt-2 max-md:in-data-[keyboard=open]:hidden md:order-4 md:mt-3">
           <ComposerLegal className="mx-auto w-full" />
         </div>
       )}
