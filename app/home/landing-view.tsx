@@ -25,8 +25,8 @@ const PRODUCT_DESCRIPTION =
 
 function OpenChatLink({ className }: { className?: string }) {
   return (
+    // eslint-disable-next-line @next/next/no-html-link-for-pages -- Chat uses a separate document shell.
     <a
-      // The chat is this site's own root; chat.orlon.ai has no DNS record.
       href="/"
       className={cn(
         "ease-standard group inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-medium text-black transition-[background-color,transform] duration-(--duration-hover) outline-none hover:bg-white/92 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]",
@@ -34,9 +34,9 @@ function OpenChatLink({ className }: { className?: string }) {
       )}
     >
       Open Orlon Chat
-      <ArrowUpRight
+      <ArrowRight
         aria-hidden
-        className="ease-standard size-4 transition-transform duration-(--duration-hover) group-hover:-translate-y-px group-hover:translate-x-px"
+        className="size-4"
         strokeWidth={2}
       />
     </a>
@@ -48,8 +48,9 @@ export function LandingView() {
   const [platform, setPlatform] = useState<CodePlatform | null>(null)
 
   return (
-    <div className="dark min-h-svh overflow-x-hidden bg-black font-sans text-white [color-scheme:dark]">
+    <div className="dark min-h-svh w-full min-w-0 flex-1 overflow-x-clip bg-black font-sans text-white [color-scheme:dark]">
       <SiteHeader
+        hideMobileChatAction
         anchors={[
           { href: "#orlon-chat", label: "Orlon Chat" },
           { href: "#orlon-code", label: "Orlon Code" },
@@ -62,31 +63,16 @@ export function LandingView() {
           className="relative isolate flex min-h-[560px] flex-col overflow-clip bg-black sm:min-h-[680px] lg:min-h-[720px]"
           aria-label="Hero"
         >
-          <div aria-hidden className="orlon-starfield pointer-events-none absolute inset-0" />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_72%_52%_at_50%_28%,rgba(255,255,255,0.045)_0%,transparent_72%)]"
-          />
-
           <div className="relative z-10 mx-auto flex w-full max-w-[1200px] flex-1 flex-col px-5 pt-20 pb-12 sm:px-8 sm:pt-28 sm:pb-16 lg:pt-32">
             <h1 className="max-w-4xl text-[clamp(40px,7vw,76px)] font-semibold leading-[0.98] tracking-[-0.035em] text-balance text-white">
-              Answers you can check.
-              <span className="block text-white/55">Code you can ship.</span>
+              AI for research, writing, and coding
             </h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-white/64 sm:text-lg sm:leading-8">
-              Orlon Chat searches the web and cites what it says, makes
-              pictures, and turns answers into tables and tools. Orlon Code
-              brings it to your desktop for real software work.
+              Find sources, write a draft, or make an image with Orlon Chat.
+              Orlon Code works with your project files on Windows and Linux.
             </p>
-            {/* The hero's own way in: one primary action, one quiet one. */}
             <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <a
-                href="/"
-                className="ease-standard inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-medium text-black transition-[background-color,transform] duration-(--duration-hover) outline-none hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]"
-              >
-                Start chatting
-                <ArrowRight aria-hidden className="size-4" strokeWidth={2} />
-              </a>
+              <OpenChatLink />
               <a
                 href="#orlon-code"
                 className="ease-standard group inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-white/72 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
@@ -126,18 +112,9 @@ export function LandingView() {
               className="ease-standard group flex items-center justify-between gap-6 rounded-xl px-1 py-1 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <div className="min-w-0">
-                <p className="text-[11px] font-medium tracking-[0.06em] text-white/46 uppercase">
-                  Latest release
-                </p>
-                <p className="mt-1.5 text-[15px] leading-6 text-white/88 sm:text-base">
-                  <span className="font-medium text-white">Orlon Code</span>
-                  <span className="text-white/40"> · </span>
-                  <span className="text-white/64">
-                    A desktop workspace for building software with AI
-                    {release?.version ? (
-                      <span className="text-white/46"> · {release.version}</span>
-                    ) : null}
-                  </span>
+                <p className="text-xs text-white/55">Latest release</p>
+                <p className="mt-1 text-sm font-medium text-white sm:text-base">
+                  Orlon Code{release?.version ? ` ${release.version}` : ""}
                 </p>
               </div>
               <span
@@ -169,9 +146,8 @@ export function LandingView() {
                 <h2 className={PRODUCT_HEADING}>Orlon Chat</h2>
               </div>
               <p className={PRODUCT_DESCRIPTION}>
-                Ask anything and get a straight answer with its sources. Compare
-                options side by side, make an image, draft the email, or work
-                through homework step by step. It remembers how you like answers.
+                Search the web and open the sources yourself. Compare options,
+                ask about a document, or pick up an earlier chat.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <OpenChatLink />
@@ -212,8 +188,7 @@ export function LandingView() {
                 <h2 className={PRODUCT_HEADING}>Orlon Code</h2>
               </div>
               <p className={PRODUCT_DESCRIPTION}>
-                A desktop workspace for planning, coding, and reviewing work
-                across your projects.
+                Open a project, ask for a change, and review the edits in your files.
               </p>
               <div className="mt-8">
                 <DownloadSplitButton
@@ -238,31 +213,6 @@ export function LandingView() {
                   decoding="async"
                   className="aspect-[16/10] w-full rounded-lg bg-black object-cover object-top"
                 />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Mission */}
-        <section
-          id="mission"
-          className="scroll-mt-20 border-t border-white/[0.07] py-20 sm:py-28"
-        >
-          <div className={PAGE_WIDTH}>
-            <div className="grid gap-8 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-16 lg:gap-24">
-              <div>
-                <p className="text-[11px] font-medium tracking-[0.06em] text-white/46 uppercase">
-                  Our mission
-                </p>
-                <h2 className="mt-3 max-w-lg text-[28px] font-semibold leading-[1.15] tracking-tight text-balance text-white sm:text-[36px]">
-                  Tools that turn questions into work you can use.
-                </h2>
-              </div>
-              <div className="flex items-end">
-                <p className="max-w-md text-[15px] leading-7 text-white/64 sm:text-base">
-                  Orlon builds software that helps people learn, make things,
-                  and write code. Clear tools, close to the work.
-                </p>
               </div>
             </div>
           </div>

@@ -2,12 +2,13 @@ import type { Metadata } from "next"
 import { SOCIAL_IMAGE } from "@/lib/seo"
 import { LandingView } from "./landing-view"
 
+const description = "Search the web, write drafts, and make images with Orlon Chat. Edit and review files in your projects with Orlon Code."
+
 export const metadata: Metadata = {
   title: {
     absolute: "Orlon Technologies",
   },
-  description:
-    "Software that helps people learn, make things, and write code.",
+  description,
   keywords: [
     "Orlon",
     "Orlon Technologies",
@@ -16,16 +17,14 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: "Orlon Technologies",
-    description:
-      "Software that helps people learn, make things, and write code.",
+    description,
     type: "website",
     images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Orlon Technologies",
-    description:
-      "Software that helps people learn, make things, and write code.",
+    description,
     images: [SOCIAL_IMAGE],
   },
   other: {

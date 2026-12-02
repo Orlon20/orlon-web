@@ -1,7 +1,7 @@
 /**
  * Orlon Chat as it looks today, drawn in code rather than a screenshot, so it
  * stays sharp at every size and never shows an interface that has since
- * changed. One real exchange: a question, a direct answer with citations, a
+ * changed. The example shows a question, an answer with citations, a
  * comparison card and the sources line, in the app's own type and spacing.
  */
 import { cn } from "@/lib/utils"
@@ -36,31 +36,28 @@ export function ChatPreview({ className }: { className?: string }) {
     >
       {/* Window bar */}
       <div className="flex h-9 items-center gap-1.5 border-b border-white/[0.06] px-4">
-        <span className="size-2.5 rounded-full bg-white/[0.12]" />
-        <span className="size-2.5 rounded-full bg-white/[0.12]" />
-        <span className="size-2.5 rounded-full bg-white/[0.12]" />
+        <span className="text-xs text-white/55">Example chat</span>
       </div>
 
       <div className="flex flex-col gap-5 px-5 pt-6 pb-5 sm:px-8 sm:pt-8">
         {/* The person's message */}
         <div className="ml-auto max-w-[85%] rounded-2xl bg-white/[0.07] px-4 py-2.5 text-[13.5px] leading-6 text-white/90 sm:text-sm">
-          Best laptop for college under $1,000?
+          Which of these laptops should I take to college?
         </div>
 
         {/* Orlon's answer */}
         <div className="flex flex-col gap-3.5">
           <p className="text-[12.5px] text-white/45">Searched 3 sites</p>
           <p className="text-[13.5px] leading-[1.7] text-white/85 sm:text-[15px]">
-            <span className="font-medium text-white">Get the MacBook Air M4</span>{" "}
-            if you want the longest battery and least hassle
-            <Cite n={1} />. If you'd rather save $200, the Zenbook 14 OLED
-            has the better screen and is just as light
+            <span className="font-medium text-white">Pick the MacBook Air</span>{" "}
+            if you need it to last through a day of classes
+            <Cite n={1} />. The Zenbook costs $200 less and has an OLED display
             <Cite n={2} />.
           </p>
 
           {/* A comparison card, the way Smart UI shows one */}
           <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 sm:p-4">
-            <div className="grid grid-cols-[1fr_1fr_1fr] gap-y-2.5 text-[12px] sm:text-[13px]">
+            <div className="grid grid-cols-3 gap-x-1 gap-y-2.5 text-[12px] sm:text-[13px]">
               <span />
               <span className="font-medium text-white/85">MacBook Air</span>
               <span className="flex items-center gap-1 font-medium text-white/85">

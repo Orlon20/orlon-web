@@ -9,7 +9,7 @@ import { useState } from "react"
 
 const FOOTER_LINK =
   "ease-standard inline-flex py-1.5 text-[13.5px] text-white/64 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 max-sm:py-2"
-const FOOTER_HEADING = "text-[11px] font-medium tracking-[0.06em] text-white/46 uppercase"
+const FOOTER_HEADING = "text-xs font-medium text-white/80"
 
 export type SiteAnchor = { href: string; label: string }
 
@@ -73,7 +73,7 @@ export function SiteHeader({
             onClick={() => setMobileMenu((v) => !v)}
             aria-label={mobileMenu ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenu}
-            className="grid size-8.5 place-items-center rounded-full bg-white/[0.1] text-white/90 sm:size-9 md:hidden"
+            className="grid size-11 place-items-center rounded-lg text-white/90 outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-white/60 md:hidden"
           >
             {mobileMenu ? (
               <X className="size-4" strokeWidth={1.8} />
@@ -87,15 +87,15 @@ export function SiteHeader({
       <AnimatePresence>
         {mobileMenu && (
           <motion.div
-            initial={reduce ? false : { opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={reduce ? undefined : { opacity: 0, height: 0 }}
-            transition={{ duration: 0.2, ease: EASE_STANDARD }}
-            className="overflow-hidden bg-black/95 backdrop-blur-xl md:hidden"
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduce ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.15, ease: EASE_STANDARD }}
+            className="absolute inset-x-0 top-full border-b border-white/[0.08] bg-black/95 backdrop-blur-xl md:hidden"
           >
             <nav
               aria-label="Mobile navigation"
-              className="flex flex-col gap-1 px-5 py-4 text-sm"
+              className="mx-auto flex w-full max-w-[1200px] flex-col gap-1 px-5 py-3 text-sm"
             >
               {anchors.map((anchor) => (
                 <a
@@ -125,7 +125,7 @@ export function SiteHeader({
 /** The corporate footer, with every path absolute so both pages can share it. */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-white/[0.07] bg-black">
+    <footer id="mission" className="scroll-mt-20 border-t border-white/[0.07] bg-black">
       <div className="mx-auto w-full max-w-[1200px] px-5 pt-12 pb-8 sm:px-8 sm:pt-16 sm:pb-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:gap-y-10 lg:grid-cols-12 lg:gap-x-10">
           <div className="col-span-2 lg:col-span-4">
@@ -137,9 +137,6 @@ export function SiteFooter() {
               <OrlonIcon className="h-5 w-auto text-white" />
               <OrlonWordmark className="h-3 w-auto text-white" />
             </a>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/70">
-              Orlon Technologies. Great tools, built for humanity.
-            </p>
           </div>
 
           <nav aria-label="Products" className="lg:col-span-2">
@@ -159,25 +156,14 @@ export function SiteFooter() {
             </ul>
           </nav>
 
-          <nav aria-label="Company" className="lg:col-span-2">
-            <p className={FOOTER_HEADING}>Company</p>
+          <nav aria-label="Resources" className="lg:col-span-3">
+            <p className={FOOTER_HEADING}>Resources</p>
             <ul className="mt-2 space-y-1">
-              <li>
-                <a href="/home#mission" className={FOOTER_LINK}>
-                  Mission
-                </a>
-              </li>
               <li>
                 <a href="/upgrade" className={FOOTER_LINK}>
                   Plans
                 </a>
               </li>
-            </ul>
-          </nav>
-
-          <nav aria-label="Resources" className="lg:col-span-2">
-            <p className={FOOTER_HEADING}>Resources</p>
-            <ul className="mt-2 space-y-1">
               <li>
                 <a
                   href="/downloads/orlon.apk"
@@ -195,7 +181,7 @@ export function SiteFooter() {
             </ul>
           </nav>
 
-          <nav aria-label="Legal" className="lg:col-span-2">
+          <nav aria-label="Legal" className="lg:col-span-3">
             <p className={FOOTER_HEADING}>Legal</p>
             <ul className="mt-2 space-y-1">
               <li>
