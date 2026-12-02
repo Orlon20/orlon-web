@@ -8,7 +8,7 @@ Deployed: 2026-12-01. Production only (staging was not used, per instruction).
 |---|---|---|
 | `quark-proxy` (api.orlon.org, routing) | `a0f279c7-5386-4b78-a785-638cace7a648` | `proxy-do-hotfix` @ `a5bbef5` |
 | `orlon-web` (WEB worker, search/verification) | `4a9f730e-a7a6-4b0c-b33a-60af310a6ce9` | `master` @ `9229fc7` |
-| `orlon-v3-prod` (orlon.org app) | `bb9d0d97-bc22-43de-a8eb-6f00e0eebd58` | `backend-optimization` @ `cf80f04` |
+| `orlon-v3-prod` (orlon.org app) | `726bb213-67db-46f8-8ee0-ffefdabac71b` | `backend-optimization` @ `3fc0e9a` |
 
 ## Rollback (each worker is independent)
 
@@ -21,9 +21,9 @@ npx wrangler rollback 93adfff9-dd9d-472b-8fca-d0cc35ea7663 --name quark-proxy
 cd ~/orlon-web-cf
 npx wrangler rollback 20441882-1b0d-4f43-910a-449daa6a65b2 --name orlon-web
 
-# The app only
+# The app only (previous version: bb9d0d97, before answer composition)
 cd /home/john/orlon-new
-npx wrangler rollback 2d235ae7-c0de-4552-996d-d7ff3772c305 --name orlon-v3-prod
+npx wrangler rollback bb9d0d97-bc22-43de-a8eb-6f00e0eebd58 --name orlon-v3-prod
 ```
 
 Those three ids are the versions that were live immediately before this deploy.
