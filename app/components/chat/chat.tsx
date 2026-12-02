@@ -3,7 +3,11 @@
 import { ChatInput } from "@/app/components/chat-input/chat-input"
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
 import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
-import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
+import {
+  COMPOSER_MAX_WIDTH,
+  COMPOSER_WELCOME_HEADING,
+  COMPOSER_WELCOME_LAYOUT,
+} from "@/app/components/chat-input/composer-styles"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
 import { useModel } from "@/app/components/chat/use-model"
 import { useModel as useModelCatalog } from "@/lib/model-store/provider"
@@ -97,6 +101,13 @@ export function Chat({
     () => (chatId ? getChatById(chatId) : null),
     [chatId, getChatById]
   )
+
+  // The tab names the conversation you are in, not the app, so several open
+  // chats stay distinguishable. A new or untitled chat keeps the app's title.
+  const chatTitle = currentChat?.title?.trim() || ""
+  useEffect(() => {
+    document.title = chatTitle ? `${chatTitle} · Orlon` : "Orlon"
+  }, [chatTitle])
 
   // A chat in a project (or a new one started from a project's page, via
   // ?project=) sends the project's instructions with every message.
@@ -505,9 +516,6 @@ export function Chat({
     return () => animation.cancel()
   }, [showOnboarding])
 
-  // A saved chat is already a conversation; on the home screen the footer
-  // switches as soon as the first send starts.
-  const conversationStarted = Boolean(chatId) || messages.length > 0 || sending
   const emptyChat =
     !!chatId && messages.length === 0 && !isSubmitting && status === "ready"
   // Still loading, or loaded but not yet handed to the conversation (one
@@ -702,7 +710,7 @@ export function Chat({
           {showOnboarding ? (
             <motion.div
               key="onboarding"
-              className="flex min-h-0 w-full flex-1 items-center justify-center px-6 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pb-[min(8vh,4rem)] md:flex-none md:pt-0 md:pb-0"
+              className={COMPOSER_WELCOME_LAYOUT}
               initial={false}
               animate={{ opacity: 1 }}
             >
@@ -711,7 +719,7 @@ export function Chat({
                 as="h1"
                 text={stableGreeting}
                 delay={32}
-                className="max-w-[22rem] text-center text-[28px] leading-[1.2] font-medium tracking-tight text-balance max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-7 md:text-[34px] @min-[80rem]/main:max-w-[40rem]"
+                className={COMPOSER_WELCOME_HEADING}
               />
             </motion.div>
           ) : (
@@ -751,7 +759,7 @@ export function Chat({
         </AnimatePresence>
 
         <ComposerDock
-          className="max-md:shrink-0"
+          className="max-md:shrink-0 max-md:in-data-[keyboard=open]:pb-2"
           composer={
             <div ref={composerSurface} className="relative z-(--z-raised) w-full">
               <AnimatePresence initial={false}>
@@ -801,7 +809,7 @@ export function Chat({
         />
       </div>
 
-      <ComposerFooter started={conversationStarted} className="orlon-chat-footer max-md:shrink-0 [&_p]:text-muted-foreground" />
+      <ComposerFooter />
       <FeedbackWidget authUserId={user?.id} />
         </div>
         <CanvasPane />
