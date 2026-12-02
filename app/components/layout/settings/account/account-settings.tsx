@@ -22,6 +22,7 @@ import { BadgeCheck, Camera, Loader2, LogOut, UserRound } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useId, useRef, useState } from "react"
 import { useSettingsAuth } from "../settings-auth-context"
+import { DeleteAccount } from "./delete-account"
 import { MfaSettings } from "./mfa-settings"
 import {
   Group,
@@ -473,6 +474,8 @@ export function AccountSettings() {
           Sign out
         </button>
       </Group>
+
+      <DeleteAccount username={user.username} index={5} />
     </div>
   )
 }

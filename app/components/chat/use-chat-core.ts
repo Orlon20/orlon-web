@@ -29,6 +29,7 @@ import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { API_ROUTE_CHAT } from "@/lib/routes"
 import { supportsThinkingEffort } from "@/lib/thinking-effort/config"
 import { getThinkingEffort } from "@/lib/thinking-effort/store"
+import { useCustomInstructions } from "@/lib/user-preference-store/device-values"
 import type { UserProfile } from "@/lib/user/types"
 import { generateUUID } from "@/lib/utils"
 import type { Message } from "@ai-sdk/react"
@@ -169,9 +170,14 @@ export function useChatCore({
   const activeChatIdRef = useRef<string | null>(chatId)
   if (chatId) activeChatIdRef.current = chatId
   const isAuthenticated = useMemo(() => !!user?.id, [user?.id])
+  // Custom instructions from Settings > Personalization come first; the
+  // server passes anything other than the default on as the person's own
+  // instructions.
+  const customInstructions = useCustomInstructions()
   const systemPrompt = useMemo(
-    () => user?.system_prompt || SYSTEM_PROMPT_DEFAULT,
-    [user?.system_prompt]
+    () =>
+      customInstructions || user?.system_prompt || SYSTEM_PROMPT_DEFAULT,
+    [customInstructions, user?.system_prompt]
   )
 
   // Search params handling

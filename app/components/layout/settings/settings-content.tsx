@@ -11,20 +11,26 @@ import {
   ChartNoAxesColumn,
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   CircleUserRound,
   CreditCard,
+  Database,
   Palette,
   Settings2,
+  UserPen,
   X,
   type LucideIcon,
 } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState, type ComponentType } from "react"
+import { AboutSettings } from "./about-settings"
 import { AccountSettings } from "./account/account-settings"
+import { DataSettings } from "./account/data-settings"
 import { MemorySettings } from "./account/memory-settings"
 import { SubscriptionSettings } from "./account/subscription-settings"
 import { UsageSettings } from "./account/usage-settings"
 import { InteractionPreferences } from "./appearance/interaction-preferences"
+import { PersonalizationSettings } from "./appearance/personalization-settings"
 import { ThemeSelection } from "./appearance/theme-selection"
 import { useSettingsAuth } from "./settings-auth-context"
 import { ModelsSettings } from "./models/models-settings"
@@ -37,6 +43,9 @@ export type SettingsTab =
   | "account"
   | "subscription"
   | "usage"
+  | "personalization"
+  | "data"
+  | "about"
 
 type Section = {
   id: SettingsTab
@@ -44,7 +53,7 @@ type Section = {
   description: string
   Icon: LucideIcon
   Panel: ComponentType<{ onNavigate: () => void }>
-  group: "Preferences" | "Account"
+  group: "Preferences" | "Account" | "Help"
 }
 
 // One definition drives the desktop navigation and the mobile list.
@@ -58,9 +67,17 @@ const SECTIONS: Section[] = [
     group: "Preferences",
   },
   {
+    id: "personalization",
+    label: "Personalization",
+    description: "Tell Orlon about you and how you like answers.",
+    Icon: UserPen,
+    Panel: PersonalizationSettings,
+    group: "Preferences",
+  },
+  {
     id: "appearance",
     label: "Appearance",
-    description: "Theme, accent and how Orlon looks on this device.",
+    description: "Theme, accent, text size and motion on this device.",
     Icon: Palette,
     Panel: ThemeSelection,
     group: "Preferences",
@@ -111,9 +128,25 @@ const SECTIONS: Section[] = [
     Panel: UsageSettings,
     group: "Account",
   },
+  {
+    id: "data",
+    label: "Data controls",
+    description: "Export your chats or delete them.",
+    Icon: Database,
+    Panel: DataSettings,
+    group: "Account",
+  },
+  {
+    id: "about",
+    label: "Help and legal",
+    description: "Shortcuts, support, terms and privacy.",
+    Icon: CircleHelp,
+    Panel: AboutSettings,
+    group: "Help",
+  },
 ]
 
-const GROUPS = ["Preferences", "Account"] as const
+const GROUPS = ["Preferences", "Account", "Help"] as const
 
 function initials(name: string) {
   return (

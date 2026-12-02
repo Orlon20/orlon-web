@@ -1,0 +1,48 @@
+"use client"
+
+import RubberSegment from "@/components/ui/rubber-segment"
+import { useDeviceValue } from "@/lib/user-preference-store/device-values"
+import { Group } from "../account/shared"
+import { ToggleRow } from "./interaction-preferences"
+
+const TEXT_SIZES = [
+  { value: "default", label: "Default" },
+  { value: "large", label: "Large" },
+  { value: "larger", label: "Larger" },
+]
+
+/** Text size and motion for this device. Applied by MotionProvider. */
+export function AccessibilityPreferences({ index = 5 }: { index?: number }) {
+  const [size, setSize] = useDeviceValue("text-size", "default")
+  const [motion, setMotion] = useDeviceValue("reduce-motion", "off")
+
+  return (
+    <Group
+      label="Accessibility"
+      index={index}
+      footer="Reduce motion also follows your device's own setting."
+    >
+      <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
+        <span className="min-w-0">
+          <span className="block text-sm font-medium">Text size</span>
+          <span className="text-muted-foreground mt-0.5 block text-sm leading-5">
+            Scales text and controls across Orlon.
+          </span>
+        </span>
+        <RubberSegment
+          aria-label="Text size"
+          size="sm"
+          items={TEXT_SIZES}
+          value={TEXT_SIZES.some((s) => s.value === size) ? size : "default"}
+          onChange={(value) => setSize(value === "default" ? "" : value)}
+        />
+      </div>
+      <ToggleRow
+        title="Reduce motion"
+        description="Turn off animations and moving backgrounds."
+        checked={motion === "on"}
+        onChange={(value) => setMotion(value ? "on" : "")}
+      />
+    </Group>
+  )
+}

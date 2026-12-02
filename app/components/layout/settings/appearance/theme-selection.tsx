@@ -21,6 +21,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useTheme } from "next-themes"
 import { startTransition, useState, useSyncExternalStore } from "react"
 import { Group } from "../account/shared"
+import { AccessibilityPreferences } from "./accessibility-preferences"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { ToggleRow } from "./interaction-preferences"
 
@@ -325,6 +326,8 @@ export function ThemeSelection() {
           </div>
         </div>
       </Group>
+
+      <AccessibilityPreferences index={5} />
     </div>
   )
 }

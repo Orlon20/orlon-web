@@ -270,6 +270,9 @@ if(!localStorage.getItem("user-preferences")){
 var side=localStorage.getItem("orlon-sidebar");
 if(side)localStorage.setItem("preferred-layout",side==="open"?"sidebar":"fullscreen");
 }
+var root=document.documentElement,size=localStorage.getItem("orlon:text-size");
+if(size==="large"||size==="larger")root.dataset.textSize=size;
+if(localStorage.getItem("orlon:reduce-motion")==="on")root.dataset.reduceMotion="on";
 }catch(e){}})()`,
           }}
         />

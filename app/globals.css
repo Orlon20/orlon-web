@@ -1145,6 +1145,26 @@ html.theme-changing *::after {
 }
 
 /* Reduced motion: keep state changes, drop travel and long fades. */
+/* Settings > Appearance > Accessibility. Text scales from the root, so every
+   rem-sized control and the conversation grow together. */
+html[data-text-size="large"] {
+  font-size: 106.25%;
+}
+html[data-text-size="larger"] {
+  font-size: 112.5%;
+}
+
+/* Reduce motion chosen in Settings, the same as the device setting below. */
+html[data-reduce-motion="on"] *,
+html[data-reduce-motion="on"] ::before,
+html[data-reduce-motion="on"] ::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

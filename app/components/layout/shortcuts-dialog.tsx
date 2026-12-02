@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { shortcutLabel } from "@/lib/shortcuts"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 const SHORTCUTS: Array<{ label: string; keys: string[] }> = [
   { label: "New chat", keys: ["mod", "shift", "U"] },
@@ -20,6 +20,8 @@ const SHORTCUTS: Array<{ label: string; keys: string[] }> = [
   { label: "Keyboard shortcuts", keys: ["mod", "/"] },
 ]
 
+export const OPEN_SHORTCUTS_EVENT = "orlon:open-shortcuts"
+
 export function ShortcutsDialog() {
   const [open, setOpen] = useState(false)
 
@@ -27,6 +29,13 @@ export function ShortcutsDialog() {
     (e) => (e.metaKey || e.ctrlKey) && e.key === "/",
     () => setOpen((prev) => !prev)
   )
+
+  // Settings > Help opens the same list.
+  useEffect(() => {
+    const show = () => setOpen(true)
+    window.addEventListener(OPEN_SHORTCUTS_EVENT, show)
+    return () => window.removeEventListener(OPEN_SHORTCUTS_EVENT, show)
+  }, [])
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
