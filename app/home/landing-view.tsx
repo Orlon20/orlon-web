@@ -52,6 +52,7 @@ export function LandingView() {
       <SiteHeader
         hideMobileChatAction
         anchors={[
+          { href: "#mission", label: "Company" },
           { href: "#orlon-chat", label: "Orlon Chat" },
           { href: "#orlon-code", label: "Orlon Code" },
         ]}
@@ -60,24 +61,23 @@ export function LandingView() {
       <main id="main-content">
         {/* Hero */}
         <section
-          className="relative isolate flex min-h-[560px] flex-col overflow-clip bg-black sm:min-h-[680px] lg:min-h-[720px]"
+          className="relative isolate flex min-h-[490px] flex-col overflow-clip bg-black sm:min-h-[570px] lg:min-h-[640px]"
           aria-label="Hero"
         >
-          <div className="relative z-10 mx-auto flex w-full max-w-[1200px] flex-1 flex-col px-5 pt-20 pb-12 sm:px-8 sm:pt-28 sm:pb-16 lg:pt-32">
+          <div className={cn(PAGE_WIDTH, "relative z-10 flex flex-1 flex-col pt-18 pb-40 sm:pt-24 lg:pt-28")}>
             <h1 className="max-w-4xl text-[clamp(40px,7vw,76px)] font-semibold leading-[0.98] tracking-[-0.035em] text-balance text-white">
-              AI for research, writing, and coding
+              Orlon Technologies
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-white/64 sm:text-lg sm:leading-8">
-              Find sources, write a draft, or make an image with Orlon Chat.
-              Orlon Code works with your project files on Windows and Linux.
+            <p className="mt-6 max-w-md text-base leading-7 text-white/72 sm:text-lg sm:leading-8">
+              We build AI tools for research, writing, and software development.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
               <OpenChatLink />
               <a
-                href="#orlon-code"
+                href="#mission"
                 className="ease-standard group inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-white/72 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
-                Get Orlon Code
+                About Orlon
                 <ArrowDown
                   aria-hidden
                   className="ease-standard size-4 transition-transform duration-(--duration-hover) group-hover:translate-y-px"
@@ -89,7 +89,7 @@ export function LandingView() {
 
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[320px] sm:h-[400px] lg:h-[460px]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[245px] sm:h-[310px] lg:h-[360px]"
           >
             <Image
               src="/landing/hero-horizon.jpg"
@@ -101,6 +101,45 @@ export function LandingView() {
             />
             <div className="absolute inset-0 bg-gradient-to-b from-black via-black/30 via-40% to-transparent" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent" />
+          </div>
+        </section>
+
+        <section
+          id="mission"
+          aria-labelledby="company-heading"
+          className="scroll-mt-16 border-t border-white/[0.10] bg-[#0b0b0b] py-14 sm:py-18 lg:py-22"
+        >
+          <div className={cn(PAGE_WIDTH, "grid gap-8 lg:grid-cols-12 lg:gap-16")}>
+            <div className="lg:col-span-5">
+              <p className="text-sm font-medium text-white/55">Company</p>
+              <h2 id="company-heading" className={cn(PRODUCT_HEADING, "mt-3 max-w-sm text-balance")}>
+                What guides our work
+              </h2>
+              <p className={cn(PRODUCT_DESCRIPTION, "max-w-sm")}>
+                The work is still yours. We build around the parts of a task you
+                need to check, revisit, or change yourself.
+              </p>
+            </div>
+            <dl className="divide-y divide-white/[0.10] border-y border-white/[0.10] lg:col-span-7">
+              <div className="grid gap-1.5 py-5 sm:grid-cols-[10rem_1fr] sm:gap-5">
+                <dt className="text-sm font-medium text-white">Trace the answer</dt>
+                <dd className="text-sm leading-6 text-white/66">
+                  Open the sources behind a web answer and read the original for yourself.
+                </dd>
+              </div>
+              <div className="grid gap-1.5 py-5 sm:grid-cols-[10rem_1fr] sm:gap-5">
+                <dt className="text-sm font-medium text-white">Review the changes</dt>
+                <dd className="text-sm leading-6 text-white/66">
+                  See what Orlon Code changed in your project and decide what to keep.
+                </dd>
+              </div>
+              <div className="grid gap-1.5 py-5 sm:grid-cols-[10rem_1fr] sm:gap-5">
+                <dt className="text-sm font-medium text-white">Keep your place</dt>
+                <dd className="text-sm leading-6 text-white/66">
+                  Use projects to keep related chats and their instructions together.
+                </dd>
+              </div>
+            </dl>
           </div>
         </section>
 

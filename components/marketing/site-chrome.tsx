@@ -125,7 +125,7 @@ export function SiteHeader({
 /** The corporate footer, with every path absolute so both pages can share it. */
 export function SiteFooter() {
   return (
-    <footer id="mission" className="scroll-mt-20 border-t border-white/[0.07] bg-black">
+    <footer className="border-t border-white/[0.07] bg-black">
       <div className="mx-auto w-full max-w-[1200px] px-5 pt-12 pb-8 sm:px-8 sm:pt-16 sm:pb-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:gap-y-10 lg:grid-cols-12 lg:gap-x-10">
           <div className="col-span-2 lg:col-span-4">
@@ -159,6 +159,11 @@ export function SiteFooter() {
           <nav aria-label="Resources" className="lg:col-span-3">
             <p className={FOOTER_HEADING}>Resources</p>
             <ul className="mt-2 space-y-1">
+              <li>
+                <a href="/home#mission" className={FOOTER_LINK}>
+                  About Orlon
+                </a>
+              </li>
               <li>
                 <a href="/upgrade" className={FOOTER_LINK}>
                   Plans

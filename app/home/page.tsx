@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { SOCIAL_IMAGE } from "@/lib/seo"
 import { LandingView } from "./landing-view"
 
-const description = "Search the web, write drafts, and make images with Orlon Chat. Edit and review files in your projects with Orlon Code."
+const description = "Orlon Technologies builds AI tools for research, writing, and software development. Meet the company behind Orlon Chat and Orlon Code."
 
 export const metadata: Metadata = {
   title: {
