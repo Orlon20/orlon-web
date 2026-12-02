@@ -10,7 +10,7 @@ import { useDictation } from "./use-dictation"
  * Voice typing for a plain text field.
  *
  * The chat composer has its own copy of this control, wired into its prompt
- * input. Create image, Create 3D and Discover's search are ordinary inputs, so
+ * input. Create image, 3D Creator and Discover's search are ordinary inputs, so
  * they get this: the same hook, the same states, and the same behaviour, so
  * dictation works identically wherever a person types.
  *

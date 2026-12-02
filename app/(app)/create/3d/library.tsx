@@ -246,7 +246,7 @@ export function LibraryDialog({
   const subtitle =
     typeof left === "number"
       ? `${left} high quality build${left === 1 ? "" : "s"} left today`
-      : "Everything you've built in Create 3D."
+      : "Everything you've built in 3D Creator."
 
   return (
     <>

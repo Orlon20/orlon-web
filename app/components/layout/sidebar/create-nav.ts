@@ -9,6 +9,6 @@ export const CREATE_NAV: readonly {
   label: string
   Icon: ComponentType<{ className?: string; strokeWidth?: number }>
 }[] = [
-  { href: "/create/3d", label: "Create 3D", Icon: BoxIcon },
+  { href: "/create/3d", label: "3D Creator", Icon: BoxIcon },
   { href: "/create/community", label: "Community images", Icon: ImagesIcon },
 ]

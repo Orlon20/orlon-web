@@ -8,6 +8,9 @@ import {
 import { ComposerSendButton } from "@/app/components/chat-input/composer-send-button"
 import {
   COMPOSER_ACTIONS,
+  COMPOSER_LEFT_CONTROLS,
+  COMPOSER_MODEL,
+  COMPOSER_RIGHT_CONTROLS,
   COMPOSER_SURFACE,
   COMPOSER_TEXTAREA,
 } from "@/app/components/chat-input/composer-styles"
@@ -143,13 +146,14 @@ export function Create3DComposer({
         </AnimatePresence>
         <PromptInputTextarea
           ref={textareaRef}
+          aria-label="Describe a 3D model"
           placeholder={placeholder}
           onPaste={handlePaste}
           className={COMPOSER_TEXTAREA}
           disabled={disabled}
         />
         <PromptInputActions className={COMPOSER_ACTIONS}>
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div className={COMPOSER_LEFT_CONTROLS}>
             {/* The same "+" menu as chat: a picture to build from, the camera
               on phones, and Improve prompt. */}
             <ButtonPlusMenu
@@ -166,7 +170,7 @@ export function Create3DComposer({
             <ModelSelector
               selectedModelId={modelId}
               setSelectedModelId={onModelChange}
-              className={cn(COMPOSER_CONTROL, "gap-1.5 px-3 md:h-9")}
+              className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, "max-sm:max-w-[min(9rem,38vw)]")}
             />
             {showQuality && (
               <DropdownMenu>
@@ -179,7 +183,7 @@ export function Create3DComposer({
                       aria-label={`Build mode: ${MODES[mode].label}`}
                       className={cn(
                         COMPOSER_CONTROL,
-                        "gap-1.5 px-3 max-sm:w-9 max-sm:px-0",
+                        "gap-1.5 px-3 max-sm:w-10 max-sm:px-0",
                         mode !== "balanced" &&
                           "border-ring/40 bg-accent dark:bg-accent"
                       )}
@@ -193,7 +197,7 @@ export function Create3DComposer({
                     </Button>
                   </DropdownMenuTrigger>
                 </PromptInputAction>
-                <DropdownMenuContent side="top" align="start" className="w-72">
+                <DropdownMenuContent side="top" align="start" className="w-72 max-w-[calc(100vw-1.5rem)]">
                   <DropdownMenuRadioGroup
                     value={mode}
                     onValueChange={(v) => onMode(v as BuildMode)}
@@ -218,14 +222,13 @@ export function Create3DComposer({
               </DropdownMenu>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className={COMPOSER_RIGHT_CONTROLS}>
             <VoiceInput
               value={value}
               onChange={onValueChange}
               focus={() => textareaRef.current?.focus()}
               disabled={busy || disabled}
               label="Voice prompt"
-              className="max-[370px]:size-8"
             />
             <ComposerSendButton
               canSend={canSend}

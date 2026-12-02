@@ -159,6 +159,7 @@
   --color-border: var(--border);
   --color-selected: var(--selected);
   --color-muted-icon: var(--muted-icon);
+  --color-text-subtle: var(--text-subtle);
   --color-composer: var(--composer);
   --color-overlay: var(--overlay);
   --color-accent-brand: var(--accent-brand);
@@ -255,6 +256,13 @@
   --elevation-dialog:
     0 2px 6px rgb(0 0 0 / 0.04), 0 24px 48px -12px rgb(0 0 0 / 0.2);
   --overlay: rgb(0 0 0 / 0.18);
+  --text-subtle: oklch(0.556 0 0);
+  --workspace-border: color-mix(in srgb, var(--border) 60%, transparent);
+  --workspace-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --composer-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --floating-shadow: var(--elevation-menu);
+  --dialog-shadow: var(--elevation-dialog);
+  --bubble-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 
   color-scheme: light;
   --composer: var(--card);
@@ -268,63 +276,117 @@
 }
 
 .dark {
-  /* Graphite: pure neutral carbon-graphite ramp (zero blue cast), layered
-     darkest to lightest: frame, workspace, cards, the composer, then menus. */
-  --background: #171717;
-  --foreground: #ededed;
-  --card: #1d1d1d;
-  --card-foreground: #ededed;
-  --popover-foreground: #ededed;
-  --primary: #ededed;
-  --primary-foreground: #141414;
+  /* Graphite: neutral carbon ramp with no blue cast, layered by surface tone:
+     #0E0E0E sidebar -> #151515 canvas -> #1C1C1C composer -> #212121 elevated
+     -> #262626 hover -> #2E2E2E active. Darker than a mid charcoal and fully
+     neutral, so text sits on real contrast instead of a washed grey. */
+  --background: #151515;
+  --foreground: #F5F5F5;
+  --card: #212121;
+  --card-foreground: #F5F5F5;
+  --popover: #212121;
+  --popover-foreground: #F5F5F5;
+  --primary: #F5F5F5;
+  --primary-foreground: #151515;
   --secondary: #212121;
-  --secondary-foreground: #ededed;
-  --muted: #252525;
-  --muted-foreground: #999999;
-  --accent: #2a2a2a;
-  --accent-foreground: #ededed;
+  --secondary-foreground: #F5F5F5;
+  --muted: #1F1F1F;
+  --muted-foreground: #A3A3A3;
+  --text-subtle: #6F6F6F;
+  --accent: #262626;
+  --accent-foreground: #F5F5F5;
   --destructive: oklch(0.66 0.16 20);
-  --destructive-foreground: #f9eeee;
-  --border: rgba(255, 255, 255, 0.085);
-  --input: rgba(255, 255, 255, 0.115);
-  --ring: rgba(255, 255, 255, 0.42);
-  /* Calm series hues that sit on neutral graphite without glowing. */
+  --destructive-foreground: #F5F5F5;
+  --border: #2F2F2F;
+  --input: #383838;
+  --ring: #5A5A5A;
+  /* Calm series hues that sit on neutral charcoal without glowing. */
   --chart-1: oklch(0.72 0.08 250);
   --chart-2: oklch(0.74 0.08 165);
   --chart-3: oklch(0.8 0.09 80);
   --chart-4: oklch(0.72 0.07 300);
   --chart-5: oklch(0.71 0.1 25);
-  /* The frame around the workspace: the darkest step. */
-  --sidebar: #111111;
-  --sidebar-foreground: #ededed;
-  --sidebar-primary: #ededed;
-  --sidebar-primary-foreground: #141414;
-  --sidebar-accent: rgba(255, 255, 255, 0.065);
-  --sidebar-accent-foreground: #ededed;
-  --sidebar-border: rgba(255, 255, 255, 0.075);
-  --sidebar-ring: rgba(255, 255, 255, 0.42);
-  --selected: #303030;
-  --muted-icon: #8a8a8a;
+  /* Sidebar rail: deepest neutral charcoal step. */
+  --sidebar: #0E0E0E;
+  --sidebar-foreground: #F5F5F5;
+  --sidebar-primary: #F5F5F5;
+  --sidebar-primary-foreground: #151515;
+  --sidebar-accent: #262626;
+  --sidebar-accent-foreground: #F5F5F5;
+  --sidebar-border: #1F1F1F;
+  --sidebar-ring: #5A5A5A;
+  --selected: #2E2E2E;
+  --muted-icon: #A3A3A3;
 
-  /* Menus sit a clear step above the composer, with a lighter hairline. */
-  --popover: #242424;
-  --border-floating: rgba(255, 255, 255, 0.135);
-  --menu-highlight: rgba(255, 255, 255, 0.085);
-  --elevation-menu:
-    0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -8px rgb(0 0 0 / 0.65);
-  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.78);
-  --overlay: rgb(0 0 0 / 0.62);
+  --border-floating: #323232;
+  --menu-highlight: #262626;
+  --elevation-menu: 0 8px 24px -8px rgb(0 0 0 / 0.42);
+  --elevation-dialog: 0 18px 44px -14px rgb(0 0 0 / 0.52);
+  --overlay: rgb(9 9 9 / 0.68);
+  /* Graphite separates surfaces by tone, with one hairline around the workspace
+     and a soft drop so the round box reads as layered rather than cut out. */
+  --workspace-border: #262626;
+  --workspace-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 30px -18px rgb(0 0 0 / 0.55);
+  --composer-shadow: none;
+  --floating-shadow: var(--elevation-menu);
+  --dialog-shadow: var(--elevation-dialog);
+  --bubble-shadow: none;
 
   color-scheme: dark;
-  /* The composer is raised cleanly above the workspace. */
-  --composer: #222222;
+  --composer: #1C1C1C;
   --accent-brand: var(--foreground);
   --success: #7fc497;
-  --success-foreground: #0c1a11;
+  --success-foreground: #151515;
   --warning: #e2bb74;
-  --warning-foreground: #1d1608;
+  --warning-foreground: #151515;
   --info: #8db7e2;
-  --info-foreground: #0a1520;
+  --info-foreground: #151515;
+}
+
+/* Preserve existing shadows and border tokens on non-Graphite dark themes. */
+:is(.amoled, .midnight, .nord, .forest, .mocha, .aurora, .nebula, .tide) {
+  --text-subtle: var(--muted-foreground);
+  --workspace-border: color-mix(in srgb, var(--border) 60%, transparent);
+  --workspace-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --composer-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 24px -6px rgba(0, 0, 0, 0.65);
+  --floating-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--elevation-menu);
+  --dialog-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--elevation-dialog);
+  --bubble-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 16px -6px rgba(0, 0, 0, 0.5);
+}
+
+/* Graphite-specific restraint: crisp surface separation without heavy rings or glows. */
+.dark [data-slot="tooltip-content"][data-tone="default"] {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  box-shadow: var(--elevation-menu);
+}
+.dark [data-slot="tooltip-content"][data-tone="default"] [data-slot="tooltip-arrow"] {
+  background-color: var(--popover);
+  fill: var(--popover);
+}
+.dark .orlon-suggestion-pill {
+  /* One clear step above the canvas. The pills used to share the composer's
+     tone, which left them nearly invisible against the page. */
+  background-color: var(--card);
+  border-color: transparent;
+  color: color-mix(in srgb, var(--foreground) 74%, transparent);
+}
+.dark .orlon-suggestion-pill:hover {
+  background-color: var(--accent);
+  border-color: transparent;
+  color: var(--foreground);
+}
+.dark .orlon-suggestion-pill:active {
+  background-color: var(--selected);
+}
+.dark .orlon-user-bubble {
+  background-color: var(--card);
+  border-color: transparent;
 }
 
 /* Keep the OLED canvas pure black with crisp, subtle surface steps. */
@@ -371,7 +433,7 @@
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.96);
   --overlay: rgb(0 0 0 / 0.8);
 
-  --composer: #0e0e12;
+  --composer: #08080a;
   --accent-brand: var(--foreground);
   --success: #83c99a;
   --success-foreground: #0d1a12;
@@ -426,7 +488,7 @@
   --sidebar-ring: rgba(190, 215, 255, 0.44);
   --selected: #1c2840;
   --muted-icon: #8194b1;
-  --composer: #0f1625;
+  --composer: #0a0f1a;
   --accent-brand: var(--foreground);
   --success: #83c99a;
   --success-foreground: #0d1a12;
@@ -478,7 +540,7 @@
   --sidebar-ring: rgba(212, 223, 237, 0.46);
   --selected: #333d50;
   --muted-icon: #8d9bb0;
-  --composer: #232a36;
+  --composer: #1e2430;
   --accent-brand: var(--foreground);
   --success: #a3be8c;
   --success-foreground: #151b22;
@@ -530,7 +592,7 @@
   --sidebar-ring: rgba(200, 235, 210, 0.44);
   --selected: #1f3026;
   --muted-icon: #829689;
-  --composer: #111b15;
+  --composer: #0c130f;
   --accent-brand: var(--foreground);
   --success: #8ec19a;
   --success-foreground: #101a12;
@@ -582,7 +644,7 @@
   --sidebar-ring: rgba(240, 225, 210, 0.44);
   --selected: #2c231c;
   --muted-icon: #9d897b;
-  --composer: #1a1410;
+  --composer: #14100d;
   --accent-brand: var(--foreground);
   --success: #b7c59a;
   --success-foreground: #18150f;
@@ -641,7 +703,7 @@
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.88);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.92);
   --overlay: rgb(0 0 0 / 0.72);
-  --composer: #0e161a;
+  --composer: #090e11;
   --accent-brand: var(--foreground);
   --success: #7fd39a;
   --success-foreground: #06170d;
@@ -692,7 +754,7 @@
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.88);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.92);
   --overlay: rgb(0 0 0 / 0.72);
-  --composer: #100d1a;
+  --composer: #0a0811;
   --accent-brand: var(--foreground);
   --success: #7fd39a;
   --success-foreground: #06170d;
@@ -743,7 +805,7 @@
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.88);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.92);
   --overlay: rgb(0 0 0 / 0.72);
-  --composer: #0d1620;
+  --composer: #080e16;
   --accent-brand: var(--foreground);
   --success: #7fd39a;
   --success-foreground: #06170d;

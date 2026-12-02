@@ -4,6 +4,12 @@
  */
 export const COMPOSER_MAX_WIDTH = "max-w-[760px]"
 
+export const COMPOSER_WELCOME_LAYOUT =
+  "flex min-h-0 w-full flex-1 items-center justify-center px-6 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pb-4 md:flex-none md:pt-0 md:pb-0"
+
+export const COMPOSER_WELCOME_HEADING =
+  "max-w-[20rem] text-center text-[clamp(1.1875rem,4.4vw,1.375rem)] leading-[1.25] font-medium tracking-tight max-md:in-data-[keyboard=open]:invisible sm:max-w-[30rem] md:mb-6 md:text-[26px] @min-[80rem]/main:max-w-[36rem]"
+
 /**
  * The composer surface.
  *
@@ -15,13 +21,22 @@ export const COMPOSER_MAX_WIDTH = "max-w-[760px]"
  * the surface quiet while a reply streams.
  */
 export const COMPOSER_SURFACE =
-  "bg-composer ease-standard focus-within:border-ring/55 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_4px_24px_-6px_rgba(0,0,0,0.65)] relative z-10 rounded-3xl border border-input/85 p-0 pt-1 shadow-xs transition-[border-color] duration-(--duration-select) md:min-h-[104px]"
+  "bg-composer ease-standard focus-within:border-ring [box-shadow:var(--composer-shadow)] relative z-10 rounded-3xl border border-border/75 p-0 pt-2 transition-[border-color] duration-(--duration-select) max-md:[box-shadow:none] md:min-h-[104px] dark:border-transparent dark:focus-within:border-ring"
 
 export const COMPOSER_TEXTAREA =
-  "min-h-[44px] pl-4 pt-3 text-base leading-[1.3] placeholder:text-muted-foreground sm:text-base md:text-base"
+  "min-h-11 px-4 pt-2 text-base leading-6 placeholder:text-muted-foreground sm:ps-5"
 
 export const COMPOSER_ACTIONS =
-  "mt-2 w-full justify-between gap-2 p-2 md:mt-1 md:px-2 md:py-1.5"
+  "w-full items-end justify-between gap-2 px-2.5 pt-2 pb-2.5 md:mt-1 md:px-3"
+
+export const COMPOSER_LEFT_CONTROLS =
+  "flex min-w-0 flex-wrap items-center gap-1.5 max-md:[&_button]:min-h-10 max-md:[&_button]:min-w-10"
+
+export const COMPOSER_RIGHT_CONTROLS =
+  "flex shrink-0 items-center gap-1 max-md:[&_button]:size-10"
+
+export const COMPOSER_MODEL =
+  "max-w-full gap-1.5 px-3 max-md:max-w-[min(10rem,38vw)] md:h-9"
 
 /**
  * The send control. It rests on a quiet semantic surface, keeps a clear
@@ -29,11 +44,11 @@ export const COMPOSER_ACTIONS =
  * stop control while work is running.
  */
 export const COMPOSER_SEND_BUTTON =
-  "size-9 shrink-0 rounded-full border-0 bg-accent text-muted-foreground shadow-none transition-[background-color,color,box-shadow,scale,opacity] duration-(--duration-hover) hover:bg-accent active:bg-accent/80 active:scale-95 disabled:pointer-events-none disabled:opacity-100 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:shadow-xs data-[ready=true]:hover:scale-[1.04] data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:scale-95 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:shadow-xs data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80 motion-reduce:transition-none"
+  "size-9 shrink-0 rounded-full border-0 bg-accent text-muted-icon shadow-none transition-[background-color,color,scale,opacity] duration-(--duration-hover) hover:bg-accent active:bg-selected active:scale-95 disabled:pointer-events-none disabled:opacity-55 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:scale-[1.03] data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:scale-95 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80 motion-reduce:transition-none"
 
 /** Voice input: quiet at rest, soft destructive tint while listening. */
 export const COMPOSER_VOICE_BUTTON =
-  "size-9 shrink-0 rounded-full bg-transparent text-muted-icon shadow-none transition-[background-color,color,scale,opacity] duration-(--duration-hover) hover:bg-accent/60 hover:text-foreground active:bg-accent/80 active:scale-95 disabled:pointer-events-none disabled:opacity-100 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25 motion-reduce:transition-none"
+  "size-9 shrink-0 rounded-full bg-transparent text-muted-icon shadow-none transition-[background-color,color,scale,opacity] duration-(--duration-hover) hover:bg-accent hover:text-foreground active:bg-selected active:scale-95 disabled:pointer-events-none disabled:opacity-45 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25 motion-reduce:transition-none"
 
 export const COMPOSER_ICON_CLASS = "size-4"
 

@@ -35,7 +35,7 @@ type ButtonPlusMenuProps = {
   onImprove: () => void
   canImprove: boolean
   isImproving: boolean
-  /** Pictures only (Create image, Create 3D): hides "Upload files". */
+  /** Pictures only (Create image, 3D Creator): hides "Upload files". */
   imagesOnly?: boolean
   disabled?: boolean
   /** Hands over one file at a time (Create's single reference picture). */

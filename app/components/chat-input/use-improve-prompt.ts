@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 /**
  * The composer's "Improve prompt" for composers outside chat (Create image,
- * Create 3D). Same rules as chat: failures leave the prompt untouched, and a
+ * 3D Creator). Same rules as chat: failures leave the prompt untouched, and a
  * result only applies if the text is still the one that was sent.
  */
 export function useImprovePrompt(

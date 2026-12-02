@@ -28,7 +28,7 @@ export function SiteHeader({
     <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-black/80 backdrop-blur-xl">
       <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:h-16 sm:gap-6 sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr]">
         <a
-          href="/home"
+          href="/"
           aria-label="Orlon Technologies"
           className="flex w-fit shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/50 sm:gap-2.5"
         >
@@ -128,9 +128,9 @@ export function SiteFooter() {
     <footer className="border-t border-white/[0.07] bg-black">
       <div className="mx-auto w-full max-w-[1200px] px-5 pt-12 pb-8 sm:px-8 sm:pt-16 sm:pb-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:gap-y-10 lg:grid-cols-12 lg:gap-x-10">
-          <div className="col-span-2 lg:col-span-4">
+          <div className="col-span-2 lg:col-span-6">
             <a
-              href="/home"
+              href="/"
               aria-label="Orlon Technologies"
               className="inline-flex items-center gap-2.5"
             >
@@ -156,7 +156,7 @@ export function SiteFooter() {
             </ul>
           </nav>
 
-          <nav aria-label="Resources" className="lg:col-span-3">
+          <nav aria-label="Resources" className="lg:col-span-2">
             <p className={FOOTER_HEADING}>Resources</p>
             <ul className="mt-2 space-y-1">
               <li>
@@ -186,7 +186,7 @@ export function SiteFooter() {
             </ul>
           </nav>
 
-          <nav aria-label="Legal" className="lg:col-span-3">
+          <nav aria-label="Legal" className="lg:col-span-2">
             <p className={FOOTER_HEADING}>Legal</p>
             <ul className="mt-2 space-y-1">
               <li>

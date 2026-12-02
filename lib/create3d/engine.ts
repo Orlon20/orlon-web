@@ -16,7 +16,7 @@ import { finishMaterial, surfaceMapsFrom } from "./materials"
 import type { Part } from "./types"
 
 /**
- * The Create 3D viewport. A model is a list of checked parts (known shapes,
+ * The 3D Creator viewport. A model is a list of checked parts (known shapes,
  * numbers and colours from Orlon's worker); this draws them. Nothing here
  * evaluates generated code. Renders on demand, pauses when hidden, and frees
  * every geometry, material and texture it made.

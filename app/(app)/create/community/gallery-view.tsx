@@ -220,10 +220,13 @@ function GalleryCard({
   item,
   onOpen,
   onHeart,
+  priority = false,
 }: {
   item: GalleryItem
   onOpen: () => void
   onHeart: (item: GalleryItem) => void
+  /** Above the fold: fetch now, at high priority, instead of on scroll. */
+  priority?: boolean
 }) {
   const [loaded, setLoaded] = useState(false)
   return (
@@ -242,7 +245,8 @@ function GalleryCard({
         <img
           src={thumbUrl(item.id)}
           alt=""
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           decoding="async"
           onLoad={() => setLoaded(true)}
           className={cn(
@@ -309,7 +313,13 @@ function GalleryGrid({
       {groups.map((group, column) => (
         <div key={column} className="flex min-w-0 flex-col gap-2.5 sm:gap-3.5">
           {group.map(({ item, index }) => (
-            <GalleryCard key={item.id} item={item} onOpen={() => onOpen(index)} onHeart={onHeart} />
+            <GalleryCard
+              key={item.id}
+              item={item}
+              priority={index < 6}
+              onOpen={() => onOpen(index)}
+              onHeart={onHeart}
+            />
           ))}
         </div>
       ))}
@@ -737,6 +747,8 @@ export function GalleryView() {
             <img
               src={thumbUrl(pick.id)}
               alt=""
+              fetchPriority="high"
+              decoding="async"
               className="ease-standard size-full object-cover transition-transform duration-500 group-hover/pick:scale-105"
             />
           </span>

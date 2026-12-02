@@ -14,6 +14,7 @@ import { UsageDialog } from "@/app/components/layout/account/usage-dialog"
 import type { SettingsTab } from "@/app/components/layout/settings/settings-content"
 import { SettingsDialog } from "@/app/components/layout/settings/settings-trigger"
 import { OrlonIcon } from "@/components/icons/orlon"
+import { OrlonCodePopout } from "@/app/components/layout/orlon-code-dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Sidebar,
@@ -39,6 +40,7 @@ import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
   ArrowUpRight,
   FolderOpen,
+  MessageCircle,
   Search,
   SquareTerminal,
   X,
@@ -68,7 +70,7 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 const SIDEBAR_ROW = `group/row text-foreground/80 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-9 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.875rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
-  "text-muted-foreground px-3 pt-4 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
+  "text-text-subtle px-3 pt-4 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
 
 const ICON = NAV_ICON
 
@@ -126,12 +128,12 @@ function PrimaryNav({
     <div className="flex flex-col gap-px">
       <NavLink
         href="/"
-        icon={<SquarePenIcon {...ICON} />}
-        label="New chat"
-        className="bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground"
-        active={false}
+        icon={signedIn ? <SquarePenIcon {...ICON} /> : <MessageCircle {...ICON} />}
+        label={signedIn ? "New chat" : "Chat"}
+        className={signedIn ? "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground" : undefined}
+        active={!signedIn && (pathname === "/" || pathname.startsWith("/c/"))}
         onNavigate={() => {
-          triggerNewChat({ signedIn })
+          if (signedIn) triggerNewChat({ signedIn })
           onNavigate()
         }}
       />
@@ -155,20 +157,19 @@ function PrimaryNav({
           onNavigate={onNavigate}
         />
       ))}
-      <Link
-        href="/home#orlon-code"
-        onClick={onNavigate}
-        className={SIDEBAR_ROW}
-      >
-        <SquareTerminal {...ICON} />
-        <span className="flex-1 truncate">Orlon Code</span>
-        {/* It opens Orlon's page about the desktop app, outside the chat. */}
-        <ArrowUpRight
-          aria-hidden="true"
-          className="text-muted-icon size-3.5 shrink-0 opacity-0 transition-opacity duration-(--duration-hover) group-hover/row:opacity-100 group-focus-visible/row:opacity-100 max-md:opacity-100"
-          strokeWidth={1.8}
-        />
-      </Link>
+      {/* The downloads open here: the marketing page they used to link to is
+          switched off, and the app itself is the product now. */}
+      <OrlonCodePopout>
+        <button type="button" className={SIDEBAR_ROW}>
+          <SquareTerminal {...ICON} />
+          <span className="flex-1 truncate">Orlon Code</span>
+          <ArrowUpRight
+            aria-hidden="true"
+            className="text-muted-icon size-3.5 shrink-0 opacity-0 transition-opacity duration-(--duration-hover) group-hover/row:opacity-100 group-focus-visible/row:opacity-100 max-md:opacity-100"
+            strokeWidth={1.8}
+          />
+        </button>
+      </OrlonCodePopout>
     </div>
   )
 }
@@ -422,13 +423,12 @@ export function AppSidebar() {
           {isMobile ? (
             <div className="flex h-11 items-center justify-between">
               <Link
-                href="/home"
+                href="/"
                 onClick={() => closeMobile()}
                 aria-label={`${APP_NAME} home`}
                 className="text-foreground hover:bg-accent focus-visible:ring-ring flex h-11 items-center gap-2.5 rounded-xl px-3 outline-none focus-visible:ring-[3px]"
               >
                 <OrlonIcon className="h-auto w-[22px]" />
-                <span className="text-base font-semibold">{APP_NAME}</span>
               </Link>
               <button
                 type="button"
@@ -442,13 +442,12 @@ export function AppSidebar() {
           ) : (
             <div className="flex h-10 items-center justify-between">
               <Link
-                href="/home"
+                href="/"
                 onClick={() => closeMobile()}
                 aria-label={`${APP_NAME} home`}
                 className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring ease-standard flex h-10 items-center gap-2.5 rounded-[10px] px-3 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
               >
                 <OrlonIcon className="h-auto w-[22px] shrink-0" />
-                <span className="text-base font-semibold">{APP_NAME}</span>
               </Link>
 
               <div className="flex items-center gap-0.5">

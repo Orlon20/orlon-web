@@ -102,16 +102,7 @@ export function CodeReleaseCard({ className }: { className?: string }) {
             Download
           </a>
         ) : null}
-        <Link
-          href="/home#orlon-code"
-          className={cn(
-            "text-foreground/80 hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard inline-flex h-8 items-center gap-1 rounded-full px-3 text-[0.8125rem] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
-            !build && "border-border border"
-          )}
-        >
-          Learn more
-          <ArrowUpRight className="size-3.5" strokeWidth={1.8} />
-        </Link>
+
         <button
           type="button"
           onClick={dismiss}

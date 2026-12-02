@@ -6,6 +6,7 @@ import {
   type AccountSurfaces,
 } from "@/app/components/layout/account/sidebar-account"
 import { OrlonIcon } from "@/components/icons/orlon"
+import { OrlonCodePopout } from "@/app/components/layout/orlon-code-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +22,7 @@ import {
 import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
-import { FolderOpen, SquareTerminal } from "lucide-react"
+import { FolderOpen, MessageCircle, SquareTerminal } from "lucide-react"
 import Link from "next/link"
 import { useState, useSyncExternalStore } from "react"
 import { CREATE_NAV } from "./create-nav"
@@ -176,18 +177,23 @@ export function SidebarRail({
             (item) =>
               !("account" in item) || isNavVisible(item.account, signedIn)
           ).map(({ href, label, Icon, isActive }) => {
-            const active = isActive(pathname)
+            const guestChat = href === "/" && !signedIn
+            const name = guestChat ? "Chat" : label
+            const IconComponent = guestChat ? MessageCircle : Icon
+            const active = guestChat
+              ? pathname === "/" || pathname.startsWith("/c/")
+              : isActive(pathname)
             return (
               <Tooltip key={href}>
                 <TooltipTrigger asChild>
                   <Link
                     href={href}
                     onClick={
-                      href === "/"
+                      href === "/" && signedIn
                         ? () => triggerNewChat({ signedIn })
                         : undefined
                     }
-                    aria-label={label}
+                    aria-label={name}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       RAIL_BUTTON,
@@ -195,29 +201,20 @@ export function SidebarRail({
                       active && RAIL_BUTTON_ACTIVE
                     )}
                   >
-                    <Icon {...NAV_ICON} />
+                    <IconComponent {...NAV_ICON} />
                   </Link>
                 </TooltipTrigger>
                 <TooltipContent side="right" sideOffset={8}>
-                  {label}
+                  {name}
                 </TooltipContent>
               </Tooltip>
             )
           })}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Link
-                href="/home#orlon-code"
-                aria-label="Orlon Code"
-                className={RAIL_BUTTON}
-              >
-                <SquareTerminal {...NAV_ICON} />
-              </Link>
-            </TooltipTrigger>
-            <TooltipContent side="right" sideOffset={8}>
-              Orlon Code
-            </TooltipContent>
-          </Tooltip>
+          <OrlonCodePopout>
+            <button type="button" aria-label="Orlon Code" className={RAIL_BUTTON}>
+              <SquareTerminal {...NAV_ICON} />
+            </button>
+          </OrlonCodePopout>
           <RailCreateMenu pathname={pathname} />
         </nav>
         {mounted && (

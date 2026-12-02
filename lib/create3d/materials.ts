@@ -1,5 +1,5 @@
 /**
- * Physically based finishes for Create 3D parts.
+ * Physically based finishes for 3D Creator parts.
  *
  * Each surface pattern (wood grain, brushed streaks, weave, pores…) is drawn
  * once per finish; from it come a normal map (real surface relief that

@@ -29,7 +29,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
         ? error
         : error?.message ||
           data?.detail ||
-          "Create 3D couldn't do that. Try again.",
+          "3D Creator couldn't do that. Try again.",
       response.status,
       typeof data?.code === "string" ? data.code : ""
     )

@@ -161,9 +161,15 @@ function initials(name: string) {
 }
 
 const ACCOUNT_ONLY_TABS: ReadonlySet<SettingsTab> = new Set([
+  "account",
   "memory",
   "models",
   "subscription",
+  "usage",
+  // Custom instructions and the chat-data controls describe an account's
+  // profile and history; a guest only needs how the app behaves here.
+  "personalization",
+  "data",
 ])
 
 /** Sections available right now: account-backed tabs require signing in. */
@@ -261,7 +267,6 @@ export function SettingsDesktop({
   onClose: () => void
 }) {
   const sections = useSections()
-  const signedIn = useOrlonAccount().account.state === "signedIn"
   const [chosen, setChosen] = useState<SettingsTab>(initialTab ?? "general")
   const content = useRef<HTMLDivElement>(null)
   // A section can disappear while open (signing out); fall back.
@@ -291,9 +296,7 @@ export function SettingsDesktop({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-6">
           <AccountCard onOpen={() => select("account")} className="mb-4" />
           {GROUPS.map((group) => {
-            const items = sections.filter(
-              (s) => s.group === group && (signedIn || s.id !== "account")
-            )
+            const items = sections.filter((s) => s.group === group)
             if (!items.length) return null
             return (
               <div key={group} className="mb-4">
@@ -344,7 +347,7 @@ export function SettingsDesktop({
         </div>
       </nav>
 
-      <div className="bg-background relative min-w-0 flex-1 overflow-hidden md:my-2 md:mr-2 md:rounded-2xl md:border border-border/60 md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+      <div className="bg-background relative min-w-0 flex-1 overflow-hidden md:my-2 md:mr-2 md:rounded-2xl md:border md:border-(--workspace-border) md:[box-shadow:var(--workspace-shadow)]">
         <button
           type="button"
           onClick={onClose}

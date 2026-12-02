@@ -26,7 +26,7 @@ type SuggestionsProps = {
   onValueChange: (value: string) => void
   onSuggestion: (suggestion: string) => void
   value?: string
-  /** Defaults to chat's categories; Create 3D passes its own. */
+  /** Defaults to chat's categories; 3D Creator passes its own. */
   config?: readonly SuggestionGroup[]
   showCreate3D?: boolean
   /** Extra classes for each pill, e.g. a page's own hover treatment. */
@@ -48,11 +48,11 @@ const PILL_TINT: Record<string, string> = {
   Code: "group-hover/pill:text-emerald-400/90",
   Research: "group-hover/pill:text-teal-300/90",
   "Create image": "group-hover/pill:text-violet-400/90",
-  "Create 3D": "group-hover/pill:text-blue-400/90",
+  "3D Creator": "group-hover/pill:text-blue-400/90",
 }
 
 const MotionPromptSuggestion = motion.create(PromptSuggestion)
-const pillStyle = "border-border/50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-accent/60 hover:border-border/70 active:bg-selected active:scale-[0.97] h-8 shrink-0 gap-1.5 rounded-full px-3 text-[13px] font-medium shadow-none transition-[background-color,border-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none"
+const pillStyle = "orlon-suggestion-pill border-border/55 bg-transparent text-muted-foreground hover:text-foreground hover:bg-accent/65 hover:border-border/75 active:bg-selected active:scale-[0.98] h-8 shrink-0 gap-1.5 rounded-full px-3 text-[13px] font-medium shadow-none transition-[background-color,border-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none"
 
 export const Suggestions = memo(function Suggestions({
   onValueChange,
@@ -168,10 +168,10 @@ export const Suggestions = memo(function Suggestions({
                 aria-hidden
                 className={cn(
                   "text-muted-icon ease-standard size-3.5 transition-colors duration-(--duration-hover)",
-                  PILL_TINT["Create 3D"]
+                  PILL_TINT["3D Creator"]
                 )}
               />
-              Create 3D
+              3D Creator
             </Link>
           </Button>
         )}

@@ -351,6 +351,10 @@ export function SidebarAccount({
       />
     )
 
+  // The rail keeps no account affordance for guests: signing in lives in the
+  // header corner, so a guest avatar here only duplicated it.
+  if (variant === "rail") return null
+
   return (
     <GuestMenu
       variant={variant}
