@@ -115,3 +115,24 @@ and price-ceiling decision in `quark-proxy`, not an app fix. No live paid
 evaluation was run in this pass ($0 of the $0.50 budget used; one guest turn).
 `next build` not run: a `next dev` is live in this folder (see memory note).
 Nothing deployed.
+
+## Round: image bug, wipes, search, UI, images, landing (2026-12-02)
+- `93e05c3` "Create a snowy mountain cabin under the northern lights" now
+  generates (scene rule); code requests never do. Thin-answer redo removed:
+  shown answers are never wiped back to the thinking indicator (that redo
+  cost 10-20s and a second charge). "im the owner…", "have i ever talked
+  about…" no longer search.
+- Latency, measured (guest, Fed question): search 8s, first word at
+  14.8s, done 29.9s. Effort low made no difference: the WEB worker holds
+  the opening of every answer until it knows it isn't a lookup request,
+  and may run extra search rounds. Fix lives in `orlon-web-cf`
+  (`research.js` autoAnswer / toolOutput hold) and needs a deploy.
+- `ed9c91d` Working indicator = breathing Orlon mark + elapsed seconds;
+  "Activity · 4" → "Searched 3 sites" + checked timeline; sources as cards.
+- `4c3ebb9` Image prompts: request wrapper stripped, subject-fit cues only
+  when no style named; title stays the person's subject. Square-only output
+  is a proxy setting (`aspect_ratio: '1:1'` in proxy `src/image.js`).
+- `b8b2882`, `a4d091c` Landing: dead Discover section removed (404 on
+  orlon.org), hero CTAs, specific copy, coded chat preview replaces the
+  outdated screenshot. Includes the frontend session's landing/site-chrome
+  redesign (could not be separated).
