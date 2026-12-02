@@ -330,3 +330,39 @@ export type AdminReport = {
 export type AdminReports = {
   reports: AdminReport[]
 }
+
+/** Ko-fi memberships: the payment log and payments waiting for an account. */
+export type AdminKofiEntry = {
+  t: number
+  tx?: string
+  type?: string
+  tier?: string
+  amount?: string
+  currency?: string
+  from?: string
+  email?: string
+  user?: string
+  plan?: "go" | "plus" | "pro"
+  result?: string
+  until?: number
+  claimed?: boolean
+}
+export type AdminKofi = {
+  configured: boolean
+  page: string | null
+  webhook: string
+  log: AdminKofiEntry[]
+  waiting: Array<{
+    email: string
+    payments: Array<{ tx: string; plan: string; at: number; from?: string; tier?: string }>
+  }>
+}
+
+/** The in-app "What's new" notes, keyed by app version. */
+export type AdminWhatsNewEntry = {
+  version: string
+  title: string
+  items: [string, string][]
+  updated: number
+}
+export type AdminWhatsNew = { entries: Record<string, AdminWhatsNewEntry> }

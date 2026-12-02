@@ -4,6 +4,8 @@ import { adminFetch } from "@/lib/admin/client"
 import type {
   AdminAudit,
   AdminCodeModels,
+  AdminKofi,
+  AdminWhatsNew,
   AdminConfig,
   AdminControls,
   AdminNewModels,
@@ -102,6 +104,30 @@ export function useAdminReports(enabled = true) {
     queryKey: ["admin", "reports"],
     queryFn: () => adminFetch<AdminReports>("/reports"),
     staleTime: 15_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled,
+  })
+}
+
+/** Ko-fi payments, owner only (they carry email addresses). */
+export function useAdminKofi(enabled = true) {
+  return useQuery({
+    queryKey: ["admin", "kofi"],
+    queryFn: () => adminFetch<AdminKofi>("/kofi"),
+    staleTime: 15_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled,
+  })
+}
+
+/** The release notes people see in the app, owner only. */
+export function useAdminWhatsNew(enabled = true) {
+  return useQuery({
+    queryKey: ["admin", "whats-new"],
+    queryFn: () => adminFetch<AdminWhatsNew>("/whats-new"),
+    staleTime: STALE,
     retry: false,
     refetchOnWindowFocus: false,
     enabled,
