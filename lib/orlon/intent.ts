@@ -7,7 +7,7 @@
  */
 import { imageIntent } from "../create-image/intent"
 import type { ConversationAnalysis } from "./context"
-import { needsWebSearch } from "./search-intent"
+import { DEVELOPMENTS, needsWebSearch, normalizeInformal } from "./search-intent"
 
 export type IntentKind =
   | "conversation"
@@ -41,19 +41,6 @@ export type IntentProfile = {
   complexity: "low" | "medium" | "high"
 }
 
-const INFORMAL_NORMALIZATIONS: Array<[RegExp, string]> = [
-  [/\bwat\b/gi, "what"],
-  [/\bpls\b/gi, "please"],
-  [/\bthx\b/gi, "thanks"],
-  [/\brn\b/gi, "right now"],
-  [/\bhw\s+to\b/gi, "how to"],
-  [/\bhw\b/gi, "how"],
-  [/\bprob\b/gi, "problem"],
-  [/\bcalc\b/gi, "calculate"],
-  [/\bsum\b/gi, "some"],
-  [/\berr\b/gi, "error"],
-]
-
 const TROUBLESHOOTING_SIGNALS =
   /\b(error|exception|crash(?:ing|ed)?|fail(?:ing|ed)?|bug|broken|not working|doesn'?t work|won'?t (?:start|build|compile|load|run)|stack trace|traceback|undefined|nullpointer|timeout|hanging|stuck|so slow|too slow|401|403|404|429|(?:http|status|error)\s+50[023]|502|503|cors|why is (?:it|my|this)|fix (?:my|this))\b/i
 
@@ -64,7 +51,7 @@ const CREATIVE_SIGNALS =
   /\b(story|poem|essay|lyrics|novel|fiction|screenplay|dialogue|character|creative|brainstorm|tagline|slogan|bedtime)\b/i
 
 const MATH_SIGNALS =
-  /\b(solve|calculate|calculator|compound interest|mortgage|convert\s+\d+|equation|integral|derivative|matrix|eigen|probability|variance|standard deviation|factorial|prime|modulo|algebra|calculus|geometry)\b|[-+]?\d+(?:\.\d+)?\s*(?:%\s+of|[%+\-*/^=])\s*[-+]?\d+/i
+  /\b(solve|calculate|calculator|compound interest|mortgage|convert\s+\d+|equation|integral|derivative|matrix|eigen|probability|variance|standard deviation|factorial|prime|modulo|algebra|calculus|geometry)\b|[-+]?\d+(?:\.\d+)?\s*(?:%\s+of|[%+\-*^=])\s*[-+]?\d+|\d\s+\/\s+\d|^\s*(?:what(?:'s| is)\s+)?\d+\/\d+\s*(?:[?=]|of\b|as\b|in\b|$)/i
 
 const RESEARCH_SIGNALS =
   /\b(research|look up|compare|comparison|sources?|citations?|evidence|study|studies|paper|benchmark|history of|overview of|pros and cons|trade-?offs?|explain (?:how|why|what)|why does)\b/i
@@ -80,14 +67,6 @@ const IMAGE_RETRIEVAL_SIGNALS =
 
 const INTERACTIVE_REQUEST =
   /\b(calculator|converter|dashboard|planner|timer|quiz|flashcards?|chart|graph|simulator|slider|tracker|budgeter)\b/i
-
-function normalizeInformal(text: string): string {
-  let out = text.trim()
-  for (const [re, replacement] of INFORMAL_NORMALIZATIONS) {
-    out = out.replace(re, replacement)
-  }
-  return out
-}
 
 /**
  * The reasoning effort a turn actually needs.
@@ -133,7 +112,7 @@ export function classifyIntent(
   if (CODING_SIGNALS.test(text)) intents.push("coding")
   if (MATH_SIGNALS.test(text)) intents.push("math")
   if (DISCOVER_SIGNALS.test(text)) intents.push("opportunity_discovery")
-  if (CURRENT_SIGNALS.test(text)) intents.push("current_info")
+  if (CURRENT_SIGNALS.test(text) || DEVELOPMENTS.test(text)) intents.push("current_info")
   if (RESEARCH_SIGNALS.test(text)) intents.push("research")
   if (CREATIVE_SIGNALS.test(text)) intents.push("creative_writing")
   if (options.context?.isFollowUp) intents.push("follow_up")
@@ -144,6 +123,7 @@ export function classifyIntent(
     !options.enableSearch &&
     !options.searchDepth &&
     !CURRENT_SIGNALS.test(text) &&
+    !DEVELOPMENTS.test(text) &&
     !DISCOVER_SIGNALS.test(text) &&
     !/\b(?:ceo|founder|president|prime minister|net worth|market cap|head of|leader of|release date|when did|when is)\b/i.test(text) &&
     !/https?:\/\//i.test(text) &&

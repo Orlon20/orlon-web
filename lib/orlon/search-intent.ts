@@ -11,6 +11,11 @@ import { imageIntent } from "../create-image/intent"
 
 const CURRENT =
   /\b(latest|today|tonight|nowadays|current(?:ly)?|news|prices?|pricing|costs?|stocks?|shares?|weather|forecast|releases?|versions?|changelog|scores?|live score|schedules?|who won|election|this (?:week|month|year)|recent(?:ly)?|up[- ]to[- ]date|right now|status|outage|down right now|exchange rate|interest rate|trending|open today|hours today|near me|202[4-9]|20[3-9]\d)\b/i
+// What happens to a company or a service changes from week to week: closures,
+// bankruptcies, layoffs, takeovers, recalls, outages.
+export const DEVELOPMENTS =
+  /\b(?:going out of business|out of business|bankrupt(?:cy)?|chapter 11|closing (?:down|stores?|locations?|shops?)|shut(?:ting)? down|layoffs?|laid off|acquir(?:ed|es|ing|isition)|merg(?:er|ing)|lawsuit|recall(?:ed|s)?|still (?:open|around|in business|alive|available)|discontinued)\b|^(?:is|are)\s+\S+(?:\s+\S+)?\s+(?:down|offline|dead)\b/i
+
 const LOOKUP =
   /\b(search|look ?up|google|browse|web|internet|official docs?|documentation|api reference|sources?|cite|citations?|compare|vs\.?|versus|best|top \d+|recommend(?:ation|ations)?|reviews?|specs?|specifications?|deals?|buy|shopping|ceo|founder|prime minister|president|head of|leader of|net worth|salary|market cap)\b/i
 const DISCOVER =
@@ -26,7 +31,7 @@ const STATIC =
   /\b(write|draft|rewrite|compose|email|letter|essay|poem|story|translate|summari[sz]e|explain|how (?:do|can|should) (?:i|we)|how to|code|function|class|javascript|typescript|python|css|html|regex|sql|debug|fix|cors|webhook|crashing|hanging|slow|429|refactor|optimi[sz]e|brainstorm|outline|pros and cons|unit test|type error|stack trace|interactive|calculator|widget|turn this into|executive summary|solve|calculate|equation|integral|derivative|prove|multiply|divide|tagline|slogan|jingle|headline|brand name|product name|haiku|limerick)\b/i
 /** A unit conversion: arithmetic on numbers already in the message. */
 const UNITS =
-  /\b(?:convert|how many)\b[^.!?\n]{0,40}\b(?:miles?|km|kilometres?|kilometers?|pounds?|lbs?|kg|kilograms?|ounces?|oz|grams?|feet|foot|inches?|metres?|meters?|centimetres?|centimeters?|celsius|fahrenheit|kelvin|litres?|liters?|gallons?|pints?|stone)\b/i
+  /\b(?:convert|how many)\b[^.!?\n]{0,40}\b(?:miles?|km|kilometres?|kilometers?|pounds?|lbs?|kg|kilograms?|ounces?|oz|grams?|feet|foot|inches?|metres?|meters?|centimetres?|centimeters?|celsius|fahrenheit|kelvin|litres?|liters?|ml|millilit(?:re|er)s?|gallons?|pints?|quarts?|cups?|tablespoons?|teaspoons?|tbsp|tsp|ozs|yards?|acres?|hectares?|mph|kph|km\/h|stone)\b/i
 /**
  * Making a thing, rather than asking about the world.
  *
@@ -54,6 +59,41 @@ const EDITING_PREFIX =
   /^\s*(?:please\s+)?(?:improve|imrpove|improv|imporve|polish|refine|tighten|edit|revise|reword|rephrase|proofread|proof-read|clean up|fix|shorten|condense|trim|expand|rewrite|re-?write|restructure|format|summari[sz]e|paraphrase|translate)(?:\s+(?:this|the\s+following))?(?:\s+(?:to|in|into|by|for)\s+[^:\n]{1,40})?\s*:/i
 // The text to work on is pasted into the message itself.
 const PASTED = /(?::\s*\n?\s*\S{20,})|(?:^|\n)\s*>|\n\s*["“]|(?:here(?:'s| is) (?:my|the|a) (?:text|draft|paragraph|email|copy|version))/i
+/**
+ * Common informal spellings, so "whats the capital of australia" and "is 7/11
+ * going out of business" are read like their tidy versions. Only unambiguous
+ * forms: a rewrite that can change meaning ("sum" -> "some") does not belong.
+ */
+const INFORMAL_NORMALIZATIONS: Array<[RegExp, string]> = [
+  [/\bwat\b/gi, "what"],
+  [/\bwhats\b/gi, "what is"],
+  [/\bwhos\b/gi, "who is"],
+  [/\bwheres\b/gi, "where is"],
+  [/\bhows\b/gi, "how is"],
+  [/\b(is|was|does|did|do|are|has|have|can|could|would|should|wo|were)nt\b/gi, "$1n't"],
+  [/\bcant\b/gi, "can't"],
+  [/\bpls\b|\bplz\b/gi, "please"],
+  [/\bthx\b/gi, "thanks"],
+  [/\brn\b/gi, "right now"],
+  [/\bhw\s+to\b/gi, "how to"],
+  [/\btmrw?\b|\btomoro+w?\b/gi, "tomorrow"],
+  [/\bnite\b/gi, "night"],
+  [/\brecc?om+end/gi, "recommend"],
+  [/\bwich\b/gi, "which"],
+  [/\bbecuase\b|\bcuz\b/gi, "because"],
+  [/\bcalc\b/gi, "calculate"],
+  [/\berr\b/gi, "error"],
+  [/\bprob\b/gi, "problem"],
+]
+
+export function normalizeInformal(text: string): string {
+  let out = text.trim()
+  for (const [re, replacement] of INFORMAL_NORMALIZATIONS) {
+    out = out.replace(re, replacement)
+  }
+  return out
+}
+
 const LEADING_GREETING = /^(?:hi|hello|hey|good (?:morning|afternoon|evening))[,!.]\s+(?=\S)/i
 const CASUAL =
   /^(?:hi|hello|hey|thanks|thank you|good (?:morning|afternoon|evening)|how are you|what's up|tell me a joke)\b/i
@@ -120,7 +160,9 @@ export function needsWebSearch(
   text: string,
   options: { enabled?: boolean; depth?: string } = {}
 ): boolean {
-  const value = text.slice(0, 4000).replace(FENCED_CODE, "").trim().replace(LEADING_GREETING, "")
+  const value = normalizeInformal(
+    text.slice(0, 4000).replace(FENCED_CODE, "").trim().replace(LEADING_GREETING, "")
+  )
   // An explicit depth is a per-turn tool choice. The general search toggle
   // still yields to a typed instruction to answer without sources.
   if (options.depth) return true
@@ -137,7 +179,7 @@ export function needsWebSearch(
   // in the message. Words inside it ("today", "latest") describe the text, not
   // an information need, so this is checked before the current-facts signals.
   if (EDITING_PREFIX.test(value) || isFuzzyEditingPrefix(value)) return false
-  if (CURRENT.test(value)) return true
+  if (CURRENT.test(value) || DEVELOPMENTS.test(value)) return true
   if (BUILDING.test(value)) return false
   if (LOOKUP.test(value) || DISCOVER.test(value)) return true
   if (CASUAL.test(value) || SOCIAL.test(value) || PERSONAL_STATEMENT.test(value) || STATIC.test(value) || MATH_ONLY.test(value)) return false

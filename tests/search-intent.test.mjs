@@ -72,3 +72,34 @@ test("an explicit instruction not to search is still honoured", () => {
     false
   )
 })
+
+// Informal, short and misspelled questions are read for what they mean.
+test("informal questions are understood, not pattern-matched on their spelling", async () => {
+  const { classifyIntent } = await import("../lib/orlon/intent.ts")
+  const searches = [
+    "is 7/11 going out of business",
+    "is chatgpt down",
+    "did they file for bankruptcy",
+    "whos the ceo of openai now",
+    "who won the game last nite",
+    "recomend a good budget phone",
+  ]
+  for (const q of searches) assert.equal(needsWebSearch(q), true, q)
+  const stable = ["whats the capital of australia", "how many ozs in a cup", "convert 3 tbsp to ml"]
+  for (const q of stable) assert.equal(needsWebSearch(q), false, q)
+
+  // "7/11" and "24/7" are names, not fractions.
+  assert.ok(!classifyIntent("is 7/11 going out of business").intents.includes("math"))
+  assert.ok(!classifyIntent("is the gym open 24/7").intents.includes("math"))
+  assert.ok(classifyIntent("what is 3/4").intents.includes("math"))
+  assert.ok(classifyIntent("12 / 4 + 3").intents.includes("math"))
+})
+
+test("a follow-up about a company's fate still searches", async () => {
+  const { classifyIntent } = await import("../lib/orlon/intent.ts")
+  const profile = classifyIntent("is it going out of business?", {
+    context: { isFollowUp: true, isAnaphoric: true },
+  })
+  assert.equal(profile.tools.webSearch, true)
+  assert.ok(profile.intents.includes("current_info"))
+})
