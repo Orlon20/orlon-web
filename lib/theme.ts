@@ -130,10 +130,10 @@ const GRAPHITE: ThemePalette = {
 }
 const AMOLED: ThemePalette = {
   bg: "#000000",
-  side: "#0b0b0b",
-  bubble: "#1c1c1c",
-  line: "#2b2b2b",
-  composer: "#101010",
+  side: "#0a0a0a",
+  bubble: "#191919",
+  line: "#2a2a2a",
+  composer: "#141414",
 }
 const MIDNIGHT: ThemePalette = {
   bg: "#0a0f1a",

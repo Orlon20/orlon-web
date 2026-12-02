@@ -258,7 +258,7 @@ function PendingModels({
   return (
     <Panel
       title="New models"
-      hint="Discovered from the live OpenRouter catalogue and waiting for review"
+      hint="Live GPU Router models available for review"
       action={
         <div className="flex items-center gap-1.5">
           {data?.autoSynced && <Chip tone="success">Auto-sync on</Chip>}
@@ -273,7 +273,7 @@ function PendingModels({
               className={cn("size-3", checking && "animate-spin")}
               strokeWidth={1.8}
             />
-            Check OpenRouter
+            Refresh catalog
           </Button>
         </div>
       }
@@ -336,7 +336,7 @@ function PendingModels({
         <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
           {models.length
             ? "No discovered model matches this search."
-            : "No new public models. Check again after the next OpenRouter release."}
+            : "No new models from GPU Router."}
         </p>
       ) : (
         <div className="divide-border/40 divide-y">
@@ -452,9 +452,7 @@ function PendingModels({
 
       <div className="border-border/40 text-muted-foreground flex items-center gap-1.5 border-t px-3.5 py-2 text-xs">
         <Download className="size-3" strokeWidth={1.8} />
-        {data?.autoSynced
-          ? "OpenRouter auto-sync is on. Approval still controls the public plan and catalogue entry."
-          : "This is a fresh discovery read. Approving adds the model to Orlon without a redeploy."}
+        Approval sets the plan tier and adds the model to Orlon.
       </div>
     </Panel>
   )
@@ -559,7 +557,7 @@ export default function ModelsPage() {
     }
   }
 
-  const checkOpenRouter = async () => {
+  const refreshCatalog = async () => {
     setChecking(true)
     setCheckError(null)
     try {
@@ -574,7 +572,7 @@ export default function ModelsPage() {
       setCheckError(
         error instanceof Error
           ? error
-          : new Error("Could not check OpenRouter.")
+          : new Error("Could not refresh the GPU Router catalog.")
       )
     } finally {
       setChecking(false)
@@ -702,7 +700,7 @@ export default function ModelsPage() {
           loading={newModels.isPending}
           checking={checking}
           error={newModels.isError ? (newModels.error as Error) : checkError}
-          onCheck={checkOpenRouter}
+          onCheck={refreshCatalog}
           onApprove={approve}
           onDismiss={dismiss}
           busy={action.isPending}
@@ -860,9 +858,7 @@ export default function ModelsPage() {
       )}
 
       <p className="text-muted-foreground text-xs leading-4">
-        The list is read live from the owner API. New public models come from
-        OpenRouter discovery; approving one writes it to Orlon immediately.
-        Provider credentials and private endpoints stay in the deployment.
+        New models come from GPU Router. Approvals take effect immediately.
         {!canManage &&
           " Your access is view-only; ask the owner to add model management."}
       </p>
