@@ -18,6 +18,7 @@ import type { AccountMemory, MemoryPreferences } from "@/lib/orlon/memory"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Trash2 } from "lucide-react"
 import { ToggleRow } from "../appearance/interaction-preferences"
+import { AdaptiveProfileSettings } from "./adaptive-profile-settings"
 import { Group, SettingsSkeleton, SettingsUnavailable } from "./shared"
 
 const ENDPOINT = "/api/orlon/memories"
@@ -182,6 +183,7 @@ export function MemorySettings() {
       {change.isError && (
         <p role="alert" className="text-destructive px-1 text-sm">{change.error.message}</p>
       )}
+      <AdaptiveProfileSettings accountKey={String(key[1])} memoryEnabled={enabled} />
     </div>
   )
 }

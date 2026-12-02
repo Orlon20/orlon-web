@@ -114,8 +114,12 @@ function AccountMenu({
       : `${plan} plan`
     : null
 
+  const hasPremiumOutline = supporter || (isPaid && user.planStatus !== "expired")
   const avatar = (size: string) => (
-    <Avatar supporter={supporter} className={cn(size, "ease-standard")}>
+    <Avatar
+      supporter={hasPremiumOutline}
+      className={cn(size, "ease-standard")}
+    >
       {profile?.image && <AvatarImage src={profile.image} alt="" />}
       <AvatarFallback className="bg-accent text-foreground text-xs font-medium">
         {initials(name)}

@@ -1,5 +1,6 @@
 "use client"
 
+import { ModelIcon } from "@/components/common/model-icon"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   Select,
@@ -25,11 +26,13 @@ export function PageHead({
   children?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-4 pb-0.5">
       <div className="min-w-0">
-        <h1 className="text-[26px] leading-8 font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+          {title}
+        </h1>
         {description && (
-          <p className="text-muted-foreground mt-1 max-w-prose text-sm leading-5">
+          <p className="text-muted-foreground mt-1 max-w-prose text-[13px] leading-5">
             {description}
           </p>
         )}
@@ -61,15 +64,15 @@ export function Panel({
   return (
     <section
       className={cn(
-        "border-border/65 bg-card min-w-0 overflow-hidden rounded-xl border",
+        "border-border/65 bg-card min-w-0 overflow-hidden rounded-xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]",
         className
       )}
     >
       {(title || action) && (
-        <header className="border-border/50 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-3.5 sm:px-5">
+        <header className="border-border/50 bg-background/25 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-4 py-3 sm:px-5">
           <div className="min-w-0">
             {title && (
-              <h2 className="text-sm font-semibold">
+              <h2 className="text-[13.5px] font-semibold tracking-[-0.01em]">
                 {title}
               </h2>
             )}
@@ -148,23 +151,22 @@ export function StatTile({
 }) {
   const body = (
     <>
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <p className="text-muted-foreground text-xs font-medium">
           {label}
         </p>
         {Icon ? (
-          <Icon
-            className="text-muted-foreground/70 size-3.5 shrink-0"
-            strokeWidth={1.8}
-          />
+          <span className="bg-muted/70 text-muted-foreground/85 group-hover:text-foreground grid size-6.5 shrink-0 place-items-center rounded-lg transition-colors">
+            <Icon className="size-3.5" strokeWidth={1.8} />
+          </span>
         ) : href ? (
           <ChevronRight
-            className="text-muted-foreground/50 size-3.5 shrink-0"
+            className="text-muted-foreground/50 group-hover:text-foreground size-3.5 shrink-0 transition-colors"
             strokeWidth={1.8}
           />
         ) : null}
       </div>
-      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <p className="text-[22px] leading-none font-semibold tracking-tight tabular-nums">
           {value}
         </p>
@@ -173,7 +175,7 @@ export function StatTile({
         )}
       </div>
       {hint && (
-        <p className="text-muted-foreground mt-1 text-xs leading-4 break-words">
+        <p className="text-muted-foreground mt-1.5 text-xs leading-4 break-words">
           {hint}
         </p>
       )}
@@ -181,8 +183,9 @@ export function StatTile({
   )
 
   const shell = cn(
-    "border-border/60 bg-card h-full min-w-0 rounded-xl border",
-    href && "hover:bg-accent group transition-colors duration-(--duration-hover)"
+    "border-border/65 bg-card h-full min-w-0 rounded-xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]",
+    href &&
+      "hover:border-border hover:bg-accent/60 group transition-[background-color,border-color] duration-(--duration-hover)"
   )
 
   return (
@@ -190,12 +193,12 @@ export function StatTile({
       {href ? (
         <Link
           href={href}
-          className="focus-visible:ring-ring block h-full rounded-xl p-3 outline-none focus-visible:ring-[3px] focus-visible:ring-inset sm:p-4"
+          className="focus-visible:ring-ring block h-full rounded-xl p-3.5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset sm:p-4"
         >
           {body}
         </Link>
       ) : (
-        <div className="p-3 sm:p-4">{body}</div>
+        <div className="p-3.5 sm:p-4">{body}</div>
       )}
     </div>
   )
@@ -210,7 +213,7 @@ export function RangePicker({
 }) {
   return (
     <div
-      className="border-border/60 bg-card inline-flex h-9 items-center rounded-full border p-0.5"
+      className="border-border/65 bg-muted/40 inline-flex h-9 items-center rounded-full border p-0.5"
       role="group"
       aria-label="Date range"
     >
@@ -221,9 +224,9 @@ export function RangePicker({
           onClick={() => onChange(range)}
           aria-pressed={value === range}
           className={cn(
-            "focus-visible:ring-ring h-7 rounded-full px-3 text-xs font-medium tabular-nums transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+            "focus-visible:ring-ring h-7.5 rounded-full px-3 text-xs font-medium tabular-nums transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
             value === range
-              ? "bg-selected text-foreground"
+              ? "bg-selected text-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground"
           )}
         >
@@ -385,12 +388,12 @@ export function Chip({
       className={cn(
         "inline-flex h-5.5 items-center gap-1 rounded-full border px-2 text-[11px] font-medium whitespace-nowrap",
         tone === "danger"
-          ? "border-destructive/30 text-destructive"
+          ? "border-destructive/30 bg-destructive/10 text-destructive"
           : tone === "warning"
-            ? "border-warning/40 text-warning"
+            ? "border-warning/35 bg-warning/10 text-warning"
             : tone === "success"
-              ? "border-success/30 text-success"
-              : "border-border/60 text-muted-foreground",
+              ? "border-success/30 bg-success/10 text-success"
+              : "border-border/65 bg-muted/45 text-muted-foreground",
         className
       )}
     >
@@ -450,5 +453,49 @@ export function AdminSelect({
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+function adminLogoSlug(model: {
+  id: string
+  logo?: string
+  provider?: string
+}): string {
+  const direct = model.logo?.trim().toLowerCase()
+  if (direct && direct !== "cloudflare" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(direct)) {
+    return direct
+  }
+  const id = model.id.trim().toLowerCase()
+  if (id.startsWith("cloudflare/@cf/")) {
+    const cfOrg = id.slice("cloudflare/@cf/".length).split("/")[0]
+    if (cfOrg && /^[a-z0-9][a-z0-9-]{1,39}$/.test(cfOrg)) return cfOrg
+  }
+  const prefix = id.includes("/") ? id.split("/")[0] : ""
+  if (prefix && /^[a-z0-9][a-z0-9-]{1,39}$/.test(prefix)) return prefix
+  if (/^mistral|^ministral|^codestral|^devstral|^pixtral/.test(id)) return "mistralai"
+  const prov = model.provider?.trim().toLowerCase()
+  if (prov && prov !== "gpu-router" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(prov)) {
+    return prov
+  }
+  return direct || "orlon"
+}
+
+export function AdminModelIcon({
+  model,
+  className,
+}: {
+  model: { id: string; name: string; logo?: string; provider?: string }
+  className?: string
+}) {
+  const slug = adminLogoSlug(model)
+  return (
+    <ModelIcon
+      model={{
+        name: model.name,
+        icon: slug,
+        iconUrl: slug !== "orlon" ? `/api/orlon/logo/${slug}` : undefined,
+      }}
+      className={cn("size-4.5 shrink-0", className)}
+    />
   )
 }

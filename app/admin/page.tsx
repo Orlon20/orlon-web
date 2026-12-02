@@ -3,6 +3,7 @@
 import { useAdminPermissions } from "@/app/admin/admin-permissions"
 import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
 import {
+  AdminModelIcon,
   Chip,
   Delta,
   PageHead,
@@ -505,16 +506,16 @@ export default function AdminOverviewPage() {
           {models.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="text-muted-foreground">
+                <thead className="bg-background/35 text-muted-foreground">
                   <tr className="border-border/50 border-b">
-                    <th className="px-3.5 py-1.5 font-medium">Model</th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th className="px-4 py-2 font-medium">Model</th>
+                    <th className="py-2 pr-2.5 text-right font-medium">
                       Requests
                     </th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th className="py-2 pr-2.5 text-right font-medium">
                       Errors
                     </th>
-                    <th className="py-1.5 pr-3.5 text-right font-medium">
+                    <th className="py-2 pr-4 text-right font-medium">
                       Reply
                     </th>
                   </tr>
@@ -523,26 +524,31 @@ export default function AdminOverviewPage() {
                   {models.map((model) => (
                     <tr
                       key={model.id}
-                      className="border-border/40 border-b last:border-0"
+                      className="border-border/40 hover:bg-accent/35 border-b transition-colors last:border-0"
                     >
-                      <td className="max-w-[13rem] px-3.5 py-2">
-                        <p className="truncate font-medium">{model.name}</p>
-                        <p className="text-muted-foreground text-xs">
-                          {model.provider}
-                        </p>
+                      <td className="max-w-[14rem] px-4 py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <AdminModelIcon model={model} className="size-4" />
+                          <div className="min-w-0">
+                            <p className="truncate font-medium">{model.name}</p>
+                            <p className="text-muted-foreground text-[11px]">
+                              {model.provider}
+                            </p>
+                          </div>
+                        </div>
                       </td>
-                      <td className="py-2 pr-2 text-right tabular-nums">
+                      <td className="py-2.5 pr-2.5 text-right tabular-nums">
                         {formatNumber(model.requests)}
                       </td>
                       <td
                         className={cn(
-                          "py-2 pr-2 text-right tabular-nums",
+                          "py-2.5 pr-2.5 text-right tabular-nums",
                           model.errors > 0 && "text-warning"
                         )}
                       >
                         {formatNumber(model.errors)}
                       </td>
-                      <td className="text-muted-foreground py-2 pr-3.5 text-right tabular-nums">
+                      <td className="text-muted-foreground py-2.5 pr-4 text-right tabular-nums">
                         {formatMs(model.averageMs)}
                       </td>
                     </tr>

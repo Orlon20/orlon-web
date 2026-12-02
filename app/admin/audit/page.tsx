@@ -74,24 +74,24 @@ export default function AuditPage() {
           detail="Plan changes, resets, suspensions, and platform switches will appear here."
         />
       ) : (
-        <div className="border-border/60 bg-card overflow-x-auto rounded-lg border">
+        <div className="border-border/65 bg-card overflow-x-auto rounded-xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
           <table className="w-full min-w-[520px] text-left text-xs">
-            <thead className="text-muted-foreground">
+            <thead className="bg-background/35 text-muted-foreground">
               <tr className="border-border/50 border-b">
-                <th className="w-[180px] px-3.5 py-2 font-medium">When</th>
-                <th className="px-3 py-2 font-medium">What changed</th>
+                <th className="w-[180px] px-4 py-2.5 font-medium">When</th>
+                <th className="px-3 py-2.5 font-medium">What changed</th>
               </tr>
             </thead>
             <tbody>
               {entries.map((entry, index) => (
                 <tr
                   key={`${entry.t}-${index}`}
-                  className="border-border/40 border-b last:border-0"
+                  className="border-border/40 hover:bg-accent/35 border-b transition-colors last:border-0"
                 >
-                  <td className="text-muted-foreground px-3.5 py-2 whitespace-nowrap tabular-nums">
+                  <td className="text-muted-foreground px-4 py-2.5 whitespace-nowrap tabular-nums">
                     {formatDateTime(entry.t)}
                   </td>
-                  <td className="px-3 py-2">{entry.what}</td>
+                  <td className="px-3 py-2.5">{entry.what}</td>
                 </tr>
               ))}
             </tbody>

@@ -6,7 +6,14 @@ import {
   AdminQueryError,
   AdminSkeleton,
 } from "@/app/admin/admin-state"
-import { AdminSelect, Chip, PageHead, Panel, SectionLocked } from "@/app/admin/admin-ui"
+import {
+  AdminModelIcon,
+  AdminSelect,
+  Chip,
+  PageHead,
+  Panel,
+  SectionLocked,
+} from "@/app/admin/admin-ui"
 import { useAdminAction, useAdminCodeModels } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,7 +22,7 @@ import type { CodeReleaseState } from "@/lib/admin/code-release-store"
 import type { AdminCodeModel, AdminCodeModels } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Cpu, Loader2, Search, Upload } from "lucide-react"
+import { Cpu, Loader2, Search, Upload, X } from "lucide-react"
 import { useMemo, useRef, useState } from "react"
 
 type Tier = "free" | "go" | "plus" | "pro" | "off"
@@ -557,10 +564,22 @@ export default function CodeModelsPage() {
       </div>
 
       {message && (
-        <p className="text-muted-foreground text-xs">{message}</p>
+        <div className="border-border/60 bg-card flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs">
+          <span className="text-foreground/90">{message}</span>
+          <button
+            type="button"
+            onClick={() => setMessage(null)}
+            aria-label="Dismiss notice"
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X className="size-3.5" strokeWidth={2} />
+          </button>
+        </div>
       )}
       {action.isError && (
-        <p className="text-destructive text-xs">{action.error.message}</p>
+        <div className="border-destructive/30 bg-destructive/10 text-destructive rounded-xl border px-3.5 py-2 text-xs">
+          {action.error.message}
+        </div>
       )}
 
       {query.isPending ? (
@@ -574,8 +593,8 @@ export default function CodeModelsPage() {
           detail="Change the search or filter to see the rest of the catalog."
         />
       ) : (
-        <div className="border-border/60 bg-card overflow-hidden rounded-lg border">
-          <div className="divide-border/40 divide-y">
+        <div className="border-border/65 bg-card overflow-hidden rounded-xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+          <div className="divide-border/45 divide-y">
             {models.map((model) => {
               const tier = TIERS.includes(model.tier as Tier)
                 ? (model.tier as Tier)
@@ -583,45 +602,50 @@ export default function CodeModelsPage() {
               return (
                 <div
                   key={model.id}
-                  className="flex flex-col gap-2 px-3.5 py-2.5 md:flex-row md:items-center"
+                  className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors md:flex-row md:items-center"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="truncate text-[12px] font-medium">
-                        {model.name}
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div className="bg-muted/50 border-border/50 grid size-8 shrink-0 place-items-center rounded-lg border">
+                      <AdminModelIcon model={model} className="size-4.5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-[13px] font-medium">
+                          {model.name}
+                        </p>
+                        <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
+                          {model.provider || model.id.split("/")[0]}
+                        </span>
+                        {model.vision && (
+                          <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
+                            Vision
+                          </span>
+                        )}
+                        {model.reasoning && (
+                          <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
+                            Reasoning
+                          </span>
+                        )}
+                        {model.unlimited && (
+                          <Chip tone="success">
+                            {tier === "free" || model.free
+                              ? "Free | Unlimited"
+                              : "Unlimited"}
+                          </Chip>
+                        )}
+                        {model.eligible && tier === "off" && (
+                          <Chip tone="warning">Off</Chip>
+                        )}
+                      </div>
+                      <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
+                        {model.id}
                       </p>
-                      <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-xs">
-                        {model.provider || model.id.split("/")[0]}
-                      </span>
-                      {model.vision && (
-                        <span className="text-muted-foreground text-xs">
-                          Vision
-                        </span>
-                      )}
-                      {model.reasoning && (
-                        <span className="text-muted-foreground text-xs">
-                          Reasoning
-                        </span>
-                      )}
-                      {model.unlimited && (
-                        <Chip tone="success">
-                          {tier === "free" || model.free
-                            ? "Free | Unlimited"
-                            : "Unlimited"}
-                        </Chip>
-                      )}
-                      {model.eligible && tier === "off" && (
-                        <Chip tone="warning">Off</Chip>
+                      {!model.eligible && model.reason && (
+                        <p className="text-muted-foreground/70 mt-0.5 text-xs">
+                          {model.reason}
+                        </p>
                       )}
                     </div>
-                    <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">
-                      {model.id}
-                    </p>
-                    {!model.eligible && model.reason && (
-                      <p className="text-muted-foreground/70 mt-0.5 text-xs">
-                        {model.reason}
-                      </p>
-                    )}
                   </div>
                   <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
                     <span title="Base input / output per million tokens">
@@ -768,7 +792,7 @@ export default function CodeModelsPage() {
                           className={cn(
                             "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                             model.unlimited
-                              ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
+                              ? "border-success/35 bg-success/12 text-success"
                               : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
                           )}
                         >

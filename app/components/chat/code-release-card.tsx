@@ -5,13 +5,14 @@ import { EASE_STANDARD } from "@/lib/motion"
 import { useCodeRelease } from "@/lib/use-code-release"
 import { cn } from "@/lib/utils"
 import { ArrowDownToLine, ArrowUpRight, X } from "lucide-react"
-import { motion } from "motion/react"
+import { motion, useReducedMotion } from "motion/react"
 import Image from "next/image"
 import Link from "next/link"
 import { useSyncExternalStore } from "react"
 
 const DISMISSED = "orlon:code-card-dismissed"
 const listeners = new Set<() => void>()
+let memoryDismissed = false
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
   window.addEventListener("storage", fn)
@@ -21,10 +22,11 @@ const subscribe = (fn: () => void) => {
   }
 }
 const readDismissed = () => {
+  if (memoryDismissed) return true
   try {
     return localStorage.getItem(DISMISSED) === "1"
   } catch {
-    return false
+    return memoryDismissed
   }
 }
 const noopSubscribe = () => () => {}
@@ -35,6 +37,7 @@ const noopSubscribe = () => () => {}
  * Dismissing it keeps it hidden in this browser.
  */
 export function CodeReleaseCard({ className }: { className?: string }) {
+  const reduce = useReducedMotion()
   // Hidden until the browser says otherwise, so the server render never
   // flashes a card that was already dismissed.
   const dismissed = useSyncExternalStore(subscribe, readDismissed, () => true)
@@ -50,10 +53,11 @@ export function CodeReleaseCard({ className }: { className?: string }) {
   const version = release?.version ? ` ${release.version}` : ""
 
   const dismiss = () => {
+    memoryDismissed = true
     try {
       localStorage.setItem(DISMISSED, "1")
     } catch {
-      /* private mode: hidden for this visit only */
+      /* private mode: hidden for this visit via memoryDismissed */
     }
     listeners.forEach((fn) => fn())
   }
@@ -61,7 +65,7 @@ export function CodeReleaseCard({ className }: { className?: string }) {
   return (
     <motion.aside
       aria-label="Orlon Code"
-      initial={{ opacity: 0, y: 6 }}
+      initial={reduce ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: EASE_STANDARD, delay: 0.15 }}
       className={cn(

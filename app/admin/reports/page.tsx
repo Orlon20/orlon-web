@@ -63,7 +63,7 @@ export default function ReportsPage() {
             {reports.data.reports.map((report) => (
               <article
                 key={report.id}
-                className="border-border/60 bg-card rounded-lg border p-3.5"
+                className="border-border/65 bg-card rounded-xl border p-4 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">

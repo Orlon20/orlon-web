@@ -252,3 +252,30 @@ export function selectDirectMemories(
     .slice(0, budget)
     .map(({ text }) => text)
 }
+
+/** The adaptive profile lives beside memory in the private web worker. */
+export function requestProfile(
+  request: Request,
+  token: string,
+  { path = "", method = "GET", body, timeout = 8000 }: {
+    path?: "" | "/lines" | `/lines/${string}`
+    method?: "GET" | "PATCH" | "POST" | "PUT" | "DELETE"
+    body?: string
+    timeout?: number
+  } = {}
+) {
+  const { device } = deviceId(request)
+  return webFetch(`/api/profile${path}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      Cookie: `orlon_device=${device}; ${SESSION_COOKIE}=${token}`,
+      "X-Orlon-Client": "web",
+      "User-Agent": "Orlon-Web",
+    },
+    body,
+    cache: "no-store",
+    signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]),
+  })
+}
