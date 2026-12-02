@@ -18,6 +18,7 @@ import {
   isStandingAnswerPreference,
 } from "@/lib/orlon/answer-preference"
 import { classifyIntent, effortForTurn } from "@/lib/orlon/intent"
+import { imageSubject, polishImagePrompt } from "@/lib/create-image/polish"
 import { readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
 import { readBoundedText } from "@/lib/orlon/route-utils"
 import { getSession, sessionToken } from "@/lib/orlon/session"
@@ -401,13 +402,18 @@ export async function POST(req: Request) {
             ? `${previousPicture}. ${lastUserText}`
             : detected.prompt
           : lastUserText
+      // The generator gets a clean description (request wrapper gone, a few
+      // cues when no style was named); the picture keeps the person's subject
+      // as its title, which is also what a later "make it warmer" builds on.
+      const changesAPicture = canEditPicture && detected.kind === "edit"
       return await chatImage(
         req,
-        prompt,
+        polishImagePrompt(prompt, { edit: changesAPicture }),
         imageJobId || requestId,
         image,
         remixId,
-        referenceId
+        referenceId,
+        imageSubject(prompt)
       )
     }
     const token = sessionToken(req)

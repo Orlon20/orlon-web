@@ -11,7 +11,9 @@ export async function chatImage(
   job: string,
   image?: string,
   remixId?: string,
-  referenceId?: string
+  referenceId?: string,
+  /** The person's own subject, shown under the picture. */
+  title?: string
 ) {
   if (!prompt.trim())
     return createErrorResponse({
@@ -93,8 +95,9 @@ export async function chatImage(
           type: CHAT_IMAGE,
           id,
           src,
-          title:
-            typeof result.title === "string"
+          title: title?.trim()
+            ? title.trim().slice(0, 160)
+            : typeof result.title === "string"
               ? result.title.slice(0, 160)
               : "Generated image",
         })
