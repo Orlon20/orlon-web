@@ -13,6 +13,7 @@ import { linkConversation } from "@/lib/chat-store/chats/links"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { cacheMessages } from "@/lib/chat-store/messages/api"
 import { onePerId } from "@/lib/chat-store/messages/dedupe"
+import { withFinishedReply } from "@/lib/chat-store/messages/settle"
 import { MESSAGE_MAX_LENGTH, SYSTEM_PROMPT_DEFAULT } from "@/lib/config"
 import { imageApi } from "@/lib/create-image/api"
 import { CHAT_IMAGE, chatImageOf } from "@/lib/create-image/chat"
@@ -84,6 +85,8 @@ type ImageRequest = { imageMode: true; remixId?: string; referenceId?: string }
 const STREAM_FIRST_EVENT_MS = 180_000
 const STREAM_BETWEEN_EVENTS_MS = 120_000
 const STREAM_WATCH_MS = 5_000
+// Long enough for useChat's trailing throttled update (32ms) to render.
+const SETTLE_FLUSH_MS = 250
 
 export function useChatCore({
   initialMessages,
@@ -157,6 +160,7 @@ export function useChatCore({
   const reloadingRef = useRef(false)
   const previousImageRequest = useRef<{ prompt: string; options: ImageRequest } | null>(null)
   const activeImageJob = useRef<string | null>(null)
+  const finishedReplyRef = useRef<Message | null>(null)
   const abortSubmitRef = useRef(false)
   const prevChatIdRef = useRef<string | null>(chatId)
   const routeChatIdRef = useRef<string | null>(chatId)
@@ -378,6 +382,9 @@ export function useChatCore({
     initialMessages,
     initialInput: draftValue,
     onFinish: async (m) => {
+      // The complete reply. The rendered list can still be one throttled
+      // update behind when the status settles, so the save uses this copy.
+      finishedReplyRef.current = m
       activeImageJob.current = null
       cacheAndAddMessage(m)
       setSearchDepth((d) => (d === "deep" ? "auto" : d))
@@ -429,10 +436,22 @@ export function useChatCore({
   // Saves the whole conversation once a reply settles (finished, stopped or
   // failed), under the chat it belongs to. One complete write, so a new
   // chat can never be left with only half of its messages.
+  //
+  // `useChat` throttles message updates, and its status turns "ready" before
+  // the last throttled update renders. Saving only the rendered list here
+  // stored replies without their final text and final annotations: complete
+  // on screen, cut short after a refresh. So the save merges in the message
+  // onFinish received, and saves once more after the throttle has flushed,
+  // which also covers stops and errors (no onFinish, but late text).
   const lastStatusRef = useRef(status)
+  const latestMessagesRef = useRef(messages)
+  useLayoutEffect(() => {
+    latestMessagesRef.current = messages
+  }, [messages])
   useEffect(() => {
     const was = lastStatusRef.current
     lastStatusRef.current = status
+    if (status === "submitted") finishedReplyRef.current = null
     const settled =
       (was === "streaming" || was === "submitted") &&
       (status === "ready" || status === "error")
@@ -441,9 +460,21 @@ export function useChatCore({
     // Switched to another chat while the reply finished: these messages
     // belong to the open chat, never write them under the old one.
     if (chatId && chatId !== id) return
-    void cacheMessages(id, messages)
+    const save = () => {
+      if (activeChatIdRef.current !== id) return
+      const list = latestMessagesRef.current
+      if (list.length === 0) return
+      void cacheMessages(id, withFinishedReply(list, finishedReplyRef.current))
+    }
+    save()
+    const late = setTimeout(save, SETTLE_FLUSH_MS)
+    return () => {
+      clearTimeout(late)
+      // Leaving before the late save: write what is known now.
+      save()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chatId is read, not a trigger
-  }, [status, messages])
+  }, [status])
 
   // Reset messages when the route changes from a chat to home. This runs
   // after the route change, not during render, and ignores a first message

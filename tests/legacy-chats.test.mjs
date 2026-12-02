@@ -132,3 +132,32 @@ test("falls back to the old website's conversation and message shapes", () => {
   assert.equal(chat.pinned, true)
   assert.equal(chat.messages.length, 2)
 })
+
+test("a long reply and its sources survive a restore on another device", async () => {
+  const { orlonTurnOf } = await import("../lib/orlon/chat-annotations.ts")
+  const long = "Paragraph. ".repeat(9_000).trim() // ~99k characters
+  const chat = normalizeLegacyChange(
+    change({
+      id: "conv-long",
+      messages: [
+        { role: "USER", content: "Write the full report", timestamp: "2026-11-19T10:00:00.000Z" },
+        {
+          role: "ASSISTANT",
+          content: long,
+          timestamp: "2026-11-19T10:00:09.000Z",
+          metadata: {
+            web_search: true,
+            sources: [
+              { url: "https://example.com/a", title: "A" },
+              { url: "javascript:alert(1)", title: "bad" },
+            ],
+          },
+        },
+      ],
+    })
+  )
+  const reply = chat.messages[1]
+  assert.equal(reply.content.length, long.length, "restored reply must not be cut")
+  const turn = orlonTurnOf(reply.annotations)
+  assert.deepEqual(turn.sources.map((s) => s.url), ["https://example.com/a"])
+})

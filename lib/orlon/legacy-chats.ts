@@ -40,6 +40,22 @@ const isObject = (value: unknown): value is Json =>
 const text = (value: unknown, limit: number) =>
   typeof value === "string" ? value.trim().slice(0, limit) : ""
 
+const MESSAGE_CONTENT_LIMIT = 200_000
+
+/** Saved sources as the annotation the chat already reads, or nothing. */
+function sourcesOf(value: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) return []
+  const sources = value
+    .filter(isObject)
+    .map((source) => ({
+      url: text(source.url, 2_000),
+      title: text(source.title, 300),
+    }))
+    .filter((source) => /^https?:\/\//i.test(source.url))
+    .slice(0, 20)
+  return sources.length ? [{ type: "orlon-sources", sources }] : []
+}
+
 const idOf = (value: unknown) =>
   typeof value === "string" && /^[A-Za-z0-9._:-]{3,120}$/.test(value)
     ? value
@@ -89,7 +105,9 @@ function messageOf(
   if (!isObject(value)) return null
   const role = roleOf(value.role)
   if (!role) return null
-  const content = text(value.content, 50_000)
+  // The same ceiling the live stream keeps for a final reply: a long research
+  // report restored on another device must not come back shorter than it was.
+  const content = text(value.content, MESSAGE_CONTENT_LIMIT)
   if (!content) return null
 
   const metadata = isObject(value.metadata) ? value.metadata : {}
@@ -118,6 +136,9 @@ function messageOf(
               sources: [],
               steps: [],
             },
+            // The reply's citations point at these; without them a restored
+            // answer shows numbers that lead nowhere.
+            ...sourcesOf(metadata.sources),
           ],
         }
       : {}),

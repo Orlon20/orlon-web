@@ -8,6 +8,7 @@ import type { Chats } from "@/lib/chat-store/types"
 import { fetchClient } from "@/lib/fetch"
 import { conversationOf } from "@/lib/orlon/chat-annotations"
 import { PROJECTS_STORAGE_KEY, readProjects } from "@/lib/projects/store"
+import { repairedReplies } from "@/lib/orlon/reply-repair"
 import { API_ROUTE_CSRF } from "@/lib/routes"
 import type { Message } from "ai"
 import type {
@@ -120,6 +121,7 @@ export async function importLegacyChats(
   let chats = 0
   let messages = 0
   const importedIds: string[] = []
+  const repairedIds: string[] = []
   const projects = new Map<string, LegacyProject>()
 
   for (const source of incoming) {
@@ -128,7 +130,15 @@ export async function importLegacyChats(
     const here = existing.get(localId) || (await getChat(localId))
     if (here) {
       const cached = await getCachedMessages(here.id)
-      if (cached.length > 0) continue
+      if (cached.length > 0) {
+        // Already here: only mend replies saved shorter than they finished.
+        const mended = repairedReplies(cached, source.messages)
+        if (mended) {
+          await cacheMessages(here.id, mended)
+          repairedIds.push(here.id)
+        }
+        continue
+      }
     }
 
     if (source.project) projects.set(source.project.id, source.project)
@@ -185,10 +195,11 @@ export async function importLegacyChats(
     })
   }
 
-  if (importedIds.length > 0 && typeof window !== "undefined") {
+  const changedIds = [...importedIds, ...repairedIds]
+  if (changedIds.length > 0 && typeof window !== "undefined") {
     window.dispatchEvent(
       new CustomEvent("orlon:legacy-chats-imported", {
-        detail: { ids: importedIds },
+        detail: { ids: changedIds },
       })
     )
   }
