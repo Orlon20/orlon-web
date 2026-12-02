@@ -268,56 +268,56 @@
 }
 
 .dark {
-  /* Graphite: deep obsidian-neutral ramp, layered darkest to lightest:
-     frame, workspace, cards, the composer, then menus. */
-  --background: #0e0e11;
-  --foreground: #eeeef2;
-  --card: #141418;
-  --card-foreground: #eeeef2;
-  --popover-foreground: #eeeef2;
-  --primary: #eeeef2;
-  --primary-foreground: #0e0e11;
-  --secondary: #18181d;
-  --secondary-foreground: #eeeef2;
-  --muted: #1b1b21;
-  --muted-foreground: #9898a3;
-  --accent: #1f1f26;
-  --accent-foreground: #eeeef2;
+  /* Graphite: pure neutral carbon-graphite ramp (zero blue cast), layered
+     darkest to lightest: frame, workspace, cards, the composer, then menus. */
+  --background: #171717;
+  --foreground: #ededed;
+  --card: #1d1d1d;
+  --card-foreground: #ededed;
+  --popover-foreground: #ededed;
+  --primary: #ededed;
+  --primary-foreground: #141414;
+  --secondary: #212121;
+  --secondary-foreground: #ededed;
+  --muted: #252525;
+  --muted-foreground: #999999;
+  --accent: #2a2a2a;
+  --accent-foreground: #ededed;
   --destructive: oklch(0.66 0.16 20);
   --destructive-foreground: #f9eeee;
-  --border: rgba(238, 238, 246, 0.08);
-  --input: rgba(238, 238, 246, 0.115);
-  --ring: rgba(238, 238, 246, 0.42);
-  /* Calm series hues that sit on dark graphite without glowing. */
+  --border: rgba(255, 255, 255, 0.085);
+  --input: rgba(255, 255, 255, 0.115);
+  --ring: rgba(255, 255, 255, 0.42);
+  /* Calm series hues that sit on neutral graphite without glowing. */
   --chart-1: oklch(0.72 0.08 250);
   --chart-2: oklch(0.74 0.08 165);
   --chart-3: oklch(0.8 0.09 80);
   --chart-4: oklch(0.72 0.07 300);
   --chart-5: oklch(0.71 0.1 25);
   /* The frame around the workspace: the darkest step. */
-  --sidebar: #09090b;
-  --sidebar-foreground: #eeeef2;
-  --sidebar-primary: #eeeef2;
-  --sidebar-primary-foreground: #0e0e11;
-  --sidebar-accent: rgba(238, 238, 246, 0.065);
-  --sidebar-accent-foreground: #eeeef2;
-  --sidebar-border: rgba(238, 238, 246, 0.075);
-  --sidebar-ring: rgba(238, 238, 246, 0.42);
-  --selected: #25252d;
-  --muted-icon: #888894;
+  --sidebar: #111111;
+  --sidebar-foreground: #ededed;
+  --sidebar-primary: #ededed;
+  --sidebar-primary-foreground: #141414;
+  --sidebar-accent: rgba(255, 255, 255, 0.065);
+  --sidebar-accent-foreground: #ededed;
+  --sidebar-border: rgba(255, 255, 255, 0.075);
+  --sidebar-ring: rgba(255, 255, 255, 0.42);
+  --selected: #303030;
+  --muted-icon: #8a8a8a;
 
   /* Menus sit a clear step above the composer, with a lighter hairline. */
-  --popover: #1c1c22;
-  --border-floating: rgba(238, 238, 246, 0.13);
-  --menu-highlight: rgba(238, 238, 246, 0.085);
+  --popover: #242424;
+  --border-floating: rgba(255, 255, 255, 0.135);
+  --menu-highlight: rgba(255, 255, 255, 0.085);
   --elevation-menu:
     0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -8px rgb(0 0 0 / 0.65);
   --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.78);
-  --overlay: rgb(5 5 7 / 0.65);
+  --overlay: rgb(0 0 0 / 0.62);
 
   color-scheme: dark;
-  /* The composer is raised one step above the cards. */
-  --composer: #17171c;
+  /* The composer is raised cleanly above the workspace. */
+  --composer: #222222;
   --accent-brand: var(--foreground);
   --success: #7fc497;
   --success-foreground: #0c1a11;
