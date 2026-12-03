@@ -163,7 +163,7 @@ export function Create3DComposer({
           aria-label="Describe a 3D model"
           placeholder={placeholder}
           onPaste={handlePaste}
-          className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA)}
+          className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA, compact && "placeholder:truncate")}
           disabled={disabled}
         />
         <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "contents")}>
@@ -236,7 +236,7 @@ export function Create3DComposer({
               </DropdownMenu>
             )}
           </div>
-          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && COMPOSER_COMPACT_EXTRA_RIGHT)}>
+          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && (showQuality ? COMPOSER_COMPACT_EXTRA_RIGHT : "col-start-5 row-start-1"))}>
             <VoiceInput
               value={value}
               onChange={onValueChange}

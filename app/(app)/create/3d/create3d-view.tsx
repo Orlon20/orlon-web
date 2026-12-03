@@ -821,7 +821,7 @@ export function Create3DView() {
       ? `Change ${selectedNames[0]?.toLowerCase() || "this part"}`
       : selected.length > 1
         ? `Change these ${selected.length} parts`
-        : "Describe a change"
+        : "Edit model..."
   const running = turns.find((t) => t.state === "running")
   const versionIndex = model ? versions.indexOf(model) : -1
 
@@ -847,7 +847,6 @@ export function Create3DView() {
       mode={buildMode}
       onMode={chooseMode}
       showQuality={!workspace && signedIn}
-      allowCompact={!workspace}
       highLeft={highLeft}
     />
   )
