@@ -2,6 +2,7 @@
 
 import { ButtonNewChat } from "@/app/components/layout/button-new-chat"
 import { HeaderSidebarTrigger } from "@/app/components/layout/header-sidebar-trigger"
+import { SquarePenIcon } from "@/app/components/layout/sidebar/nav-icons"
 import { UserMenu } from "@/app/components/layout/user-menu"
 import { ProjectPill } from "@/app/components/projects/project-pill"
 import { Button } from "@/components/ui/button"
@@ -67,18 +68,15 @@ export function Header() {
           <div className="pointer-events-auto flex items-center gap-4">
             <div className="flex items-center">
               {!isInitializing && (
-                <Button asChild variant="ghost" className="border-foreground/25 bg-foreground/[0.03] text-foreground hover:border-foreground/40 hover:bg-foreground/[0.08] hover:text-foreground h-9 rounded-full border px-4 text-[13px] font-medium shadow-none max-md:h-11">
-                  <Link
-                    href="/auth"
-                    prefetch={false}
-                    onNavigate={isSupabaseEnabled ? undefined : (event) => {
-                      event.preventDefault()
-                      const url = new URL(window.location.href)
-                      url.searchParams.set("signin", "login")
-                      window.history.replaceState(null, "", url)
-                    }}
-                  >
-                    Sign in
+                // The corner starts a conversation, the action a guest is
+                // here for. Signing in lives in the sidebar row and the menu.
+                <Button
+                  asChild
+                  variant="ghost"
+                  className="text-foreground/85 hover:bg-accent hover:text-foreground grid size-9 place-items-center rounded-full p-0 shadow-none max-md:size-11 md:hidden"
+                >
+                  <Link href="/" aria-label="New chat" prefetch={false}>
+                    <SquarePenIcon className="size-[18px]" />
                   </Link>
                 </Button>
               )}
