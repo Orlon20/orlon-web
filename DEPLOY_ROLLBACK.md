@@ -143,3 +143,32 @@ npx wrangler rollback fc1d5760-a791-4c75-8719-30f8f96e5212 --name orlon-v3-prod
 Smoke test: `/`, `/upgrade`, `/privacy`, `/terms`, `/create/community`,
 `/admin`, `/api/health`, `/api/csrf`, `/downloads/orlon.apk` all 200; the live
 CSS carries the new `--chip` tokens.
+
+## App deploy — 2026-12-03 (downloads page and the design session's UI pass)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `35501f2d-7939-4c97-a9e1-209ef840d500` | `backend-optimization` @ `4e8df22` | `51bd7778-c50c-4f07-b8bc-42ac09c3527b` |
+
+Includes the new `/download` page and about 30 UI commits from the design
+session (composer, sidebar, settings, themes, dialogs). Built from a clean
+worktree with a clean working folder. Checks: 456/456 tests, deploy
+isolation, tsc.
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 51bd7778-c50c-4f07-b8bc-42ac09c3527b --name orlon-v3-prod
+```
+
+**Startup limit warning.** The first upload was rejected by Cloudflare with
+"Script startup exceeded CPU time limit" (code 10021). The local startup
+profile showed ~341 ms, almost all of it evaluating the 26.6 MB server bundle
+(`handler.mjs`), not one slow function. The identical upload passed on retry,
+so the app is at the edge of the limit: further bundle growth will start
+failing deploys consistently. Reducing what the server bundle loads at
+startup (large libraries imported at module scope) is the fix.
+
+Smoke test: `/`, `/download`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf`,
+`/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200;
+`/download` is in the sitemap and has no `/home` links.
