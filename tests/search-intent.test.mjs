@@ -117,3 +117,12 @@ test("statements about yourself and questions about past chats never search", ()
   for (const q of ["u know whats the weather in boston", "is u2 touring in 2027"])
     assert.equal(needsWebSearch(q), true, q)
 })
+
+test("general advice answers from knowledge; current or product advice still searches", async () => {
+  for (const q of ["Give me 5 tips to focus while studying", "what are some ways to sleep better", "ideas for a birthday party", "give me advice on public speaking"])
+    assert.equal(needsWebSearch(q), false, q)
+  for (const q of ["tips for the latest iphone", "what are the best laptops right now", "ways to save on car insurance"])
+    assert.equal(needsWebSearch(q), true, q)
+  const { buildOrlonInstructions } = await import("../lib/prompt/build.ts")
+  assert.match(buildOrlonInstructions({ search: true }), /or narrate the search/)
+})

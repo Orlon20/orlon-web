@@ -22,6 +22,18 @@ const CURRENT =
 const ABOUT_OUR_CHATS =
   /\b(?:have|did|do)\s+(?:i|we)\s+(?:ever\s+)?(?:talk(?:ed)?|ask(?:ed)?|mention(?:ed)?|tell|told|say|said|bring|brought|share|shared|discuss(?:ed)?|chat(?:ted)?)\b|\b(?:what|when)\s+(?:did|have)\s+(?:i|we)\s+(?:say|said|talk|talked|ask|asked|mention|mentioned|discuss|discussed)\b|\b(?:do|can)\s+you\s+(?:remember|recall)\b|\b(?:last time|in (?:another|a previous|an earlier|my other) chats?)\b/i
 
+/**
+ * General advice the model already knows: tips, ideas, ways, habits,
+ * strategies. "Give me 5 tips to focus while studying" was searched, and the
+ * answer opened by explaining that the results were a forum landing page.
+ * Checked after the current-facts signals, so "tips for the latest iphone"
+ * still searches, and never for products or prices ("best laptops").
+ */
+const GENERAL_ADVICE =
+  /\b(?:tips?|ideas?|ways?|advice|habits?|strategies|strategy|techniques?|suggestions?|steps)\b[^.?!\n]{0,40}\b(?:to|for|on|about|when|while|that)\b/i
+const ADVICE_SUBJECT_IS_A_PRODUCT =
+  /\b(?:buy|price|prices|deal|deals|laptops?|phones?|cars?|headphones|cameras?|tvs?|apps?|software|tools?|websites?|hotels?|restaurants?|stocks?|crypto)\b/i
+
 export const DEVELOPMENTS =
   /\b(?:going out of business|out of business|bankrupt(?:cy)?|chapter 11|closing (?:down|stores?|locations?|shops?)|shut(?:ting)? down|layoffs?|laid off|acquir(?:ed|es|ing|isition)|merg(?:er|ing)|lawsuit|recall(?:ed|s)?|still (?:open|around|in business|alive|available)|discontinued)\b|^(?:is|are)\s+\S+(?:\s+\S+)?\s+(?:down|offline|dead)\b/i
 
@@ -199,6 +211,7 @@ export function needsWebSearch(
   if (EDITING_PREFIX.test(value) || isFuzzyEditingPrefix(value)) return false
   if (CURRENT.test(value) || DEVELOPMENTS.test(value)) return true
   if (BUILDING.test(value)) return false
+  if (GENERAL_ADVICE.test(value) && !ADVICE_SUBJECT_IS_A_PRODUCT.test(value)) return false
   if (LOOKUP.test(value) || DISCOVER.test(value)) return true
   if (CASUAL.test(value) || SOCIAL.test(value) || PERSONAL_STATEMENT.test(value) || STATIC.test(value) || MATH_ONLY.test(value)) return false
   // A stable, textbook fact needs no lookup. This is checked after the
