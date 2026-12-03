@@ -172,3 +172,26 @@ Smoke test: `/`, `/download`, `/upgrade`, `/privacy`, `/terms`,
 `/create/community`, `/admin`, `/api/health`, `/api/csrf`,
 `/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200;
 `/download` is in the sitemap and has no `/home` links.
+
+## App deploy — 2026-12-03 (smaller server bundle, downloads redesign, admin console areas)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `145dc992-2be4-4275-9865-cc7d7e3df627` | `console-refresh` @ `6fa0710` | `35501f2d-7939-4c97-a9e1-209ef840d500` |
+
+`console-refresh` was branched from `backend-optimization` by the design
+session and contains the replaced version's commit (`4e8df22`). Includes the
+server bundle shrink (26.6 MB -> 12.7 MB: Shiki loads in the browser only,
+jsdom removed), the redesigned `/download`, and the design session's admin
+console regrouping and Releases page. Built from a clean worktree; checks:
+459/459 tests, deploy isolation, tsc. Accepted by Cloudflare on the first
+upload.
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 35501f2d-7939-4c97-a9e1-209ef840d500 --name orlon-v3-prod
+```
+
+Smoke test: `/`, `/download`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/admin/releases`, `/api/health`, `/api/csrf`,
+`/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200.
