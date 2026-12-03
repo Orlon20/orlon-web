@@ -1,6 +1,7 @@
 "use client"
 
 import { ComposerSendButton } from "@/app/components/chat-input/composer-send-button"
+import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import {
   COMPOSER_ACTIONS,
   COMPOSER_COMPACT,
@@ -131,6 +132,7 @@ export function ChatInput({
   // or reference is attached, or voice input runs. The switch back waits for
   // the text to shrink a little below where it wrapped, so it never flickers
   // at the exact edge.
+  const isDesktop = !useBreakpoint(768)
   const [wrappedAt, setWrappedAt] = useState<number | null>(null)
   const oneLineHeight = useRef<number | null>(null)
   const hasAttachments = files.length > 0 || Boolean(imageReference)
@@ -583,6 +585,8 @@ export function ChatInput({
               <ModelSelector
                 selectedModelId={selectedModel}
                 setSelectedModelId={onSelectModel}
+                // Single-line on desktop puts this on the right of the composer.
+                menuAlign={compact && isDesktop ? "end" : "start"}
                 className={cn(COMPOSER_CONTROL, COMPOSER_MODEL)}
               />
               {hasSearchSupport ? (

@@ -54,6 +54,9 @@ type ModelSelectorProps = {
   selectedModelId: string
   setSelectedModelId: (modelId: string) => void
   className?: string
+  /** Which edge of the button the menu lines up with. "end" when the button
+      sits at the right of the composer, so the menu stays on screen. */
+  menuAlign?: "start" | "end"
 }
 
 type ProviderGroup = {
@@ -112,6 +115,7 @@ export function ModelSelector({
   selectedModelId,
   setSelectedModelId,
   className,
+  menuAlign = "start",
 }: ModelSelectorProps) {
   const {
     models,
@@ -237,7 +241,7 @@ export function ModelSelector({
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm">{model.name}</span>
             {model.unlimited && (
-              <span className="bg-emerald-500/12 text-emerald-500 border-emerald-500/20 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
+              <span className="bg-success/12 text-success border-success/25 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
                 {model.free || model.orlonTier === "free"
                   ? "Free | Unlimited"
                   : "Unlimited"}
@@ -280,7 +284,7 @@ export function ModelSelector({
       data-icon-motion="chevron-down"
       data-icon-target="last"
       className={cn(
-        "dark:bg-secondary justify-between disabled:opacity-100 md:h-[34px]",
+        "dark:bg-secondary dark:border-border/80 dark:hover:bg-accent dark:active:bg-selected justify-between shadow-none disabled:opacity-100 md:h-[34px]",
         className
       )}
       disabled={isLoadingModels}
@@ -420,7 +424,7 @@ export function ModelSelector({
             // Always opens above the composer, like chat, shrinking to the
             // room there instead of flipping underneath it.
             className="flex h-[min(380px,calc(var(--radix-dropdown-menu-content-available-height)-8px))] w-[300px] flex-col space-y-0.5 overflow-visible p-0"
-            align="start"
+            align={menuAlign}
             sideOffset={4}
             forceMount
             side="top"
@@ -520,7 +524,13 @@ export function ModelSelector({
 
             {/* Submenu positioned absolutely */}
             {hoveredModelData && (
-              <div className="absolute top-0 left-[calc(100%+8px)] hidden min-[860px]:block">
+              <div
+                className={cn(
+                  "absolute top-0 hidden min-[860px]:block",
+                  // Beside the list on whichever side has room.
+                  menuAlign === "end" ? "right-[calc(100%+8px)]" : "left-[calc(100%+8px)]"
+                )}
+              >
                 <SubMenu hoveredModelData={hoveredModelData} />
               </div>
             )}
