@@ -99,3 +99,28 @@ Smoke test after deploy: `/`, `/home`, `/upgrade`, `/privacy`, `/terms`,
 refuses a non-https internal address (422); the landing page has no
 Discover section and no `chat.orlon.ai` link; a live guest turn stating an
 answer preference was acknowledged without a web search (first text 6.3s).
+
+## App deploy — 2026-12-03
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `fc1d5760-a791-4c75-8719-30f8f96e5212` | `backend-optimization` @ `e61b66b` | `74c56faa-312c-4786-86da-3dc29486971d` |
+
+Only the app was deployed; `quark-proxy` and `orlon-web` are unchanged. The
+replaced version was built from `e67c290`, which `e61b66b` contains, so nothing
+live was dropped. The 29 uncommitted files in the working folder (another
+session's work in progress) were not part of this build.
+
+```bash
+# Roll the app back to the version that was live before this deploy
+cd /home/john/orlon-new
+npx wrangler rollback 74c56faa-312c-4786-86da-3dc29486971d --name orlon-v3-prod
+```
+
+Built from a clean worktree at `e61b66b`. Checks before deploy: 452/452 tests,
+deploy isolation, tsc.
+
+Smoke test after deploy: `/`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf` all 200; `/home`
+redirects to `/` by design (`054eca6`). The live CSS carries the new composer
+fade and user-bubble rule.
