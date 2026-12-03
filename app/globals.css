@@ -400,11 +400,10 @@
 }
 
 .dark .orlon-suggestion-pill {
-  /* No fill at rest: five chips in a row beside the composer's own pills read
-     as a toolbar. They are a glyph and a word, and take a surface on hover. */
-  background-color: transparent;
+  /* A pill, on the same quiet chip scale as the composer's controls. */
+  background-color: var(--chip);
   border-color: transparent;
-  color: color-mix(in srgb, var(--foreground) 66%, transparent);
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
 }
 .dark .orlon-suggestion-pill:hover {
   background-color: var(--chip-hover);
