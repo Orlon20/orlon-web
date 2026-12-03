@@ -352,7 +352,7 @@ function PendingModels({
             return (
               <div
                 key={model.id}
-                className="flex flex-col gap-2 px-3.5 py-2.5 md:flex-row md:items-center"
+                className="flex flex-col gap-2 px-3.5 py-2.5 xl:flex-row xl:items-center"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div className="bg-muted/50 border-border/50 mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border">
@@ -761,7 +761,7 @@ export default function ModelsPage() {
               return (
                 <div
                   key={model.id}
-                  className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors md:flex-row md:items-center"
+                  className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors xl:flex-row xl:items-center"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div className="bg-muted/50 border-border/50 grid size-8 shrink-0 place-items-center rounded-lg border">
