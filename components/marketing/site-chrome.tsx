@@ -13,7 +13,7 @@ const FOOTER_HEADING = "text-xs font-medium text-white/80"
 
 export type SiteAnchor = { href: string; label: string }
 
-/** The corporate header shared by /home and /code. `anchors` are the page's own. */
+/** The corporate header shared by the marketing pages (/download). `anchors` are the page's own. */
 export function SiteHeader({
   anchors,
   hideMobileChatAction = false,
@@ -27,6 +27,7 @@ export function SiteHeader({
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-black/80 backdrop-blur-xl">
       <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:h-16 sm:gap-6 sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr]">
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
         <a
           href="/"
           aria-label="Orlon Technologies"
@@ -129,6 +130,7 @@ export function SiteFooter() {
       <div className="mx-auto w-full max-w-[1200px] px-5 pt-12 pb-8 sm:px-8 sm:pt-16 sm:pb-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:gap-y-10 lg:grid-cols-12 lg:gap-x-10">
           <div className="col-span-2 lg:col-span-6">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
             <a
               href="/"
               aria-label="Orlon Technologies"
@@ -149,7 +151,7 @@ export function SiteFooter() {
                 </a>
               </li>
               <li>
-                <a href="/home#orlon-code" className={FOOTER_LINK}>
+                <a href="/download#orlon-code" className={FOOTER_LINK}>
                   Orlon Code
                 </a>
               </li>
@@ -160,8 +162,8 @@ export function SiteFooter() {
             <p className={FOOTER_HEADING}>Resources</p>
             <ul className="mt-2 space-y-1">
               <li>
-                <a href="/home#mission" className={FOOTER_LINK}>
-                  About Orlon
+                <a href="/download" className={FOOTER_LINK}>
+                  Downloads
                 </a>
               </li>
               <li>
@@ -170,16 +172,12 @@ export function SiteFooter() {
                 </a>
               </li>
               <li>
-                <a
-                  href="/downloads/orlon.apk"
-                  download="orlon.apk"
-                  className={FOOTER_LINK}
-                >
+                <a href="/download#orlon-chat" className={FOOTER_LINK}>
                   Android app
                 </a>
               </li>
               <li>
-                <a href="/home#announcements" className={FOOTER_LINK}>
+                <a href="/download#orlon-code" className={FOOTER_LINK}>
                   Releases
                 </a>
               </li>

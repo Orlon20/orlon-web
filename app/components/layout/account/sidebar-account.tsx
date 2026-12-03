@@ -36,6 +36,7 @@ import {
   ArrowCircleUpIcon,
   CaretUpDownIcon,
   CreditCardIcon,
+  DownloadSimpleIcon,
   GearSixIcon,
   SignInIcon,
   SignOutIcon,
@@ -253,6 +254,12 @@ function AccountMenu({
               </Link>
             </DropdownMenuItem>
           ))}
+          <DropdownMenuItem asChild>
+            <a href="/download" target="_blank" rel="noopener noreferrer">
+              <DownloadSimpleIcon className="size-4" />
+              <span>Download apps</span>
+            </a>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">
@@ -443,6 +450,13 @@ function GuestMenu({
         <DropdownMenuItem onSelect={onSettings} data-icon-motion="gear-ph">
           <GearSixIcon className="size-4" />
           <span>Settings</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href="/download" target="_blank" rel="noopener noreferrer">
+            <DownloadSimpleIcon className="size-4" />
+            <span className="flex-1">Download apps</span>
+            <ArrowUpRight className="size-3 opacity-50" aria-hidden="true" />
+          </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">
