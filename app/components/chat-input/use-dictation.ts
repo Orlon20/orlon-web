@@ -210,6 +210,9 @@ export function useDictation({
 
   const start = useCallback(async () => {
     if (state !== "idle") return
+    // Put the caret in the field before the permission prompt, so dictated
+    // words land where the person expects even if the prompt takes a moment.
+    focusCaret?.()
     const Recognition = browserRecognition()
     const canRecord =
       typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices
