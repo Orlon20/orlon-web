@@ -8,7 +8,7 @@ export const COMPOSER_WELCOME_LAYOUT =
   "flex min-h-0 w-full flex-1 items-center justify-center px-6 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pb-4 md:flex-none md:pt-0 md:pb-0"
 
 export const COMPOSER_WELCOME_HEADING =
-  "max-w-[21rem] text-center text-[25px] leading-[1.22] font-medium tracking-[-0.02em] text-balance max-md:mb-3 max-md:in-data-[keyboard=open]:invisible sm:max-w-[38rem] sm:text-[28px] md:mb-7 md:text-[32px] md:leading-[1.18] md:tracking-[-0.025em] @min-[80rem]/main:max-w-[42rem]"
+  "max-w-[20rem] text-center text-[22px] leading-[1.24] font-medium tracking-[-0.015em] text-balance max-md:mb-3 max-md:in-data-[keyboard=open]:invisible sm:max-w-[36rem] sm:text-[24px] md:mb-6 md:text-[26px] md:leading-[1.2] md:tracking-[-0.02em] @min-[80rem]/main:max-w-[40rem]"
 
 /**
  * The composer surface.

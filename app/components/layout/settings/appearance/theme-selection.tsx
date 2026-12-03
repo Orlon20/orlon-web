@@ -339,7 +339,7 @@ export function ThemeSelection() {
   const animatedThemes = THEMES.filter((item) => item.animated)
 
   return (
-    <div className="flex flex-col gap-6 pb-10">
+    <div className="flex flex-col gap-6 pb-4">
       <ThemeGroup
         label="System and light"
         themes={systemAndLight}

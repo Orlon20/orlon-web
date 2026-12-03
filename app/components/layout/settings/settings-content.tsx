@@ -204,13 +204,13 @@ function AccountCard({
         else onOpen()
       }}
       className={cn(
-        "group/acct hover:bg-accent active:bg-accent focus-visible:ring-ring ease-standard flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+        "group/acct hover:bg-accent active:bg-selected focus-visible:ring-ring ease-standard flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
         className
       )}
     >
       <Avatar
         supporter={hasActiveKoFiMembership(user)}
-        className="ease-standard size-11 transition-transform duration-(--duration-hover) group-hover/acct:scale-105"
+        className="size-10"
       >
         {profile?.image && <AvatarImage src={profile.image} alt="" />}
         <AvatarFallback className="bg-accent text-foreground text-sm font-medium">
@@ -352,12 +352,12 @@ export function SettingsDesktop({
           type="button"
           onClick={onClose}
           aria-label="Close settings"
-          className="bg-background text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard absolute end-4 top-4 z-10 hidden size-9 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:grid"
+          className="bg-background/80 text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard absolute end-4 top-4 z-10 hidden size-9 place-items-center rounded-full backdrop-blur-sm transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:grid"
         >
           <X className="size-4" strokeWidth={1.8} />
         </button>
         <div ref={content} className="h-full overflow-y-auto overscroll-contain">
-          <div className="mx-auto w-full max-w-2xl px-5 pt-10 pb-16 sm:px-8 sm:pt-12">
+          <div className="mx-auto w-full max-w-2xl px-5 pt-8 pb-16 sm:px-8 sm:pt-10">
             <header className="mb-6">
               <h2 className="text-[22px] leading-7 font-medium tracking-tight">
                 {active.label}
@@ -406,12 +406,12 @@ export function SettingsMobile({
       }
 
   const header = (
-    <div className="flex h-14 shrink-0 items-center gap-1 px-2">
+    <div className="flex h-14 shrink-0 items-center justify-between gap-1 px-2">
       {page ? (
         <button
           type="button"
           onClick={pop}
-          className="text-foreground/85 hover:bg-accent active:bg-accent focus-visible:ring-ring ease-standard flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+          className="text-foreground/85 hover:bg-accent active:bg-selected focus-visible:ring-ring ease-standard flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
         >
           <ChevronLeft className="size-5" strokeWidth={1.8} />
           Settings
@@ -419,16 +419,14 @@ export function SettingsMobile({
       ) : (
         <span className="w-2" />
       )}
-      {!page && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close settings"
-          className="ml-auto hover:bg-accent active:bg-selected focus-visible:ring-ring text-foreground/80 ease-standard grid size-11 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
-        >
-          <X className="size-[18px]" strokeWidth={2} />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close settings"
+        className="hover:bg-accent active:bg-selected focus-visible:ring-ring text-foreground/80 ease-standard grid size-11 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+      >
+        <X className="size-[18px]" strokeWidth={2} />
+      </button>
     </div>
   )
 
@@ -444,10 +442,10 @@ export function SettingsMobile({
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
               className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <h2 className="px-1 pt-1 text-[24px] leading-8 font-semibold tracking-tight">
+              <h2 className="px-1 pt-1 text-[22px] leading-7 font-medium tracking-tight">
                 {page.label}
               </h2>
-              <p className="text-muted-foreground mt-1 mb-5 px-1 text-[14.5px]">
+              <p className="text-muted-foreground mt-1 mb-5 px-1 text-[13.5px] leading-5">
                 {page.description}
               </p>
               <page.Panel onNavigate={onClose} />
@@ -459,10 +457,10 @@ export function SettingsMobile({
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
               className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <p className="mb-4 px-1 text-[26px] leading-8 font-semibold tracking-tight">
+              <p className="mb-4 px-1 text-[24px] leading-8 font-medium tracking-tight">
                 Settings
               </p>
-              <div className="bg-card border-border/60 mb-5 rounded-xl border p-1">
+              <div className="border-(--edge) bg-foreground/[0.03] mb-5 rounded-xl border p-1">
                 <AccountCard onOpen={() => push("account")} />
               </div>
               {GROUPS.map((group) => {
@@ -475,21 +473,21 @@ export function SettingsMobile({
                     <p className="text-muted-foreground px-1 pb-2 text-[13px] font-medium">
                       {group}
                     </p>
-                    <ul className="bg-card border-border/60 divide-border/55 divide-y overflow-hidden rounded-xl border">
+                    <ul className="border-(--edge) bg-foreground/[0.03] divide-(--edge) divide-y overflow-hidden rounded-xl border">
                       {items.map((s) => (
                         <li key={s.id}>
                           <button
                             type="button"
                             onClick={() => push(s.id)}
-                            className="ease-standard active:bg-accent hover:bg-accent focus-visible:ring-ring flex min-h-13 w-full items-center gap-3 px-3.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                            className="ease-standard active:bg-selected hover:bg-accent focus-visible:ring-ring flex min-h-12 w-full items-center gap-3 px-3.5 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
                           >
-                            <span className="text-muted-icon grid size-8 shrink-0 place-items-center">
+                            <span className="text-muted-icon grid size-7 shrink-0 place-items-center">
                               <s.Icon
                                 className="size-[18px]"
                                 strokeWidth={1.8}
                               />
                             </span>
-                            <span className="flex-1 text-base">{s.label}</span>
+                            <span className="flex-1 text-[15px] font-medium">{s.label}</span>
                             <ChevronRight
                               className="text-muted-icon size-4 shrink-0"
                               strokeWidth={1.8}
