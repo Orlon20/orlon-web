@@ -124,3 +124,22 @@ Smoke test after deploy: `/`, `/upgrade`, `/privacy`, `/terms`,
 `/create/community`, `/admin`, `/api/health`, `/api/csrf` all 200; `/home`
 redirects to `/` by design (`054eca6`). The live CSS carries the new composer
 fade and user-bubble rule.
+
+## App deploy — 2026-12-03 (composer pills, one surface scale)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `51bd7778-c50c-4f07-b8bc-42ac09c3527b` | `backend-optimization` @ `c7ef094` | `fc1d5760-a791-4c75-8719-30f8f96e5212` |
+
+The replaced version was this session's previous deploy (`e61b66b`), contained
+in `c7ef094`. Built from a clean worktree; uncommitted files in the working
+folder were not included. Checks: 452/452 tests, deploy isolation, tsc.
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback fc1d5760-a791-4c75-8719-30f8f96e5212 --name orlon-v3-prod
+```
+
+Smoke test: `/`, `/upgrade`, `/privacy`, `/terms`, `/create/community`,
+`/admin`, `/api/health`, `/api/csrf`, `/downloads/orlon.apk` all 200; the live
+CSS carries the new `--chip` tokens.
