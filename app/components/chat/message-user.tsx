@@ -187,7 +187,7 @@ export function MessageUser({
         </div>
       ) : children.trim() ? (
         <MessageContent
-          className="orlon-user-bubble bg-accent/75 border-border/50 prose dark:prose-invert orlon-reply-type text-foreground animate-in fade-in-0 slide-in-from-bottom-1 [box-shadow:var(--bubble-shadow)] relative max-w-[84%] rounded-[22px] border px-4 py-2.5 leading-[1.5] duration-(--duration-dialog) motion-reduce:animate-none sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
+          className="orlon-user-bubble bg-accent/75 border-(--edge) prose dark:prose-invert orlon-reply-type text-foreground animate-in fade-in-0 slide-in-from-bottom-1 [box-shadow:var(--bubble-shadow)] relative max-w-[84%] rounded-[22px] border px-4 py-2.5 leading-[1.5] duration-(--duration-dialog) motion-reduce:animate-none sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
           markdown={true}
           ref={contentRef}
           components={{

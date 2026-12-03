@@ -21,7 +21,7 @@ export const COMPOSER_WELCOME_HEADING =
  * the surface quiet while a reply streams.
  */
 export const COMPOSER_SURFACE =
-  "orlon-composer-surface bg-composer ease-standard focus-within:border-border [box-shadow:var(--composer-shadow)] relative z-10 rounded-3xl border border-border/75 p-0 pt-2 transition-[border-color] duration-(--duration-select) md:min-h-[104px] dark:border-white/[0.08] dark:focus-within:border-white/[0.14]"
+  "bg-composer ease-standard [box-shadow:var(--composer-shadow)] relative z-10 rounded-3xl border border-(--edge) p-0 pt-2 transition-[border-color] duration-(--duration-select) focus-within:border-border md:min-h-[104px] dark:focus-within:border-white/[0.1]"
 
 export const COMPOSER_TEXTAREA =
   "min-h-11 px-4 pt-2 text-base leading-6 placeholder:text-muted-foreground sm:ps-5"
@@ -44,11 +44,11 @@ export const COMPOSER_MODEL =
  * stop control while work is running.
  */
 export const COMPOSER_SEND_BUTTON =
-  "size-9 shrink-0 rounded-full border-0 bg-accent text-muted-icon shadow-none transition-[background-color,color,scale,opacity] duration-(--duration-hover) hover:bg-accent active:bg-selected active:scale-95 disabled:pointer-events-none disabled:opacity-55 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:scale-[1.03] data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:scale-95 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80 motion-reduce:transition-none"
+  "size-9 shrink-0 rounded-full border-0 bg-(--chip-hover) text-muted-icon shadow-none transition-[background-color,color,scale,opacity] duration-(--duration-hover) hover:bg-(--chip-hover) active:bg-(--chip-active) active:scale-95 disabled:pointer-events-none disabled:opacity-55 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:scale-[1.03] data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:scale-95 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80 motion-reduce:transition-none"
 
 /** Voice input: the same pill as the other controls, soft destructive tint while listening. */
 export const COMPOSER_VOICE_BUTTON =
-  "size-9 shrink-0 rounded-full border border-foreground/[0.07] bg-foreground/[0.045] text-foreground/80 shadow-none transition-[background-color,color,scale,opacity] duration-(--duration-hover) hover:bg-foreground/[0.09] hover:text-foreground active:bg-foreground/[0.12] active:scale-95 dark:border-white/[0.07] dark:bg-white/[0.06] dark:hover:bg-white/[0.1] disabled:pointer-events-none disabled:opacity-45 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25 dark:data-[recording=true]:bg-destructive/15 dark:data-[recording=true]:border-destructive/25 motion-reduce:transition-none"
+  "size-9 shrink-0 rounded-full bg-(--chip) text-foreground/80 shadow-none transition-[background-color,color,scale,opacity] duration-(--duration-hover) hover:bg-(--chip-hover) hover:text-foreground active:bg-(--chip-active) active:scale-95 disabled:pointer-events-none disabled:opacity-45 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25 motion-reduce:transition-none"
 
 export const COMPOSER_ICON_CLASS = "size-4"
 

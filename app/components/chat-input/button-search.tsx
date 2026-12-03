@@ -47,7 +47,7 @@ export function ButtonSearch({
         COMPOSER_CONTROL,
         "has-[>svg]:px-2.5 md:has-[>svg]:px-3",
         isSelected &&
-          "border-info/35 bg-info/12 text-info hover:bg-info/18 hover:text-info dark:border-info/35 dark:bg-info/15 dark:hover:bg-info/22"
+          "bg-info/10 text-info hover:bg-info/15 hover:text-info dark:bg-info/12 dark:hover:bg-info/18"
       )}
       onClick={handleClick}
       aria-label="Search the web"

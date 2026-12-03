@@ -197,6 +197,14 @@
 }
 
 :root {
+  /* One design language for every raised piece and every pill:
+     --edge is the hairline around a raised surface (composer, message
+     bubble, code block); --chip is the soft fill of a pill control, with
+     -hover and -active steps. Dark themes override these below. */
+  --edge: color-mix(in srgb, var(--border) 85%, transparent);
+  --chip: rgb(0 0 0 / 0.035);
+  --chip-hover: rgb(0 0 0 / 0.065);
+  --chip-active: rgb(0 0 0 / 0.09);
   /* Motion durations (see @theme for easings). */
   /* Motion scale. Touch feedback and buttons stay under 150ms; menus 140-180ms;
      popovers/tooltips 120-160ms; dialogs 180-220ms; drawers and sheets 220-280ms;
@@ -280,6 +288,10 @@
 }
 
 .dark {
+  --edge: rgb(255 255 255 / 0.06);
+  --chip: rgb(255 255 255 / 0.045);
+  --chip-hover: rgb(255 255 255 / 0.075);
+  --chip-active: rgb(255 255 255 / 0.1);
   /* Graphite: neutral carbon ramp with no blue cast, layered by surface tone:
      #0E0E0E sidebar -> #151515 canvas -> #1C1C1C composer -> #212121 elevated
      -> #262626 hover -> #2E2E2E active. Darker than a mid charcoal and fully
@@ -334,14 +346,13 @@
   /* The composer sits a clear step above the page with no outline, the way
      ChatGPT's does; a faint top light and a soft drop give it weight. */
   --composer-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.03),
-    0 -8px 28px -10px rgb(0 0 0 / 0.55), 0 14px 36px -14px rgb(0 0 0 / 0.75);
+    0 -8px 28px -12px rgb(0 0 0 / 0.5), 0 14px 36px -16px rgb(0 0 0 / 0.7);
   --floating-shadow: var(--elevation-menu);
   --dialog-shadow: var(--elevation-dialog);
   --bubble-shadow: none;
 
   color-scheme: dark;
-  --composer: #252525;
+  --composer: var(--card);
   --accent-brand: var(--foreground);
   --success: #7fc497;
   --success-foreground: #151515;
@@ -357,8 +368,7 @@
   --workspace-border: color-mix(in srgb, var(--border) 60%, transparent);
   --workspace-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --composer-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.04),
-    0 -8px 28px -10px rgba(0, 0, 0, 0.6), 0 14px 36px -14px rgba(0, 0, 0, 0.8);
+    0 -8px 28px -12px rgba(0, 0, 0, 0.55), 0 14px 36px -16px rgba(0, 0, 0, 0.75);
   --floating-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--elevation-menu);
   --dialog-shadow:
@@ -390,33 +400,22 @@
 }
 
 .dark .orlon-suggestion-pill {
-  /* Quiet text under the composer, the way ChatGPT keeps its home screen:
-     the composer is the one raised thing, the starters only show a fill on
-     hover. As filled pills they competed with it. */
-  background-color: transparent;
+  /* The same soft chip as the composer's controls, a step quieter in text. */
+  background-color: var(--chip);
   border-color: transparent;
-  color: color-mix(in srgb, var(--foreground) 62%, transparent);
+  color: color-mix(in srgb, var(--foreground) 68%, transparent);
 }
 .dark .orlon-suggestion-pill:hover {
-  background-color: var(--accent);
+  background-color: var(--chip-hover);
   border-color: transparent;
   color: var(--foreground);
 }
 .dark .orlon-suggestion-pill:active {
-  background-color: var(--selected);
-}
-/* The composer is lit from above: a faint sheen on its upper half gives the
-   surface volume instead of a flat fill, in every dark theme. */
-.dark .orlon-composer-surface {
-  background-image: linear-gradient(
-    to bottom,
-    rgb(255 255 255 / 0.035),
-    rgb(255 255 255 / 0) 60%
-  );
+  background-color: var(--chip-active);
 }
 .dark .orlon-user-bubble {
   background-color: var(--card);
-  border-color: transparent;
+  border-color: var(--edge);
 }
 
 /* Keep the OLED canvas pure black with crisp, subtle surface steps. */
