@@ -26,144 +26,21 @@ import {
 } from "@/components/ui/sidebar"
 import { signOutAdmin } from "@/lib/admin/client"
 import { initialsOf } from "@/lib/admin/format"
-import { sectionsFor, type AdminPermission } from "@/lib/admin/permissions"
+import { type AdminPermission } from "@/lib/admin/permissions"
+import { tabMatches, visibleGroups } from "./areas"
 import { cn } from "@/lib/utils"
 import { EASE_STANDARD } from "@/lib/motion"
 import { motion, useReducedMotion } from "motion/react"
 import {
-  Boxes,
-  Bug,
-  ChartNoAxesCombined,
   ChevronUp,
-  Code2,
-  CreditCard,
   ExternalLink,
-  Flag,
-  History,
-  LayoutDashboard,
   LogOut,
-  Megaphone,
   ShieldCheck,
-  SlidersHorizontal,
-  Users,
   X,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-
-type Section =
-  | "overview"
-  | "analytics"
-  | "accounts"
-  | "models"
-  | "controls"
-  | "audit"
-
-const GROUPS: Array<{
-  label: string
-  items: Array<{
-    title: string
-    href: string
-    icon: typeof LayoutDashboard
-    section: Section
-    ownerOnly?: boolean
-    alwaysVisible?: boolean
-  }>
-}> = [
-  {
-    label: "Overview",
-    items: [
-      {
-        title: "Overview",
-        href: "/admin",
-        icon: LayoutDashboard,
-        section: "overview",
-      },
-      {
-        title: "Analytics",
-        href: "/admin/analytics",
-        icon: ChartNoAxesCombined,
-        section: "analytics",
-      },
-    ],
-  },
-  {
-    label: "Manage",
-    items: [
-      {
-        title: "Accounts",
-        href: "/admin/users",
-        icon: Users,
-        section: "accounts",
-      },
-      {
-        title: "Models",
-        href: "/admin/models",
-        icon: Boxes,
-        section: "models",
-      },
-      {
-        title: "Code models",
-        href: "/admin/code-models",
-        icon: Code2,
-        section: "models",
-      },
-      {
-        title: "Reports",
-        href: "/admin/reports",
-        icon: Flag,
-        section: "overview",
-        ownerOnly: true,
-      },
-      {
-        title: "Payments",
-        href: "/admin/payments",
-        icon: CreditCard,
-        section: "accounts",
-        ownerOnly: true,
-      },
-      {
-        title: "What's new",
-        href: "/admin/whats-new",
-        icon: Megaphone,
-        section: "controls",
-        ownerOnly: true,
-      },
-    ],
-  },
-  {
-    label: "System",
-    items: [
-      {
-        title: "Controls",
-        href: "/admin/settings",
-        icon: SlidersHorizontal,
-        section: "controls",
-      },
-      {
-        title: "Diagnostics",
-        href: "/admin/diagnostics",
-        icon: Bug,
-        section: "controls",
-        ownerOnly: true,
-      },
-      {
-        title: "Audit log",
-        href: "/admin/audit",
-        icon: History,
-        section: "audit",
-      },
-      {
-        title: "Security",
-        href: "/admin/security",
-        icon: ShieldCheck,
-        section: "overview",
-        alwaysVisible: true,
-      },
-    ],
-  },
-]
 
 export function AdminSidebar({
   admin,
@@ -185,20 +62,11 @@ export function AdminSidebar({
   const { setOpenMobile } = useSidebar()
   const reducedMotion = useReducedMotion()
   const [signingOut, setSigningOut] = useState(false)
-  const sections = sectionsFor(permissions)
   const role = admin.isOwner ? "Owner" : "Admin"
   const displayName = admin.name || `@${admin.username}`
   const [avatarFailed, setAvatarFailed] = useState(false)
 
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter(
-      (item) =>
-        item.alwaysVisible ||
-        admin.isOwner ||
-        (!item.ownerOnly && sections[item.section])
-    ),
-  })).filter((group) => group.items.length > 0)
+  const groups = visibleGroups(admin.isOwner, permissions)
 
   const signOut = async () => {
     if (signingOut) return
@@ -240,18 +108,17 @@ export function AdminSidebar({
       <SidebarContent className="px-1 py-2">
         {groups.map((group) => (
           <SidebarGroup key={group.label} className="py-1.5">
-            <SidebarGroupLabel className="text-muted-foreground/65 h-7 px-2.5 text-[11px] font-medium tracking-[0.06em] uppercase">
+            <SidebarGroupLabel className="text-muted-foreground/70 h-7 px-2.5 text-xs font-medium">
               {group.label}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {group.items.map((item) => {
-                  const isActive =
-                    item.href === "/admin"
-                      ? pathname === "/admin"
-                      : pathname.startsWith(item.href)
+                {group.areas.map((area) => {
+                  const isActive = area.tabs.some((tab) =>
+                    tabMatches(tab, pathname)
+                  )
                   return (
-                    <SidebarMenuItem key={item.href} className="relative">
+                    <SidebarMenuItem key={area.title} className="relative">
                       {isActive && (
                         <motion.span
                           layoutId={reducedMotion ? undefined : "admin-nav-active"}
@@ -266,15 +133,15 @@ export function AdminSidebar({
                       <SidebarMenuButton
                         asChild
                         isActive={isActive}
-                        tooltip={item.title}
+                        tooltip={area.title}
                         className="relative z-10 h-9 rounded-[10px] bg-transparent transition-[color,background-color,transform] duration-(--duration-hover) hover:bg-accent/70 active:scale-[0.985] data-[active=true]:bg-transparent data-[active=true]:font-medium"
                       >
                         <Link
-                          href={item.href}
+                          href={area.tabs[0].href}
                           aria-current={isActive ? "page" : undefined}
                         >
-                          <item.icon className="size-4" strokeWidth={1.8} />
-                          <span>{item.title}</span>
+                          <area.icon className="size-4" strokeWidth={1.8} />
+                          <span>{area.title}</span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

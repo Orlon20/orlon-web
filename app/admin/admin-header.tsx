@@ -1,32 +1,32 @@
 "use client"
 
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { EASE_STANDARD } from "@/lib/motion"
+import { cn } from "@/lib/utils"
 import { ArrowUpRight, ChevronRight } from "lucide-react"
+import { motion, useReducedMotion } from "motion/react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-
-const SECTIONS: Array<[string, string]> = [
-  ["/admin/analytics", "Analytics"],
-  ["/admin/users", "Accounts"],
-  ["/admin/models", "Models"],
-  ["/admin/code-models", "Code models"],
-  ["/admin/reports", "Reports"],
-  ["/admin/payments", "Payments"],
-  ["/admin/whats-new", "What’s new"],
-  ["/admin/settings", "Controls"],
-  ["/admin/diagnostics", "Diagnostics"],
-  ["/admin/audit", "Audit log"],
-  ["/admin/security", "Security"],
-]
+import { useAdminPermissions } from "./admin-permissions"
+import { areaFor, tabMatches, visibleGroups } from "./areas"
 
 export function AdminHeader() {
   const pathname = usePathname() || "/admin"
-  const match = SECTIONS.find(([href]) => pathname.startsWith(href))
-  const section = match?.[1] ?? "Overview"
-  const sectionHref = match?.[0] ?? "/admin"
+  const { isOwner, permissions } = useAdminPermissions()
+  const reducedMotion = useReducedMotion()
+  const current = areaFor(pathname)
+  const area = current
+    ? visibleGroups(isOwner, permissions)
+        .flatMap((group) => group.areas)
+        .find((item) => item.title === current.area.title)
+    : undefined
+  const tabs = area?.tabs ?? []
   const userDetail =
-    pathname.startsWith("/admin/users/") && pathname.length > "/admin/users/".length
-      ? decodeURIComponent(pathname.slice("/admin/users/".length).split("/")[0] || "")
+    pathname.startsWith("/admin/users/") &&
+    pathname.length > "/admin/users/".length
+      ? decodeURIComponent(
+          pathname.slice("/admin/users/".length).split("/")[0] || ""
+        )
       : null
 
   return (
@@ -54,10 +54,10 @@ export function AdminHeader() {
         {userDetail ? (
           <>
             <Link
-              href={sectionHref}
+              href={current?.tab.href ?? "/admin/users"}
               className="text-muted-foreground hover:text-foreground truncate transition-colors"
             >
-              {section}
+              {current?.area.title ?? "Accounts"}
             </Link>
             <ChevronRight
               aria-hidden
@@ -67,9 +67,52 @@ export function AdminHeader() {
             <span className="truncate font-medium">@{userDetail}</span>
           </>
         ) : (
-          <span className="truncate font-medium">{section}</span>
+          <span className="truncate font-medium">
+            {current?.area.title ?? "Overview"}
+          </span>
         )}
       </nav>
+
+      {/* Pages of one area switch here, so related tools stay one click apart. */}
+      {tabs.length > 1 && !userDetail && (
+        <div
+          role="tablist"
+          aria-label={`${area?.title} pages`}
+          className="bg-muted/60 border-border/50 ml-2 hidden items-center gap-0.5 rounded-[10px] border p-0.5 sm:flex"
+        >
+          {tabs.map((tab) => {
+            const active = tabMatches(tab, pathname)
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                role="tab"
+                aria-selected={active}
+                className={cn(
+                  "focus-visible:ring-ring relative h-7 rounded-[8px] px-3 text-[12.5px] leading-7 font-medium whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+                  active
+                    ? "text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {active && (
+                  <motion.span
+                    layoutId={reducedMotion ? undefined : "admin-tab-active"}
+                    transition={
+                      reducedMotion
+                        ? { duration: 0 }
+                        : { duration: 0.2, ease: EASE_STANDARD }
+                    }
+                    className="bg-card border-border/60 absolute inset-0 rounded-[8px] border shadow-[0_1px_2px_rgb(0_0_0/0.25)]"
+                  />
+                )}
+                <span className="relative">{tab.title}</span>
+              </Link>
+            )
+          })}
+        </div>
+      )}
+
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <a
           href="https://orlon.org"
