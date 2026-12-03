@@ -708,7 +708,7 @@ export function GalleryView() {
     <div className="@container/gallery mx-auto w-full max-w-[1320px] px-3.5 pb-16 sm:px-6 lg:px-8">
       <div
         aria-hidden
-        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-3.5 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% sm:-mx-6 md:h-7 lg:-mx-8"
+        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-3.5 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% sm:-mx-6 md:h-14 lg:-mx-8"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3.5">

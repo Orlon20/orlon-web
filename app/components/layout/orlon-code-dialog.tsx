@@ -147,7 +147,7 @@ export function OrlonCodePopout({ children }: { children: ReactNode }) {
         align="start"
         sideOffset={12}
         collisionPadding={12}
-        className="bg-popover/95 border-border/70 w-[296px] rounded-2xl p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+        className="bg-popover border-border/70 w-[296px] rounded-2xl p-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.55)]"
       >
         <OrlonCodeLinks open={open} onNavigate={() => setOpen(false)} />
       </PopoverContent>

@@ -359,10 +359,10 @@ export function SettingsDesktop({
         <div ref={content} className="h-full overflow-y-auto overscroll-contain">
           <div className="mx-auto w-full max-w-2xl px-5 pt-10 pb-16 sm:px-8 sm:pt-12">
             <header className="mb-6">
-              <h2 className="text-[26px] leading-8 font-semibold tracking-tight">
+              <h2 className="text-[22px] leading-7 font-medium tracking-tight">
                 {active.label}
               </h2>
-              <p className="text-muted-foreground mt-1 text-[14.5px]">
+              <p className="text-muted-foreground mt-1 text-[13.5px] leading-5">
                 {active.description}
               </p>
             </header>

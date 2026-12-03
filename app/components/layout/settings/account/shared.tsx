@@ -5,7 +5,7 @@ import { EASE_STANDARD } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { motion, useReducedMotion } from "motion/react"
 
-export const SETTINGS_CARD = "border-border/60 bg-card rounded-xl border"
+export const SETTINGS_CARD = "border-(--edge) bg-foreground/[0.03] rounded-xl border"
 export const SETTINGS_ACTION = "min-h-9 rounded-lg px-3.5 shadow-none"
 export const SETTINGS_PLAIN_ROWS = "divide-border border-x-0 border-t-0 rounded-none bg-transparent"
 
@@ -155,7 +155,7 @@ export function Group({
       <div
         className={cn(
           SETTINGS_CARD,
-          "divide-border/55 flex min-w-0 flex-col divide-y overflow-hidden",
+          "divide-(--edge) flex min-w-0 flex-col divide-y overflow-hidden",
           className
         )}
       >

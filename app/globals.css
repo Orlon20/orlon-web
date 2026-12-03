@@ -365,6 +365,12 @@
 /* Preserve existing shadows and border tokens on non-Graphite dark themes. */
 :is(.amoled, .midnight, .nord, .forest, .mocha, .aurora, .nebula, .tide) {
   --text-subtle: var(--muted-foreground);
+  /* The chip and hairline the components use, per theme, so a pure-black
+     canvas gets a visible surface instead of the light theme's black fill. */
+  --edge: color-mix(in srgb, var(--foreground) 13%, transparent);
+  --chip: rgb(255 255 255 / 0.055);
+  --chip-hover: rgb(255 255 255 / 0.085);
+  --chip-active: rgb(255 255 255 / 0.11);
   --workspace-border: color-mix(in srgb, var(--border) 60%, transparent);
   --workspace-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --composer-shadow:
