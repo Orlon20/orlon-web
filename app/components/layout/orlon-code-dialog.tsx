@@ -45,18 +45,18 @@ export function OrlonCodeLinks({
   return (
     <div className="flex flex-col gap-2">
       {!compact && (
-        <div className="flex items-center gap-2.5 px-2 pt-1 pb-2">
+        <div className="flex items-center gap-2.5 px-2 pt-1 pb-2 max-md:gap-3 max-md:px-3 max-md:pt-2.5 max-md:pb-3">
           <Image
             src="/orlon-code-icon.png"
             alt=""
             width={36}
             height={36}
             unoptimized
-            className="size-9 shrink-0 rounded-[10px]"
+            className="size-9 shrink-0 rounded-[10px] max-md:size-10 max-md:rounded-xl"
           />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <span className="text-foreground text-[13.5px] font-semibold tracking-tight">
+              <span className="text-foreground text-[13.5px] font-semibold tracking-tight max-md:text-[15px]">
                 Orlon Code
               </span>
               {release?.version && (
@@ -65,7 +65,7 @@ export function OrlonCodeLinks({
                 </span>
               )}
             </div>
-            <p className="text-muted-foreground truncate text-[11px]">
+            <p className="text-muted-foreground truncate text-[11px] max-md:text-[12px]">
               Desktop client for local codebases
             </p>
           </div>
@@ -81,21 +81,21 @@ export function OrlonCodeLinks({
               href={build.href}
               download={build.filename}
               onClick={onNavigate}
-              className="group/dl hover:bg-accent/70 active:bg-selected focus-visible:ring-ring flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors outline-none focus-visible:ring-[2px]"
+              className="group/dl hover:bg-accent/70 active:bg-selected focus-visible:ring-ring flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors outline-none focus-visible:ring-[2px] max-md:gap-3 max-md:rounded-xl max-md:px-3 max-md:py-3"
             >
-              <span className="bg-muted/60 text-foreground grid size-8 shrink-0 place-items-center rounded-md">
+              <span className="bg-muted/60 text-foreground grid size-8 shrink-0 place-items-center rounded-md max-md:size-9 max-md:rounded-lg">
                 <PlatformIcon platform={build.id} className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="text-foreground block text-[13px] leading-tight font-medium">
+                <span className="text-foreground block text-[13px] leading-tight font-medium max-md:text-[14.5px]">
                   {build.label}
                 </span>
-                <span className="text-muted-foreground block truncate text-[11px]">
+                <span className="text-muted-foreground block truncate text-[11px] max-md:text-[12.5px]">
                   {size ? `${build.format} · ${size}` : build.format}
                 </span>
               </span>
               <Download
-                className="text-muted-icon group-hover/dl:text-foreground size-3.5 shrink-0 transition-all group-hover/dl:translate-y-0.5"
+                className="text-muted-icon group-hover/dl:text-foreground size-3.5 shrink-0 transition-all group-hover/dl:translate-y-0.5 max-md:size-4"
                 strokeWidth={1.8}
               />
             </a>
@@ -107,7 +107,7 @@ export function OrlonCodeLinks({
         <button
           type="button"
           onClick={copyLinuxCommand}
-          className="text-muted-foreground hover:bg-accent/70 hover:text-foreground inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 transition-colors"
+          className="text-muted-foreground hover:bg-accent/70 hover:text-foreground inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 transition-colors max-md:h-11 max-md:w-full max-md:gap-2 max-md:rounded-xl max-md:px-3 max-md:text-[13px]"
         >
           {copied ? (
             <Check className="text-success size-3" strokeWidth={2} />
@@ -132,7 +132,7 @@ export function OrlonCodePopout({ children }: { children: ReactNode }) {
     return (
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>{children}</DialogTrigger>
-        <DialogContent className="w-[min(22rem,calc(100vw-2rem))] gap-0 rounded-2xl p-1.5 max-md:bg-popover">
+        <DialogContent className="w-[min(22rem,calc(100vw-2rem))] gap-0 rounded-2xl p-1.5 max-md:w-[calc(100vw-2rem)] max-md:rounded-3xl max-md:bg-popover max-md:p-2">
           <DialogTitle className="sr-only">Orlon Code downloads</DialogTitle>
           <OrlonCodeLinks open={open} onNavigate={() => setOpen(false)} />
         </DialogContent>
