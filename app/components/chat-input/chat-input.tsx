@@ -663,6 +663,7 @@ export function ChatInput({
                 stopLabel="Stop generating"
                 onSend={handleSend}
                 onStop={stop}
+                className={!canSend && !isGenerating ? "max-sm:hidden" : undefined}
               />
             )}
             {canQueue && onQueueMessage && (

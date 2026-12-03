@@ -65,7 +65,7 @@ export const COMPOSER_COMPACT =
   "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 rounded-full px-1.5 py-1 md:min-h-0 md:px-2 md:py-1.5"
 
 export const COMPOSER_COMPACT_TEXTAREA =
-  "col-start-2 row-start-1 min-h-9 px-2 py-1.5 ps-2"
+  "col-start-2 row-start-1 min-h-9 px-2 py-1.5 ps-2 placeholder:truncate"
 
 /** 3D Creator has one more control (build mode), so its rest row has six cells. */
 export const COMPOSER_COMPACT_EXTRA =

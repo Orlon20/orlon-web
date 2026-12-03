@@ -19,6 +19,7 @@ export function ComposerSendButton({
   stopLabel,
   onSend,
   onStop,
+  className,
 }: {
   canSend: boolean
   generating: boolean
@@ -26,6 +27,7 @@ export function ComposerSendButton({
   stopLabel: string
   onSend: () => void
   onStop: () => void
+  className?: string
 }) {
   const ready = canSend && !generating
   const touchPending = useRef(false)
@@ -44,7 +46,7 @@ export function ComposerSendButton({
       <Button
         size="sm"
         type="button"
-        className={cn(COMPOSER_SEND_BUTTON, "touch-manipulation")}
+        className={cn(COMPOSER_SEND_BUTTON, "touch-manipulation", className)}
         disabled={!generating && !canSend}
         // The text field keeps focus while the press starts, so a touch
         // keyboard does not close before submission and a mouse press does

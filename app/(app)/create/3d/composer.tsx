@@ -253,6 +253,7 @@ export function Create3DComposer({
                 stopLabel="Stop building"
                 onSend={onSubmit}
                 onStop={onStop}
+                className={!canSend && !busy ? "max-sm:hidden" : undefined}
               />
             )}
           </div>
