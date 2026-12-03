@@ -1240,7 +1240,7 @@ html.theme-changing *::after {
 @keyframes orlon-rise {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -1248,7 +1248,7 @@ html.theme-changing *::after {
   }
 }
 .orlon-rise {
-  animation: orlon-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: orlon-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--rise-delay, 0ms);
 }
 @media (prefers-reduced-motion: reduce) {
