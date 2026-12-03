@@ -64,7 +64,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        "border-border/65 bg-card min-w-0 overflow-hidden rounded-xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]",
+        "border-border/60 bg-card min-w-0 overflow-hidden rounded-xl border",
         className
       )}
     >
@@ -183,9 +183,9 @@ export function StatTile({
   )
 
   const shell = cn(
-    "border-border/65 bg-card h-full min-w-0 rounded-xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]",
+    "border-border/60 bg-card h-full min-w-0 rounded-xl border",
     href &&
-      "hover:border-border hover:bg-accent/60 group transition-[background-color,border-color] duration-(--duration-hover)"
+      "hover:border-border hover:bg-accent/70 group transition-[background-color,border-color] duration-(--duration-hover)"
   )
 
   return (

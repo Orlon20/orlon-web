@@ -126,7 +126,7 @@ export function MarketingShell({
               {[
                 ["Orlon Chat", "/"],
                 ["Orlon Code", "/code"],
-                ["Create 3D", "/create/3d"],
+                ["3D Creator", "/create/3d"],
               ].map(([label, href]) => (
                 <a
                   key={label}

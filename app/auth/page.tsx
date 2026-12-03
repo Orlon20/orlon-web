@@ -10,7 +10,7 @@ export default function AuthPage() {
   if (!isSupabaseEnabled) {
     // Orlon's own account dialog is the sign-in surface. The legacy Supabase
     // page must not leave a dead 404 at a link people can still type.
-    return redirect("/")
+    return redirect("/?signin=login")
   }
 
   return <LoginPage />

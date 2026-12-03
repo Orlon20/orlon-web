@@ -74,7 +74,7 @@ export default function AuditPage() {
           detail="Plan changes, resets, suspensions, and platform switches will appear here."
         />
       ) : (
-        <div className="border-border/65 bg-card overflow-x-auto rounded-xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+        <div className="border-border/60 bg-card overflow-x-auto rounded-xl border">
           <table className="w-full min-w-[520px] text-left text-xs">
             <thead className="bg-background/35 text-muted-foreground">
               <tr className="border-border/50 border-b">

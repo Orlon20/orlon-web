@@ -122,67 +122,67 @@ const PORCELAIN: ThemePalette = {
   composer: "#ffffff",
 }
 const GRAPHITE: ThemePalette = {
-  bg: "#171717",
-  side: "#111111",
-  bubble: "#2a2a2a",
-  line: "#333333",
-  composer: "#222222",
+  bg: "#18181B",
+  side: "#101012",
+  bubble: "#27272A",
+  line: "#333337",
+  composer: "#1F1F23",
 }
 const AMOLED: ThemePalette = {
   bg: "#000000",
   side: "#000000",
   bubble: "#1a1a20",
   line: "#24242b",
-  composer: "#0e0e12",
+  composer: "#08080a",
 }
 const MIDNIGHT: ThemePalette = {
   bg: "#070b13",
   side: "#04070d",
   bubble: "#182338",
   line: "#202d45",
-  composer: "#0f1625",
+  composer: "#0a0f1a",
 }
 const NORD: ThemePalette = {
   bg: "#1a1f28",
   side: "#141820",
   bubble: "#2c3545",
   line: "#384356",
-  composer: "#232a36",
+  composer: "#1e2430",
 }
 const FOREST: ThemePalette = {
   bg: "#080e0b",
   side: "#050907",
   bubble: "#1a2820",
   line: "#223429",
-  composer: "#111b15",
+  composer: "#0c130f",
 }
 const MOCHA: ThemePalette = {
   bg: "#100c0a",
   side: "#0b0806",
   bubble: "#251d18",
   line: "#332821",
-  composer: "#1a1410",
+  composer: "#14100d",
 }
 const AURORA: ThemePalette = {
   bg: "#05090b",
   side: "#030608",
   bubble: "#142126",
   line: "#1d2f36",
-  composer: "#0e161a",
+  composer: "#090e11",
 }
 const NEBULA: ThemePalette = {
   bg: "#06050b",
   side: "#040308",
   bubble: "#181428",
   line: "#251f3b",
-  composer: "#100d1a",
+  composer: "#0a0811",
 }
 const TIDE: ThemePalette = {
   bg: "#04080d",
   side: "#03060a",
   bubble: "#14202e",
   line: "#1e3044",
-  composer: "#0d1620",
+  composer: "#080e16",
 }
 const PAPER: ThemePalette = {
   bg: "#faf7f1",

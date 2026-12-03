@@ -130,7 +130,7 @@ export default async function AdminLayout({
             permissions={gate.permissions}
             home={home}
           />
-          <SidebarInset className="border-border/60 md:rounded-2xl md:border md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+          <SidebarInset className="md:rounded-2xl md:border md:border-(--workspace-border) md:[box-shadow:var(--workspace-shadow)]">
             <AdminHeader />
             <div className="flex-1">
               <div className="@container mx-auto w-full max-w-7xl px-4 py-5 md:px-6 md:py-6">

@@ -14,13 +14,10 @@ import type { LucideIcon } from "lucide-react"
  * the app header's controls on both sides of the phone breakpoint.
  */
 export const HEADER_ACTIONS_POSITION =
-  "fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-16 z-(--z-nav) flex items-center gap-1 md:top-[calc(env(safe-area-inset-top)+0.625rem)] md:right-2"
+  "fixed top-[calc(env(safe-area-inset-top)+0.375rem)] end-15 z-(--z-nav) flex items-center gap-1 md:top-[calc(env(safe-area-inset-top)+0.625rem)] md:end-2"
 
 /**
- * A page action in the app header (Your images, Your models, New). On phones
- * it is the same 40px circle as the header's new-chat button beside it (card
- * surface, hairline border, soft shadow); on desktop it shows its label as a
- * compact pill.
+ * A page action with the same touch target as the app header on phones.
  */
 export function HeaderAction({
   icon: Icon,
@@ -42,10 +39,7 @@ export function HeaderAction({
       onClick={onClick}
       aria-label={label}
       className={cn(
-        // One background per state. Two background utilities on one element
-        // left it ambiguous which painted, and a header control that paints
-        // twice shows as a doubled edge while the page scrolls under it.
-        "text-foreground/90 hover:text-foreground hover:bg-muted active:bg-muted/70 bg-card md:bg-transparent max-md:border-input focus-visible:ring-ring inline-flex size-10 shrink-0 items-center justify-center gap-1.5 rounded-full p-0 transition-[color,background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.96] max-md:border max-md:shadow-xs",
+        "text-foreground hover:bg-accent active:bg-selected focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-full p-0 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
         compact
           ? "md:size-9"
           : "md:text-muted-foreground md:h-9 md:w-auto md:px-3 md:text-sm md:font-medium",

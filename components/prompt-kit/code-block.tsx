@@ -238,8 +238,8 @@ export function CodeBlockView({
   }
 
   return (
-    <div className="not-prose border-border/65 bg-card my-4 min-w-0 max-w-full overflow-hidden rounded-xl border">
-      <div className="border-border/55 bg-muted/30 flex min-h-11 items-center justify-between border-b pr-1 pl-3.5 sm:pl-4">
+    <div className="not-prose border-border/60 bg-card my-4 min-w-0 max-w-full overflow-hidden rounded-xl border">
+      <div className="border-border/55 bg-muted flex min-h-11 items-center justify-between border-b pr-1 pl-3.5 sm:pl-4">
         <span className="text-muted-foreground min-w-0 truncate font-mono text-xs">{label}</span>
         <div className="flex shrink-0 items-center gap-1">
           <button

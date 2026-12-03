@@ -752,7 +752,7 @@ export default function ModelsPage() {
           detail="Change the search or filter to see the rest of the catalog."
         />
       ) : (
-        <div className="border-border/65 bg-card overflow-hidden rounded-xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+        <div className="border-border/60 bg-card overflow-hidden rounded-xl border">
           <div className="divide-border/45 divide-y">
             {models.map((model) => {
               const removed = isRemoved(model, config.data.config)

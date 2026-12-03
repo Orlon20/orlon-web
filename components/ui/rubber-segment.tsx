@@ -162,8 +162,18 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
   const innerW = useMotionValue(0)
   const thumbRadius = Math.max(0, radius - inset)
   const clipPath = useTransform(
-    () =>
-      `inset(0 ${Math.max(0, innerW.get() - edgeR.get())}px 0 ${Math.max(0, edgeL.get())}px round ${thumbRadius}px)`
+    [edgeL, edgeR, innerW],
+    ([l, r, w]: number[]) => {
+      if (w <= 0) {
+        if (equalSlots && list.length > 0) {
+          const leftPct = (index / list.length) * 100
+          const rightPct = (1 - (index + 1) / list.length) * 100
+          return `inset(0 ${rightPct}% 0 ${leftPct}% round ${thumbRadius}px)`
+        }
+        return `inset(0 100% 0 0 round ${thumbRadius}px)`
+      }
+      return `inset(0 ${Math.max(0, w - r)}px 0 ${Math.max(0, l)}px round ${thumbRadius}px)`
+    }
   )
 
   const t = (seconds: number) => seconds / speed

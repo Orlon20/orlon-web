@@ -19,7 +19,7 @@ export function AdminSkeleton({
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
-          className="border-border/65 bg-card skeleton-in h-16 rounded-xl border dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]"
+          className="border-border/60 bg-card skeleton-in h-16 rounded-xl border"
         />
       ))}
     </div>
@@ -50,7 +50,7 @@ export function AdminQueryError({
   }
 
   return (
-    <div className="border-border/65 bg-card flex items-start gap-3 rounded-xl border p-4 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
+    <div className="border-border/60 bg-card flex items-start gap-3 rounded-xl border p-4">
       <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
         <CircleAlert className="size-4" strokeWidth={1.8} />
       </span>

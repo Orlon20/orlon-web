@@ -61,14 +61,14 @@ export function LandingView() {
       <main id="main-content">
         {/* Hero */}
         <section
-          className="relative isolate flex min-h-[490px] flex-col overflow-clip bg-black sm:min-h-[570px] lg:min-h-[640px]"
+          className="relative isolate flex min-h-[470px] flex-col overflow-clip bg-black sm:min-h-[540px] lg:min-h-[600px]"
           aria-label="Hero"
         >
-          <div className={cn(PAGE_WIDTH, "relative z-10 flex flex-1 flex-col pt-18 pb-40 sm:pt-24 lg:pt-28")}>
-            <h1 className="max-w-4xl text-[clamp(40px,7vw,76px)] font-semibold leading-[0.98] tracking-[-0.035em] text-balance text-white">
+          <div className={cn(PAGE_WIDTH, "relative z-10 flex flex-1 flex-col pt-16 pb-32 sm:pt-22 lg:pt-26")}>
+            <h1 className="max-w-3xl text-[clamp(36px,5.6vw,64px)] font-semibold leading-[1.02] tracking-[-0.03em] text-balance text-white">
               Orlon Technologies
             </h1>
-            <p className="mt-6 max-w-md text-base leading-7 text-white/72 sm:text-lg sm:leading-8">
+            <p className="mt-5 max-w-lg text-base leading-7 text-pretty text-white/72 sm:text-lg sm:leading-8">
               We build AI tools for research, writing, and software development.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -150,9 +150,11 @@ export function LandingView() {
               href="#orlon-code"
               className="ease-standard group flex items-center justify-between gap-6 rounded-xl px-1 py-1 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
-              <div className="min-w-0">
-                <p className="text-xs text-white/55">Latest release</p>
-                <p className="mt-1 text-sm font-medium text-white sm:text-base">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                <p className="text-xs font-medium tracking-wide text-white/50 uppercase">
+                  Latest release
+                </p>
+                <p className="text-sm font-medium text-white sm:text-base">
                   Orlon Code{release?.version ? ` ${release.version}` : ""}
                 </p>
               </div>
@@ -243,16 +245,22 @@ export function LandingView() {
             </div>
 
             <div className="relative min-w-0 lg:order-1 lg:col-span-7">
-              <div className={PRODUCT_FRAME}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
-                <img
-                  src="/landing/real-orlon-code-auto.jpg"
-                  alt="Orlon Code desktop workspace showing a project, files, and an AI coding session"
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-[16/10] w-full rounded-lg bg-black object-cover object-top"
-                />
-              </div>
+              <figure>
+                <div className={PRODUCT_FRAME}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
+                  <img
+                    src="/landing/real-orlon-code-auto.jpg"
+                    alt="Orlon Code desktop workspace showing a project, files, and an AI coding session"
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-[16/10] w-full rounded-lg bg-[#0d0d0d] object-cover object-top"
+                  />
+                </div>
+                <figcaption className="mt-3 text-xs text-white/45">
+                  Orlon Code reviewing a change in a project, with the files it
+                  touched beside it.
+                </figcaption>
+              </figure>
             </div>
           </div>
         </section>

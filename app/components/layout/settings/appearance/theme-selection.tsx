@@ -41,7 +41,7 @@ function saveAccountAppearance(patch: { theme?: ThemeId; accent?: AccentId }) {
 const PORCELAIN = THEMES.find((theme) => theme.id === "light")!.palette
 const GRAPHITE = THEMES.find((theme) => theme.id === "dark")!.palette
 
-/** A tiny Orlon window: sidebar, a message pair and the composer. */
+/** A tiny Orlon desktop window: sidebar, a message pair and the composer. */
 function Mini({ p }: { p: ThemeOption["palette"] }) {
   return (
     <svg viewBox="0 0 120 76" className="block size-full" aria-hidden>
@@ -92,6 +92,87 @@ function Mini({ p }: { p: ThemeOption["palette"] }) {
   )
 }
 
+/** A tiny Orlon mobile screen: header bar, chat bubbles and bottom composer. */
+function MiniMobile({ p }: { p: ThemeOption["palette"] }) {
+  return (
+    <svg viewBox="0 0 80 116" className="block size-full" aria-hidden>
+      <rect width="80" height="116" fill={p.bg} />
+      <rect width="80" height="18" fill={p.side} />
+      <rect y="18" width="80" height="0.75" fill={p.line} opacity="0.45" />
+      <circle
+        cx="10.5"
+        cy="9"
+        r="4"
+        fill={p.composer}
+        stroke={p.line}
+        strokeWidth="0.6"
+      />
+      <rect x="8.5" y="7.8" width="4" height="0.9" rx="0.45" fill={p.line} />
+      <rect x="8.5" y="9.6" width="2.8" height="0.9" rx="0.45" fill={p.line} />
+      <rect
+        x="31"
+        y="7.5"
+        width="18"
+        height="3"
+        rx="1.5"
+        fill={p.line}
+        opacity="0.65"
+      />
+      <circle
+        cx="69.5"
+        cy="9"
+        r="4"
+        fill={p.composer}
+        stroke={p.line}
+        strokeWidth="0.6"
+      />
+      <rect x="34" y="27" width="38" height="11" rx="5.5" fill={p.bubble} />
+      <rect x="8" y="45" width="52" height="3" rx="1.5" fill={p.line} />
+      <rect x="8" y="51" width="40" height="3" rx="1.5" fill={p.line} />
+      <rect
+        x="8"
+        y="57"
+        width="47"
+        height="3"
+        rx="1.5"
+        fill={p.line}
+        opacity="0.7"
+      />
+      <rect x="44" y="67" width="28" height="9" rx="4.5" fill={p.bubble} />
+      <rect
+        x="6"
+        y="86"
+        width="68"
+        height="20"
+        rx="8"
+        fill={p.composer}
+        stroke={p.line}
+        strokeWidth="0.75"
+      />
+      <rect
+        x="12"
+        y="91"
+        width="24"
+        height="2.5"
+        rx="1.25"
+        fill={p.line}
+        opacity="0.7"
+      />
+      <rect x="12" y="97.5" width="17" height="4.5" rx="2.25" fill={p.bubble} />
+      <circle cx="66.5" cy="99.75" r="2.8" fill={p.line} />
+      <rect
+        x="28"
+        y="110.5"
+        width="24"
+        height="2"
+        rx="1"
+        fill={p.line}
+        opacity="0.55"
+      />
+    </svg>
+  )
+}
+
 function ThemeCard({
   theme,
   active,
@@ -113,25 +194,39 @@ function ThemeCard({
     >
       <span
         className={cn(
-          "border-border/70 ease-standard relative block w-full aspect-[120/76] overflow-hidden rounded-lg border transition-[translate,border-color] duration-(--duration-hover) group-hover/theme:-translate-y-px motion-reduce:transition-none motion-reduce:group-hover/theme:translate-y-0",
+          "border-border/70 ease-standard relative block w-full aspect-[80/116] overflow-hidden rounded-xl border transition-[translate,border-color] duration-(--duration-hover) group-hover/theme:-translate-y-px motion-reduce:transition-none motion-reduce:group-hover/theme:translate-y-0 md:aspect-[120/76] md:rounded-lg",
           active && "border-transparent"
         )}
       >
-        {theme.kind === "system" ? (
-          <>
-            <Mini p={PORCELAIN} />
-            <span className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]">
-              <Mini p={GRAPHITE} />
-            </span>
-          </>
-        ) : (
-          <Mini p={theme.palette} />
-        )}
+        <span className="relative block size-full md:hidden">
+          {theme.kind === "system" ? (
+            <>
+              <MiniMobile p={PORCELAIN} />
+              <span className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]">
+                <MiniMobile p={GRAPHITE} />
+              </span>
+            </>
+          ) : (
+            <MiniMobile p={theme.palette} />
+          )}
+        </span>
+        <span className="relative hidden size-full md:block">
+          {theme.kind === "system" ? (
+            <>
+              <Mini p={PORCELAIN} />
+              <span className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]">
+                <Mini p={GRAPHITE} />
+              </span>
+            </>
+          ) : (
+            <Mini p={theme.palette} />
+          )}
+        </span>
         {active && (
           <motion.span
             layoutId={reduceMotion ? undefined : "theme-ring"}
             aria-hidden
-            className="ring-accent-brand pointer-events-none absolute inset-0 rounded-lg ring-2 ring-inset"
+            className="ring-accent-brand pointer-events-none absolute inset-0 rounded-xl ring-2 ring-inset md:rounded-lg"
             transition={{ type: "spring", stiffness: 520, damping: 40 }}
           />
         )}
@@ -153,13 +248,13 @@ function ThemeCard({
       <span className="px-0.5">
         <span
           className={cn(
-            "block text-[13.5px] leading-tight font-medium transition-colors",
+            "block text-[12.5px] leading-tight font-medium transition-colors md:text-[13.5px]",
             active ? "text-foreground" : "text-foreground/85 group-hover/theme:text-foreground"
           )}
         >
           {theme.name}
         </span>
-        <span className="text-muted-foreground mt-0.5 block text-xs leading-snug">
+        <span className="text-muted-foreground mt-0.5 block text-[11px] leading-tight md:text-xs md:leading-snug">
           {theme.hint}
         </span>
       </span>
@@ -186,7 +281,7 @@ function ThemeGroup({
       index={index}
       className="overflow-visible rounded-none border-0 bg-transparent shadow-none dark:shadow-none"
     >
-      <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-x-2.5 gap-y-4 md:gap-x-3">
         {themes.map((theme) => (
           <ThemeCard
             key={theme.id}

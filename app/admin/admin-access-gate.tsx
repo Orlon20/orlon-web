@@ -76,7 +76,7 @@ function Shell({
       <div className="flex w-full flex-1 items-center justify-center px-5 pb-16">
         <div
           className={cn(
-            "bg-card border-border/60 mx-auto w-full rounded-2xl border p-5 shadow-xs sm:p-6 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]",
+            "bg-card border-border/60 [box-shadow:var(--dialog-shadow)] mx-auto w-full rounded-2xl border p-5 sm:p-6",
             wide ? "max-w-[440px]" : "max-w-[380px]"
           )}
         >
