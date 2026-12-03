@@ -15,7 +15,6 @@ import {
   COMPOSER_VOICE_BUTTON,
 } from "@/app/components/chat-input/composer-styles"
 import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { ModelSelector } from "@/components/common/model-selector/base"
 import {
   canFocusUnprompted,
@@ -27,7 +26,6 @@ import {
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { composerPrediction } from "@/lib/composer-predictions"
-import { TRANSITION_POP } from "@/lib/motion"
 import { fetchClient } from "@/lib/fetch"
 import { useModel } from "@/lib/model-store/provider"
 import { getModelInfo } from "@/lib/models"
@@ -140,10 +138,6 @@ export function ChatInput({
   const hasAttachments = files.length > 0 || Boolean(imageReference)
   const compact =
     wrappedAt === null && !hasAttachments && !value.includes("\n")
-  // Nothing to send yet: the mic is the control. While dictating it stays on
-  // screen, because it is also the way to stop.
-  const showSend = !voiceActive && (canSend || isGenerating)
-  const reduceMotion = useReducedMotion()
   useEffect(() => {
     const field = textareaRef.current
     if (!field) return
@@ -617,8 +611,6 @@ export function ChatInput({
             </div>
           )}
           <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && "col-start-5 row-start-1")}>
-            {/* At rest there is nothing to send, so the mic is the only control.
-                The first character swaps in the send button. */}
             {value.length > 2000 && (
               <span
                 aria-live="polite"
@@ -628,72 +620,51 @@ export function ChatInput({
                 {value.length.toLocaleString()}
               </span>
             )}
-            <AnimatePresence initial={false} mode="popLayout">
-              {showSend ? (
-                <motion.div
-                  key="send"
-                  className="flex"
-                  initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={reduceMotion ? undefined : { opacity: 0, scale: 0.9 }}
-                  transition={TRANSITION_POP}
-                >
-                  <ComposerSendButton
-                    canSend={canSend && !isSubmitting}
-                    generating={isGenerating}
-                    sendLabel="Send message"
-                    stopLabel="Stop generating"
-                    onSend={handleSend}
-                    onStop={stop}
+            <PromptInputAction
+              tooltip={
+                isListening
+                  ? "Done"
+                  : isTranscribing
+                    ? "Transcribing"
+                    : "Voice typing"
+              }
+            >
+              <Button
+                size="sm"
+                variant="ghost"
+                className={COMPOSER_VOICE_BUTTON}
+                type="button"
+                aria-label={
+                  isListening ? "Finish voice typing" : "Voice typing"
+                }
+                aria-pressed={isListening}
+                disabled={isTranscribing}
+                onClick={toggleDictation}
+                data-icon-motion={voiceActive ? "none" : "mic"}
+                data-recording={voiceActive ? "true" : "false"}
+              >
+                {isTranscribing ? (
+                  <Loader2 className="size-4 animate-spin" strokeWidth={1.8} />
+                ) : voiceActive ? (
+                  <span
+                    aria-hidden
+                    className="size-2.5 rounded-[3px] bg-current"
                   />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="mic"
-                  className="flex"
-                  initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={reduceMotion ? undefined : { opacity: 0, scale: 0.9 }}
-                  transition={TRANSITION_POP}
-                >
-                  <PromptInputAction
-                    tooltip={
-                    isListening
-                      ? "Done"
-                      : isTranscribing
-                        ? "Transcribing"
-                        : "Voice typing"
-                  }
-                >
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className={COMPOSER_VOICE_BUTTON}
-                    type="button"
-                    aria-label={
-                      isListening ? "Finish voice typing" : "Voice typing"
-                    }
-                    aria-pressed={isListening}
-                    disabled={isTranscribing}
-                    onClick={toggleDictation}
-                    data-icon-motion={voiceActive ? "none" : "mic"}
-                    data-recording={voiceActive ? "true" : "false"}
-                  >
-                    {isTranscribing ? (
-                      <Loader2 className="size-4 animate-spin" strokeWidth={1.8} />
-                    ) : voiceActive ? (
-                      <span
-                        aria-hidden
-                        className="size-2.5 rounded-[3px] bg-current"
-                      />
-                    ) : (
-                      <Mic className="size-[18px]" strokeWidth={1.8} />
-                    )}
-                  </Button>
-                  </PromptInputAction>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                ) : (
+                  <Mic className="size-[18px]" strokeWidth={1.8} />
+                )}
+              </Button>
+            </PromptInputAction>
+            {!voiceActive && (
+              <ComposerSendButton
+                canSend={canSend && !isSubmitting}
+                generating={isGenerating}
+                sendLabel="Send message"
+                stopLabel="Stop generating"
+                onSend={handleSend}
+                onStop={stop}
+              />
+            )}
             {canQueue && onQueueMessage && (
               <PromptInputAction tooltip="Queue next message (Enter)">
                 <Button

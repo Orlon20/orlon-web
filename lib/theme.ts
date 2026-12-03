@@ -126,7 +126,7 @@ const GRAPHITE: ThemePalette = {
   side: "#101012",
   bubble: "#27272A",
   line: "#333337",
-  composer: "#1F1F23",
+  composer: "#202024",
 }
 const AMOLED: ThemePalette = {
   bg: "#000000",
