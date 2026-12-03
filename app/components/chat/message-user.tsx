@@ -21,13 +21,10 @@ import { textFromAttachmentUrl } from "@/lib/orlon/attachments"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { cn } from "@/lib/utils"
 import { Message as MessageType } from "@ai-sdk/react"
-import {
-  Copy,
-  PencilSimpleIcon,
-  PencilSimpleSlashIcon,
-} from "@phosphor-icons/react"
+import { Copy, Pencil, PencilOff } from "lucide-react"
 import Image from "next/image"
 import React, { useEffect, useRef, useState } from "react"
+import { MESSAGE_ACTION_BUTTON } from "./action-styles"
 import { SuccessCheck } from "./success-check"
 
 const getTextFromDataUrl = (dataUrl: string) => textFromAttachmentUrl(dataUrl)
@@ -190,7 +187,7 @@ export function MessageUser({
         </div>
       ) : children.trim() ? (
         <MessageContent
-          className="bg-accent/75 border-border/50 prose dark:prose-invert orlon-reply-type text-foreground animate-in fade-in-0 slide-in-from-bottom-1 relative max-w-[84%] rounded-2xl border px-3.5 py-2 leading-[1.5] shadow-xs duration-(--duration-dialog) motion-reduce:animate-none sm:max-w-[70%] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_4px_16px_-6px_rgba(0,0,0,0.5)] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
+          className="orlon-user-bubble bg-accent/75 border-border/50 prose dark:prose-invert orlon-reply-type text-foreground animate-in fade-in-0 slide-in-from-bottom-1 [box-shadow:var(--bubble-shadow)] relative max-w-[84%] rounded-[22px] border px-4 py-2.5 leading-[1.5] duration-(--duration-dialog) motion-reduce:animate-none sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
           markdown={true}
           ref={contentRef}
           components={{
@@ -214,13 +211,13 @@ export function MessageUser({
       <MessageActions className="flex gap-0 transition-opacity duration-150 max-md:pointer-events-none max-md:opacity-0 max-md:group-focus-within:pointer-events-auto max-md:group-focus-within:opacity-100 md:opacity-0 md:duration-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
         <MessageAction tooltip={copied ? "Copied!" : "Copy text"} side="bottom">
           <button
-            className="hover:bg-accent text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
+            className={MESSAGE_ACTION_BUTTON}
             aria-label="Copy text"
             data-icon-motion="ph-copy"
             onClick={copyToClipboard}
             type="button"
           >
-            {copied ? <SuccessCheck /> : <Copy className="size-4" />}
+            {copied ? <SuccessCheck /> : <Copy className="size-4" strokeWidth={1.8} />}
           </button>
         </MessageAction>
         {messageGroupId === null && (
@@ -230,16 +227,16 @@ export function MessageUser({
             delayDuration={0}
           >
             <button
-              className="hover:bg-accent text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
+              className={MESSAGE_ACTION_BUTTON}
               aria-label={isEditing ? "Cancel edit" : "Edit message"}
               data-icon-motion="pencil"
               onClick={isEditing ? handleEditCancel : handleEditStart}
               type="button"
             >
               {isEditing ? (
-                <PencilSimpleSlashIcon className="size-4" />
+                <PencilOff className="size-4" strokeWidth={1.8} />
               ) : (
-                <PencilSimpleIcon className="size-4" />
+                <Pencil className="size-4" strokeWidth={1.8} />
               )}
             </button>
           </MessageAction>

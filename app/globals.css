@@ -259,7 +259,11 @@
   --text-subtle: oklch(0.556 0 0);
   --workspace-border: color-mix(in srgb, var(--border) 60%, transparent);
   --workspace-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  --composer-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  /* The composer floats over the conversation: a hairline drop plus a wide,
+     soft shadow cast both up onto the text and down onto the page. */
+  --composer-shadow:
+    0 1px 2px rgb(0 0 0 / 0.04), 0 -4px 20px -8px rgb(0 0 0 / 0.08),
+    0 10px 30px -12px rgb(0 0 0 / 0.16);
   --floating-shadow: var(--elevation-menu);
   --dialog-shadow: var(--elevation-dialog);
   --bubble-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
@@ -330,7 +334,8 @@
   /* The composer sits a clear step above the page with no outline, the way
      ChatGPT's does; a faint top light and a soft drop give it weight. */
   --composer-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.04), 0 8px 24px -14px rgb(0 0 0 / 0.6);
+    inset 0 1px 0 rgb(255 255 255 / 0.05), 0 0 0 1px rgb(255 255 255 / 0.03),
+    0 -8px 28px -10px rgb(0 0 0 / 0.55), 0 14px 36px -14px rgb(0 0 0 / 0.75);
   --floating-shadow: var(--elevation-menu);
   --dialog-shadow: var(--elevation-dialog);
   --bubble-shadow: none;
@@ -352,7 +357,8 @@
   --workspace-border: color-mix(in srgb, var(--border) 60%, transparent);
   --workspace-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --composer-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 24px -6px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 -8px 28px -10px rgba(0, 0, 0, 0.6), 0 14px 36px -14px rgba(0, 0, 0, 0.8);
   --floating-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--elevation-menu);
   --dialog-shadow:
@@ -1563,13 +1569,13 @@ code {
 /* One reading size for a reply, including the waiting state before its first
    token. Loading must not look like the conversation shrank. */
 .orlon-reply-type {
-  font-size: 0.96875rem;
-  line-height: 1.62;
+  font-size: 1rem;
+  line-height: 1.7;
 }
-@media (min-width: 1280px) {
-  .orlon-reply-type {
-    font-size: 1rem;
-  }
+/* The user's own message is short and chat-like: tighter lines, so a
+   one-line bubble sits at 44px like the rest of the controls. */
+.orlon-user-bubble.orlon-reply-type {
+  line-height: 1.5;
 }
 .orlon-answer {
   color: var(--foreground);
@@ -1853,14 +1859,18 @@ code {
     to bottom,
     transparent 0,
     #000 calc(var(--spacing-app-header) + 0.5rem),
-    #000 calc(100% - 2rem),
+    #000 calc(100% - 3.5rem),
+    rgb(0 0 0 / 0.55) calc(100% - 1.75rem),
+    rgb(0 0 0 / 0.15) calc(100% - 0.5rem),
     transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
     transparent 0,
     #000 calc(var(--spacing-app-header) + 0.5rem),
-    #000 calc(100% - 2rem),
+    #000 calc(100% - 3.5rem),
+    rgb(0 0 0 / 0.55) calc(100% - 1.75rem),
+    rgb(0 0 0 / 0.15) calc(100% - 0.5rem),
     transparent 100%
   );
 }
@@ -1871,8 +1881,8 @@ code {
    the first message again; retain only the composer-side fade. */
 @media (width < 48rem) {
   .orlon-conversation-fade {
-    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 2rem), transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 2rem), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 3rem), rgb(0 0 0 / 0.55) calc(100% - 1.5rem), rgb(0 0 0 / 0.15) calc(100% - 0.4rem), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 3rem), rgb(0 0 0 / 0.55) calc(100% - 1.5rem), rgb(0 0 0 / 0.15) calc(100% - 0.4rem), transparent 100%);
   }
 }
 

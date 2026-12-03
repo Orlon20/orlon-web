@@ -35,12 +35,11 @@ import {
   SearchActivity,
   SourcesRow,
 } from "./search-activity"
+import { MESSAGE_ACTION_BUTTON } from "./action-styles"
 import { SearchImages } from "./search-images"
 import { SourcesList } from "./sources-list"
 
-// One shape for every response action: 32px, no border, a quiet hover wash.
-const ACTION_BUTTON =
-  "ease-standard text-muted-icon hover:text-foreground hover:bg-accent active:bg-accent focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg bg-transparent outline-none transition-[color,background-color,scale] duration-(--duration-hover) focus-visible:ring-[3px] active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 max-sm:size-9"
+const ACTION_BUTTON = MESSAGE_ACTION_BUTTON
 
 type MessageAssistantProps = {
   children: string

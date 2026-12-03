@@ -21,7 +21,7 @@ export const COMPOSER_WELCOME_HEADING =
  * the surface quiet while a reply streams.
  */
 export const COMPOSER_SURFACE =
-  "bg-composer ease-standard focus-within:border-border [box-shadow:var(--composer-shadow)] relative z-10 rounded-3xl border border-border/75 p-0 pt-2 transition-[border-color] duration-(--duration-select) max-md:[box-shadow:none] md:min-h-[104px] dark:border-transparent dark:focus-within:border-transparent"
+  "bg-composer ease-standard focus-within:border-border [box-shadow:var(--composer-shadow)] relative z-10 rounded-3xl border border-border/75 p-0 pt-2 transition-[border-color] duration-(--duration-select) md:min-h-[104px] dark:border-transparent dark:focus-within:border-transparent"
 
 export const COMPOSER_TEXTAREA =
   "min-h-11 px-4 pt-2 text-base leading-6 placeholder:text-muted-foreground sm:ps-5"
