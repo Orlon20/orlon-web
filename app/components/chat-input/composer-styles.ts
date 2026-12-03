@@ -8,7 +8,7 @@ export const COMPOSER_WELCOME_LAYOUT =
   "flex min-h-0 w-full flex-1 items-center justify-center px-6 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pb-4 md:flex-none md:pt-0 md:pb-0"
 
 export const COMPOSER_WELCOME_HEADING =
-  "max-w-[20rem] text-center text-[clamp(1.375rem,5vw,1.625rem)] leading-[1.25] font-normal tracking-[-0.015em] max-md:in-data-[keyboard=open]:invisible sm:max-w-[30rem] md:mb-7 md:text-[28px] @min-[80rem]/main:max-w-[36rem]"
+  "max-w-[20rem] text-center text-[clamp(1.375rem,5vw,1.625rem)] leading-[1.25] font-normal tracking-[-0.015em] max-md:in-data-[keyboard=open]:invisible sm:max-w-[38rem] md:mb-7 md:text-[28px] @min-[80rem]/main:max-w-[40rem]"
 
 /**
  * The composer surface.
@@ -62,14 +62,14 @@ export const COMPOSER_DOCK_GAP_DESKTOP = "md:mt-3"
  * `contents` so each control is placed in the grid directly.
  */
 export const COMPOSER_COMPACT =
-  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 rounded-[26px] px-2 py-2 md:rounded-[28px]"
+  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 rounded-[26px] px-2 py-2 md:min-h-0 md:rounded-[28px]"
 
 export const COMPOSER_COMPACT_TEXTAREA =
   "col-start-2 row-start-1 min-h-10 px-2 py-2 ps-2"
 
 /** 3D Creator has one more control (build mode), so its rest row has six cells. */
 export const COMPOSER_COMPACT_EXTRA =
-  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto] items-center gap-x-1 rounded-[26px] px-2 py-2 md:rounded-[28px]"
+  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto] items-center gap-x-1 rounded-[26px] px-2 py-2 md:min-h-0 md:rounded-[28px]"
 
 export const COMPOSER_COMPACT_EXTRA_LEFT =
   "contents [&>*]:row-start-1 [&>*:nth-child(1)]:col-start-1 [&>*:nth-child(2)]:col-start-3 [&>*:nth-child(3)]:col-start-4"
