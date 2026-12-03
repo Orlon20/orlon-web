@@ -122,11 +122,11 @@ const PORCELAIN: ThemePalette = {
   composer: "#ffffff",
 }
 const GRAPHITE: ThemePalette = {
-  bg: "#18181B",
-  side: "#101012",
-  bubble: "#27272A",
-  line: "#333337",
-  composer: "#202024",
+  bg: "#121214",
+  side: "#0C0C0D",
+  bubble: "#1E1E21",
+  line: "#2A2A2E",
+  composer: "#19191B",
 }
 const AMOLED: ThemePalette = {
   bg: "#000000",

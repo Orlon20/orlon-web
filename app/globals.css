@@ -292,28 +292,28 @@
   --chip: rgb(255 255 255 / 0.06);
   --chip-hover: rgb(255 255 255 / 0.085);
   --chip-active: rgb(255 255 255 / 0.12);
-  /* Graphite: cool, neutral charcoal palette layered cleanly by surface tone:
-     #101012 sidebar -> #18181B canvas -> #202024 composer -> #27272A elevated
-     -> #2D2D31 hover -> #353539 active. */
-  --background: #18181B;
+  /* Graphite: deep, neutral charcoal palette layered cleanly by surface tone:
+     #0C0C0D sidebar -> #121214 canvas -> #19191B composer -> #1E1E21 elevated
+     -> #26262A hover -> #2E2E33 active. */
+  --background: #121214;
   --foreground: #F4F4F5;
-  --card: #27272A;
+  --card: #1E1E21;
   --card-foreground: #F4F4F5;
-  --popover: #27272A;
+  --popover: #1E1E21;
   --popover-foreground: #F4F4F5;
   --primary: #F4F4F5;
-  --primary-foreground: #18181B;
-  --secondary: #27272A;
+  --primary-foreground: #121214;
+  --secondary: #1E1E21;
   --secondary-foreground: #F4F4F5;
-  --muted: #222226;
+  --muted: #1B1B1E;
   --muted-foreground: #A1A1AA;
   --text-subtle: #71717A;
-  --accent: #2D2D31;
+  --accent: #26262A;
   --accent-foreground: #F4F4F5;
   --destructive: oklch(0.66 0.16 20);
   --destructive-foreground: #F4F4F5;
-  --border: #333337;
-  --input: #333337;
+  --border: #2A2A2E;
+  --input: #2A2A2E;
   --ring: #52525B;
   /* Calm series hues that sit on neutral charcoal without glowing. */
   --chart-1: oklch(0.72 0.08 250);
@@ -322,22 +322,22 @@
   --chart-4: oklch(0.72 0.07 300);
   --chart-5: oklch(0.71 0.1 25);
   /* Sidebar rail: deepest neutral charcoal step. */
-  --sidebar: #101012;
+  --sidebar: #0C0C0D;
   --sidebar-foreground: #F4F4F5;
   --sidebar-primary: #F4F4F5;
-  --sidebar-primary-foreground: #18181B;
-  --sidebar-accent: #2D2D31;
+  --sidebar-primary-foreground: #121214;
+  --sidebar-accent: #26262A;
   --sidebar-accent-foreground: #F4F4F5;
-  --sidebar-border: #242427;
+  --sidebar-border: #1E1E21;
   --sidebar-ring: #52525B;
-  --selected: #353539;
+  --selected: #2E2E33;
   --muted-icon: #A1A1AA;
 
-  --border-floating: #333337;
-  --menu-highlight: #2D2D31;
-  --elevation-menu: 0 8px 24px -8px rgb(0 0 0 / 0.42);
-  --elevation-dialog: 0 18px 44px -14px rgb(0 0 0 / 0.52);
-  --overlay: rgb(9 9 11 / 0.68);
+  --border-floating: #2A2A2E;
+  --menu-highlight: #26262A;
+  --elevation-menu: 0 8px 24px -8px rgb(0 0 0 / 0.48);
+  --elevation-dialog: 0 18px 44px -14px rgb(0 0 0 / 0.58);
+  --overlay: rgb(6 6 8 / 0.72);
   /* Graphite separates surfaces by tone rather than heavy shadows or outer frames. */
   --workspace-border: transparent;
   --workspace-shadow: none;
@@ -347,14 +347,14 @@
   --bubble-shadow: none;
 
   color-scheme: dark;
-  --composer: #202024;
+  --composer: #19191B;
   --accent-brand: var(--foreground);
   --success: #7fc497;
-  --success-foreground: #18181B;
+  --success-foreground: #121214;
   --warning: #e2bb74;
-  --warning-foreground: #18181B;
+  --warning-foreground: #121214;
   --info: #8db7e2;
-  --info-foreground: #18181B;
+  --info-foreground: #121214;
 }
 
 /* Preserve existing shadows and border tokens on non-Graphite dark themes. */
