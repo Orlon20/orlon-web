@@ -6,27 +6,30 @@ Deployed: 2026-12-01. Production only (staging was not used, per instruction).
 
 | Worker | Deployed version | Git |
 |---|---|---|
-| `quark-proxy` (api.orlon.org, routing) | `a0f279c7-5386-4b78-a785-638cace7a648` | `proxy-do-hotfix` @ `a5bbef5` |
-| `orlon-web` (WEB worker, search/verification) | `4a9f730e-a7a6-4b0c-b33a-60af310a6ce9` | `master` @ `9229fc7` |
-| `orlon-v3-prod` (orlon.org app) | `726bb213-67db-46f8-8ee0-ffefdabac71b` | `backend-optimization` @ `3fc0e9a` |
+| `quark-proxy` (api.orlon.org, routing) | `794cc71e-640c-4f4e-be0c-e70b0b86148d` | `gpu` @ `e8ba790` |
+| `orlon-web` (WEB worker, search/verification) | `b7e1ce1` deploy (static build `adcfd173e9d37f2e`) | `master` @ `b7e1ce1` |
+| `orlon-v3-prod` (orlon.org app) | `74c56faa-312c-4786-86da-3dc29486971d` | `backend-optimization` @ `e67c290` |
 
 ## Rollback (each worker is independent)
 
 ```bash
 # Routing only (e.g. if a model choice misbehaves)
-cd ~/orlon-proxy-hotfix/proxy
-npx wrangler rollback 93adfff9-dd9d-472b-8fca-d0cc35ea7663 --name quark-proxy
+# previous: 4b16776a-b395-46a8-a8f8-84493752128a
+cd ~/orlon-proxy-gpu/proxy
+npx wrangler rollback 4b16776a-b395-46a8-a8f8-84493752128a --name quark-proxy
 
-# Search / attribution verification only
+# Search / verification only
+# previous: 4a9f730e-a7a6-4b0c-b33a-60af310a6ce9
 cd ~/orlon-web-cf
-npx wrangler rollback 20441882-1b0d-4f43-910a-449daa6a65b2 --name orlon-web
+npx wrangler rollback 4a9f730e-a7a6-4b0c-b33a-60af310a6ce9 --name orlon-web
 
-# The app only (previous version: bb9d0d97, before answer composition)
+# The app only
+# previous: 31f5b8ee-ac98-4619-96aa-5f5bd5a75249
 cd /home/john/orlon-new
-npx wrangler rollback bb9d0d97-bc22-43de-a8eb-6f00e0eebd58 --name orlon-v3-prod
+npx wrangler rollback 31f5b8ee-ac98-4619-96aa-5f5bd5a75249 --name orlon-v3-prod
 ```
 
-Those three ids are the versions that were live immediately before this deploy.
+Those three ids are the versions that were live immediately before this deploy (design pass, GPU Router settings, legal themes, community image cache).
 
 ## Latency investigation (post-deploy)
 
