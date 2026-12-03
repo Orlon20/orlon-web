@@ -38,7 +38,9 @@ import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
+  ChevronRight,
   FolderOpen,
+  RefreshCw,
   Search,
   SquareTerminal,
   X,
@@ -66,7 +68,7 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // small radius, no outline. Rows are 36px with 14px labels on desktop, the
 // density people know from other assistants, and stay 44px on touch.
 const SIDEBAR_ROW = `group/row text-foreground/80 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-9 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.875rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[1rem] max-md:leading-6 ${NAV_TRANSITION}`
-const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ${NAV_ICON_ACTIVE}`
+const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ring-1 ring-foreground/12 ring-inset ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
   "text-text-subtle px-3 pt-4 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
 
@@ -233,9 +235,24 @@ function ChatHistory({ currentChatId, onNavigate }: { currentChatId: string; onN
     return (
       <section aria-label="Chats">
         <h3 className={SIDEBAR_LABEL}>Chats</h3>
-        <p className="text-muted-foreground px-3 py-2 text-sm leading-5">
-          {signedIn ? "No conversations yet" : "Sign in to sync your chats"}
-        </p>
+        {signedIn ? (
+          <p className="text-muted-foreground px-3 py-2 text-sm leading-5">
+            No conversations yet
+          </p>
+        ) : (
+          <Link
+            href="/auth"
+            onClick={onNavigate}
+            className="text-foreground/80 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:ring-ring flex h-9 items-center gap-3 rounded-[10px] px-3 text-[0.875rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[1rem]"
+          >
+            <RefreshCw className="text-muted-icon size-[18px] shrink-0" strokeWidth={1.8} />
+            <span className="flex-1 truncate">Sign in to sync chats</span>
+            <ChevronRight
+              className="text-muted-icon hidden size-3.5 shrink-0 max-md:block"
+              strokeWidth={1.8}
+            />
+          </Link>
+        )}
       </section>
     )
   }
@@ -518,7 +535,7 @@ export function AppSidebar() {
             <Link
               href="/upgrade"
               onClick={() => closeMobile()}
-              className="text-foreground/85 hover:bg-accent hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-9 items-center gap-3 rounded-[10px] px-3 text-[0.875rem] font-normal transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
+              className="text-foreground/90 border-foreground/12 bg-foreground/[0.03] hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-ring ease-standard mb-2 flex h-9 items-center gap-3 rounded-[10px] border px-3 text-[0.875rem] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
             >
               <ArrowCircleUpIcon
                 className="text-muted-icon size-[18px] shrink-0"
