@@ -847,6 +847,7 @@ export function Create3DView() {
       mode={buildMode}
       onMode={chooseMode}
       showQuality={!workspace && signedIn}
+      allowCompact={!workspace}
       highLeft={highLeft}
     />
   )
@@ -1200,15 +1201,15 @@ function PartChips({
               aria-pressed={on}
               onClick={() => onPick(i)}
               className={cn(
-                "ease-standard focus-visible:ring-ring inline-flex h-7 max-w-[11rem] items-center gap-1.5 rounded-full border pr-2.5 pl-1.5 text-xs transition-[background-color,border-color,color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97]",
+                "ease-standard focus-visible:ring-ring inline-flex h-7 max-w-[12.5rem] items-center gap-1.5 rounded-full border pr-2.5 pl-1.5 text-xs transition-[background-color,border-color,color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97]",
                 on
                   ? "bg-selected border-foreground/20 text-foreground"
-                  : "border-border/70 text-foreground/80 hover:bg-accent hover:text-foreground"
+                  : "border-(--edge) bg-(--chip) text-foreground/85 hover:bg-(--chip-hover) hover:text-foreground"
               )}
             >
               <span
                 aria-hidden
-                className="size-4 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)]"
+                className="size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.16)]"
                 style={{
                   background: /^#[0-9a-f]{3,8}$/i.test(part.color)
                     ? part.color

@@ -195,7 +195,7 @@ export function Stage({
       className={cn(
         // A neutral studio backdrop in every theme; AMOLED keeps true black
         // outside the viewport while the stage itself sits one step lighter.
-        "bg-muted/45 dark:bg-card relative isolate touch-none overflow-hidden select-none",
+        "bg-muted/45 dark:bg-composer border-(--edge) relative isolate touch-none overflow-hidden border select-none",
         "ease-standard transition-[border-radius] duration-(--duration-dialog)",
         expanded ? "fixed inset-0 z-[60] rounded-none" : "rounded-2xl",
         className
@@ -216,7 +216,7 @@ export function Stage({
       {/* Floating toolbar: camera on the left, view and file on the right. */}
       <div
         className={cn(
-          "bg-popover/85 border-border/60 shadow-elevated absolute left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl",
+          "bg-popover/90 border-(--edge) shadow-elevated absolute left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl",
           expanded
             ? "bottom-[max(1rem,env(safe-area-inset-bottom))]"
             : "bottom-3"

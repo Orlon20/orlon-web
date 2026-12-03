@@ -40,8 +40,6 @@ import {
 import { cn } from "@/lib/utils"
 import { ChevronDown, SlidersHorizontal, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { TRANSITION_POP } from "@/lib/motion"
-import { useReducedMotion } from "motion/react"
 import { useRef, useState, type ClipboardEvent } from "react"
 import type { BuildMode } from "./create3d-view"
 
@@ -76,6 +74,7 @@ export function Create3DComposer({
   onMode,
   showQuality,
   highLeft,
+  allowCompact = true,
   disabled,
 }: {
   value: string
@@ -93,6 +92,7 @@ export function Create3DComposer({
   showQuality: boolean
   /** High-quality builds left today, when Orlon reports it. */
   highLeft: number | null
+  allowCompact?: boolean
   disabled?: boolean
 }) {
   const { improve, canImprove, isImproving } = useImprovePrompt(
@@ -105,12 +105,9 @@ export function Create3DComposer({
   const [speaking, setSpeaking] = useState(false)
   const canSend = (value.trim().length > 0 || Boolean(picture)) && !disabled
   const noHigh = highLeft === 0
-  // The same resting shape as chat: one row on a desktop while the prompt fits
-  // a line and there is no picture to show above it.
-  const compact = !picture && !busy && !value.includes("\n")
-  // Nothing to build yet: the mic is the control. Dictation keeps it on screen.
-  const showSend = !speaking && canSend
-  const reduceMotion = useReducedMotion()
+  // The same resting shape as chat: one row on the home screen while the
+  // prompt fits a line; two rows inside the narrow workspace panel.
+  const compact = allowCompact && !picture && !busy && !value.includes("\n") && !speaking
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     if (busy) return
@@ -240,45 +237,24 @@ export function Create3DComposer({
             )}
           </div>
           <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && COMPOSER_COMPACT_EXTRA_RIGHT)}>
-            <AnimatePresence initial={false} mode="popLayout">
-              {showSend ? (
-                <motion.div
-                  key="send"
-                  className="flex"
-                  initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={reduceMotion ? undefined : { opacity: 0, scale: 0.9 }}
-                  transition={TRANSITION_POP}
-                >
-                  <ComposerSendButton
-                    canSend={canSend}
-                    generating={busy}
-                    sendLabel="Build model"
-                    stopLabel="Stop building"
-                    onSend={onSubmit}
-                    onStop={onStop}
-                  />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="mic"
-                  className="flex"
-                  initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={reduceMotion ? undefined : { opacity: 0, scale: 0.9 }}
-                  transition={TRANSITION_POP}
-                >
-                  <VoiceInput
-                    value={value}
-                    onChange={onValueChange}
-                    focus={() => textareaRef.current?.focus()}
-                    disabled={busy || disabled}
-                    label="Voice prompt"
-                    onActiveChange={setSpeaking}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <VoiceInput
+              value={value}
+              onChange={onValueChange}
+              focus={() => textareaRef.current?.focus()}
+              disabled={busy || disabled}
+              label="Voice prompt"
+              onActiveChange={setSpeaking}
+            />
+            {!speaking && (
+              <ComposerSendButton
+                canSend={canSend}
+                generating={busy}
+                sendLabel="Build model"
+                stopLabel="Stop building"
+                onSend={onSubmit}
+                onStop={onStop}
+              />
+            )}
           </div>
         </PromptInputActions>
       </PromptInput>
