@@ -288,7 +288,7 @@
 }
 
 .dark {
-  --edge: rgb(255 255 255 / 0.12);
+  --edge: rgb(255 255 255 / 0.065);
   --chip: rgb(255 255 255 / 0.06);
   --chip-hover: rgb(255 255 255 / 0.075);
   --chip-active: rgb(255 255 255 / 0.1);
@@ -367,7 +367,7 @@
   --text-subtle: var(--muted-foreground);
   /* The chip and hairline the components use, per theme, so a pure-black
      canvas gets a visible surface instead of the light theme's black fill. */
-  --edge: color-mix(in srgb, var(--foreground) 13%, transparent);
+  --edge: color-mix(in srgb, var(--foreground) 7%, transparent);
   --chip: rgb(255 255 255 / 0.055);
   --chip-hover: rgb(255 255 255 / 0.085);
   --chip-active: rgb(255 255 255 / 0.11);
