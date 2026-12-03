@@ -288,8 +288,8 @@
 }
 
 .dark {
-  --edge: rgb(255 255 255 / 0.06);
-  --chip: rgb(255 255 255 / 0.045);
+  --edge: rgb(255 255 255 / 0.12);
+  --chip: rgb(255 255 255 / 0.06);
   --chip-hover: rgb(255 255 255 / 0.075);
   --chip-active: rgb(255 255 255 / 0.1);
   /* Graphite: neutral carbon ramp with no blue cast, layered by surface tone:

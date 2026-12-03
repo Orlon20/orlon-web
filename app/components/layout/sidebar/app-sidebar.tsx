@@ -535,7 +535,7 @@ export function AppSidebar() {
             <Link
               href="/upgrade"
               onClick={() => closeMobile()}
-              className="text-foreground/90 border-foreground/12 bg-foreground/[0.03] hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-ring ease-standard mb-2 flex h-9 items-center gap-3 rounded-[10px] border px-3 text-[0.875rem] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
+              className="text-foreground bg-foreground/[0.07] hover:bg-foreground/[0.12] focus-visible:ring-ring ease-standard mb-2 flex h-9 items-center gap-3 rounded-[10px] px-3 text-[0.875rem] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
             >
               <ArrowCircleUpIcon
                 className="text-muted-icon size-[18px] shrink-0"

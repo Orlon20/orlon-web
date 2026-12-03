@@ -65,7 +65,7 @@ export function Header() {
       <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center sm:right-4 md:right-3">
         {!isLoggedIn ? (
           <div className="pointer-events-auto flex items-center gap-4">
-            <div className={duplicateControls}>
+            <div className="flex items-center">
               {!isInitializing && (
                 <Button asChild variant="ghost" className="border-foreground/20 text-foreground hover:border-foreground/35 hover:bg-foreground/[0.06] hover:text-foreground h-9 rounded-full border bg-transparent px-4 text-[13px] font-medium shadow-none max-md:h-11">
                   <Link
