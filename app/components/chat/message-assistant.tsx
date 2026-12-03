@@ -419,7 +419,12 @@ export function MessageAssistant({
             inert={isLastStreaming || undefined}
             className={cn(
               "-ml-1.5 flex items-center gap-0.5 transition-opacity duration-(--duration-hover)",
-              isLastStreaming && "invisible opacity-0"
+              isLastStreaming && "invisible opacity-0",
+              // Like ChatGPT: the latest answer keeps its actions in view; earlier
+              // ones show them on hover or keyboard focus, so a long chat isn't
+              // a column of repeated icons. Touch screens always show them.
+              !isLast &&
+                "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100"
             )}
           >
             {!image && (
