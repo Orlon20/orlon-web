@@ -52,6 +52,7 @@ export function PenIcon(props: NavIconProps) {
       <path
         className="nav-part"
         data-part="pen"
+        transform="translate(11.1 12) scale(1.15) translate(-14.2 -8.95)"
         d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"
       />
     </Svg>

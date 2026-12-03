@@ -327,11 +327,11 @@
   --sidebar-foreground: #F5F5F5;
   --sidebar-primary: #F5F5F5;
   --sidebar-primary-foreground: #151515;
-  --sidebar-accent: #262626;
+  --sidebar-accent: #282828;
   --sidebar-accent-foreground: #F5F5F5;
   --sidebar-border: #1F1F1F;
   --sidebar-ring: #5A5A5A;
-  --selected: #2E2E2E;
+  --selected: #282828;
   --muted-icon: #A3A3A3;
 
   --border-floating: #323232;
