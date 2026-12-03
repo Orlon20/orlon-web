@@ -21,7 +21,7 @@ import Link from "next/link"
 import { useSyncExternalStore } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible, type AccountNavItem } from "./nav-flags"
-import { SquarePenIcon } from "./nav-icons"
+import { PenIcon } from "./nav-icons"
 import { NAV_ICON, RAIL_BUTTON, RAIL_BUTTON_ACTIVE } from "./nav-styles"
 import { SidebarToggleIcon } from "./sidebar-toggle-icon"
 
@@ -29,7 +29,7 @@ const noopSubscribe = () => () => {}
 
 // Mirrors the sidebar's main navigation, glyph for glyph.
 const ITEMS = [
-  { href: "/", label: "New chat", Icon: SquarePenIcon, isActive: () => false },
+  { href: "/", label: "New chat", Icon: PenIcon, isActive: () => false },
   {
     href: "/projects",
     account: "projects" as AccountNavItem,
@@ -80,7 +80,7 @@ export function SidebarRail({
               aria-label="Open sidebar"
               className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:ring-ring mb-0.5 grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
             >
-              <OrlonIcon className="text-foreground ease-standard col-start-1 row-start-1 h-auto w-[26px] transition-[opacity,transform] duration-(--duration-hover) group-hover/toggle:scale-95 group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-95 group-focus-visible/toggle:opacity-0" />
+              <OrlonIcon className="text-foreground ease-standard col-start-1 row-start-1 h-auto w-[24px] transition-[opacity,transform] duration-(--duration-hover) group-hover/toggle:scale-95 group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-95 group-focus-visible/toggle:opacity-0" />
               <SidebarToggleIcon
                 direction="open"
                 size={20}

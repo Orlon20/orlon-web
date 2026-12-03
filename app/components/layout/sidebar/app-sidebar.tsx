@@ -48,7 +48,7 @@ import { useParams, usePathname, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
-import { SquarePenIcon } from "./nav-icons"
+import { PenIcon } from "./nav-icons"
 import {
   NAV_ICON,
   NAV_ICON_ACTIVE,
@@ -126,7 +126,7 @@ function PrimaryNav({
     <div className="flex flex-col gap-px">
       <NavLink
         href="/"
-        icon={<SquarePenIcon {...ICON} />}
+        icon={<PenIcon {...ICON} />}
         label="New chat"
         className={signedIn ? "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground" : undefined}
         active={pathname === "/" || pathname.startsWith("/c/")}
