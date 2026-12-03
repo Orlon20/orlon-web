@@ -67,7 +67,7 @@ export function Header() {
           <div className="pointer-events-auto flex items-center gap-4">
             <div className={duplicateControls}>
               {!isInitializing && (
-                <Button asChild variant="secondary" className="border-border/70 bg-secondary text-foreground hover:bg-accent hover:text-foreground h-9 rounded-full border px-4 text-[13px] font-medium shadow-none max-md:h-11">
+                <Button asChild variant="ghost" className="border-foreground/20 text-foreground hover:border-foreground/35 hover:bg-foreground/[0.06] hover:text-foreground h-9 rounded-full border bg-transparent px-4 text-[13px] font-medium shadow-none max-md:h-11">
                   <Link
                     href="/auth"
                     prefetch={false}
