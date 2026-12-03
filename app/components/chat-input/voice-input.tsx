@@ -1,5 +1,6 @@
 "use client"
 
+import { COMPOSER_VOICE_BUTTON } from "@/app/components/chat-input/composer-styles"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
@@ -61,10 +62,7 @@ export function VoiceInput({
       aria-label={isListening ? "Finish voice typing" : label}
       aria-pressed={isListening}
       data-recording={active ? "true" : "false"}
-      className={cn(
-        "text-muted-icon hover:bg-accent hover:text-foreground active:bg-selected size-9 shrink-0 rounded-full bg-transparent p-0 shadow-none transition-[background-color,color,scale] duration-(--duration-hover) active:scale-95 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive motion-reduce:transition-none",
-        className
-      )}
+      className={cn(COMPOSER_VOICE_BUTTON, className)}
     >
       {isTranscribing ? (
         <Loader2 className="size-4 animate-spin" strokeWidth={1.8} />
