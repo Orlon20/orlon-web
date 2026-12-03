@@ -327,13 +327,16 @@
      and a soft drop so the round box reads as layered rather than cut out. */
   --workspace-border: #262626;
   --workspace-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 30px -18px rgb(0 0 0 / 0.55);
-  --composer-shadow: none;
+  /* The composer sits a clear step above the page with no outline, the way
+     ChatGPT's does; a faint top light and a soft drop give it weight. */
+  --composer-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.04), 0 8px 24px -14px rgb(0 0 0 / 0.6);
   --floating-shadow: var(--elevation-menu);
   --dialog-shadow: var(--elevation-dialog);
   --bubble-shadow: none;
 
   color-scheme: dark;
-  --composer: #1C1C1C;
+  --composer: #252525;
   --accent-brand: var(--foreground);
   --success: #7fc497;
   --success-foreground: #151515;
@@ -381,11 +384,12 @@
 }
 
 .dark .orlon-suggestion-pill {
-  /* One clear step above the canvas. The pills used to share the composer's
-     tone, which left them nearly invisible against the page. */
-  background-color: var(--card);
+  /* Quiet text under the composer, the way ChatGPT keeps its home screen:
+     the composer is the one raised thing, the starters only show a fill on
+     hover. As filled pills they competed with it. */
+  background-color: transparent;
   border-color: transparent;
-  color: color-mix(in srgb, var(--foreground) 74%, transparent);
+  color: color-mix(in srgb, var(--foreground) 62%, transparent);
 }
 .dark .orlon-suggestion-pill:hover {
   background-color: var(--accent);
@@ -444,7 +448,8 @@
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.96);
   --overlay: rgb(0 0 0 / 0.8);
 
-  --composer: #08080a;
+  /* Still a dark surface on true black, but one you can see without an outline. */
+  --composer: #141414;
   --accent-brand: var(--foreground);
   --success: #83c99a;
   --success-foreground: #0d1a12;

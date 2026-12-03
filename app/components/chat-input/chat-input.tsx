@@ -3,6 +3,12 @@
 import { ComposerSendButton } from "@/app/components/chat-input/composer-send-button"
 import {
   COMPOSER_ACTIONS,
+  COMPOSER_COMPACT,
+  COMPOSER_COMPACT_LEFT,
+  COMPOSER_COMPACT_TEXTAREA,
+  COMPOSER_LEFT_CONTROLS,
+  COMPOSER_MODEL,
+  COMPOSER_RIGHT_CONTROLS,
   COMPOSER_SURFACE,
   COMPOSER_TEXTAREA,
   COMPOSER_VOICE_BUTTON,
@@ -120,6 +126,33 @@ export function ChatInput({
   const { isListening, isTranscribing, toggle: toggleDictation } = dictation
   const voiceActive = isListening || isTranscribing
   const [typedValue, setTypedValue] = useState<string | null>(null)
+  // ChatGPT-style single row on desktop ([+] input [model] [mic] [send]) while
+  // the message fits on one line; the two-row layout once it wraps, a file
+  // or reference is attached, or voice input runs. The switch back waits for
+  // the text to shrink a little below where it wrapped, so it never flickers
+  // at the exact edge.
+  const [wrappedAt, setWrappedAt] = useState<number | null>(null)
+  const oneLineHeight = useRef<number | null>(null)
+  const hasAttachments = files.length > 0 || Boolean(imageReference)
+  const compact =
+    wrappedAt === null && !hasAttachments && !voiceActive && !value.includes("\n")
+  useEffect(() => {
+    const field = textareaRef.current
+    if (!field) return
+    if (wrappedAt !== null) {
+      if (!value || (value.length < wrappedAt - 4 && !value.includes("\n")))
+        setWrappedAt(null)
+      return
+    }
+    if (!compact) return
+    if (!value) {
+      oneLineHeight.current = field.scrollHeight
+      return
+    }
+    const base = oneLineHeight.current ?? field.scrollHeight
+    if (field.scrollHeight > base + 6) setWrappedAt(value.length)
+  }, [value, compact, wrappedAt])
+
   const [atEnd, setAtEnd] = useState(false)
   const [focused, setFocused] = useState(false)
   const suggestion = preferences.promptSuggestions && focused && atEnd &&
@@ -480,7 +513,11 @@ export function ChatInput({
         </div>
       )}
       <PromptInput
-        className={cn(COMPOSER_SURFACE, "rounded-3xl pt-2", isDragging && "ring-ring/40 ring-1")}
+        className={cn(
+          COMPOSER_SURFACE,
+          compact && COMPOSER_COMPACT,
+          isDragging && "ring-ring/40 ring-1"
+        )}
         maxHeight="min(200px, 28dvh)"
         value={value}
         onValueChange={onValueChange}
@@ -517,9 +554,9 @@ export function ChatInput({
             updateCaret(field)
           }}
           onPaste={handlePaste}
-          className={cn(COMPOSER_TEXTAREA, "ps-4 pe-4 pt-2 leading-6 placeholder:text-muted-foreground sm:ps-5")}
+          className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA)}
         />
-        <PromptInputActions className={cn(COMPOSER_ACTIONS, "mt-0 items-end px-2.5 pb-2.5 md:mt-1 md:px-3 md:pb-2.5")}>
+        <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "md:contents")}>
           {voiceActive ? (
             <VoiceWave
               analyser={dictation.analyser}
@@ -528,7 +565,7 @@ export function ChatInput({
               onCancel={dictation.cancel}
             />
           ) : (
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-md:[&_button]:min-h-10 max-md:[&_button]:min-w-10">
+            <div className={cn(COMPOSER_LEFT_CONTROLS, compact && COMPOSER_COMPACT_LEFT)}>
               <ButtonPlusMenu
                 onFilesAdded={handleFilesAdded}
                 onImageLibrary={onImageLibrary}
@@ -546,7 +583,7 @@ export function ChatInput({
               <ModelSelector
                 selectedModelId={selectedModel}
                 setSelectedModelId={onSelectModel}
-                className={cn(COMPOSER_CONTROL, "max-w-full gap-1.5 px-3 max-md:max-w-[min(10rem,38vw)] md:h-9")}
+                className={cn(COMPOSER_CONTROL, COMPOSER_MODEL)}
               />
               {hasSearchSupport ? (
                 <ButtonSearch
@@ -557,7 +594,7 @@ export function ChatInput({
               ) : null}
             </div>
           )}
-          <div className="flex shrink-0 items-center gap-1 max-md:[&_button]:size-10">
+          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && "md:col-start-5 md:row-start-1")}>
             {value.length > 2000 && (
               <span
                 aria-live="polite"
