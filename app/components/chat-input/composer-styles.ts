@@ -62,14 +62,14 @@ export const COMPOSER_DOCK_GAP_DESKTOP = "md:mt-3"
  * `contents` so each control is placed in the grid directly.
  */
 export const COMPOSER_COMPACT =
-  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 rounded-[26px] px-2 py-2 md:min-h-0 md:rounded-[28px]"
+  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 rounded-full px-1.5 py-1 md:min-h-0 md:px-2 md:py-1.5"
 
 export const COMPOSER_COMPACT_TEXTAREA =
-  "col-start-2 row-start-1 min-h-10 px-2 py-2 ps-2"
+  "col-start-2 row-start-1 min-h-9 px-2 py-1.5 ps-2"
 
 /** 3D Creator has one more control (build mode), so its rest row has six cells. */
 export const COMPOSER_COMPACT_EXTRA =
-  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto] items-center gap-x-1 rounded-[26px] px-2 py-2 md:min-h-0 md:rounded-[28px]"
+  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto] items-center gap-x-1 rounded-full px-1.5 py-1 md:min-h-0 md:px-2 md:py-1.5"
 
 export const COMPOSER_COMPACT_EXTRA_LEFT =
   "contents [&>*]:row-start-1 [&>*:nth-child(1)]:col-start-1 [&>*:nth-child(2)]:col-start-3 [&>*:nth-child(3)]:col-start-4"
