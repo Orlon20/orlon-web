@@ -21,8 +21,10 @@ import {
   SquareTerminal,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import React, { memo, useEffect, useMemo, useState } from "react"
+import React, { memo, useMemo, useState } from "react"
 import type { ThemedToken } from "shiki"
+import dynamic from "next/dynamic"
+import type { Highlighted } from "./code-tokenizer"
 
 /* ---------- Languages ---------- */
 
@@ -118,22 +120,9 @@ export function codeText(children: React.ReactNode): string {
 
 /* ---------- Highlighting ---------- */
 
-type Highlighted = { code: string; lines: ThemedToken[][] }
-
-/**
- * Tokens with both themes' colours (as CSS variables), so switching Light,
- * Dark or AMOLED never re-highlights. Unknown languages are plain text.
- */
-async function tokenize(code: string, language: string): Promise<Highlighted> {
-  const { codeToTokens, bundledLanguages } = await import("shiki")
-  const lang = language in bundledLanguages ? language : "text"
-  const result = await codeToTokens(code, {
-    lang: lang as never,
-    themes: { light: "github-light", dark: "github-dark" },
-    defaultColor: false,
-  })
-  return { code, lines: result.tokens }
-}
+// Browser only: keeps Shiki (about 9 MB) out of the server bundle. See
+// code-tokenizer.tsx.
+const CodeTokenizer = dynamic(() => import("./code-tokenizer"), { ssr: false })
 
 const Line = memo(function Line({ tokens }: { tokens: ThemedToken[] }) {
   return (
@@ -166,23 +155,15 @@ const CodeBody = memo(function CodeBody({
 }) {
   const [done, setDone] = useState<Highlighted | null>(null)
 
-  useEffect(() => {
-    if (!complete) return
-    let cancelled = false
-    void tokenize(code, language)
-      .then((highlighted) => !cancelled && setDone(highlighted))
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [code, complete, language])
-
   const highlighted = complete && done?.code === code ? done.lines : null
 
   return (
     <pre
       className="m-0 min-w-0 max-w-full whitespace-pre-wrap [overflow-wrap:anywhere] bg-transparent px-4 py-3.5 font-mono text-[13px] leading-[1.6]"
     >
+      {complete ? (
+        <CodeTokenizer code={code} language={language} onTokens={setDone} />
+      ) : null}
       <code>
         {highlighted
           ? highlighted.map((tokens, i) => <Line key={i} tokens={tokens} />)

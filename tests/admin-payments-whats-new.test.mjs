@@ -13,11 +13,13 @@ test("payments and release notes are owner-only at the API", () => {
 })
 
 test("the console shows both only to the owner", () => {
-  const sidebar = read("app/admin/admin-sidebar.tsx")
+  // The console's sections live in areas.ts; its filter hides ownerOnly tabs.
+  const areas = read("app/admin/areas.ts")
+  assert.match(areas, /isOwner \|\| \(!tab\.ownerOnly/)
   for (const href of ["/admin/payments", "/admin/whats-new", "/admin/diagnostics"]) {
-    const at = sidebar.indexOf(`href: "${href}"`)
+    const at = areas.indexOf(`href: "${href}"`)
     assert.ok(at > 0, href)
-    assert.match(sidebar.slice(at, at + 160), /ownerOnly: true/, href)
+    assert.match(areas.slice(at, at + 160), /ownerOnly: true/, href)
   }
   for (const page of ["app/admin/payments/page.tsx", "app/admin/whats-new/page.tsx", "app/admin/diagnostics/page.tsx"])
     assert.match(read(page), /if \(!isOwner\)[\s\S]{0,40}<SectionLocked/, page)
