@@ -139,7 +139,7 @@ export function ChatInput({
   const oneLineHeight = useRef<number | null>(null)
   const hasAttachments = files.length > 0 || Boolean(imageReference)
   const compact =
-    wrappedAt === null && !hasAttachments && !voiceActive && !value.includes("\n")
+    wrappedAt === null && !hasAttachments && !value.includes("\n")
   // Nothing to send yet: the mic is the control. While dictating it stays on
   // screen, because it is also the way to stop.
   const showSend = !voiceActive && (canSend || isGenerating)
@@ -562,16 +562,28 @@ export function ChatInput({
             updateCaret(field)
           }}
           onPaste={handlePaste}
-          className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA)}
+          className={cn(
+            COMPOSER_TEXTAREA,
+            compact && COMPOSER_COMPACT_TEXTAREA,
+            // Still mounted, still focused, just hidden behind the wave.
+            compact && voiceActive && "opacity-0"
+          )}
         />
         <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "contents")}>
           {voiceActive ? (
-            <VoiceWave
-              analyser={dictation.analyser}
-              startedAt={dictation.startedAt}
-              transcribing={isTranscribing}
-              onCancel={dictation.cancel}
-            />
+            <div
+              className={cn(
+                "min-w-0",
+                compact && "col-span-4 row-start-1 flex items-center"
+              )}
+            >
+              <VoiceWave
+                analyser={dictation.analyser}
+                startedAt={dictation.startedAt}
+                transcribing={isTranscribing}
+                onCancel={dictation.cancel}
+              />
+            </div>
           ) : (
             <div className={cn(COMPOSER_LEFT_CONTROLS, compact && COMPOSER_COMPACT_LEFT)}>
               <ButtonPlusMenu
