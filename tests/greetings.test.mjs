@@ -24,10 +24,8 @@ test("the greeting library is large, unique and calm", () => {
   for (const greeting of GREETINGS) {
     assert.ok(!greeting.includes("—"), greeting)
     assert.ok(!/[\u{1f300}-\u{1faff}]/u.test(greeting), greeting)
-    // A greeting may run to two balanced lines on a phone, which is where the
-    // better ones live; `text-balance` makes that look deliberate. What it must
-    // not do is become a paragraph, or a fragment too terse to say anything.
-    assert.ok(greeting.length <= 56, `${greeting} (${greeting.length})`)
+    // Keep the fixed copy short enough for the narrow phone heading.
+    assert.ok(greeting.length <= 36, `${greeting} (${greeting.length})`)
     assert.ok(greeting.trim().split(/\s+/).length >= 3, `${greeting} (too terse)`)
   }
 })

@@ -5,10 +5,10 @@
 export const COMPOSER_MAX_WIDTH = "max-w-[760px]"
 
 export const COMPOSER_WELCOME_LAYOUT =
-  "flex min-h-0 w-full flex-1 items-center justify-center px-6 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pb-4 md:flex-none md:pt-0 md:pb-0"
+  "flex min-h-0 w-full flex-1 items-center justify-center px-4 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pb-4 sm:px-6 md:flex-none md:pt-0 md:pb-0"
 
 export const COMPOSER_WELCOME_HEADING =
-  "max-w-[20rem] text-center text-[22px] leading-[1.24] font-medium tracking-[-0.015em] text-balance max-md:mb-3 max-md:in-data-[keyboard=open]:invisible sm:max-w-[36rem] sm:text-[24px] md:mb-6 md:text-[26px] md:leading-[1.2] md:tracking-[-0.02em] @min-[80rem]/main:max-w-[40rem]"
+  "max-w-full text-center text-[clamp(1.125rem,5vw,1.375rem)] leading-[1.24] font-medium tracking-[-0.015em] text-balance max-md:mb-3 max-md:in-data-[keyboard=open]:invisible sm:max-w-[36rem] sm:text-2xl md:mb-6 md:text-[26px] md:leading-[1.2] md:tracking-[-0.02em] @min-[80rem]/main:max-w-[40rem]"
 
 /**
  * The composer surface.
