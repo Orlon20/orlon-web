@@ -9,9 +9,8 @@ import { ComposerSendButton } from "@/app/components/chat-input/composer-send-bu
 import {
   COMPOSER_ACTIONS,
   COMPOSER_COMPACT,
-  COMPOSER_COMPACT_EXTRA,
-  COMPOSER_COMPACT_EXTRA_LEFT,
-  COMPOSER_COMPACT_EXTRA_RIGHT,
+  COMPOSER_COMPACT_LEFT,
+  COMPOSER_COMPACT_MODEL,
   COMPOSER_COMPACT_TEXTAREA,
   COMPOSER_LEFT_CONTROLS,
   COMPOSER_MODEL,
@@ -20,6 +19,7 @@ import {
   COMPOSER_TEXTAREA,
 } from "@/app/components/chat-input/composer-styles"
 import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
+import { useCompactComposer } from "@/app/components/chat-input/use-compact-composer"
 import { useImprovePrompt } from "@/app/components/chat-input/use-improve-prompt"
 import { VoiceInput } from "@/app/components/chat-input/voice-input"
 import { ModelSelector } from "@/components/common/model-selector/base"
@@ -107,7 +107,7 @@ export function Create3DComposer({
   const noHigh = highLeft === 0
   // The same resting shape as chat: one row on the home screen while the
   // prompt fits a line; two rows inside the narrow workspace panel.
-  const compact = allowCompact && !picture && !busy && !value.includes("\n") && !speaking
+  const compact = useCompactComposer(value, textareaRef, allowCompact && !picture && !speaking)
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     if (busy) return
@@ -118,11 +118,11 @@ export function Create3DComposer({
   }
 
   return (
-    <div className="w-full">
+    <div className="@container/composer w-full min-w-0">
       <PromptInput
         className={cn(
           COMPOSER_SURFACE,
-          compact && (showQuality ? COMPOSER_COMPACT_EXTRA : COMPOSER_COMPACT)
+          compact && COMPOSER_COMPACT
         )}
         maxHeight="min(200px, 28dvh)"
         value={value}
@@ -163,80 +163,85 @@ export function Create3DComposer({
           aria-label="Describe a 3D model"
           placeholder={placeholder}
           onPaste={handlePaste}
-          className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA, compact && "placeholder:truncate")}
+          className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA)}
           disabled={disabled}
         />
         <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "contents")}>
-          <div className={cn(COMPOSER_LEFT_CONTROLS, compact && COMPOSER_COMPACT_EXTRA_LEFT)}>
-            {/* The same "+" menu as chat: a picture to build from, the camera
-              on phones, and Improve prompt. */}
-            <ButtonPlusMenu
-              imagesOnly
-              single
-              disabled={busy}
-              fileAccept="image/jpeg,image/png,image/webp"
-              imageAccept="image/jpeg,image/png,image/webp"
-              onFilesAdded={(files) => onPicture(files[0] ?? null)}
-              onImprove={improve}
-              canImprove={canImprove}
-              isImproving={isImproving}
-            />
-            <ModelSelector
-              selectedModelId={modelId}
-              setSelectedModelId={onModelChange}
-              className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, compact ? "max-md:min-w-[7rem] max-md:max-w-[7.5rem]" : "max-sm:max-w-[min(9rem,38vw)]")}
-            />
+          <div className={cn(COMPOSER_LEFT_CONTROLS, compact && COMPOSER_COMPACT_LEFT)}>
+            <div className="col-start-1">
+              <ButtonPlusMenu
+                imagesOnly
+                single
+                disabled={busy}
+                fileAccept="image/jpeg,image/png,image/webp"
+                imageAccept="image/jpeg,image/png,image/webp"
+                onFilesAdded={(files) => onPicture(files[0] ?? null)}
+                onImprove={improve}
+                canImprove={canImprove}
+                isImproving={isImproving}
+              />
+            </div>
+            <div className="col-start-3 min-w-0">
+              <ModelSelector
+                selectedModelId={modelId}
+                setSelectedModelId={onModelChange}
+                menuAlign={compact ? "end" : "start"}
+                className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, compact && COMPOSER_COMPACT_MODEL)}
+              />
+            </div>
             {showQuality && (
-              <DropdownMenu>
-                <PromptInputAction tooltip="Build mode">
-                  <DropdownMenuTrigger asChild disabled={busy}>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Build mode: ${MODES[mode].label}`}
-                      className={cn(
-                        COMPOSER_CONTROL,
-                        "gap-1.5 px-3 max-sm:w-10 max-sm:px-0",
-                        mode !== "balanced" &&
-                          "border-ring/40 bg-accent dark:bg-accent"
-                      )}
-                    >
-                      <SlidersHorizontal className="size-4" strokeWidth={1.8} />
-                      <span className="max-sm:hidden">{MODES[mode].label}</span>
-                      <ChevronDown
-                        className="text-muted-foreground size-3.5 max-sm:hidden"
-                        strokeWidth={1.8}
-                      />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </PromptInputAction>
-                <DropdownMenuContent side="top" align="start" className="w-72 max-w-[calc(100vw-1.5rem)]">
-                  <DropdownMenuRadioGroup
-                    value={mode}
-                    onValueChange={(v) => onMode(v as BuildMode)}
-                  >
-                    {(Object.keys(MODES) as BuildMode[]).map((key) => (
-                      <DropdownMenuRadioItem
-                        key={key}
-                        value={key}
-                        disabled={key === "high" && noHigh}
-                        className="flex-col items-start gap-0 py-2"
+              <div className={cn("col-start-4", compact && "ms-1")}>
+                <DropdownMenu>
+                  <PromptInputAction tooltip="Build mode">
+                    <DropdownMenuTrigger asChild disabled={busy}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Build mode: ${MODES[mode].label}`}
+                        className={cn(
+                          COMPOSER_CONTROL,
+                          "gap-1.5 px-3 max-sm:w-10 max-sm:px-0",
+                          mode !== "balanced" &&
+                            "border-ring/40 bg-accent dark:bg-accent"
+                        )}
                       >
-                        <span className="text-sm">{MODES[key].label}</span>
-                        <span className="text-muted-foreground text-xs leading-snug">
-                          {key === "high" && noHigh
-                            ? "No high quality builds left today"
-                            : MODES[key].body}
-                        </span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                        <SlidersHorizontal className="size-4" strokeWidth={1.8} />
+                        <span className="max-sm:hidden">{MODES[mode].label}</span>
+                        <ChevronDown
+                          className="text-muted-foreground size-3.5 max-sm:hidden"
+                          strokeWidth={1.8}
+                        />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </PromptInputAction>
+                  <DropdownMenuContent side="top" align="start" className="w-72 max-w-[calc(100vw-1.5rem)]">
+                    <DropdownMenuRadioGroup
+                      value={mode}
+                      onValueChange={(v) => onMode(v as BuildMode)}
+                    >
+                      {(Object.keys(MODES) as BuildMode[]).map((key) => (
+                        <DropdownMenuRadioItem
+                          key={key}
+                          value={key}
+                          disabled={key === "high" && noHigh}
+                          className="flex-col items-start gap-0 py-2"
+                        >
+                          <span className="text-sm">{MODES[key].label}</span>
+                          <span className="text-muted-foreground text-xs leading-snug">
+                            {key === "high" && noHigh
+                              ? "No high quality builds left today"
+                              : MODES[key].body}
+                          </span>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             )}
           </div>
-          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && (showQuality ? COMPOSER_COMPACT_EXTRA_RIGHT : "col-start-5 row-start-1"))}>
+          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && "col-start-5 row-start-1 ps-1")}>
             <VoiceInput
               value={value}
               onChange={onValueChange}

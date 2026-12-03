@@ -40,6 +40,7 @@ import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
   ChevronRight,
   FolderOpen,
+  MessageCircle,
   RefreshCw,
   Search,
   SquareTerminal,
@@ -128,10 +129,10 @@ function PrimaryNav({
     <div className="flex flex-col gap-px">
       <NavLink
         href="/"
-        icon={<PenIcon {...ICON} />}
-        label="New chat"
+        icon={signedIn ? <PenIcon {...ICON} /> : <MessageCircle {...ICON} />}
+        label={signedIn ? "New chat" : "Chat"}
         className={signedIn ? "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground" : undefined}
-        active={pathname === "/" || pathname.startsWith("/c/")}
+        active={!signedIn && (pathname === "/" || pathname.startsWith("/c/"))}
         onNavigate={() => {
           if (signedIn) triggerNewChat({ signedIn })
           onNavigate()
@@ -225,7 +226,11 @@ function ProjectsSection() {
   )
 }
 
-function ChatHistory({ currentChatId, onNavigate }: { currentChatId: string; onNavigate: () => void }) {
+function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
+  currentChatId: string
+  onNavigate: () => void
+  onSignIn: () => void
+}) {
   const { chats, pinnedChats } = useChats()
   const { projects } = useProjects()
   const signedIn = useOrlonAccount().account.state === "signedIn"
@@ -240,10 +245,10 @@ function ChatHistory({ currentChatId, onNavigate }: { currentChatId: string; onN
             No conversations yet
           </p>
         ) : (
-          <Link
-            href="/auth"
-            onClick={onNavigate}
-            className="text-foreground/80 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:ring-ring flex h-9 items-center gap-3 rounded-[10px] px-3 text-[0.875rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-11 max-md:rounded-xl max-md:text-[1rem]"
+          <button
+            type="button"
+            onClick={onSignIn}
+            className={SIDEBAR_ROW}
           >
             <RefreshCw className="text-muted-icon size-[18px] shrink-0" strokeWidth={1.8} />
             <span className="flex-1 truncate">Sign in to sync chats</span>
@@ -251,7 +256,7 @@ function ChatHistory({ currentChatId, onNavigate }: { currentChatId: string; onN
               className="text-muted-icon hidden size-3.5 shrink-0 max-md:block"
               strokeWidth={1.8}
             />
-          </Link>
+          </button>
         )}
       </section>
     )
@@ -525,7 +530,11 @@ export function AppSidebar() {
                 aria-hidden="true"
                 className="bg-border/70 mx-3 h-px"
               />
-              <ChatHistory currentChatId={currentChatId} onNavigate={closeMobile} />
+              <ChatHistory
+                currentChatId={currentChatId}
+                onNavigate={closeMobile}
+                onSignIn={() => surfaces.openAuth("login")}
+              />
             </div>
           </ScrollArea>
         </SidebarContent>

@@ -138,7 +138,7 @@ function PromptInputTextarea({
     // Set the height based on content
     el.style.height = `${el.scrollHeight}px`
     el.style.overflowY = el.scrollHeight > el.clientHeight + 1 ? "auto" : "hidden"
-  }, [value, disableAutosize, textareaRef])
+  }, [value, className, disableAutosize, textareaRef])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     onKeyDown?.(e)

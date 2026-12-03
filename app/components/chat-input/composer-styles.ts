@@ -21,7 +21,7 @@ export const COMPOSER_WELCOME_HEADING =
  * the surface quiet while a reply streams.
  */
 export const COMPOSER_SURFACE =
-  "bg-composer ease-standard [box-shadow:var(--composer-shadow)] relative z-10 rounded-3xl border border-(--edge) p-0 pt-2 transition-[border-color] duration-(--duration-select) focus-within:border-ring/40 md:min-h-[104px] dark:focus-within:border-white/[0.14]"
+  "bg-composer ease-standard relative z-10 rounded-3xl border border-(--edge) p-0 pt-2 transition-colors duration-(--duration-select) focus-within:border-ring/60 dark:focus-within:border-white/25"
 
 export const COMPOSER_TEXTAREA =
   "min-h-11 px-4 pt-2 text-base leading-6 placeholder:text-muted-foreground sm:ps-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -30,10 +30,10 @@ export const COMPOSER_ACTIONS =
   "w-full items-end justify-between gap-2 px-2.5 pt-2 pb-2.5 md:mt-1 md:px-3"
 
 export const COMPOSER_LEFT_CONTROLS =
-  "flex min-w-0 flex-wrap items-center gap-1.5 max-md:[&_button]:min-h-10 max-md:[&_button]:min-w-10"
+  "flex min-w-0 flex-wrap items-center gap-1"
 
 export const COMPOSER_RIGHT_CONTROLS =
-  "flex shrink-0 items-center gap-1 max-md:[&_button]:size-10"
+  "flex shrink-0 items-center gap-1"
 
 export const COMPOSER_MODEL =
   "max-w-full gap-1.5 px-3 max-md:max-w-[min(10rem,38vw)] md:h-9"
@@ -44,11 +44,11 @@ export const COMPOSER_MODEL =
  * stop control while work is running.
  */
 export const COMPOSER_SEND_BUTTON =
-  "size-9 shrink-0 rounded-full border-0 bg-(--chip-hover) text-muted-icon shadow-none transition-[background-color,color,scale,opacity] duration-(--duration-hover) hover:bg-(--chip-hover) active:bg-(--chip-active) active:scale-95 disabled:pointer-events-none disabled:opacity-55 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:scale-[1.03] data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:scale-95 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80 motion-reduce:transition-none"
+  "size-9 shrink-0 rounded-full border-0 bg-(--chip) text-muted-foreground shadow-none transition-colors duration-(--duration-hover) disabled:pointer-events-none disabled:opacity-65 md:size-10 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80"
 
-/** Voice input: the same pill as the other controls, soft destructive tint while listening. */
+/** Voice input rests quietly beside Send and highlights an active recording. */
 export const COMPOSER_VOICE_BUTTON =
-  "size-9 shrink-0 rounded-full bg-(--chip) text-foreground/80 shadow-none transition-[background-color,color,scale,opacity] duration-(--duration-hover) hover:bg-(--chip-hover) hover:text-foreground active:bg-(--chip-active) active:scale-95 disabled:pointer-events-none disabled:opacity-45 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25 motion-reduce:transition-none"
+  "size-9 shrink-0 rounded-full bg-transparent text-muted-foreground shadow-none transition-colors duration-(--duration-hover) hover:bg-(--chip-hover) hover:text-foreground active:bg-(--chip-active) disabled:pointer-events-none disabled:opacity-45 md:size-10 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25"
 
 export const COMPOSER_ICON_CLASS = "size-4"
 
@@ -57,25 +57,17 @@ export const COMPOSER_DOCK_GAP_MOBILE = "mb-2"
 export const COMPOSER_DOCK_GAP_DESKTOP = "md:mt-3"
 
 /**
- * One row, on every width, while the message fits on a line: [+] [input]
- * [model] [search] [mic, send]. The actions row and the left controls become
- * `contents` so each control is placed in the grid directly.
+ * The empty optional tool column takes no space. Control wrappers keep hidden
+ * file inputs and menu portals out of the grid's placement rules.
  */
 export const COMPOSER_COMPACT =
-  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 rounded-full px-1.5 py-1 md:min-h-0 md:px-2 md:py-1.5"
+  "grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center rounded-[1.75rem] p-1.5 md:p-2"
 
 export const COMPOSER_COMPACT_TEXTAREA =
-  "col-start-2 row-start-1 min-h-9 px-2 py-1.5 ps-2 placeholder:truncate"
-
-/** 3D Creator has one more control (build mode), so its rest row has six cells. */
-export const COMPOSER_COMPACT_EXTRA =
-  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto] items-center gap-x-1 rounded-full px-1.5 py-1 md:min-h-0 md:px-2 md:py-1.5"
-
-export const COMPOSER_COMPACT_EXTRA_LEFT =
-  "contents [&>*]:row-start-1 [&>*:nth-child(1)]:col-start-1 [&>*:nth-child(2)]:col-start-3 [&>*:nth-child(3)]:col-start-4"
-
-export const COMPOSER_COMPACT_EXTRA_RIGHT =
-  "contents [&>*]:row-start-1 [&>*:nth-child(1)]:col-start-5 [&>*:nth-child(2)]:col-start-6"
+  "col-start-2 row-start-1 min-w-0 min-h-9 px-2.5 py-1.5 placeholder:truncate md:px-4"
 
 export const COMPOSER_COMPACT_LEFT =
-  "contents [&>*]:row-start-1 [&>*:nth-child(1)]:col-start-1 [&>*:nth-child(2)]:col-start-3 [&>*:nth-child(3)]:col-start-4"
+  "contents [&>*]:row-start-1"
+
+export const COMPOSER_COMPACT_MODEL =
+  "max-w-[10rem] @max-[22rem]/composer:max-w-25 @max-[19rem]/composer:w-9 @max-[19rem]/composer:justify-center @max-[19rem]/composer:px-0 @max-[19rem]/composer:[&>div]:justify-center @max-[19rem]/composer:[&>div>span]:sr-only @max-[19rem]/composer:[&>svg:last-child]:hidden"

@@ -2,23 +2,19 @@
 
 import { ButtonNewChat } from "@/app/components/layout/button-new-chat"
 import { HeaderSidebarTrigger } from "@/app/components/layout/header-sidebar-trigger"
-import { SquarePenIcon } from "@/app/components/layout/sidebar/nav-icons"
 import { UserMenu } from "@/app/components/layout/user-menu"
 import { ProjectPill } from "@/app/components/projects/project-pill"
-import { Button } from "@/components/ui/button"
 import { useSidebar } from "@/components/ui/sidebar"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
-import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
-import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Suspense } from "react"
 import { DialogPublish } from "./dialog-publish"
 
 export function Header() {
   const { user } = useUser()
-  const { account, isInitializing } = useOrlonAccount()
+  const { account } = useOrlonAccount()
   const { open: isSidebarOpen } = useSidebar()
   const pathname = usePathname()
   const showNewChat = !pathname.startsWith("/create/community")
@@ -64,25 +60,7 @@ export function Header() {
       {/* Account controls sit in the corner of the window, not at the edge of
           the centred composer column, which left them floating mid-screen. */}
       <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center sm:right-4 md:right-3">
-        {!isLoggedIn ? (
-          <div className="pointer-events-auto flex items-center gap-4">
-            <div className="flex items-center">
-              {!isInitializing && (
-                // The corner starts a conversation, the action a guest is
-                // here for. Signing in lives in the sidebar row and the menu.
-                <Button
-                  asChild
-                  variant="ghost"
-                  className="text-foreground/85 hover:bg-accent hover:text-foreground grid size-9 place-items-center rounded-full p-0 shadow-none max-md:size-11 md:hidden"
-                >
-                  <Link href="/" aria-label="New chat" prefetch={false}>
-                    <SquarePenIcon className="size-[18px]" />
-                  </Link>
-                </Button>
-              )}
-            </div>
-          </div>
-        ) : (
+        {isLoggedIn && (
           <div className="pointer-events-auto flex items-center gap-2">
             {user && !user.anonymous && <DialogPublish />}
             <div className={duplicateControls}>

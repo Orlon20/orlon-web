@@ -6,6 +6,7 @@ import {
   COMPOSER_ACTIONS,
   COMPOSER_COMPACT,
   COMPOSER_COMPACT_LEFT,
+  COMPOSER_COMPACT_MODEL,
   COMPOSER_COMPACT_TEXTAREA,
   COMPOSER_LEFT_CONTROLS,
   COMPOSER_MODEL,
@@ -47,6 +48,7 @@ import { ButtonPlusMenu } from "./button-plus-menu"
 import { ButtonSearch } from "./button-search"
 import { clipboardImages, preparePastedImages } from "./clipboard-images"
 import { FileList } from "./file-list"
+import { useCompactComposer } from "./use-compact-composer"
 import { useDictation } from "./use-dictation"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { VoiceWave } from "./voice-wave"
@@ -127,33 +129,9 @@ export function ChatInput({
   const { isListening, isTranscribing, toggle: toggleDictation } = dictation
   const voiceActive = isListening || isTranscribing
   const [typedValue, setTypedValue] = useState<string | null>(null)
-  // ChatGPT-style single row on desktop ([+] input [model] [mic] [send]) while
-  // the message fits on one line; the two-row layout once it wraps, a file
-  // or reference is attached, or voice input runs. The switch back waits for
-  // the text to shrink a little below where it wrapped, so it never flickers
-  // at the exact edge.
   const isDesktop = !useBreakpoint(768)
-  const [wrappedAt, setWrappedAt] = useState<number | null>(null)
-  const oneLineHeight = useRef<number | null>(null)
   const hasAttachments = files.length > 0 || Boolean(imageReference)
-  const compact =
-    wrappedAt === null && !hasAttachments && !value.includes("\n")
-  useEffect(() => {
-    const field = textareaRef.current
-    if (!field) return
-    if (wrappedAt !== null) {
-      if (!value || (value.length < wrappedAt - 4 && !value.includes("\n")))
-        setWrappedAt(null)
-      return
-    }
-    if (!compact) return
-    if (!value) {
-      oneLineHeight.current = field.scrollHeight
-      return
-    }
-    const base = oneLineHeight.current ?? field.scrollHeight
-    if (field.scrollHeight > base + 6) setWrappedAt(value.length)
-  }, [value, compact, wrappedAt])
+  const compact = useCompactComposer(value, textareaRef, !hasAttachments)
 
   const [atEnd, setAtEnd] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -450,7 +428,7 @@ export function ChatInput({
 
   return (
     <div
-      className="relative w-full min-w-0"
+      className="@container/composer relative w-full min-w-0"
       onClick={(event) => {
         // Do not steal focus back from a menu, file picker or model button.
         const target = event.target as HTMLElement
@@ -580,37 +558,42 @@ export function ChatInput({
             </div>
           ) : (
             <div className={cn(COMPOSER_LEFT_CONTROLS, compact && COMPOSER_COMPACT_LEFT)}>
-              <ButtonPlusMenu
-                onFilesAdded={handleFilesAdded}
-                onImageLibrary={onImageLibrary}
-                fileAccept={
-                  isSupabaseEnabled
-                    ? ".txt,.md,image/jpeg,image/png,image/gif,image/webp,image/svg,image/heic,image/heif"
-                    : ORLON_FILE_ACCEPT
-                }
-                imageAccept={ORLON_IMAGE_ACCEPT}
-                onImprove={handleImprove}
-                canImprove={canImprove}
-                isImproving={isImproving}
-                disabled={isGenerating}
-              />
-              <ModelSelector
-                selectedModelId={selectedModel}
-                setSelectedModelId={onSelectModel}
-                // Single-line on desktop puts this on the right of the composer.
-                menuAlign={compact && isDesktop ? "end" : "start"}
-                className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, compact && "max-md:max-w-[7.5rem]")}
-              />
-              {hasSearchSupport ? (
-                <ButtonSearch
-                  isSelected={enableSearch}
-                  onToggle={setEnableSearch}
-                  isAuthenticated={isUserAuthenticated}
+              <div className="col-start-1">
+                <ButtonPlusMenu
+                  onFilesAdded={handleFilesAdded}
+                  onImageLibrary={onImageLibrary}
+                  fileAccept={
+                    isSupabaseEnabled
+                      ? ".txt,.md,image/jpeg,image/png,image/gif,image/webp,image/svg,image/heic,image/heif"
+                      : ORLON_FILE_ACCEPT
+                  }
+                  imageAccept={ORLON_IMAGE_ACCEPT}
+                  onImprove={handleImprove}
+                  canImprove={canImprove}
+                  isImproving={isImproving}
+                  disabled={isGenerating}
                 />
+              </div>
+              <div className="col-start-3 min-w-0">
+                <ModelSelector
+                  selectedModelId={selectedModel}
+                  setSelectedModelId={onSelectModel}
+                  menuAlign={compact && isDesktop ? "end" : "start"}
+                  className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, compact && COMPOSER_COMPACT_MODEL)}
+                />
+              </div>
+              {hasSearchSupport ? (
+                <div className={cn("col-start-4", compact && "ms-1")}>
+                  <ButtonSearch
+                    isSelected={enableSearch}
+                    onToggle={setEnableSearch}
+                    isAuthenticated={isUserAuthenticated}
+                  />
+                </div>
               ) : null}
             </div>
           )}
-          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && "col-start-5 row-start-1")}>
+          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && "col-start-5 row-start-1 ps-1")}>
             {value.length > 2000 && (
               <span
                 aria-live="polite"

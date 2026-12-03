@@ -1,6 +1,5 @@
 "use client"
 
-import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useMenuFocusReturn } from "@/app/hooks/use-menu-focus-return"
 import { Button } from "@/components/ui/button"
@@ -111,8 +110,8 @@ export function ButtonPlusMenu({
             <DropdownMenuTrigger asChild {...triggerProps}>
               <Button
                 size="sm"
-                variant="secondary"
-                className={cn(COMPOSER_CONTROL, "size-9 p-0")}
+                variant="ghost"
+                className="text-muted-foreground size-9 rounded-full p-0 hover:bg-(--chip-hover) hover:text-foreground md:size-10"
                 type="button"
                 aria-label="Add files and tools"
                 disabled={disabled}
