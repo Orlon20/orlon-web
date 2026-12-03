@@ -816,7 +816,7 @@ export function Create3DView() {
     [selected, model]
   )
   const placeholder = !workspace
-    ? "Describe a 3D model..."
+    ? "Describe it…"
     : selected.length === 1
       ? `Change ${selectedNames[0]?.toLowerCase() || "this part"}`
       : selected.length > 1

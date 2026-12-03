@@ -564,7 +564,7 @@ export function ChatInput({
           onPaste={handlePaste}
           className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA)}
         />
-        <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "md:contents")}>
+        <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "contents")}>
           {voiceActive ? (
             <VoiceWave
               analyser={dictation.analyser}
@@ -593,7 +593,7 @@ export function ChatInput({
                 setSelectedModelId={onSelectModel}
                 // Single-line on desktop puts this on the right of the composer.
                 menuAlign={compact && isDesktop ? "end" : "start"}
-                className={cn(COMPOSER_CONTROL, COMPOSER_MODEL)}
+                className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, compact && "max-md:max-w-[7.5rem]")}
               />
               {hasSearchSupport ? (
                 <ButtonSearch
@@ -604,7 +604,7 @@ export function ChatInput({
               ) : null}
             </div>
           )}
-          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && "md:col-start-5 md:row-start-1")}>
+          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && "col-start-5 row-start-1")}>
             {/* At rest there is nothing to send, so the mic is the only control.
                 The first character swaps in the send button. */}
             {value.length > 2000 && (

@@ -57,26 +57,25 @@ export const COMPOSER_DOCK_GAP_MOBILE = "mb-2"
 export const COMPOSER_DOCK_GAP_DESKTOP = "md:mt-3"
 
 /**
- * One row on desktop while the message fits on a line, the way ChatGPT's
- * composer rests: [+] [input] [model] [search] [mic, send]. The actions row
- * and the left controls become `contents` so each control is placed in the
- * grid directly; phones keep the two-row layout.
+ * One row, on every width, while the message fits on a line: [+] [input]
+ * [model] [search] [mic, send]. The actions row and the left controls become
+ * `contents` so each control is placed in the grid directly.
  */
 export const COMPOSER_COMPACT =
-  "md:grid md:min-h-0 md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] md:items-center md:gap-x-1 md:rounded-[28px] md:px-2 md:py-2"
+  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 rounded-[26px] px-2 py-2 md:rounded-[28px]"
 
 export const COMPOSER_COMPACT_TEXTAREA =
-  "md:col-start-2 md:row-start-1 md:min-h-10 md:px-2 md:py-2 md:ps-2"
+  "col-start-2 row-start-1 min-h-10 px-2 py-2 ps-2"
 
 /** 3D Creator has one more control (build mode), so its rest row has six cells. */
 export const COMPOSER_COMPACT_EXTRA =
-  "md:grid md:min-h-0 md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto] md:items-center md:gap-x-1 md:rounded-[28px] md:px-2 md:py-2"
+  "grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto] items-center gap-x-1 rounded-[26px] px-2 py-2 md:rounded-[28px]"
 
 export const COMPOSER_COMPACT_EXTRA_LEFT =
-  "md:contents md:[&>*]:row-start-1 md:[&>*:nth-child(1)]:col-start-1 md:[&>*:nth-child(2)]:col-start-3 md:[&>*:nth-child(3)]:col-start-4"
+  "contents [&>*]:row-start-1 [&>*:nth-child(1)]:col-start-1 [&>*:nth-child(2)]:col-start-3 [&>*:nth-child(3)]:col-start-4"
 
 export const COMPOSER_COMPACT_EXTRA_RIGHT =
-  "md:contents md:[&>*]:row-start-1 md:[&>*:nth-child(1)]:col-start-5 md:[&>*:nth-child(2)]:col-start-6"
+  "contents [&>*]:row-start-1 [&>*:nth-child(1)]:col-start-5 [&>*:nth-child(2)]:col-start-6"
 
 export const COMPOSER_COMPACT_LEFT =
-  "md:contents md:[&>*]:row-start-1 md:[&>*:nth-child(1)]:col-start-1 md:[&>*:nth-child(2)]:col-start-3 md:[&>*:nth-child(3)]:col-start-4"
+  "contents [&>*]:row-start-1 [&>*:nth-child(1)]:col-start-1 [&>*:nth-child(2)]:col-start-3 [&>*:nth-child(3)]:col-start-4"

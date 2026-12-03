@@ -8,6 +8,7 @@ import {
 import { ComposerSendButton } from "@/app/components/chat-input/composer-send-button"
 import {
   COMPOSER_ACTIONS,
+  COMPOSER_COMPACT,
   COMPOSER_COMPACT_EXTRA,
   COMPOSER_COMPACT_EXTRA_LEFT,
   COMPOSER_COMPACT_EXTRA_RIGHT,
@@ -122,7 +123,10 @@ export function Create3DComposer({
   return (
     <div className="w-full">
       <PromptInput
-        className={cn(COMPOSER_SURFACE, compact && COMPOSER_COMPACT_EXTRA)}
+        className={cn(
+          COMPOSER_SURFACE,
+          compact && (showQuality ? COMPOSER_COMPACT_EXTRA : COMPOSER_COMPACT)
+        )}
         maxHeight="min(200px, 28dvh)"
         value={value}
         onValueChange={onValueChange}
@@ -165,7 +169,7 @@ export function Create3DComposer({
           className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA)}
           disabled={disabled}
         />
-        <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "md:contents")}>
+        <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "contents")}>
           <div className={cn(COMPOSER_LEFT_CONTROLS, compact && COMPOSER_COMPACT_EXTRA_LEFT)}>
             {/* The same "+" menu as chat: a picture to build from, the camera
               on phones, and Improve prompt. */}
@@ -183,7 +187,7 @@ export function Create3DComposer({
             <ModelSelector
               selectedModelId={modelId}
               setSelectedModelId={onModelChange}
-              className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, "max-sm:max-w-[min(9rem,38vw)]")}
+              className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, compact ? "max-md:min-w-[7rem] max-md:max-w-[7.5rem]" : "max-sm:max-w-[min(9rem,38vw)]")}
             />
             {showQuality && (
               <DropdownMenu>
