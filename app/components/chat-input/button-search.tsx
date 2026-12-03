@@ -46,7 +46,8 @@ export function ButtonSearch({
       className={cn(
         COMPOSER_CONTROL,
         "has-[>svg]:px-2.5 md:has-[>svg]:px-3",
-        isSelected && "border-ring/40 bg-accent dark:bg-accent"
+        isSelected &&
+          "border-info/35 bg-info/12 text-info hover:bg-info/18 hover:text-info dark:border-info/35 dark:bg-info/15 dark:hover:bg-info/22"
       )}
       onClick={handleClick}
       aria-label="Search the web"
