@@ -13,7 +13,7 @@ const FOOTER_HEADING = "text-xs font-medium text-white/80"
 
 export type SiteAnchor = { href: string; label: string }
 
-/** The corporate header shared by the marketing pages (/download). `anchors` are the page's own. */
+/** The corporate header shared by the marketing pages (/landing). `anchors` are the page's own. */
 export function SiteHeader({
   anchors,
   hideMobileChatAction = false,
@@ -151,7 +151,7 @@ export function SiteFooter() {
                 </a>
               </li>
               <li>
-                <a href="/download#orlon-code" className={FOOTER_LINK}>
+                <a href="/landing#orlon-code" className={FOOTER_LINK}>
                   Orlon Code
                 </a>
               </li>
@@ -162,7 +162,7 @@ export function SiteFooter() {
             <p className={FOOTER_HEADING}>Resources</p>
             <ul className="mt-2 space-y-1">
               <li>
-                <a href="/download" className={FOOTER_LINK}>
+                <a href="/landing" className={FOOTER_LINK}>
                   Downloads
                 </a>
               </li>
@@ -172,12 +172,12 @@ export function SiteFooter() {
                 </a>
               </li>
               <li>
-                <a href="/download#orlon-chat" className={FOOTER_LINK}>
+                <a href="/landing#orlon-chat" className={FOOTER_LINK}>
                   Android app
                 </a>
               </li>
               <li>
-                <a href="/download#orlon-code" className={FOOTER_LINK}>
+                <a href="/landing#orlon-code" className={FOOTER_LINK}>
                   Releases
                 </a>
               </li>

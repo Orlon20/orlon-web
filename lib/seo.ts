@@ -27,7 +27,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
     changeFrequency: "daily",
   },
   {
-    path: "/download",
+    path: "/landing",
     title: "Download Orlon",
     description:
       "Get Orlon Chat for the web and Android, and Orlon Code for Windows and Linux.",

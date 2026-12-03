@@ -15,14 +15,14 @@ test("the Android size on the page matches the served APK", () => {
 })
 
 test("the page is listed for search engines", () => {
-  assert.match(read("lib/seo.ts"), /path: "\/download"/)
+  assert.match(read("lib/seo.ts"), /path: "\/landing"/)
 })
 
 test("no marketing link points at the retired /home landing", () => {
   for (const file of [
     "components/marketing/site-chrome.tsx",
     "lib/orlon-code-handoff.ts",
-    "app/download/download-view.tsx",
+    "app/landing/download-view.tsx",
   ]) {
     assert.doesNotMatch(read(file), /["']\/home[#"']/, file)
   }
@@ -30,5 +30,9 @@ test("no marketing link points at the retired /home landing", () => {
 
 test("the account menus link to the download page", () => {
   const menu = read("app/components/layout/account/sidebar-account.tsx")
-  assert.equal(menu.match(/href="\/download"/g)?.length, 2)
+  assert.equal(menu.match(/href="\/landing"/g)?.length, 2)
+})
+
+test("the old /download address redirects to /landing", () => {
+  assert.match(read("app/download/page.tsx"), /permanentRedirect\("\/landing"\)/)
 })

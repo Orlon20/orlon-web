@@ -255,7 +255,7 @@ function AccountMenu({
             </DropdownMenuItem>
           ))}
           <DropdownMenuItem asChild>
-            <a href="/download" target="_blank" rel="noopener noreferrer">
+            <a href="/landing" target="_blank" rel="noopener noreferrer">
               <DownloadSimpleIcon className="size-4" />
               <span>Download apps</span>
             </a>
@@ -452,7 +452,7 @@ function GuestMenu({
           <span>Settings</span>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <a href="/download" target="_blank" rel="noopener noreferrer">
+          <a href="/landing" target="_blank" rel="noopener noreferrer">
             <DownloadSimpleIcon className="size-4" />
             <span className="flex-1">Download apps</span>
             <ArrowUpRight className="size-3 opacity-50" aria-hidden="true" />

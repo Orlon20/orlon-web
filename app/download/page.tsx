@@ -1,13 +1,6 @@
-import { pageMetadata } from "@/lib/seo"
-import { DownloadView } from "./download-view"
+import { permanentRedirect } from "next/navigation"
 
-export const metadata = pageMetadata({
-  title: "Download Orlon",
-  description:
-    "Get Orlon Chat for the web and Android, and Orlon Code for Windows and Linux.",
-  path: "/download",
-})
-
-export default function DownloadPage() {
-  return <DownloadView />
+/** The downloads page moved to /landing; keep shared and cached links working. */
+export default function DownloadRedirect() {
+  permanentRedirect("/landing")
 }

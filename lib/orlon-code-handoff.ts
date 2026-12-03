@@ -55,7 +55,7 @@ export function openInOrlonCode(input: OrlonCodeHandoffInput) {
     description: "Need the desktop app? Download it from the Orlon Code page.",
     button: {
       label: "Get Orlon Code",
-      onClick: () => window.open("/download#orlon-code", "_blank", "noopener"),
+      onClick: () => window.open("/landing#orlon-code", "_blank", "noopener"),
     },
     status: "info",
   })
