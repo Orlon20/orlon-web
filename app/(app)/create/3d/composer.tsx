@@ -8,6 +8,10 @@ import {
 import { ComposerSendButton } from "@/app/components/chat-input/composer-send-button"
 import {
   COMPOSER_ACTIONS,
+  COMPOSER_COMPACT_EXTRA,
+  COMPOSER_COMPACT_EXTRA_LEFT,
+  COMPOSER_COMPACT_EXTRA_RIGHT,
+  COMPOSER_COMPACT_TEXTAREA,
   COMPOSER_LEFT_CONTROLS,
   COMPOSER_MODEL,
   COMPOSER_RIGHT_CONTROLS,
@@ -35,7 +39,9 @@ import {
 import { cn } from "@/lib/utils"
 import { ChevronDown, SlidersHorizontal, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useRef, type ClipboardEvent } from "react"
+import { TRANSITION_POP } from "@/lib/motion"
+import { useReducedMotion } from "motion/react"
+import { useRef, useState, type ClipboardEvent } from "react"
 import type { BuildMode } from "./create3d-view"
 
 /**
@@ -95,8 +101,15 @@ export function Create3DComposer({
     busy
   )
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [speaking, setSpeaking] = useState(false)
   const canSend = (value.trim().length > 0 || Boolean(picture)) && !disabled
   const noHigh = highLeft === 0
+  // The same resting shape as chat: one row on a desktop while the prompt fits
+  // a line and there is no picture to show above it.
+  const compact = !picture && !busy && !value.includes("\n")
+  // Nothing to build yet: the mic is the control. Dictation keeps it on screen.
+  const showSend = !speaking && canSend
+  const reduceMotion = useReducedMotion()
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     if (busy) return
@@ -109,7 +122,7 @@ export function Create3DComposer({
   return (
     <div className="w-full">
       <PromptInput
-        className={COMPOSER_SURFACE}
+        className={cn(COMPOSER_SURFACE, compact && COMPOSER_COMPACT_EXTRA)}
         maxHeight="min(200px, 28dvh)"
         value={value}
         onValueChange={onValueChange}
@@ -149,11 +162,11 @@ export function Create3DComposer({
           aria-label="Describe a 3D model"
           placeholder={placeholder}
           onPaste={handlePaste}
-          className={COMPOSER_TEXTAREA}
+          className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA)}
           disabled={disabled}
         />
-        <PromptInputActions className={COMPOSER_ACTIONS}>
-          <div className={COMPOSER_LEFT_CONTROLS}>
+        <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "md:contents")}>
+          <div className={cn(COMPOSER_LEFT_CONTROLS, compact && COMPOSER_COMPACT_EXTRA_LEFT)}>
             {/* The same "+" menu as chat: a picture to build from, the camera
               on phones, and Improve prompt. */}
             <ButtonPlusMenu
@@ -222,22 +235,46 @@ export function Create3DComposer({
               </DropdownMenu>
             )}
           </div>
-          <div className={COMPOSER_RIGHT_CONTROLS}>
-            <VoiceInput
-              value={value}
-              onChange={onValueChange}
-              focus={() => textareaRef.current?.focus()}
-              disabled={busy || disabled}
-              label="Voice prompt"
-            />
-            <ComposerSendButton
-              canSend={canSend}
-              generating={busy}
-              sendLabel="Build model"
-              stopLabel="Stop building"
-              onSend={onSubmit}
-              onStop={onStop}
-            />
+          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && COMPOSER_COMPACT_EXTRA_RIGHT)}>
+            <AnimatePresence initial={false} mode="popLayout">
+              {showSend ? (
+                <motion.div
+                  key="send"
+                  className="flex"
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, scale: 0.9 }}
+                  transition={TRANSITION_POP}
+                >
+                  <ComposerSendButton
+                    canSend={canSend}
+                    generating={busy}
+                    sendLabel="Build model"
+                    stopLabel="Stop building"
+                    onSend={onSubmit}
+                    onStop={onStop}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="mic"
+                  className="flex"
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, scale: 0.9 }}
+                  transition={TRANSITION_POP}
+                >
+                  <VoiceInput
+                    value={value}
+                    onChange={onValueChange}
+                    focus={() => textareaRef.current?.focus()}
+                    disabled={busy || disabled}
+                    label="Voice prompt"
+                    onActiveChange={setSpeaking}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </PromptInputActions>
       </PromptInput>

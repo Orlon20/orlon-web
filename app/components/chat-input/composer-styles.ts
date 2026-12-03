@@ -24,7 +24,7 @@ export const COMPOSER_SURFACE =
   "bg-composer ease-standard [box-shadow:var(--composer-shadow)] relative z-10 rounded-3xl border border-(--edge) p-0 pt-2 transition-[border-color] duration-(--duration-select) focus-within:border-border md:min-h-[104px] dark:focus-within:border-white/[0.1]"
 
 export const COMPOSER_TEXTAREA =
-  "min-h-11 px-4 pt-2 text-base leading-6 placeholder:text-muted-foreground sm:ps-5"
+  "min-h-11 px-4 pt-2 text-base leading-6 placeholder:text-muted-foreground sm:ps-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 
 export const COMPOSER_ACTIONS =
   "w-full items-end justify-between gap-2 px-2.5 pt-2 pb-2.5 md:mt-1 md:px-3"
@@ -67,6 +67,16 @@ export const COMPOSER_COMPACT =
 
 export const COMPOSER_COMPACT_TEXTAREA =
   "md:col-start-2 md:row-start-1 md:min-h-10 md:px-2 md:py-2 md:ps-2"
+
+/** 3D Creator has one more control (build mode), so its rest row has six cells. */
+export const COMPOSER_COMPACT_EXTRA =
+  "md:grid md:min-h-0 md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto] md:items-center md:gap-x-1 md:rounded-[28px] md:px-2 md:py-2"
+
+export const COMPOSER_COMPACT_EXTRA_LEFT =
+  "md:contents md:[&>*]:row-start-1 md:[&>*:nth-child(1)]:col-start-1 md:[&>*:nth-child(2)]:col-start-3 md:[&>*:nth-child(3)]:col-start-4"
+
+export const COMPOSER_COMPACT_EXTRA_RIGHT =
+  "md:contents md:[&>*]:row-start-1 md:[&>*:nth-child(1)]:col-start-5 md:[&>*:nth-child(2)]:col-start-6"
 
 export const COMPOSER_COMPACT_LEFT =
   "md:contents md:[&>*]:row-start-1 md:[&>*:nth-child(1)]:col-start-1 md:[&>*:nth-child(2)]:col-start-3 md:[&>*:nth-child(3)]:col-start-4"

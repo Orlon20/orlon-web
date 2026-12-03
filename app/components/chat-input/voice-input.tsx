@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { Loader2, Mic } from "lucide-react"
+import { useEffect } from "react"
 import { useDictation } from "./use-dictation"
 
 /**
@@ -24,6 +25,7 @@ export function VoiceInput({
   className,
   label = "Voice typing",
   disabled = false,
+  onActiveChange,
 }: {
   value: string
   onChange: (next: string) => void
@@ -32,6 +34,8 @@ export function VoiceInput({
   className?: string
   label?: string
   disabled?: boolean
+  /** Listening or transcribing, so the composer keeps the mic on screen. */
+  onActiveChange?: (active: boolean) => void
 }) {
   const { account } = useOrlonAccount()
   const dictation = useDictation({
@@ -42,6 +46,10 @@ export function VoiceInput({
   })
   const { isListening, isTranscribing, toggle } = dictation
   const active = isListening || isTranscribing
+  useEffect(() => {
+    onActiveChange?.(active)
+  }, [active, onActiveChange])
+  useEffect(() => () => onActiveChange?.(false), [onActiveChange])
 
   return (
     <Button

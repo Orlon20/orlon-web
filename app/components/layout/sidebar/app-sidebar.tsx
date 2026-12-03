@@ -39,7 +39,6 @@ import { cn } from "@/lib/utils"
 import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
   FolderOpen,
-  MessageCircle,
   Search,
   SquareTerminal,
   X,
@@ -127,10 +126,10 @@ function PrimaryNav({
     <div className="flex flex-col gap-px">
       <NavLink
         href="/"
-        icon={signedIn ? <SquarePenIcon {...ICON} /> : <MessageCircle {...ICON} />}
-        label={signedIn ? "New chat" : "Chat"}
+        icon={<SquarePenIcon {...ICON} />}
+        label="New chat"
         className={signedIn ? "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground" : undefined}
-        active={!signedIn && (pathname === "/" || pathname.startsWith("/c/"))}
+        active={pathname === "/" || pathname.startsWith("/c/")}
         onNavigate={() => {
           if (signedIn) triggerNewChat({ signedIn })
           onNavigate()
@@ -519,7 +518,7 @@ export function AppSidebar() {
             <Link
               href="/upgrade"
               onClick={() => closeMobile()}
-              className="text-foreground/85 hover:bg-accent hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-10 items-center gap-3 rounded-[10px] px-3 text-[0.9375rem] font-normal transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
+              className="text-foreground/85 hover:bg-accent hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-9 items-center gap-3 rounded-[10px] px-3 text-[0.875rem] font-normal transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:text-[1rem]"
             >
               <ArrowCircleUpIcon
                 className="text-muted-icon size-[18px] shrink-0"

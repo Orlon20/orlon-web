@@ -16,7 +16,7 @@ import {
 import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
-import { FolderOpen, MessageCircle, SquareTerminal } from "lucide-react"
+import { FolderOpen, SquareTerminal } from "lucide-react"
 import Link from "next/link"
 import { useSyncExternalStore } from "react"
 import { CREATE_NAV } from "./create-nav"
@@ -99,12 +99,11 @@ export function SidebarRail({
             (item) =>
               !("account" in item) || isNavVisible(item.account, signedIn)
           ).map(({ href, label, Icon, isActive }) => {
-            const guestChat = href === "/" && !signedIn
-            const name = guestChat ? "Chat" : label
-            const IconComponent = guestChat ? MessageCircle : Icon
-            const active = guestChat
-              ? pathname === "/" || pathname.startsWith("/c/")
-              : isActive(pathname)
+            // The first row starts a conversation for everyone; the glyph and
+            // the words say so in both the rail and the open sidebar.
+            const name = label
+            const IconComponent = Icon
+            const active = isActive(pathname) || (href === "/" && (pathname === "/" || pathname.startsWith("/c/")))
             return (
               <Tooltip key={href}>
                 <TooltipTrigger asChild>

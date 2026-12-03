@@ -444,14 +444,14 @@ function GuestMenu({
           <GearSixIcon className="size-4" />
           <span>Settings</span>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild className="text-muted-foreground">
+        <DropdownMenuItem asChild>
           <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">
             <FileText className="size-4" />
             <span className="flex-1">Terms</span>
             <ArrowUpRight className="size-3 opacity-50" aria-hidden="true" />
           </a>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild className="text-muted-foreground">
+        <DropdownMenuItem asChild>
           <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
             <ShieldCheck className="size-4" />
             <span className="flex-1">Privacy Policy</span>

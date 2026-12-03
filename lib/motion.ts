@@ -6,6 +6,12 @@ export const TRANSITION_SUGGESTIONS = {
   ease: EASE_STANDARD,
 }
 
+/** A control taking another's place: small, quick, no bounce. */
+export const TRANSITION_POP = {
+  duration: 0.14,
+  ease: EASE_STANDARD,
+}
+
 // Mirrors --ease-exit and --duration-hover: dismissals leave quickly.
 export const TRANSITION_EXIT = {
   duration: 0.12,
