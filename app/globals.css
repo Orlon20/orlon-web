@@ -392,18 +392,19 @@
    short extrusion below and a soft contact shadow. Static, so it stays quiet
    and costs nothing while the page idles. */
 .greeting-3d {
+  /* Two crisp steps and one soft drop: depth, not a glow. */
   text-shadow:
-    0 1px 0 color-mix(in srgb, var(--foreground) 18%, transparent),
-    0 2px 0 color-mix(in srgb, var(--background) 60%, #000),
-    0 3px 0 color-mix(in srgb, var(--background) 45%, #000),
-    0 5px 10px rgb(0 0 0 / 0.45);
+    0 1px 0 rgb(0 0 0 / 0.55),
+    0 2px 0 rgb(0 0 0 / 0.4),
+    0 5px 12px rgb(0 0 0 / 0.38);
 }
 
 .dark .orlon-suggestion-pill {
-  /* The same soft chip as the composer's controls, a step quieter in text. */
-  background-color: var(--chip);
+  /* No fill at rest: five chips in a row beside the composer's own pills read
+     as a toolbar. They are a glyph and a word, and take a surface on hover. */
+  background-color: transparent;
   border-color: transparent;
-  color: color-mix(in srgb, var(--foreground) 68%, transparent);
+  color: color-mix(in srgb, var(--foreground) 66%, transparent);
 }
 .dark .orlon-suggestion-pill:hover {
   background-color: var(--chip-hover);
