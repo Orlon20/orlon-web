@@ -43,20 +43,20 @@ export function OrlonCodeLinks({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1">
       {!compact && (
-        <div className="flex items-center gap-2.5 px-2 pt-1 pb-2 max-md:gap-3 max-md:px-3 max-md:pt-2.5 max-md:pb-3">
+        <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-2 max-md:gap-3 max-md:px-3 max-md:pt-2.5 max-md:pb-3">
           <Image
             src="/orlon-code-icon.png"
             alt=""
             width={36}
             height={36}
             unoptimized
-            className="size-9 shrink-0 rounded-[10px] max-md:size-10 max-md:rounded-xl"
+            className="size-8 shrink-0 rounded-lg max-md:size-10 max-md:rounded-xl"
           />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <span className="text-foreground text-[13.5px] font-semibold tracking-tight max-md:text-[15px]">
+              <span className="text-foreground text-[13px] font-medium tracking-tight max-md:text-[15px]">
                 Orlon Code
               </span>
               {release?.version && (
@@ -83,14 +83,14 @@ export function OrlonCodeLinks({
               onClick={onNavigate}
               className="group/dl hover:bg-accent/70 active:bg-selected focus-visible:ring-ring flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors outline-none focus-visible:ring-[2px] max-md:gap-3 max-md:rounded-xl max-md:px-3 max-md:py-3"
             >
-              <span className="bg-muted/60 text-foreground grid size-8 shrink-0 place-items-center rounded-md max-md:size-9 max-md:rounded-lg">
+              <span className="text-foreground/85 grid size-7 shrink-0 place-items-center rounded-md max-md:size-9 max-md:rounded-lg">
                 <PlatformIcon platform={build.id} className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="text-foreground block text-[13px] leading-tight font-medium max-md:text-[14.5px]">
+                <span className="text-foreground block text-[12.5px] leading-tight font-medium max-md:text-[14.5px]">
                   {build.label}
                 </span>
-                <span className="text-muted-foreground block truncate text-[11px] max-md:text-[12.5px]">
+                <span className="text-muted-foreground block truncate text-[11px] leading-tight max-md:text-[12.5px]">
                   {size ? `${build.format} · ${size}` : build.format}
                 </span>
               </span>
@@ -147,7 +147,7 @@ export function OrlonCodePopout({ children }: { children: ReactNode }) {
         align="start"
         sideOffset={12}
         collisionPadding={12}
-        className="bg-popover border-border/70 w-[296px] rounded-2xl p-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.55)]"
+        className="bg-popover border-(--edge) w-[272px] rounded-xl border p-1 shadow-[0_14px_34px_-14px_rgba(0,0,0,0.6)]"
       >
         <OrlonCodeLinks open={open} onNavigate={() => setOpen(false)} />
       </PopoverContent>
