@@ -111,9 +111,12 @@ function pickFor(
 function ProductLabel({
   product,
   name,
+  manifest,
 }: {
   product: "chat" | "code"
   name: string
+  /** Version and date, in the page's mono manifest style. */
+  manifest?: string
 }) {
   return (
     <div className="flex items-center gap-3">
@@ -126,6 +129,7 @@ function ProductLabel({
         className="size-8 rounded-lg"
       />
       <p className="text-[15px] font-medium text-[#ededed]">{name}</p>
+      {manifest ? <p className={MANIFEST}>{manifest}</p> : null}
     </div>
   )
 }
@@ -147,7 +151,7 @@ function PlatformRow({
       <IconComponent aria-hidden className={cn(ICON, TEXT_SECONDARY)} />
       <div className="min-w-0 flex-1">
         <p className="text-[15px] text-[#ededed]">{name}</p>
-        <p className={cn(MANIFEST, "mt-1 truncate")}>{manifest}</p>
+        <p className={cn(MANIFEST, "mt-1 [overflow-wrap:anywhere]")}>{manifest}</p>
       </div>
       {children}
     </li>
@@ -334,7 +338,15 @@ export function DownloadView() {
         >
           <div className={cn(PAGE, "grid items-center gap-12 lg:grid-cols-12 lg:gap-16")}>
             <div className="min-w-0 lg:order-2 lg:col-span-5">
-              <ProductLabel product="code" name="Orlon Code" />
+              <ProductLabel
+                product="code"
+                name="Orlon Code"
+                manifest={
+                  version
+                    ? `v${version}${published ? ` · ${published}` : ""}`
+                    : undefined
+                }
+              />
               <h2 id="code-heading" className={cn(SECTION_HEADING, "mt-6")}>
                 Changes you review before you keep them
               </h2>
@@ -355,7 +367,7 @@ export function DownloadView() {
                 ))}
                 <PlatformRow icon={AppleLogo} name="macOS" manifest="Not available yet" />
               </ul>
-              {version ? (
+              {notes ? (
                 <details className="group mt-4">
                   <summary
                     className={cn(
@@ -363,22 +375,12 @@ export function DownloadView() {
                       TEXT_SECONDARY
                     )}
                   >
-                    <span className={MANIFEST}>
-                      v{version}
-                      {published ? ` · ${published}` : ""}
-                    </span>
-                    {notes ? (
-                      <>
-                        <span>Release notes</span>
-                        <CaretDown aria-hidden className="size-3.5 transition-transform duration-200 group-open:rotate-180" />
-                      </>
-                    ) : null}
+                    What changed in v{version}
+                    <CaretDown aria-hidden className="size-3.5 transition-transform duration-200 group-open:rotate-180" />
                   </summary>
-                  {notes ? (
-                    <p className={cn("mt-2 text-sm leading-6 whitespace-pre-line", TEXT_SECONDARY)}>
-                      {notes}
-                    </p>
-                  ) : null}
+                  <p className={cn("mt-2 text-sm leading-6 whitespace-pre-line", TEXT_SECONDARY)}>
+                    {notes}
+                  </p>
                 </details>
               ) : null}
             </div>

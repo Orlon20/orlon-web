@@ -14,7 +14,6 @@ import { UsageDialog } from "@/app/components/layout/account/usage-dialog"
 import type { SettingsTab } from "@/app/components/layout/settings/settings-content"
 import { SettingsDialog } from "@/app/components/layout/settings/settings-trigger"
 import { OrlonIcon } from "@/components/icons/orlon"
-import { OrlonCodePopout } from "@/app/components/layout/orlon-code-dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Sidebar,
@@ -39,6 +38,7 @@ import { cn } from "@/lib/utils"
 import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
   ChevronRight,
+  ArrowUpRight,
   FolderOpen,
   MessageCircle,
   RefreshCw,
@@ -74,6 +74,7 @@ const SIDEBAR_LABEL =
   "text-text-subtle px-3 pt-4 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3 max-md:text-[0.8125rem]"
 
 const ICON = NAV_ICON
+const ORLON_CODE_DOWNLOADS = "/landing#orlon-code"
 
 // Sidebar and rail icon buttons share the nav rows' shape and surfaces.
 const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-ring inline-flex size-9 items-center justify-center rounded-[10px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
@@ -158,14 +159,23 @@ function PrimaryNav({
           onNavigate={onNavigate}
         />
       ))}
-      {/* The downloads open here: the marketing page they used to link to is
-          switched off, and the app itself is the product now. */}
-      <OrlonCodePopout>
-        <button type="button" className={SIDEBAR_ROW}>
-          <SquareTerminal {...ICON} />
-          <span className="flex-1 truncate">Orlon Code</span>
-        </button>
-      </OrlonCodePopout>
+      {/* Orlon Code's downloads live on /landing. A new tab keeps the chat
+          open, and the arrow says so before the click. */}
+      <a
+        href={ORLON_CODE_DOWNLOADS}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={onNavigate}
+        className={SIDEBAR_ROW}
+      >
+        <SquareTerminal {...ICON} />
+        <span className="flex-1 truncate">Orlon Code</span>
+        <ArrowUpRight
+          aria-hidden
+          className="text-muted-foreground size-3.5 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 max-md:opacity-100"
+          strokeWidth={1.8}
+        />
+      </a>
     </div>
   )
 }

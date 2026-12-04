@@ -6,7 +6,6 @@ import {
   type AccountSurfaces,
 } from "@/app/components/layout/account/sidebar-account"
 import { OrlonIcon } from "@/components/icons/orlon"
-import { OrlonCodePopout } from "@/app/components/layout/orlon-code-dialog"
 import {
   Tooltip,
   TooltipContent,
@@ -150,11 +149,22 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
-          <OrlonCodePopout>
-            <button type="button" aria-label="Orlon Code" className={RAIL_BUTTON}>
-              <SquareTerminal {...NAV_ICON} />
-            </button>
-          </OrlonCodePopout>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <a
+                href="/landing#orlon-code"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Orlon Code downloads (opens in a new tab)"
+                className={RAIL_BUTTON}
+              >
+                <SquareTerminal {...NAV_ICON} />
+              </a>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={8}>
+              Orlon Code
+            </TooltipContent>
+          </Tooltip>
         </nav>
         {mounted && (
           <HistoryTrigger hasSidebar={false} hasPopover={false} shortcutOnly shortcut={!open} />
