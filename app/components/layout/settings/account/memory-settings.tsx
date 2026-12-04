@@ -18,6 +18,7 @@ import type { AccountMemory, MemoryPreferences } from "@/lib/orlon/memory"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bookmark, Trash2 } from "lucide-react"
 import { ToggleRow } from "../appearance/interaction-preferences"
+import { AboutYouSettings } from "./about-you-settings"
 import { AdaptiveProfileSettings } from "./adaptive-profile-settings"
 import {
   Group,
@@ -78,7 +79,10 @@ export function MemorySettings() {
             : [],
         }
       })
-      return queryClient.invalidateQueries({ queryKey: key, exact: true })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: key, exact: true }),
+        queryClient.invalidateQueries({ queryKey: ["orlon-about", username] }),
+      ])
     },
   })
 
@@ -125,6 +129,8 @@ export function MemorySettings() {
         />
       </Group>
 
+      {username && <AboutYouSettings key={username} accountKey={username} enabled={enabled} />}
+
       <Group label="Saved memories" index={1}>
         {items.length === 0 ? (
           <div className="flex items-start gap-3 px-4 py-4">
@@ -135,7 +141,7 @@ export function MemorySettings() {
               <p className="text-sm font-medium">No saved memories yet</p>
               <p className="text-muted-foreground mt-1 text-sm leading-5">
                 {enabled
-                  ? "Try saying “Remember that I prefer concise answers” in a chat."
+                  ? "As you chat, Orlon can save details you share here."
                   : "Turn on saved memory to start saving details."}
               </p>
             </div>
@@ -181,7 +187,7 @@ export function MemorySettings() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Delete all saved memories?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This permanently clears saved memories. Past chats can still inform replies while “Reference past chats” is on.
+                      This permanently clears saved memories and your About you profile. Past chats can still inform replies while “Reference past chats” is on.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

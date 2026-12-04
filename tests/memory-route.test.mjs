@@ -112,3 +112,31 @@ test("direct chat uses bounded account-wide context only while memory is enabled
   state.enabled = false
   assert.deepEqual(await readDirectMemories(request(), token, "metric units"), [])
 })
+
+test("About you reads and edits the signed-in profile without caching it", async (t) => {
+  const about = await import("../app/api/orlon/about/route.ts")
+  const calls = []
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const headers = new Headers(init.headers)
+    assert.ok(headers.get("cookie").includes(`orlon_session=${token}`))
+    calls.push([new URL(input).pathname, init.method, JSON.parse(init.body || "null")])
+    return Response.json({ sections: [] })
+  })
+  assert.equal((await about.GET(request("GET", { guest: true }))).status, 401)
+  assert.equal((await about.POST(request("POST", { noCsrf: true }))).status, 403)
+  assert.equal((await about.POST(request("POST", { body: { text: "hi" } }))).status, 422)
+  assert.equal((await about.DELETE(request("DELETE", { id: "unknown" }))).status, 422)
+  assert.deepEqual(calls, [])
+  const profile = await about.GET(request())
+  assert.equal(profile.headers.get("cache-control"), "no-store")
+  assert.deepEqual(await profile.json(), { sections: [] })
+  assert.equal((await about.POST(request("POST", { body: { text: " I like hiking " } }))).status, 200)
+  assert.equal((await about.DELETE(request("DELETE", { id: "interests:abc123" }))).status, 200)
+  assert.equal((await about.DELETE(request("DELETE"))).status, 200)
+  assert.deepEqual(calls, [
+    ["/api/about", "GET", null],
+    ["/api/about/lines", "POST", { text: "I like hiking" }],
+    ["/api/about/lines/interests%3Aabc123", "DELETE", null],
+    ["/api/about", "DELETE", null],
+  ])
+})

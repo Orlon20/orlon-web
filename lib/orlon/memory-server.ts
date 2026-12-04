@@ -257,7 +257,8 @@ export function selectDirectMemories(
 export function requestProfile(
   request: Request,
   token: string,
-  { path = "", method = "GET", body, timeout = 8000 }: {
+  { resource = "profile", path = "", method = "GET", body, timeout = 8000 }: {
+    resource?: "profile" | "about"
     path?: "" | "/lines" | `/lines/${string}`
     method?: "GET" | "PATCH" | "POST" | "PUT" | "DELETE"
     body?: string
@@ -265,7 +266,7 @@ export function requestProfile(
   } = {}
 ) {
   const { device } = deviceId(request)
-  return webFetch(`/api/profile${path}`, {
+  return webFetch(`/api/${resource}${path}`, {
     method,
     headers: {
       Accept: "application/json",
