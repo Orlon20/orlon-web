@@ -215,3 +215,25 @@ Smoke test: `/`, `/landing`, `/upgrade`, `/privacy`, `/terms`,
 `/create/community`, `/admin`, `/api/health`, `/api/csrf`,
 `/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200;
 `/download` returns 308 to `/landing`; the sitemap lists `/landing`.
+
+## App deploy — 2026-12-03 (Orlon Code links to /landing)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `95fa66a6-edcc-4d62-89bd-8b20870c5a7d` | `console-refresh` @ `ca5e2ba` | `62979aef-54ef-4d21-9700-5c4e60b13977` |
+
+The sidebar row and the collapsed rail's Orlon Code button now open
+`/landing#orlon-code` in a new tab instead of a download menu. Built from a
+clean worktree; checks: 460/460 tests, deploy isolation, tsc. Accepted on
+the first upload (bundle 12.7 MB).
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 62979aef-54ef-4d21-9700-5c4e60b13977 --name orlon-v3-prod
+```
+
+Smoke test: `/`, `/landing`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf`,
+`/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200;
+`/download` returns 308 to `/landing`; the live home page carries both
+`/landing#orlon-code` links.
