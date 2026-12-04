@@ -272,3 +272,31 @@ npx wrangler rollback 8f9d3147-3d96-4f87-9704-e7cef911d979 --name orlon-web
 
 Smoke test after the app deploy: `/`, `/landing`, `/api/health` 200;
 `/api/orlon/about` and `/api/orlon/profile` 401 signed out; `/contact` 307.
+
+## 3D Creator 18+, honest limits, usage, chat-start speedups — 2026-12-04
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `92fae90a-7a5d-42c7-9f11-7e8f74ebbfd3` | `console-refresh` @ `4a046e5` | `94725416-a251-4e34-95f2-91c35827f249` |
+| `orlon-web` (WEB worker) | `1a0279c2-ba4a-46c9-8f5a-9ceafb0a2af0` | `master` @ `3626e4a` (clean working tree) | `9d6a60e6-55bf-4ea3-8208-81ff0f54e721` |
+
+App: 3D Creator asks for 18+ and sends it; limit messages name the limit
+that was hit; Settings > Usage shows daily 3D builds. Built from a clean
+worktree under `~/.cache`; 467/467 tests, deploy isolation, tsc.
+
+Worker: passes the 18+ confirmation to 3D builds (`832f48d`), the chat-start
+speedups that were live but uncommitted are now committed (`a72b60e`), and
+pasted data or code no longer prompts an offer to draw (`3626e4a`). Deployed
+from `~/orlon-web-cf` with nothing uncommitted; 345/345 tests on that code.
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 94725416-a251-4e34-95f2-91c35827f249 --name orlon-v3-prod
+
+cd ~/orlon-web-cf
+npx wrangler rollback 9d6a60e6-55bf-4ea3-8208-81ff0f54e721 --name orlon-web
+```
+
+Smoke test: `/`, `/landing`, `/api/health`, `/api/orlon/usage` (signed out),
+`/create/3d` 200; `/api/orlon/about` and `/api/orlon/profile` 401 signed out;
+`/contact` 307.
