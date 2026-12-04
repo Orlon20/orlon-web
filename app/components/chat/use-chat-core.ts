@@ -381,10 +381,9 @@ export function useChatCore({
     },
     // Every message gets its own id, even when replies arrive back to back.
     generateId: generateUUID,
-    // Batch token state updates to one frame so long replies do not force a
-    // React commit per provider chunk. The first token still appears within
-    // a frame of arriving.
-    experimental_throttle: 32,
+    // Batch token state updates to one 60Hz frame so long replies do not force a
+    // React commit per provider chunk while keeping streaming smooth.
+    experimental_throttle: 16,
     initialMessages,
     initialInput: draftValue,
     onFinish: async (m) => {

@@ -5,7 +5,7 @@ import { CitationChip } from "@/app/components/chat/search-activity"
 import { hasOpenCodeFence, MessageSource, prepareMarkdown, WRITING_FENCE_LANGS } from "@/lib/message-format"
 import { cn } from "@/lib/utils"
 import { marked } from "marked"
-import { ComponentProps, memo, useId, useMemo } from "react"
+import { ComponentProps, memo, useId, useMemo, useRef } from "react"
 import ReactMarkdown, { Components } from "react-markdown"
 import rehypeKatex from "rehype-katex"
 import remarkBreaks from "remark-breaks"
@@ -415,6 +415,53 @@ const MemoizedMarkdownBlock = memo(
 
 MemoizedMarkdownBlock.displayName = "MemoizedMarkdownBlock"
 
+/**
+ * Finds a safe blank-line split point outside open code fences, display math
+ * blocks, lists, and tables so completed prefix blocks can be cached during
+ * streaming instead of re-lexing the entire response on every token.
+ */
+function findSafeMarkdownSplit(markdown: string): number {
+  if (markdown.length < 600) return 0
+  const safeSplits: number[] = []
+  let fence: string | undefined
+  let inMath = false
+  let offset = 0
+  const lines = markdown.split("\n")
+
+  for (let i = 0; i < lines.length - 1; i++) {
+    const line = lines[i]
+    const nextOffset = offset + line.length + 1
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+    if (fence) {
+      if (marker && marker[1].startsWith(fence) && !line.slice(marker[0].length).trim()) {
+        fence = undefined
+      }
+    } else if (marker) {
+      fence = marker[1]
+    } else {
+      const mathMatches = line.match(/\$\$/g)
+      if (mathMatches && mathMatches.length % 2 === 1) {
+        inMath = !inMath
+      }
+      if (!inMath && line.trim() === "" && i > 0) {
+        const prev = lines[i - 1].trimStart()
+        const next = lines[i + 1].trimStart()
+        const inListOrTable =
+          /^(?:[-*+]|\d{1,9}[.)]|\|)/.test(prev) ||
+          /^(?:[-*+]|\d{1,9}[.)]|\|)/.test(next)
+        if (!inListOrTable) {
+          safeSplits.push(nextOffset)
+        }
+      }
+    }
+    offset = nextOffset
+  }
+
+  // Keep at least the last two paragraphs in the active tail so setext
+  // headings, loose UI blocks, and streaming stabilization have full context.
+  return safeSplits.length >= 2 ? safeSplits[safeSplits.length - 2] : 0
+}
+
 function MarkdownComponent({
   children,
   id,
@@ -425,11 +472,40 @@ function MarkdownComponent({
 }: MarkdownProps) {
   const generatedId = useId()
   const blockId = id ?? generatedId
-  const blocks = useMemo(
-    () =>
-      parseMarkdownIntoBlocks(prepareMarkdown(children, sources, streaming)),
-    [children, sources, streaming]
-  )
+  const prefixCacheRef = useRef<{
+    prefix: string
+    sources: MarkdownProps["sources"]
+    blocks: ReturnType<typeof parseMarkdownIntoBlocks>
+  } | null>(null)
+
+  const blocks = useMemo(() => {
+    if (!streaming) {
+      prefixCacheRef.current = null
+      return parseMarkdownIntoBlocks(prepareMarkdown(children, sources, false))
+    }
+
+    const splitAt = findSafeMarkdownSplit(children)
+    if (splitAt <= 0) {
+      return parseMarkdownIntoBlocks(prepareMarkdown(children, sources, true))
+    }
+
+    const prefix = children.slice(0, splitAt)
+    const tail = children.slice(splitAt)
+    let prefixBlocks =
+      prefixCacheRef.current &&
+      prefixCacheRef.current.prefix === prefix &&
+      prefixCacheRef.current.sources === sources
+        ? prefixCacheRef.current.blocks
+        : null
+
+    if (!prefixBlocks) {
+      prefixBlocks = parseMarkdownIntoBlocks(prepareMarkdown(prefix, sources, false))
+      prefixCacheRef.current = { prefix, sources, blocks: prefixBlocks }
+    }
+
+    const tailBlocks = parseMarkdownIntoBlocks(prepareMarkdown(tail, sources, true))
+    return [...prefixBlocks, ...tailBlocks]
+  }, [children, sources, streaming])
 
   return (
     <div className={className}>
