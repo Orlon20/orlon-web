@@ -26,6 +26,29 @@
 			"service": "orlon-web",
 			"remote": true,
 		},
+		{
+			// Orlon's API Worker (quark-proxy), reached privately without a public DNS/TLS round-trip.
+			"binding": "API",
+			"service": "quark-proxy",
+			"remote": true,
+		},
+	],
+	"ratelimits": [
+		{
+			"name": "RATE_AUTH",
+			"namespace_id": "2101",
+			"simple": { "limit": 20, "period": 60 },
+		},
+		{
+			"name": "RATE_CHAT",
+			"namespace_id": "2102",
+			"simple": { "limit": 30, "period": 60 },
+		},
+		{
+			"name": "RATE_API",
+			"namespace_id": "2103",
+			"simple": { "limit": 120, "period": 60 },
+		},
 	],
 	"kv_namespaces": [
 		{
@@ -54,7 +77,7 @@
 	],
 	"observability": {
 		"enabled": true,
-		"head_sampling_rate": 1,
+		"head_sampling_rate": 0.15,
 	},
 	"vars": {
 		"ORLON_API_BASE_URL": "https://api.orlon.org",

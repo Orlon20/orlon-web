@@ -1,6 +1,7 @@
 import { orlonChatStream } from "@/app/api/chat/orlon"
 import { getOrlonModels } from "@/lib/orlon/catalog"
 import { pickQuickModel as pickModel, readStreamText } from "@/lib/orlon/one-shot"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
@@ -30,6 +31,20 @@ const improverSystem = (category: Category) =>
   CATEGORIES[category]
 
 export async function POST(req: Request) {
+  if (process.env.ORLON_EMERGENCY_PAUSE_AI === "1") {
+    return NextResponse.json(
+      { error: "AI features are temporarily paused." },
+      { status: 503 }
+    )
+  }
+  const rl = await checkRateLimit("RATE_CHAT", `improve:${clientNetworkKey(req)}`)
+  if (!rl.success) {
+    return NextResponse.json(
+      { error: "Too many requests. Wait a moment and try again." },
+      { status: 429 }
+    )
+  }
+
   let body: { prompt?: unknown; category?: unknown }
   try {
     body = await req.json()

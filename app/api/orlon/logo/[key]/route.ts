@@ -1,4 +1,4 @@
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 
 const KEY_PATTERN = /^[a-z0-9][a-z0-9-]{1,39}$/
 
@@ -13,7 +13,7 @@ export async function GET(
   }
 
   try {
-    const response = await fetch(`${ORLON_API_BASE_URL}/v1/logo/${key}`, {
+    const response = await apiFetch(`/v1/logo/${key}`, {
       headers: { Accept: "image/webp,image/png,image/*" },
       next: { revalidate: 86400 },
     })

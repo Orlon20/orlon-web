@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/orlon/api-client"
 import type { NextResponse } from "next/server"
 
 export { adminPath } from "./paths"
@@ -66,7 +67,7 @@ export async function adminApi<T>(
 ): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`${ADMIN_API_ORIGIN}/v1/console${path}`, {
+    const reqInit: RequestInit = {
       method: init.method || "GET",
       headers: {
         Accept: "application/json",
@@ -83,7 +84,10 @@ export async function adminApi<T>(
             : JSON.stringify(init.body),
       cache: "no-store",
       signal: AbortSignal.timeout(20_000),
-    })
+    }
+    response = process.env.ORLON_ADMIN_API_ORIGIN
+      ? await fetch(`${ADMIN_API_ORIGIN}/v1/console${path}`, reqInit)
+      : await apiFetch(`/v1/console${path}`, reqInit)
   } catch {
     throw new AdminApiError(
       "The admin API can’t be reached right now. Try again.",

@@ -1,4 +1,4 @@
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 import { fail, json, readBody } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
@@ -58,8 +58,8 @@ export async function GET(request: Request, { params }: Ctx) {
 
   let reply: Response
   try {
-    reply = await fetch(
-      `${ORLON_API_BASE_URL}${target.path}${query.size ? `?${query}` : ""}`,
+    reply = await apiFetch(
+      `${target.path}${query.size ? `?${query}` : ""}`,
       {
         headers: target.binary
           ? { ...orlonHeaders(device, token), Accept: "image/*" }
@@ -115,7 +115,7 @@ export async function POST(request: Request, { params }: Ctx) {
   const { device, fresh } = deviceId(request)
   const cookies = fresh ? [deviceCookie(device)] : []
   try {
-    const reply = await fetch(`${ORLON_API_BASE_URL}/v1/gallery/heart`, {
+    const reply = await apiFetch("/v1/gallery/heart", {
       method: "POST",
       headers: {
         ...orlonHeaders(device, session.token),

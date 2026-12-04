@@ -1,8 +1,36 @@
 import type { ModelConfig } from "@/lib/models/types"
 
+const DEFAULT_API_ORIGIN = "https://api.orlon.org"
 const ORLON_API_BASE_URL = (
-  process.env.ORLON_API_BASE_URL || "https://api.orlon.org"
+  process.env.ORLON_API_BASE_URL || DEFAULT_API_ORIGIN
 ).replace(/\/$/, "")
+
+type ServiceBinding = {
+  fetch: (input: string, init?: RequestInit) => Promise<Response>
+}
+
+async function catalogFetch(path: string, init: RequestInit): Promise<Response> {
+  if (
+    !process.env.ORLON_API_BASE_URL ||
+    process.env.ORLON_API_BASE_URL.replace(/\/$/, "") === DEFAULT_API_ORIGIN
+  ) {
+    try {
+      const { getCloudflareContext } = await import("@opennextjs/cloudflare")
+      const env = getCloudflareContext()?.env as
+        | Record<string, unknown>
+        | undefined
+      const service = env?.API as ServiceBinding | undefined
+      if (service && typeof service.fetch === "function") {
+        const rest: RequestInit = { ...init }
+        delete rest.cache
+        return await service.fetch(`${ORLON_API_BASE_URL}${path}`, rest)
+      }
+    } catch {
+      // Outside Cloudflare Workers runtime; fall back to standard fetch.
+    }
+  }
+  return fetch(`${ORLON_API_BASE_URL}${path}`, init)
+}
 
 const CACHE_DURATION_MS = 5 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 8000
@@ -178,7 +206,7 @@ function isFresh(entry: CatalogCache) {
 async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
   const cache = caches.get(viewer.key) ?? null
   try {
-    const response = await fetch(`${ORLON_API_BASE_URL}/v1/models`, {
+    const response = await catalogFetch("/v1/models", {
       headers: {
         Accept: "application/json",
         "X-Orlon-Client": "web",

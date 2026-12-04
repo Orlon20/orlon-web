@@ -1,4 +1,4 @@
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 import { accountMfaChallenge } from "@/lib/orlon/mfa-login"
 import { fail, readBody } from "@/lib/orlon/route-utils"
 import {
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
 
   let data: Record<string, unknown> | null = null
   try {
-    const reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/exchange`, {
+    const reply = await apiFetch("/v1/auth/exchange", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

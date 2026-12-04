@@ -582,7 +582,12 @@ export async function orlonPipelineStream(
               .map(sourceOf)
               .filter(Boolean)
               .slice(0, 20)
+            const meter = data.meter as { in?: unknown; out?: unknown } | undefined
             turn.done = {
+              ...(typeof meter?.in === "number" && typeof meter.out === "number"
+                ? { meter: { in: meter.in, out: meter.out } }
+                : {}),
+              ...(typeof data.trace === "string" && /^[a-f0-9-]{1,36}$/i.test(data.trace) ? { trace: data.trace } : {}),
               type: ORLON_ANNOTATION.done,
               conversationId: String(data.conversation_id || ""),
               messageId: String(data.message_id || ""),

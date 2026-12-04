@@ -1,6 +1,6 @@
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { getAdminGate, homeFor } from "@/lib/admin/identity"
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch, ORLON_API_BASE_URL } from "@/lib/orlon/api-client"
 import { getGoogleSignInAvailability } from "@/lib/orlon/google"
 import { getSession } from "@/lib/orlon/session"
 import type { Metadata } from "next"
@@ -69,7 +69,7 @@ export default async function AdminLayout({
   )
   if (orlonSession.state === "signedIn") {
     try {
-      const reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/profile`, {
+      const reply = await apiFetch("/v1/auth/profile", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

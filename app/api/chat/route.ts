@@ -21,6 +21,7 @@ import { classifyIntent, effortForTurn } from "@/lib/orlon/intent"
 import { imageSubject, polishImagePrompt } from "@/lib/create-image/polish"
 import { readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
 import { readBoundedText } from "@/lib/orlon/route-utils"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { getSession, sessionToken } from "@/lib/orlon/session"
 import { annotateTruncation } from "@/lib/orlon/stream-parts"
 import { createTimer, serverTimingHeader, type Timer } from "@/lib/orlon/timing"
@@ -251,6 +252,26 @@ function projectOf(value: unknown) {
 }
 
 export async function POST(req: Request) {
+  if (process.env.ORLON_EMERGENCY_PAUSE_AI === "1") {
+    return new Response(
+      JSON.stringify({
+        error: "AI responses are temporarily paused. Try again shortly.",
+        code: "ai_paused",
+      }),
+      { status: 503, headers: { "Content-Type": "application/json", "Retry-After": "60" } }
+    )
+  }
+  const rl = await checkRateLimit("RATE_CHAT", `chat:${clientNetworkKey(req)}`)
+  if (!rl.success) {
+    return new Response(
+      JSON.stringify({
+        error: "Too many messages sent too quickly. Wait a moment and try again.",
+        code: "rate_limited",
+      }),
+      { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "30" } }
+    )
+  }
+
   let requestId = ""
   let requestModel = ""
   let attachmentCount = 0

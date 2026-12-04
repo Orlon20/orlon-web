@@ -1,7 +1,7 @@
 import { ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
 import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { randomBytes } from "crypto"
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 import { getSession } from "@/lib/orlon/session"
 import { budgetMessages } from "@/lib/orlon/context"
 import { logTokenBudget, estimateTextTokens } from "@/lib/orlon/token-budget"
@@ -299,7 +299,7 @@ async function guestToken(
     return { token: cached.token, left: cached.left }
   }
   try {
-    const response = await fetch(`${ORLON_API_BASE_URL}/v1/auth/guest`, {
+    const response = await apiFetch("/v1/auth/guest", {
       method: "POST",
       headers: {
         Accept: "application/json",
@@ -422,7 +422,7 @@ export async function orlonChatStream({
   })
   let upstream: Response
   try {
-    upstream = await fetch(`${ORLON_API_BASE_URL}/v1/chat`, {
+    upstream = await apiFetch("/v1/chat", {
       method: "POST",
       headers: {
         Accept: "text/event-stream",

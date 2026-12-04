@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto"
 import { validateCsrfToken } from "@/lib/csrf"
 import { parseKoFiBilling, type KoFiBilling } from "./billing"
-import { ORLON_API_BASE_URL } from "./catalog"
+import { apiFetch } from "./api-client"
 
 /**
  * Orlon account sessions, mirroring the production web worker's contract:
@@ -196,7 +196,7 @@ async function askMe(token: string, device: string): Promise<OrlonSession> {
   let reply: Response | null = null
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/me`, {
+      reply = await apiFetch("/v1/auth/me", {
         headers: orlonHeaders(device, token),
         cache: "no-store",
         signal: AbortSignal.timeout(4000),

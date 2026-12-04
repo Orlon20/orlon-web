@@ -1,5 +1,5 @@
 import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
 
   let upstream: Response
   try {
-    upstream = await fetch(`${ORLON_API_BASE_URL}/v1/code/models`, {
+    upstream = await apiFetch("/v1/code/models", {
       method: "GET",
       headers,
       cache: "no-store",

@@ -119,11 +119,11 @@ function supabaseOrigin(): string {
 function contentSecurityPolicy(isDev: boolean): string {
   const supabase = supabaseOrigin()
   const script = isDev
-    ? "'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://assets.onedollarstats.com https://static.cloudflareinsights.com"
-    : "'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://analytics.umami.is https://vercel.live https://assets.onedollarstats.com https://static.cloudflareinsights.com"
+    ? "'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://assets.onedollarstats.com https://static.cloudflareinsights.com https://challenges.cloudflare.com"
+    : "'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://analytics.umami.is https://vercel.live https://assets.onedollarstats.com https://static.cloudflareinsights.com https://challenges.cloudflare.com"
   const connect = isDev
-    ? `'self' wss: https://api.openai.com https://api.mistral.ai https://api.supabase.com ${supabase} https://api.github.com https://collector.onedollarstats.com https://cloudflareinsights.com`
-    : `'self' wss: https://api.openai.com https://api.mistral.ai https://api.supabase.com ${supabase} https://api-gateway.umami.dev https://api.github.com https://collector.onedollarstats.com https://cloudflareinsights.com`
+    ? `'self' wss: https://api.openai.com https://api.mistral.ai https://api.supabase.com ${supabase} https://api.github.com https://collector.onedollarstats.com https://cloudflareinsights.com https://challenges.cloudflare.com`
+    : `'self' wss: https://api.openai.com https://api.mistral.ai https://api.supabase.com ${supabase} https://api-gateway.umami.dev https://api.github.com https://collector.onedollarstats.com https://cloudflareinsights.com https://challenges.cloudflare.com`
   return [
     "default-src 'self'",
     `script-src ${script}`,
@@ -133,7 +133,7 @@ function contentSecurityPolicy(isDev: boolean): string {
     "media-src 'self' blob:",
     "img-src 'self' data: https: blob:",
     `connect-src ${connect}`,
-    "frame-src 'self' https://vercel.live",
+    "frame-src 'self' https://vercel.live https://challenges.cloudflare.com",
     "frame-ancestors 'self'",
     "form-action 'self'",
     "base-uri 'none'",

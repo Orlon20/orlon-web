@@ -1,4 +1,4 @@
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 import { fail } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   const { device } = deviceId(request)
   let reply: Response
   try {
-    reply = await fetch(`${ORLON_API_BASE_URL}/v1/speak`, {
+    reply = await apiFetch("/v1/speak", {
       method: "POST",
       headers: {
         ...orlonHeaders(device, token),

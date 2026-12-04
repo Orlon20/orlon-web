@@ -16,7 +16,7 @@ import {
   type OrlonAccountState,
   type OrlonProfile,
 } from "@/lib/orlon/account-provider"
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 import { getSession } from "@/lib/orlon/session"
 import { hasCurrentTerms, TERMS_COOKIE } from "@/lib/orlon/terms"
 import { TermsProvider } from "@/lib/orlon/terms-provider"
@@ -180,7 +180,7 @@ export default async function RootLayout({
   let initialProfile: OrlonProfile | null = null
   if (session.state === "signedIn") {
     try {
-      const reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/profile`, {
+      const reply = await apiFetch("/v1/auth/profile", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -1,4 +1,4 @@
-import { ORLON_API_BASE_URL } from "./catalog"
+import { apiFetch } from "./api-client"
 import { deviceCookie, deviceId, orlonHeaders } from "./session"
 
 export function json(
@@ -82,7 +82,7 @@ export async function orlonFetch(
   let reply: Response | null = null
   let data: Record<string, unknown> = {}
   try {
-    reply = await fetch(`${ORLON_API_BASE_URL}${path}`, {
+    reply = await apiFetch(path, {
       method: init.method || "GET",
       headers,
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
