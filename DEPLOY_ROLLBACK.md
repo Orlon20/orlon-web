@@ -237,3 +237,38 @@ Smoke test: `/`, `/landing`, `/upgrade`, `/privacy`, `/terms`,
 `/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200;
 `/download` returns 308 to `/landing`; the live home page carries both
 `/landing#orlon-code` links.
+
+## About you (ChatGPT-style memory) — 2026-12-04
+
+Two of these deploys were made by another session and were not recorded at
+the time; they are recorded here so every live version can be rolled back.
+
+| Worker | Deployed version | Git | Replaced | Deployed by |
+|---|---|---|---|---|
+| `orlon-web` (WEB worker: memory, About you) | `9d6a60e6-55bf-4ea3-8208-81ff0f54e721` | `master` @ `a9939d3` plus uncommitted performance edits in `src/chats.js`, `src/routes/chat.js`, `wrangler.toml` | `8f9d3147-3d96-4f87-9704-e7cef911d979` | another session, 2026-12-04 05:00 UTC |
+| `orlon-v3-prod` (orlon.org app) | `9256ed93-a2cd-42ae-a1e3-a56fd1309eef` | `console-refresh` near `1d20009` | `95fa66a6-edcc-4d62-89bd-8b20870c5a7d` | another session, 2026-12-04 05:45 UTC |
+| `orlon-v3-prod` (orlon.org app) | `94725416-a251-4e34-95f2-91c35827f249` | `console-refresh` @ `2473346` | `9256ed93-a2cd-42ae-a1e3-a56fd1309eef` | this session |
+
+The worker deploy carries the evolving About you profile (`46485d8`,
+`a9939d3`): a background rewrite every few messages, sent with every reply,
+everyday life kept and secrets never stored. The app deploy adds its
+Settings panel (`2f301f0`) and this session's finish (`2473346`: empty state,
+501 for workers without `/api/about`, corrected adaptive-replies wording).
+The worker was not redeployed by this session; it already ran this code.
+
+The app was built from a clean worktree under `~/.cache` because `/tmp` was
+full. Checks: 462/462 tests, deploy isolation, tsc. Accepted on the first
+upload (bundle 12.7 MB).
+
+```bash
+# App only: back to the version before this session's deploy
+cd /home/john/orlon-new
+npx wrangler rollback 9256ed93-a2cd-42ae-a1e3-a56fd1309eef --name orlon-v3-prod
+
+# Worker: back to the version before About you went live
+cd ~/orlon-web-cf
+npx wrangler rollback 8f9d3147-3d96-4f87-9704-e7cef911d979 --name orlon-web
+```
+
+Smoke test after the app deploy: `/`, `/landing`, `/api/health` 200;
+`/api/orlon/about` and `/api/orlon/profile` 401 signed out; `/contact` 307.
