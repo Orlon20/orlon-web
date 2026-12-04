@@ -22,8 +22,6 @@ import { useTheme } from "next-themes"
 import { startTransition, useState, useSyncExternalStore } from "react"
 import { Group } from "../account/shared"
 import { AccessibilityPreferences } from "./accessibility-preferences"
-import { useDevicePreference } from "@/lib/user-preference-store/device"
-import { ToggleRow } from "./interaction-preferences"
 
 const noop = () => () => {}
 
@@ -298,7 +296,6 @@ function ThemeGroup({
 export function ThemeSelection() {
   const { account } = useOrlonAccount()
   const signedIn = account.state === "signedIn"
-  const [themeMotion, setThemeMotion] = useDevicePreference("theme-motion")
   const { theme, setTheme } = useTheme()
   const { preferences, setThemePreference, setAccentPreference } =
     useUserPreferences()
@@ -362,16 +359,7 @@ export function ThemeSelection() {
         onChoose={chooseTheme}
         index={2}
       />
-      <Group index={3}>
-        <ToggleRow
-          title="Animated backgrounds"
-          description="Applies to Aurora, Nebula and Tide."
-          checked={themeMotion}
-          onChange={setThemeMotion}
-        />
-      </Group>
-
-      <Group label="Accent" index={4}>
+      <Group label="Accent" index={3}>
         <div className="flex flex-col gap-3 px-4 py-3.5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {ACCENTS.map((item) => {
@@ -422,7 +410,7 @@ export function ThemeSelection() {
         </div>
       </Group>
 
-      <AccessibilityPreferences index={5} />
+      <AccessibilityPreferences />
     </div>
   )
 }

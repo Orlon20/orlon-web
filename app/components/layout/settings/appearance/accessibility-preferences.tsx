@@ -1,6 +1,7 @@
 "use client"
 
 import RubberSegment from "@/components/ui/rubber-segment"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { useDeviceValue } from "@/lib/user-preference-store/device-values"
 import { Group } from "../account/shared"
 import { ToggleRow } from "./interaction-preferences"
@@ -12,9 +13,10 @@ const TEXT_SIZES = [
 ]
 
 /** Text size and motion for this device. Applied by MotionProvider. */
-export function AccessibilityPreferences({ index = 5 }: { index?: number }) {
+export function AccessibilityPreferences({ index = 4 }: { index?: number }) {
   const [size, setSize] = useDeviceValue("text-size", "default")
   const [motion, setMotion] = useDeviceValue("reduce-motion", "off")
+  const [themeMotion, setThemeMotion] = useDevicePreference("theme-motion")
 
   return (
     <Group
@@ -43,6 +45,12 @@ export function AccessibilityPreferences({ index = 5 }: { index?: number }) {
         description="Turn off animations and moving backgrounds."
         checked={motion === "on"}
         onChange={(value) => setMotion(value ? "on" : "")}
+      />
+      <ToggleRow
+        title="Animated backgrounds"
+        description="Animate Aurora, Nebula, and Tide when reduced motion is off."
+        checked={themeMotion}
+        onChange={setThemeMotion}
       />
     </Group>
   )

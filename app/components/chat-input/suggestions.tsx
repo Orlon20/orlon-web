@@ -52,7 +52,7 @@ const PILL_TINT: Record<string, string> = {
 }
 
 const MotionPromptSuggestion = motion.create(PromptSuggestion)
-const pillStyle = "orlon-suggestion-pill border-transparent bg-(--chip) text-foreground/70 hover:text-foreground hover:bg-(--chip-hover) hover:border-transparent active:bg-(--chip-active) active:scale-[0.98] h-8 shrink-0 gap-1.5 rounded-full px-3 text-[13px] font-medium shadow-none transition-[background-color,border-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none"
+const pillStyle = "orlon-suggestion-pill border-transparent bg-(--chip) text-foreground/70 hover:text-foreground hover:bg-(--chip-hover) hover:border-transparent active:bg-(--chip-active) active:scale-[0.98] h-10 shrink-0 gap-1.5 rounded-full px-3 text-sm font-medium shadow-none transition-[background-color,border-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none md:h-8 md:text-[13px]"
 
 export const Suggestions = memo(function Suggestions({
   onValueChange,
@@ -113,7 +113,7 @@ export const Suggestions = memo(function Suggestions({
         // Tight layouts scroll sideways: each edge fades only while more pills
         // sit past it, so nothing reads as clipped at rest or at the end.
         ref={rowRef}
-        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain px-3 [mask-image:var(--edge-mask)] [&::-webkit-scrollbar]:hidden md:mx-auto md:flex-wrap md:justify-center md:gap-2 md:overflow-visible md:px-0 md:[mask-image:none]"
+        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-2 overflow-x-auto overscroll-x-contain px-2 [mask-image:var(--edge-mask)] [&::-webkit-scrollbar]:hidden md:mx-auto md:flex-wrap md:justify-center md:overflow-visible md:px-0 md:[mask-image:none]"
         initial="initial"
         animate="animate"
         exit="exit"

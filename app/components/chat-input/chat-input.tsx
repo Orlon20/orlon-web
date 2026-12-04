@@ -4,10 +4,6 @@ import { ComposerSendButton } from "@/app/components/chat-input/composer-send-bu
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import {
   COMPOSER_ACTIONS,
-  COMPOSER_COMPACT,
-  COMPOSER_COMPACT_LEFT,
-  COMPOSER_COMPACT_MODEL,
-  COMPOSER_COMPACT_TEXTAREA,
   COMPOSER_LEFT_CONTROLS,
   COMPOSER_MODEL,
   COMPOSER_RIGHT_CONTROLS,
@@ -131,7 +127,7 @@ export function ChatInput({
   const [typedValue, setTypedValue] = useState<string | null>(null)
   const isDesktop = !useBreakpoint(768)
   const hasAttachments = files.length > 0 || Boolean(imageReference)
-  const compact = useCompactComposer(value, textareaRef, !hasAttachments)
+  const compact = useCompactComposer(value, textareaRef, isDesktop && !hasAttachments)
 
   const [atEnd, setAtEnd] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -502,7 +498,7 @@ export function ChatInput({
       <PromptInput
         className={cn(
           COMPOSER_SURFACE,
-          compact && COMPOSER_COMPACT,
+          compact && "md:grid md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] md:items-center md:rounded-[1.75rem] md:p-2",
           isDragging && "ring-ring/40 ring-1"
         )}
         maxHeight="min(200px, 28dvh)"
@@ -543,17 +539,22 @@ export function ChatInput({
           onPaste={handlePaste}
           className={cn(
             COMPOSER_TEXTAREA,
-            compact && COMPOSER_COMPACT_TEXTAREA,
+            "max-md:min-h-12 max-md:px-4",
+            compact && "md:col-start-2 md:row-start-1 md:min-h-9 md:min-w-0 md:px-4 md:py-1.5 md:placeholder:truncate",
             // Still mounted, still focused, just hidden behind the wave.
-            compact && voiceActive && "opacity-0"
+            compact && voiceActive && "md:opacity-0"
           )}
         />
-        <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "contents")}>
+        <PromptInputActions className={cn(
+          COMPOSER_ACTIONS,
+          "max-md:items-center max-md:px-2 max-md:pt-0 max-md:pb-2",
+          compact && "md:contents"
+        )}>
           {voiceActive ? (
             <div
               className={cn(
                 "min-w-0",
-                compact && "col-span-4 row-start-1 flex items-center"
+                compact && "md:col-span-4 md:row-start-1 md:flex md:items-center"
               )}
             >
               <VoiceWave
@@ -564,8 +565,12 @@ export function ChatInput({
               />
             </div>
           ) : (
-            <div className={cn(COMPOSER_LEFT_CONTROLS, compact && COMPOSER_COMPACT_LEFT)}>
-              <div className="col-start-1">
+            <div className={cn(
+              COMPOSER_LEFT_CONTROLS,
+              "max-md:flex-nowrap",
+              compact && "md:contents md:[&>*]:row-start-1"
+            )}>
+              <div className="col-start-1 shrink-0 max-md:[&_button]:size-11">
                 <ButtonPlusMenu
                   onFilesAdded={handleFilesAdded}
                   onImageLibrary={onImageLibrary}
@@ -586,11 +591,16 @@ export function ChatInput({
                   selectedModelId={selectedModel}
                   setSelectedModelId={onSelectModel}
                   menuAlign={compact && isDesktop ? "end" : "start"}
-                  className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, compact && COMPOSER_COMPACT_MODEL)}
+                  className={cn(
+                    COMPOSER_CONTROL,
+                    COMPOSER_MODEL,
+                    "max-md:h-11 max-md:max-w-full",
+                    compact && "md:max-w-40"
+                  )}
                 />
               </div>
               {hasSearchSupport ? (
-                <div className={cn("col-start-4", compact && "ms-1")}>
+                <div className={cn("col-start-4 shrink-0", compact && "md:ms-1")}>
                   <ButtonSearch
                     isSelected={enableSearch}
                     onToggle={setEnableSearch}
@@ -600,7 +610,11 @@ export function ChatInput({
               ) : null}
             </div>
           )}
-          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && "col-start-5 row-start-1 ps-1")}>
+          <div className={cn(
+            COMPOSER_RIGHT_CONTROLS,
+            "max-md:[&>button]:size-11",
+            compact && "md:col-start-5 md:row-start-1 md:ps-1"
+          )}>
             {value.length > 2000 && (
               <span
                 aria-live="polite"

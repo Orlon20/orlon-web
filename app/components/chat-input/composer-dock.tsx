@@ -40,7 +40,7 @@ export function ComposerDock({
       )}
       {suggestions && (
         <div className="order-1 mb-2 max-md:in-data-[keyboard=open]:hidden md:order-2 md:mt-4 md:mb-0">
-          <div className="relative h-8 w-full md:h-9">
+          <div className="relative h-10 w-full md:h-9">
             <div className="absolute inset-x-0 bottom-0 md:top-0 md:bottom-auto">
               {suggestions}
             </div>

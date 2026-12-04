@@ -710,7 +710,10 @@ export function Chat({
           {showOnboarding ? (
             <motion.div
               key="onboarding"
-              className={COMPOSER_WELCOME_LAYOUT}
+              className={cn(
+                COMPOSER_WELCOME_LAYOUT,
+                "max-md:items-end max-md:justify-start max-md:px-5 max-md:pb-[clamp(1.5rem,7dvh,3.5rem)]"
+              )}
               initial={false}
               animate={{ opacity: 1 }}
             >
@@ -719,7 +722,10 @@ export function Chat({
                 as="h1"
                 text={stableGreeting}
                 delay={32}
-                className={COMPOSER_WELCOME_HEADING}
+                className={cn(
+                  COMPOSER_WELCOME_HEADING,
+                  "max-md:mb-0 max-md:max-w-[21rem] max-md:text-start max-md:text-[clamp(1.75rem,7.5vw,2rem)]"
+                )}
               />
             </motion.div>
           ) : (
@@ -759,7 +765,7 @@ export function Chat({
         </AnimatePresence>
 
         <ComposerDock
-          className="max-md:shrink-0 max-md:in-data-[keyboard=open]:pb-2"
+          className="max-md:shrink-0 max-md:px-3 max-md:in-data-[keyboard=open]:pb-2"
           composer={
             <div ref={composerSurface} className="relative z-(--z-raised) w-full">
               <AnimatePresence initial={false}>
