@@ -36,6 +36,15 @@ export function SidebarItemMenu({
 }: SidebarItemMenuProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [isMoveOpen, setIsMoveOpen] = useState(false)
+  // Controlled, so an item that opens a dialog or starts an edit closes the
+  // menu first. The items cancel their click (it must not reach the row), and
+  // that also cancels the menu's own close: on a phone the menu stayed open on
+  // top of the delete confirmation.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const changeMenu = (open: boolean) => {
+    setMenuOpen(open)
+    onMenuOpenChange?.(open)
+  }
   const router = useRouter()
   const { deleteMessages } = useMessages()
   const { deleteChat, togglePinned } = useChats()
@@ -53,7 +62,8 @@ export function SidebarItemMenu({
       <DropdownMenu
         // shadcn/ui / radix pointer-events-none issue
         modal={isMobile ? true : false}
-        onOpenChange={onMenuOpenChange}
+        open={menuOpen}
+        onOpenChange={changeMenu}
       >
         <DropdownMenuTrigger asChild>
           <button
@@ -86,6 +96,7 @@ export function SidebarItemMenu({
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              changeMenu(false)
               onStartEditing()
             }}
           >
@@ -97,6 +108,7 @@ export function SidebarItemMenu({
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              changeMenu(false)
               setIsMoveOpen(true)
             }}
           >
@@ -109,6 +121,7 @@ export function SidebarItemMenu({
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              changeMenu(false)
               setIsDeleteDialogOpen(true)
             }}
           >
