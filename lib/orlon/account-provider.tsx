@@ -335,6 +335,8 @@ export type OrlonUsage = {
   week: UsagePeriod
   month: UsagePeriod
   images: { day: UsagePeriod; week: UsagePeriod }
+  /** 3D Creator's daily builds (signed-in only). */
+  models3d?: { high: UsagePeriod; drafts: UsagePeriod } | null
   bankedResets: number
 }
 

@@ -166,8 +166,21 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
         </Group>
       )}
 
+      {(shown(data.models3d?.high) || shown(data.models3d?.drafts)) && (
+        <Group label="3D models" index={2} className="overflow-visible border-0 bg-transparent">
+          <div className="grid gap-2 @min-[32rem]/usage:grid-cols-2">
+            {shown(data.models3d?.high) && (
+              <Meter label="High quality today" name="High quality 3D models today" period={data.models3d!.high} count />
+            )}
+            {shown(data.models3d?.drafts) && (
+              <Meter label="Drafts today" name="3D drafts today" period={data.models3d!.drafts} count />
+            )}
+          </div>
+        </Group>
+      )}
+
       {showBank && (
-        <Group label="Banked resets" index={2}>
+        <Group label="Banked resets" index={3}>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-4">
             <div className="min-w-0">
               <p className="text-base font-medium tabular-nums">

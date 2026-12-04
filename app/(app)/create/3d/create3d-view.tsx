@@ -7,6 +7,7 @@ import {
   COMPOSER_WELCOME_LAYOUT,
 } from "@/app/components/chat-input/composer-styles"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
+import { AdultConfirm } from "@/app/components/chat/adult-confirm"
 import { OrlonAuthDialog } from "@/app/components/layout/account/orlon-auth-dialog"
 import {
   HEADER_ACTIONS_POSITION,
@@ -39,6 +40,7 @@ import type { Library, Model3D, Part } from "@/lib/create3d/types"
 import { normalizeError, type NormalizedError } from "@/lib/errors"
 import { useModel } from "@/lib/model-store/provider"
 import { EASE_STANDARD } from "@/lib/motion"
+import { isAdultConfirmed } from "@/lib/orlon/adult"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { useSaveSnapshot, useSnapshot } from "@/lib/query-snapshot"
@@ -149,6 +151,11 @@ export function Create3DView() {
   const [prompt, setPrompt] = useState("")
   const [picture, setPicture] = useState<string | null>(null)
   const [modelId, setModelId] = useState(AUTO)
+  // Uncensored models are adult-only, here as in chat: the 18+ confirmation is
+  // asked the moment one is chosen, and the server needs it with every build.
+  const chosenModel = models.find((m) => m.id === modelId)
+  const adultFlag = () =>
+    chosenModel?.uncensored && isAdultConfirmed() ? { adult: true } : {}
   // Fast: one pass. Balanced (default): one pass, then the AI checks renders
   // of its own build and fixes what's off. High: a high quality build, then
   // the same check. Remembered on this device.
@@ -345,6 +352,7 @@ export function Create3DView() {
           // Reasoning shares the reply budget: kept low so corrections get written.
           thinking: "low",
           mode: "review",
+          ...adultFlag(),
           id: built.id ?? undefined,
           base: { name: built.name, parts: built.parts },
           sceneQuality: built.quality,
@@ -512,6 +520,7 @@ export function Create3DView() {
           quality: editing ? undefined : quality,
           model: useModelId,
           thinking: buildThinking,
+          ...adultFlag(),
           ...(picture ? { image: picture } : {}),
           ...(editing
             ? {
@@ -856,6 +865,13 @@ export function Create3DView() {
       ref={roomRef}
       className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
     >
+      {chosenModel?.uncensored && (
+        <AdultConfirm
+          key={chosenModel.id}
+          model={chosenModel}
+          onDecline={() => setModelId(AUTO)}
+        />
+      )}
       {!workspace && signedIn && (
         <div className={HEADER_ACTIONS_POSITION}>
           <HeaderAction

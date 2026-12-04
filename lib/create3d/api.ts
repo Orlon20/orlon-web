@@ -90,6 +90,8 @@ export type BuildRequest = {
   selected?: number[]
   image?: string
   reference?: string
+  /** The person confirmed they are 18 or older (needed for uncensored models). */
+  adult?: boolean
 }
 
 /**

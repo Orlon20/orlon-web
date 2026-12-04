@@ -131,3 +131,47 @@ test("the image worker's signed-out response prompts sign-in without offering a 
   assert.equal(error.action, "signin")
   assert.equal(error.retry, false)
 })
+
+// A limit that is not "your allowance is used" must not say it is: people
+// checked their usage, saw plenty left, and thought Orlon was broken.
+test("3D Creator's daily build limit says so, instead of 'too many requests'", () => {
+  const error = normalizeError({
+    surface: "3d",
+    requestId: "3d-limit",
+    code: "model3d_limit",
+    status: 429,
+    raw: "You’ve used today’s 3 high quality models. Drafts still work, and more come tomorrow, or upgrade for a higher limit.",
+  })
+  assert.equal(error.category, "usage")
+  assert.equal(error.title, "You've used today's high quality 3D models")
+  assert.match(error.message, /Drafts still work/)
+  assert.equal(error.action, "plans")
+  assert.equal(error.retry, false)
+  assert.equal(normalizeError({ surface: "3d", requestId: "d", code: "draft3d_limit", status: 429 }).title, "You've used today's 3D drafts")
+})
+
+test("each kind of limit gets its own honest message", () => {
+  const of = (code, status) => normalizeError({ surface: "chat", requestId: code, code, status })
+  assert.equal(of("free_today_limit", 429).title, "Today's free messages with this model are used")
+  assert.equal(of("free_today", 429).category, "model")
+  assert.equal(of("request_cost", 402).title, "That request is bigger than what's left")
+  assert.equal(of("allowance_too_low", 402).title, "That request is bigger than what's left")
+  assert.equal(of("paid_locked", 403).title, "That model needs a paid plan")
+  assert.equal(of("guest_limit", 403).action, "signin")
+  for (const code of ["free_today_limit", "request_cost", "paid_locked", "guest_limit"]) {
+    assert.doesNotMatch(of(code, 429).message, /allowance is used/, code)
+  }
+  // A real used-up allowance keeps its message, including the server's curly apostrophe.
+  assert.equal(of("daily_limit_reached", 429).title, "You've reached your usage limit")
+  assert.equal(
+    normalizeError({ surface: "chat", requestId: "t", raw: "You’ve used your daily allowance.", status: 400 }).title,
+    "You've reached your usage limit"
+  )
+})
+
+test("a 3D build that comes back empty says what to try", () => {
+  const error = normalizeError({ surface: "3d", requestId: "3d-empty", code: "empty_response" })
+  assert.equal(error.title, "The model didn't build anything")
+  assert.match(error.message, /switch the model to Auto/)
+  assert.equal(normalizeError({ surface: "chat", requestId: "c", code: "empty_response" }).title, "The model didn't return a response")
+})
