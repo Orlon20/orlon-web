@@ -67,10 +67,6 @@ function withSecurityHeaders(
   return response
 }
 
-function isStagingHost(request: NextRequest): boolean {
-  return getHostname(request) === "staging.orlon.org"
-}
-
 /** Routes that must never appear in a search or AI index. */
 function privateForRobots(pathname: string): boolean {
   return (
@@ -155,67 +151,10 @@ function isAdminHost(request: NextRequest): boolean {
   return hostname === ADMIN_HOSTNAME || hostname === "admin.localhost"
 }
 
-function stagingBasicAuth(request: NextRequest) {
-  const expectedPair = process.env.ORLON_STAGING_BASIC_AUTH?.trim()
-  if (!expectedPair) return null
-  let expected = ""
-  try {
-    expected = `Basic ${btoa(expectedPair)}`
-  } catch {
-    return null
-  }
-  if (request.headers.get("authorization") === expected) return null
-  return new NextResponse("Orlon staging requires authorization.", {
-    status: 401,
-    headers: {
-      "WWW-Authenticate": 'Basic realm="Orlon staging", charset="UTF-8"',
-      "Cache-Control": "no-store",
-    },
-  })
-}
-
-/**
- * A staging deployment may look at real account data, but it must not edit
- * live chats, preferences, subscriptions or Discover saves. Sign-in and MFA
- * cookies are the only writes allowed; read-only search and the import pull
- * are explicitly safe.
- */
-const READ_ONLY_WRITE =
-  /^\/api\/(?:orlon\/account\/(?:login|logout|mfa(?:\/.*)?|google)|orlon\/legacy-chats|orlon\/discover(?:\/understand)?|create-chat|create-guest)$/
-
-function readOnlyBlock(request: NextRequest, pathname: string) {
-  if (process.env.ORLON_READ_ONLY !== "1") return null
-  if (SAFE_METHODS.has(request.method)) return null
-  if (!pathname.startsWith("/api/")) return null
-  if (
-    pathname === "/api/orlon/account/google" &&
-    process.env.ORLON_GOOGLE_STAGING_READY !== "1"
-  ) {
-    return NextResponse.json(
-      {
-        error:
-          "Google sign-in for staging is waiting for the API callback allowlist.",
-        code: "staging_google_unavailable",
-      },
-      { status: 403, headers: { "Cache-Control": "no-store" } }
-    )
-  }
-  if (READ_ONLY_WRITE.test(pathname)) return null
-  return NextResponse.json(
-    {
-      error:
-        "This staging site is read-only. Changes to live Orlon data are disabled.",
-      code: "staging_read_only",
-    },
-    { status: 403, headers: { "Cache-Control": "no-store" } }
-  )
-}
-
 export async function proxy(request: NextRequest) {
   const isDev = process.env.NODE_ENV === "development"
   const secure = process.env.NODE_ENV === "production"
   const { pathname } = request.nextUrl
-  const stagingHost = isStagingHost(request)
   const publicPath = pathname.replace(/\/$/, "") || "/"
   const publicContent = PUBLIC_CONTENT.has(publicPath)
   const isRscRequest =
@@ -251,14 +190,6 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/"
     return NextResponse.redirect(url, 308)
   }
-
-  // Optional defense in depth for a staging hostname. Production does not
-  // set the variable, and Cloudflare Access is still the primary gate.
-  const stagingGate = stagingBasicAuth(request)
-  if (stagingGate) return withSecurityHeaders(stagingGate, secure, true)
-
-  const readOnly = readOnlyBlock(request, pathname)
-  if (readOnly) return withSecurityHeaders(readOnly, secure, true)
 
   // Admin subdomain: rewrite admin.orlon.org/* to /admin/*
   if (isAdminHost(request)) {
@@ -310,7 +241,7 @@ export async function proxy(request: NextRequest) {
   const response = withSecurityHeaders(
     await updateSession(request),
     secure,
-    stagingHost || privateForRobots(pathname)
+    privateForRobots(pathname)
   )
   if (
     publicContent &&

@@ -1,101 +1,99 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "orlon-v3-staging",
-	"main": ".open-next/worker.js",
-	"compatibility_date": "2026-11-27",
-	"compatibility_flags": [
-		"nodejs_compat",
-		"global_fetch_strictly_public"
-	],
-	"keep_names": false,
-	"workers_dev": false,
-	"preview_urls": false,
-	"assets": {
-		"directory": ".open-next/assets",
-		"binding": "ASSETS",
-	},
-	"services": [
-		{
-			"binding": "WORKER_SELF_REFERENCE",
-			"service": "orlon-v3-staging",
-		},
-		{
-			// The original orlon-web Worker, reached privately. Image storage,
-			// old-chat sync and the original Discover endpoints still live there.
-			"binding": "WEB",
-			"service": "orlon-web",
-			"remote": true,
-		},
-		{
-			// Orlon's API Worker (quark-proxy), reached privately without a public DNS/TLS round-trip.
-			"binding": "API",
-			"service": "quark-proxy",
-			"remote": true,
-		},
-	],
-	"ratelimits": [
-		{
-			"name": "RATE_AUTH",
-			"namespace_id": "2101",
-			"simple": { "limit": 20, "period": 60 },
-		},
-		{
-			"name": "RATE_CHAT",
-			"namespace_id": "2102",
-			"simple": { "limit": 30, "period": 60 },
-		},
-		{
-			"name": "RATE_API",
-			"namespace_id": "2103",
-			"simple": { "limit": 120, "period": 60 },
-		},
-	],
-	"kv_namespaces": [
-		{
-			"binding": "NEXT_INC_CACHE_KV",
-			"id": "b9fa6c3bdf4a4fffaa9ad50c1f5bbbad",
-		},
-	],
-	"d1_databases": [
-		{
-			"binding": "DB",
-			"database_name": "orlon-db-staging",
-			"database_id": "90177f5d-80d6-4d76-9002-48508e57a269",
-		},
-	],
-	"images": {
-		"binding": "IMAGES",
-	},
-	"ai": {
-		"binding": "AI",
-	},
-	"routes": [
-		{
-			"pattern": "staging.orlon.org",
-			"custom_domain": true,
-		},
-	],
-	"observability": {
-		"enabled": true,
-		"head_sampling_rate": 0.15,
-	},
-	"vars": {
-		"ORLON_API_BASE_URL": "https://api.orlon.org",
-		"ORLON_DISCOVER_ORIGIN": "https://legacy.orlon.org",
-		"ORLON_PUBLIC_ORIGIN": "https://orlon.org",
-		"ORLON_WEB_ORIGIN": "https://legacy.orlon.org",
-		"ORLON_GOOGLE_WEB_ORIGIN": "https://staging.orlon.org",
-		"ORLON_GOOGLE_STAGING_READY": "1",
-		"ORLON_READ_ONLY": "1",
-		"ORLON_CODE_PUBLIC_BASE_URL": "https://pub-e5eba020502b4c37bd31ad242a5d69a9.r2.dev",
-	},
-	"r2_buckets": [
-		{
-			"bucket_name": "orlon-code-downloads",
-			"binding": "orlon_code_downloads"
-		}
-	],
-	// Custom domain is added after the DNS/Workers Routes permission from
-	// docs/staging.md is granted:
-	// "routes": [{ "pattern": "staging.orlon.org", "custom_domain": true }]
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "orlon-v3-prod",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-27",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "keep_names": false,
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "orlon-v3-prod",
+    },
+    {
+      // The original orlon-web Worker, reached privately. Image storage,
+      // old-chat sync and the original Discover endpoints still live there.
+      "binding": "WEB",
+      "service": "orlon-web",
+    },
+    {
+      // Orlon's API Worker (quark-proxy), reached privately without a public DNS/TLS round-trip.
+      "binding": "API",
+      "service": "quark-proxy",
+    },
+  ],
+  "ratelimits": [
+    {
+      "name": "RATE_AUTH",
+      "namespace_id": "2001",
+      "simple": { "limit": 20, "period": 60 },
+    },
+    {
+      "name": "RATE_CHAT",
+      "namespace_id": "2002",
+      "simple": { "limit": 30, "period": 60 },
+    },
+    {
+      "name": "RATE_API",
+      "namespace_id": "2003",
+      "simple": { "limit": 120, "period": 60 },
+    },
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "NEXT_INC_CACHE_KV",
+      "id": "64ffd206fc28456286729091fef7fb04",
+    },
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "orlon-v3-prod",
+      "database_id": "b9b9b511-ac99-4355-9f53-64fcd1777eb1",
+    },
+  ],
+  "images": {
+    "binding": "IMAGES",
+  },
+  "ai": {
+    "binding": "AI",
+  },
+  "routes": [
+    {
+      "pattern": "orlon.org",
+      "custom_domain": true,
+    },
+    {
+      "pattern": "v3.orlon.org",
+      "custom_domain": true,
+    },
+    {
+      "pattern": "admin.orlon.org",
+      "custom_domain": true,
+    },
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.15,
+  },
+  "vars": {
+    "ORLON_API_BASE_URL": "https://api.orlon.org",
+    "ORLON_DISCOVER_ORIGIN": "https://legacy.orlon.org",
+    "ORLON_PUBLIC_ORIGIN": "https://legacy.orlon.org",
+    "ORLON_WEB_ORIGIN": "https://legacy.orlon.org",
+    "ORLON_GOOGLE_WEB_ORIGIN": "https://orlon.org",
+    "ORLON_CODE_PUBLIC_BASE_URL": "https://pub-e5eba020502b4c37bd31ad242a5d69a9.r2.dev",
+  },
+  "r2_buckets": [
+    {
+      "bucket_name": "orlon-code-downloads",
+      "binding": "orlon_code_downloads",
+    },
+  ],
 }

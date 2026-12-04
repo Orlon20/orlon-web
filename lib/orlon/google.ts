@@ -56,16 +56,13 @@ export async function getGoogleSignInAvailability(
     enabled = false
   }
   const here = origin === GOOGLE_WEB_ORIGIN || isLoopbackOrigin(origin)
-  const stagingReady = process.env.ORLON_GOOGLE_STAGING_READY !== "0"
   return {
-    available: enabled && here && stagingReady,
+    available: enabled && here,
     reason: !enabled
       ? "Google sign-in isn't switched on for Orlon yet."
-      : !stagingReady
-        ? "Google sign-in for staging is waiting for the API callback allowlist."
-        : here
-          ? null
-          : `Google sign-in works on ${new URL(GOOGLE_WEB_ORIGIN).host}.`,
+      : here
+        ? null
+        : `Google sign-in works on ${new URL(GOOGLE_WEB_ORIGIN).host}.`,
   }
 }
 
