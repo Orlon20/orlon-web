@@ -46,6 +46,7 @@ export type PipelineOptions = {
   messages: IncomingMessage[]
   /** The person's own instructions and the project's, already combined. */
   instructions?: string
+  customInstructions?: boolean
   timeZone?: string
   effort?: string | null
   /** Orlon's conversation for this chat, once linked. */
@@ -350,6 +351,7 @@ export async function orlonPipelineStream(
     ...(clientId ? { client_id: clientId } : {}),
     ...(options.model ? { model: options.model } : {}),
     ...(instructions ? { instructions } : {}),
+    ...(options.customInstructions !== undefined ? { custom_instructions: options.customInstructions } : {}),
     ...(options.timeZone ? { timezone: options.timeZone } : {}),
     ...(options.effort ? { effort: options.effort } : {}),
     ...(options.deep ? { agent_mode: true } : {}),

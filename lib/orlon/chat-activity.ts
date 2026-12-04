@@ -21,6 +21,7 @@ const phases = {
   stock: ["Checking the stock price", "Checked the stock price"],
   data: ["Looking up live data", "Looked up live data"],
   calculation: ["Calculating the result", "Calculated the result"],
+  memory: ["Updating saved memory", "Updated saved memory"],
   image_search: ["Finding images", "Searched for images"],
   verify: ["Checking the answer", "Checked the answer"],
 } as const

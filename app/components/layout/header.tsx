@@ -59,7 +59,7 @@ export function Header() {
       </div>
       {/* Account controls sit in the corner of the window, not at the edge of
           the centred composer column, which left them floating mid-screen. */}
-      <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center sm:right-4 md:right-3">
+      <div className="pointer-events-none absolute top-[env(safe-area-inset-top)] right-3 bottom-0 flex items-center sm:right-4 md:right-3">
         {isLoggedIn && (
           <div className="pointer-events-auto flex items-center gap-2">
             {user && !user.anonymous && <DialogPublish />}

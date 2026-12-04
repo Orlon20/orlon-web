@@ -53,7 +53,7 @@ await Promise.all([
   check("create 3D", "/create/3d"),
   check("privacy", "/privacy"),
   check("terms", "/terms"),
-  check("contact alias", "/contact", { status: 308, location: "/" }),
+  check("contact alias", "/contact", { status: 307, location: "https://discord.gg/etYm7JRXSy" }),
   check("upgrade", "/upgrade"),
   check("sitemap", "/sitemap.xml", { body: (text) => /<urlset/.test(text) }),
   check("robots", "/robots.txt", { body: (text) => /Sitemap:/.test(text) }),

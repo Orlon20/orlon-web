@@ -517,6 +517,7 @@ export async function POST(req: Request) {
         request: req,
         model,
         messages,
+        customInstructions: Boolean(instructions || project?.instructions),
         instructions: buildOrlonInstructions({
           search: allowWeb,
           instructions,
