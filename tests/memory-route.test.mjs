@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { readFileSync } from "node:fs"
 
 process.env.CSRF_SECRET = "memory-route-test-secret"
 const { generateCsrfToken } = await import("../lib/csrf.ts")
@@ -139,4 +140,17 @@ test("About you reads and edits the signed-in profile without caching it", async
     ["/api/about/lines/interests%3Aabc123", "DELETE", null],
     ["/api/about", "DELETE", null],
   ])
+})
+
+test("About you tells an older worker apart from an outage, and the panel has an empty state", async (t) => {
+  const about = await import("../app/api/orlon/about/route.ts")
+  t.mock.method(globalThis, "fetch", async () => new Response("Not found", { status: 404 }))
+  const response = await about.GET(request())
+  assert.equal(response.status, 501)
+  const panel = readFileSync(new URL("../app/components/layout/settings/account/about-you-settings.tsx", import.meta.url), "utf8")
+  assert.match(panel, /Nothing yet\. As you chat, Orlon builds a picture of you here\./)
+  assert.match(panel, /<AlertDialog>/)
+  assert.doesNotMatch(panel, /\bconfirm\(/)
+  const adaptive = readFileSync(new URL("../app/components/layout/settings/account/adaptive-profile-settings.tsx", import.meta.url), "utf8")
+  assert.doesNotMatch(adaptive, /location and logins are excluded/)
 })

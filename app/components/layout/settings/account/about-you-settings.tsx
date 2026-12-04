@@ -109,6 +109,11 @@ export function AboutYouSettings({
           ? "Orlon updates this profile as you chat. You can also add details in your own words."
           : "Memory is paused. You can still review and remove details here."}
       </p>
+      {sections.length === 0 && (
+        <p className="text-muted-foreground px-4 pb-3 text-sm leading-5">
+          Nothing yet. As you chat, Orlon builds a picture of you here.
+        </p>
+      )}
       {sections.map(({ key, lines }) => (
         <div key={key} className="px-4 py-3">
           <h4 className="text-muted-foreground mb-1 text-xs font-medium">

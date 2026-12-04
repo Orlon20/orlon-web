@@ -116,7 +116,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
         label="Adaptive replies"
         index={2}
         className={SETTINGS_PLAIN_ROWS}
-        footer="Orlon learns reply preferences that show up across several chats. Your rules take priority. Sensitive details like health, beliefs, politics, sexuality, location and logins are excluded."
+        footer="This is how Orlon writes to you; what it knows about you is under About you. It learns reply preferences that show up across several chats, and your rules take priority."
       >
         <ToggleRow
           title="Adapt to me"

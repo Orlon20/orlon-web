@@ -41,6 +41,9 @@ async function forward(request: Request, method: "GET" | "POST" | "DELETE") {
     })
     if (response.status === 401)
       return fail(401, "Sign in to manage your profile.")
+    // Older workers keep saved memories but have no About you profile.
+    if (response.status === 404)
+      return fail(501, "About you isn’t available here yet.")
     if (response.status === 422) {
       const reason = await response.json()
       const message = reason?.detail ?? reason?.error
