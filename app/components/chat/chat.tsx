@@ -13,7 +13,6 @@ import { useModel } from "@/app/components/chat/use-model"
 import { useModel as useModelCatalog } from "@/lib/model-store/provider"
 import { EMPTY_PRIMARY, EmptyState } from "@/app/components/layout/empty-state"
 import { useKeyShortcut } from "@/app/hooks/use-key-shortcut"
-import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useChatDraft } from "@/app/hooks/use-chat-draft"
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
@@ -89,7 +88,6 @@ export function Chat({
   // Latch the server-rendered greeting for this mount so background RSC
   // refreshes never swap the words or replay the reveal mid-load.
   const [stableGreeting] = useState(greeting)
-  const mobile = useBreakpoint(768)
   const { chatId } = useChatSession()
   const {
     createNewChat,
@@ -678,7 +676,6 @@ export function Chat({
   const suggestions = hasSuggestions ? (
     <Suggestions
       showCreate3D
-      wrapped={mobile}
       value={input}
       onValueChange={handleInputChange}
       onSuggestion={handleSuggestion}
@@ -723,7 +720,7 @@ export function Chat({
               key="onboarding"
               className={cn(
                 COMPOSER_WELCOME_LAYOUT,
-                "max-md:flex-col max-md:gap-5 max-md:overflow-y-auto max-md:px-5 max-md:in-data-[keyboard=open]:invisible"
+                "max-md:px-5 max-md:in-data-[keyboard=open]:invisible"
               )}
               initial={false}
               animate={{ opacity: 1 }}
@@ -738,9 +735,6 @@ export function Chat({
                   "max-md:mb-0 max-md:max-w-[21rem] max-md:text-[clamp(1.625rem,7.5vw,1.875rem)]"
                 )}
               />
-              {mobile && suggestions && (
-                <div className="w-full max-w-[22rem] shrink-0">{suggestions}</div>
-              )}
             </motion.div>
           ) : (
             <motion.div
@@ -816,7 +810,7 @@ export function Chat({
               <ChatInput {...chatInputProps} />
             </div>
           }
-          suggestions={mobile ? undefined : suggestions}
+          suggestions={suggestions}
         />
       </div>
 
