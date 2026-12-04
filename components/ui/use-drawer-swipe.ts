@@ -33,7 +33,8 @@ type Gesture = {
 function prefersReducedMotion() {
   return (
     typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.dataset.reduceMotion === "on")
   )
 }
 
@@ -109,7 +110,7 @@ export function useDrawerSwipe({
   const onPointerDown = React.useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
       if (!enabled || sign === 0) return
-      if (e.button !== 0 && e.pointerType === "mouse") return
+      if (e.pointerType !== "touch" || !e.isPrimary) return
       const target = e.target as HTMLElement | null
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return
       const el = ref.current
@@ -195,9 +196,10 @@ export function useDrawerSwipe({
       if (!g.locked) return
 
       const offset = Math.abs(currentOffset(el))
-      const towardClose = g.velocity * sign > FLING_PX_PER_MS
-      const towardOpen = g.velocity * sign < -FLING_PX_PER_MS
-      const close = towardClose || (!towardOpen && offset > g.width * CLOSE_RATIO)
+      const velocity = e.timeStamp - g.lastT < 100 ? g.velocity * sign : 0
+      const towardClose = offset > DRAG_START_PX * 2 && velocity > FLING_PX_PER_MS
+      const towardOpen = velocity < -FLING_PX_PER_MS
+      const close = e.type !== "pointercancel" && (towardClose || (!towardOpen && offset > g.width * CLOSE_RATIO))
       settle(el, g.overlay, close, g.width)
     },
     [settle, sign]
@@ -230,9 +232,8 @@ export function useDrawerSwipe({
 
 const EDGE_OPEN_PX = 56
 
-// Swipe right from a thin left-edge strip to open an edge drawer. Vertical
-// movement is left to the page (the strip is `touch-pan-y`), so scrolling
-// near the edge still works.
+// The edge and the navigation button both accept a rightward swipe. Their
+// `touch-pan-y` leaves vertical scrolling to the browser.
 export function useEdgeSwipeOpen({ onOpen }: { onOpen: () => void }) {
   const gesture = React.useRef<{
     pointerId: number
@@ -250,7 +251,7 @@ export function useEdgeSwipeOpen({ onOpen }: { onOpen: () => void }) {
   }, [onOpen])
 
   const onPointerDown = React.useCallback((e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType === "mouse") return
+    if (e.pointerType !== "touch" || !e.isPrimary) return
     gesture.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -280,7 +281,7 @@ export function useEdgeSwipeOpen({ onOpen }: { onOpen: () => void }) {
     if (dt > 0) g.velocity = (e.clientX - g.lastX) / dt
     g.lastX = e.clientX
     g.lastT = e.timeStamp
-    if (dx > EDGE_OPEN_PX || g.velocity > FLING_PX_PER_MS) {
+    if (dx > EDGE_OPEN_PX || (dx > DRAG_START_PX * 3 && g.velocity > FLING_PX_PER_MS)) {
       gesture.current = null
       onOpenRef.current()
     }

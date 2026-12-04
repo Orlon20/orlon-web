@@ -4,7 +4,7 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://orlon.org"
 ).replace(/\/$/, "")
 export const SITE_NAME = "Orlon"
-export const SOCIAL_IMAGE = "/og-orlon.png?v=sculpted"
+export const SOCIAL_IMAGE = "/og-orlon.png?v=sculpted-2"
 export const IS_STAGING = SITE_URL.includes("staging.")
 export const SUPPORT_EMAIL = "support@orlon.org"
 /** Where people report bugs and get help. */
@@ -166,7 +166,7 @@ export const organizationJsonLd = {
   "@id": `${SITE_URL}/#organization`,
   name: SITE_NAME,
   url: `${SITE_URL}/`,
-  logo: `${SITE_URL}/icon-512.png?v=sculpted`,
+  logo: `${SITE_URL}/icon-512.png?v=sculpted-2`,
   email: SUPPORT_EMAIL,
   sameAs: [DISCORD_URL],
 }

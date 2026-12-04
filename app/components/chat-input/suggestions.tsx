@@ -29,6 +29,7 @@ type SuggestionsProps = {
   /** Defaults to chat's categories; 3D Creator passes its own. */
   config?: readonly SuggestionGroup[]
   showCreate3D?: boolean
+  wrapped?: boolean
   /** Extra classes for each pill, e.g. a page's own hover treatment. */
   pillClassName?: string
 }
@@ -60,6 +61,7 @@ export const Suggestions = memo(function Suggestions({
   value,
   config = SUGGESTIONS_CONFIG,
   showCreate3D = false,
+  wrapped = false,
   pillClassName,
 }: SuggestionsProps) {
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
@@ -113,7 +115,12 @@ export const Suggestions = memo(function Suggestions({
         // Tight layouts scroll sideways: each edge fades only while more pills
         // sit past it, so nothing reads as clipped at rest or at the end.
         ref={rowRef}
-        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-2 overflow-x-auto overscroll-x-contain px-2 [mask-image:var(--edge-mask)] [&::-webkit-scrollbar]:hidden md:mx-auto md:flex-wrap md:justify-center md:overflow-visible md:px-0 md:[mask-image:none]"
+        className={cn(
+          "flex w-full max-w-full min-w-0 gap-2",
+          wrapped
+            ? "flex-wrap justify-center"
+            : "flex-nowrap justify-start overflow-x-auto overscroll-x-contain px-2 [mask-image:var(--edge-mask)] [&::-webkit-scrollbar]:hidden md:mx-auto md:flex-wrap md:justify-center md:overflow-visible md:px-0 md:[mask-image:none]"
+        )}
         initial="initial"
         animate="animate"
         exit="exit"
@@ -178,7 +185,7 @@ export const Suggestions = memo(function Suggestions({
         <span aria-hidden className="w-1.5 shrink-0 md:hidden" />
       </motion.div>
     ),
-    [handleCategoryClick, edges, config, pillClassName, showCreate3D]
+    [handleCategoryClick, edges, config, pillClassName, showCreate3D, wrapped]
   )
 
   const suggestionsList = useMemo(

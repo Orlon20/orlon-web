@@ -74,7 +74,7 @@ export function CodeReleaseCard({ className }: { className?: string }) {
       )}
     >
       <Image
-        src="/orlon-code-icon.png?v=sculpted"
+        src="/orlon-code-icon.png?v=sculpted-2"
         alt=""
         width={40}
         height={40}

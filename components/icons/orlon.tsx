@@ -4,13 +4,13 @@ export function OrlonIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 128 128"
+      viewBox="-8 -8 144 144"
       fill="currentColor"
       aria-hidden="true"
       {...props}
     >
-      <path d="M35 2H94C90 16 77 29 60 37H45A7 7 0 0 0 38 44V81C35 97 19 111 2 121V35C2 14 14 2 35 2Z" />
-      <path d="M93 126H34C38 112 51 99 68 91H83A7 7 0 0 0 90 84V47C93 31 109 17 126 7V93C126 114 114 126 93 126Z" />
+      <path d="M35 3H92C88 15 75 26 60 31H44A13 13 0 0 0 31 44V77C29 94 17 108 3 119V35C3 14 15 3 35 3Z" />
+      <path d="M93 125H36C40 113 53 102 68 97H84A13 13 0 0 0 97 84V51C99 34 111 20 125 9V93C125 114 113 125 93 125Z" />
     </svg>
   )
 }

@@ -48,6 +48,7 @@ export type AdminClientDay = {
 
 export type AdminDay = {
   day: string
+  refuseless?: { replies: number; cost: number }
   signupsTotal?: number
   dau?: number
   ok?: number
@@ -135,6 +136,7 @@ export type AdminStats = {
     backups?: AdminBackup | null
     uncensored?: boolean
     cheaperModels?: boolean
+    refuselessConfigured?: boolean
     botCheck?: boolean
     ownerAlerts?: boolean
   }

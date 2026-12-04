@@ -973,10 +973,15 @@ html[data-accent="rose"] {
   background-size:
     116.7% 116.7%,
     100% 100%;
-  opacity: 0.42;
+  opacity: 0.6;
   /* The running animation promotes this layer on its own. A permanent
      `will-change` would keep a page-sized layer resident even with motion
      turned off, which costs memory for no benefit. */
+}
+
+/* Let the shell's gradient show through the workspace as well as its frame. */
+:is(.aurora, .nebula, .tide) .orlon-workspace {
+  background-color: color-mix(in srgb, var(--background) 25%, transparent);
 }
 
 /* Aurora: a cold green-teal wash over near-black. */
@@ -1027,6 +1032,7 @@ html[data-accent="rose"] {
   animation: theme-drift 128s ease-in-out infinite;
 }
 
+html[data-reduce-motion="on"] .orlon-app-shell::before,
 .orlon-app-shell[data-theme-motion="off"]::before {
   animation: none;
 }

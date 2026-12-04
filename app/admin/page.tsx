@@ -593,6 +593,23 @@ export default function AdminOverviewPage() {
 
         <Panel title="Service" hint="Read-only deployment health">
           <div className="divide-border/40 divide-y">
+            {data.system?.refuselessConfigured !== undefined && (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-1.5 text-xs first:pt-0">
+                <div>
+                  <p className="text-muted-foreground">Refuseless</p>
+                  <p className="text-muted-foreground">DeepSeek and MiniMax text replies</p>
+                </div>
+                <div className="text-right tabular-nums">
+                  <p>{data.system.refuselessConfigured ? "Configured" : "Not configured"}</p>
+                  {data.system.refuselessConfigured && (
+                    <p className="text-muted-foreground">
+                      {formatNumber((data.days ?? []).slice(-range).reduce((total, day) => total + (day.refuseless?.replies ?? 0), 0))} replies ·{" "}
+                      {formatMoney((data.days ?? []).slice(-range).reduce((total, day) => total + (day.refuseless?.cost ?? 0), 0))}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3 py-1.5 text-xs first:pt-0 last:pb-0">
               <span className="text-muted-foreground">Chat reply speed</span>
               <span className="tabular-nums">

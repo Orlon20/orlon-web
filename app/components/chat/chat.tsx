@@ -13,6 +13,7 @@ import { useModel } from "@/app/components/chat/use-model"
 import { useModel as useModelCatalog } from "@/lib/model-store/provider"
 import { EMPTY_PRIMARY, EmptyState } from "@/app/components/layout/empty-state"
 import { useKeyShortcut } from "@/app/hooks/use-key-shortcut"
+import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useChatDraft } from "@/app/hooks/use-chat-draft"
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
@@ -88,6 +89,7 @@ export function Chat({
   // Latch the server-rendered greeting for this mount so background RSC
   // refreshes never swap the words or replay the reveal mid-load.
   const [stableGreeting] = useState(greeting)
+  const mobile = useBreakpoint(768)
   const { chatId } = useChatSession()
   const {
     createNewChat,
@@ -673,6 +675,15 @@ export function Chat({
   // The pills leave together with the greeting, so the composer makes one
   // move instead of two.
   const hasSuggestions = preferences.promptSuggestions && showOnboarding
+  const suggestions = hasSuggestions ? (
+    <Suggestions
+      showCreate3D
+      wrapped={mobile}
+      value={input}
+      onValueChange={handleInputChange}
+      onSuggestion={handleSuggestion}
+    />
+  ) : undefined
 
   return (
     <CanvasProvider>
@@ -712,7 +723,7 @@ export function Chat({
               key="onboarding"
               className={cn(
                 COMPOSER_WELCOME_LAYOUT,
-                "max-md:items-end max-md:justify-start max-md:px-5 max-md:pb-[clamp(1.5rem,7dvh,3.5rem)]"
+                "max-md:flex-col max-md:gap-5 max-md:overflow-y-auto max-md:px-5 max-md:in-data-[keyboard=open]:invisible"
               )}
               initial={false}
               animate={{ opacity: 1 }}
@@ -724,9 +735,12 @@ export function Chat({
                 delay={32}
                 className={cn(
                   COMPOSER_WELCOME_HEADING,
-                  "max-md:mb-0 max-md:max-w-[21rem] max-md:text-start max-md:text-[clamp(1.75rem,7.5vw,2rem)]"
+                  "max-md:mb-0 max-md:max-w-[21rem] max-md:text-[clamp(1.625rem,7.5vw,1.875rem)]"
                 )}
               />
+              {mobile && suggestions && (
+                <div className="w-full max-w-[22rem] shrink-0">{suggestions}</div>
+              )}
             </motion.div>
           ) : (
             <motion.div
@@ -802,16 +816,7 @@ export function Chat({
               <ChatInput {...chatInputProps} />
             </div>
           }
-          suggestions={
-            hasSuggestions ? (
-              <Suggestions
-                showCreate3D
-                value={input}
-                onValueChange={handleInputChange}
-                onSuggestion={handleSuggestion}
-              />
-            ) : undefined
-          }
+          suggestions={mobile ? undefined : suggestions}
         />
       </div>
 

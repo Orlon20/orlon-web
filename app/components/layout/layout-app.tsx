@@ -77,7 +77,7 @@ export function LayoutApp({ children }: { children: React.ReactNode }) {
           // The workspace is its own round, layered surface above the frame.
           // The border and shadow come from the theme tokens, so Graphite can
           // keep the tone separation and other themes keep their elevation.
-          "bg-background @container relative h-full w-0 flex-shrink flex-grow overflow-y-auto overflow-x-hidden scroll-auto outline-none md:my-2 md:mr-2 md:h-[calc(100%-1rem)] md:rounded-2xl md:border md:border-(--workspace-border) md:[box-shadow:var(--workspace-shadow)] md:transition-[margin] md:duration-(--duration-sidebar) md:ease-(--ease-layout) md:ml-2",
+          "orlon-workspace bg-background @container relative h-full w-0 flex-shrink flex-grow overflow-y-auto overflow-x-hidden scroll-auto outline-none md:my-2 md:mr-2 md:h-[calc(100%-1rem)] md:rounded-2xl md:border md:border-(--workspace-border) md:[box-shadow:var(--workspace-shadow)] md:transition-[margin] md:duration-(--duration-sidebar) md:ease-(--ease-layout) md:ml-2",
           quiet && "orlon-no-scrollbar"
         )}
       >
