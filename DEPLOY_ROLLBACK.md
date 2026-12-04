@@ -300,3 +300,28 @@ npx wrangler rollback 9d6a60e6-55bf-4ea3-8208-81ff0f54e721 --name orlon-web
 Smoke test: `/`, `/landing`, `/api/health`, `/api/orlon/usage` (signed out),
 `/create/3d` 200; `/api/orlon/about` and `/api/orlon/profile` 401 signed out;
 `/contact` 307.
+
+## Gemini native tools, sidebar menus, and queue tray (2026-12-04)
+
+| Worker | Active version | Source | Previous version |
+|---|---|---|---|
+| `orlon-web` | `135bc0b7-3dcb-4a2f-b849-ceb6860109e0` | `4cb26d5` plus the already-live changes in `src/chats.js`, `src/routes/catalog.js`, and `src/session.js` | `c283e87b-7d61-4728-898c-3e18fbe67672` |
+| `orlon-v3-prod` | `9b89f52a-18ec-40e8-b141-7706e885d178` | `console-refresh` at `eaf4671`, including sidebar menus (`55101cf`) and the queue tray (`d4d88f0`) | `ca2c570b-62b1-4e11-999a-a3a9739ad898` |
+
+The Worker now sends a single set of instructions to models that receive native
+tools. The candidate bundle adds only this fix to the previous live bundle.
+Cloudflare found no asset updates. The web app already served both UI changes,
+and its sidebar and composer chunks matched the local production build.
+
+All 348 Worker unit tests and all 469 app tests passed. The Worker integration
+suite passed its native-tool test and had the same 10 failures as the previous
+live source. Production smoke passed 13 of 15 checks before and after the
+deploy. `/contact` returns the intended Discord redirect, and the upstream
+public model catalog did not list `orlon/auto`. The native-tool check used a
+fixture provider.
+
+```bash
+# Roll back the Gemini prompt change while keeping the prior Worker changes.
+cd ~/orlon-web-cf
+npx wrangler rollback c283e87b-7d61-4728-898c-3e18fbe67672 --name orlon-web
+```
