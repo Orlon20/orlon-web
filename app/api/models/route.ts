@@ -17,7 +17,7 @@ async function viewerFor(request: Request): Promise<CatalogViewer> {
 
 export async function GET(request: Request) {
   const [catalog, unlimited] = await Promise.all([
-    getOrlonModels(false, await viewerFor(request)),
+    viewerFor(request).then((viewer) => getOrlonModels(false, viewer)),
     readUnlimitedModels().catch(() => ({ chat: [], code: [] })),
   ])
   const chatSet = new Set(unlimited.chat)
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const [catalog, unlimited] = await Promise.all([
-    getOrlonModels(true, await viewerFor(request)),
+    viewerFor(request).then((viewer) => getOrlonModels(true, viewer)),
     readUnlimitedModels().catch(() => ({ chat: [], code: [] })),
   ])
   const chatSet = new Set(unlimited.chat)
