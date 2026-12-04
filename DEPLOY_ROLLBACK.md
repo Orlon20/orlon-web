@@ -325,3 +325,21 @@ fixture provider.
 cd ~/orlon-web-cf
 npx wrangler rollback c283e87b-7d61-4728-898c-3e18fbe67672 --name orlon-web
 ```
+
+## Orlon feedback release (December 4, 2026)
+
+| Worker | Active version | Verified source | Previous version |
+|---|---|---|---|
+| `quark-proxy` | `7850b914-2f22-40a0-aab7-00e69e034c8f` | `7cc6b6d` | `c38c4666-83f3-4e20-b566-de968286869f` |
+| `orlon-web` | `20a1f75e-5184-4b0e-bb9d-a1c9e220b27e` | `54684b1` | `3a284952-266a-4a3b-901e-4b3ba4c18ffe` |
+| `orlon-v3-prod` | `ae982da1-f6da-40d3-a163-b6fe3ec9917b` | `79efc6e` | `1f822178-5d82-4f0f-9292-c71032154424` |
+
+The prior app version includes the mobile drawer gestures, horizontal
+suggestions, theme animation fix, and model and account feedback improvements.
+The prior private web version includes the smaller prompt guides and Auto guest
+routing. Roll back each Worker separately if needed.
+
+The live site passed all 15 smoke checks. A single signed-out device received
+three model replies, then received the sign-in prompt. The direct German memory
+command passed its signed-in Worker integration test. Six failures in the full
+Worker integration suite also occurred before this release.
