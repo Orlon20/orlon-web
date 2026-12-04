@@ -420,7 +420,7 @@ export function AppSidebar() {
         // Thin strip on the left edge; a rightward swipe opens the drawer.
         <div
           aria-hidden
-          className="fixed inset-y-0 left-0 z-(--z-nav) w-6 touch-pan-y"
+          className="fixed inset-y-0 left-0 z-(--z-nav) w-12 touch-pan-y"
           {...edgeSwipe}
         />
       )}
