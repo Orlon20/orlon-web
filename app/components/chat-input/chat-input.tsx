@@ -455,28 +455,35 @@ export function ChatInput({
         </button>
       )}
       {queuedMessages && queuedMessages.length > 0 && (
+        // A tray tucked behind the composer's top edge, so the queued message
+        // reads as part of the composer rather than a separate floating card.
         <div
+          role="list"
           aria-label="Queued messages"
-          className="mb-2 flex flex-col gap-1 px-1"
+          className="animate-in fade-in-0 slide-in-from-bottom-1 relative z-0 mx-4 -mb-3 overflow-hidden rounded-t-[18px] border border-b-0 border-(--edge) bg-(--chip) pb-3 duration-(--duration-dialog) motion-reduce:animate-none md:mx-5"
         >
-          {queuedMessages.map((item) => (
+          {queuedMessages.map((item, index) => (
             <div
               key={item.id}
-              className="border-border/60 bg-card/85 flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs"
+              role="listitem"
+              className={cn(
+                "flex h-10 items-center gap-2.5 ps-3.5 pe-1.5 text-[13px]",
+                index > 0 && "border-t border-(--edge)"
+              )}
             >
               <CornerDownRight
                 aria-hidden
                 className="text-muted-icon size-3.5 shrink-0"
                 strokeWidth={1.8}
               />
-              <span className="text-muted-foreground shrink-0 font-medium">
-                Queued
+              <span className="text-muted-foreground shrink-0">
+                {queuedMessages.length > 1 ? `Next ${index + 1}` : "Next"}
               </span>
               <button
                 type="button"
                 onClick={() => onEditQueued?.(item.id)}
                 title="Edit queued message"
-                className="text-foreground/90 hover:text-foreground min-w-0 flex-1 truncate text-left transition-colors"
+                className="text-foreground/90 hover:text-foreground focus-visible:ring-ring min-w-0 flex-1 truncate rounded-md text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2"
               >
                 {item.text}
               </button>
@@ -484,7 +491,7 @@ export function ChatInput({
                 type="button"
                 onClick={() => onRemoveQueued?.(item.id)}
                 aria-label="Cancel queued message"
-                className="text-muted-icon hover:bg-accent hover:text-foreground grid size-5 shrink-0 place-items-center rounded-md transition-colors"
+                className="text-muted-icon hover:text-foreground focus-visible:ring-ring grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none hover:bg-(--chip-hover) focus-visible:ring-2 max-md:size-9"
               >
                 <X className="size-3.5" strokeWidth={1.8} />
               </button>
@@ -638,16 +645,7 @@ export function ChatInput({
                 )}
               </Button>
             </PromptInputAction>
-            {!voiceActive && (
-              <ComposerSendButton
-                canSend={canSend && !isSubmitting}
-                generating={isGenerating}
-                sendLabel="Send message"
-                stopLabel="Stop generating"
-                onSend={handleSend}
-                onStop={stop}
-              />
-            )}
+            {/* Before Stop, so Stop stays the last, primary control. */}
             {canQueue && onQueueMessage && (
               <PromptInputAction tooltip="Queue next message (Enter)">
                 <Button
@@ -662,6 +660,16 @@ export function ChatInput({
                   <ListPlus className="size-[18px]" strokeWidth={1.8} />
                 </Button>
               </PromptInputAction>
+            )}
+            {!voiceActive && (
+              <ComposerSendButton
+                canSend={canSend && !isSubmitting}
+                generating={isGenerating}
+                sendLabel="Send message"
+                stopLabel="Stop generating"
+                onSend={handleSend}
+                onStop={stop}
+              />
             )}
           </div>
         </PromptInputActions>
