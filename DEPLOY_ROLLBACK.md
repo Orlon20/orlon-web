@@ -195,3 +195,23 @@ npx wrangler rollback 35501f2d-7939-4c97-a9e1-209ef840d500 --name orlon-v3-prod
 Smoke test: `/`, `/download`, `/upgrade`, `/privacy`, `/terms`,
 `/create/community`, `/admin`, `/admin/releases`, `/api/health`, `/api/csrf`,
 `/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200.
+
+## App deploy — 2026-12-03 (/landing)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `62979aef-54ef-4d21-9700-5c4e60b13977` | `console-refresh` @ `d3577c0` | `145dc992-2be4-4275-9865-cc7d7e3df627` |
+
+The downloads page moved to `/landing` (unslopped redesign); `/download`
+permanently redirects there. Built from a clean worktree; checks: 460/460
+tests, deploy isolation, tsc. Accepted on the first upload (bundle 12.7 MB).
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 145dc992-2be4-4275-9865-cc7d7e3df627 --name orlon-v3-prod
+```
+
+Smoke test: `/`, `/landing`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf`,
+`/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200;
+`/download` returns 308 to `/landing`; the sitemap lists `/landing`.
