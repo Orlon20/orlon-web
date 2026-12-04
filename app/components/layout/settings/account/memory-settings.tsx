@@ -19,7 +19,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bookmark, Trash2 } from "lucide-react"
 import { ToggleRow } from "../appearance/interaction-preferences"
 import { AboutYouSettings } from "./about-you-settings"
-import { AdaptiveProfileSettings } from "./adaptive-profile-settings"
 import {
   Group,
   SETTINGS_PLAIN_ROWS,
@@ -39,15 +38,10 @@ async function requireSuccess(response: Response) {
   throw new Error(body?.error || "Memory is unavailable right now.")
 }
 
-export function MemorySettings() {
-  const { account, isInitializing } = useOrlonAccount()
-  const signedIn = account.state === "signedIn"
-  const username = signedIn ? account.user.username : null
-  const key = ["orlon-memory", username]
-  const queryClient = useQueryClient()
-  const memory = useQuery({
-    queryKey: key,
-    enabled: signedIn,
+export function useAccountMemory(username: string | null) {
+  return useQuery({
+    queryKey: ["orlon-memory", username],
+    enabled: Boolean(username),
     retry: false,
     gcTime: 0,
     queryFn: async ({ signal }): Promise<AccountMemory> => {
@@ -56,6 +50,15 @@ export function MemorySettings() {
       return response.json()
     },
   })
+}
+
+export function MemorySettings() {
+  const { account, isInitializing } = useOrlonAccount()
+  const signedIn = account.state === "signedIn"
+  const username = signedIn ? account.user.username : null
+  const key = ["orlon-memory", username]
+  const queryClient = useQueryClient()
+  const memory = useAccountMemory(username)
   const change = useMutation({
     mutationFn: async (action: MemoryChange) => {
       if ("preferences" in action) {
@@ -205,7 +208,6 @@ export function MemorySettings() {
       {change.isError && (
         <p role="alert" className="text-destructive px-1 text-sm">{change.error.message}</p>
       )}
-      {username && <AdaptiveProfileSettings accountKey={username} memoryEnabled={enabled} />}
     </div>
   )
 }

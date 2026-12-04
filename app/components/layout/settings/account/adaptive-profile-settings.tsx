@@ -95,7 +95,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
         )}
       >
         {profile.isError
-          ? "Couldn’t load your reply preferences. You can still manage saved memories above."
+          ? "Couldn’t load your reply preferences."
           : "Learning reply preferences is unavailable on this server."}
       </SettingsStatus>
     )
@@ -114,9 +114,9 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
     <>
       <Group
         label="Adaptive replies"
-        index={2}
+        index={1}
         className={SETTINGS_PLAIN_ROWS}
-        footer="This is how Orlon writes to you; what it knows about you is under About you. It learns reply preferences that show up across several chats, and your rules take priority."
+        footer="Orlon learns reply preferences that show up across several chats. Your rules take priority. You can edit what Orlon remembers about you in Memory."
       >
         <ToggleRow
           title="Adapt to me"
@@ -127,7 +127,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
         />
       </Group>
 
-      <Group label="Your rules" index={3}>
+      <Group label="Your rules" index={2}>
         {yours.length > 0 && (
           <ul className="divide-border/60 divide-y">
             {yours.map((line) => (
@@ -163,7 +163,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
         </form>
       </Group>
 
-      <Group label="Learned from your chats" index={4}>
+      <Group label="Learned reply preferences" index={3}>
         {learned.length === 0 ? (
           <p className="text-muted-foreground px-4 py-4 text-sm">
             {active
@@ -201,7 +201,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
                 <AlertDialogHeader>
                   <AlertDialogTitle>Reset what Orlon learned?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    This clears learned preferences and the rules you added here. You can still manage saved memories above.
+                    This clears learned reply preferences and the rules you added here. You can manage saved details in Memory.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

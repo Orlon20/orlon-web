@@ -2,6 +2,7 @@
 
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import {
   INSTRUCTION_LIMITS,
   useDeviceValue,
@@ -10,6 +11,8 @@ import {
 import { cn } from "@/lib/utils"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { Group } from "../account/shared"
+import { AdaptiveProfileSettings } from "../account/adaptive-profile-settings"
+import { useAccountMemory } from "../account/memory-settings"
 import { ToggleRow } from "./interaction-preferences"
 
 /**
@@ -19,6 +22,9 @@ import { ToggleRow } from "./interaction-preferences"
  * wins when the two disagree.
  */
 export function PersonalizationSettings() {
+  const { account } = useOrlonAccount()
+  const username = account.state === "signedIn" ? account.user.username : null
+  const memory = useAccountMemory(username)
   const [enabled, setEnabled] = useDeviceValue("instructions-enabled", "on")
   const on = enabled !== "off"
 
@@ -58,6 +64,9 @@ export function PersonalizationSettings() {
           multiline
         />
       </Group>
+      {username && memory.data && (
+        <AdaptiveProfileSettings accountKey={username} memoryEnabled={memory.data.enabled} />
+      )}
     </div>
   )
 }

@@ -81,6 +81,13 @@ export async function GET(request: Request) {
       ? (data.images as Record<string, unknown>)
       : {}
   const banked = data.banked_resets_count
+  const activity = data.streak as { current?: unknown; best?: unknown } | null | undefined
+  const current = activity?.current
+  const best = activity?.best
+  const streak = token && typeof current === "number" && typeof best === "number" &&
+    Number.isSafeInteger(current) && Number.isSafeInteger(best) && current >= 0 && best >= current
+    ? { current, best }
+    : null
   return json(
     {
       available: true,
@@ -90,6 +97,7 @@ export async function GET(request: Request) {
       month: period(data.month),
       images: { day: period(images.day), week: period(images.week) },
       models3d: builds?.reply?.ok ? models3d(builds.data) : null,
+      streak,
       bankedResets:
         Number.isInteger(banked) && (banked as number) >= 0
           ? (banked as number)
