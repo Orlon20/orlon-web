@@ -7,6 +7,8 @@ export const SITE_NAME = "Orlon"
 export const SOCIAL_IMAGE = "/og-orlon.png?v=brand-20261128"
 export const IS_STAGING = SITE_URL.includes("staging.")
 export const SUPPORT_EMAIL = "support@orlon.org"
+/** Where people report bugs and get help. */
+export const DISCORD_URL = "https://discord.gg/etYm7JRXSy"
 
 export type PublicPage = {
   path: string
@@ -166,7 +168,7 @@ export const organizationJsonLd = {
   url: `${SITE_URL}/`,
   logo: `${SITE_URL}/icon-512.png`,
   email: SUPPORT_EMAIL,
-  sameAs: ["https://discord.gg/etYm7JRXSy"],
+  sameAs: [DISCORD_URL],
 }
 
 export const websiteJsonLd = {

@@ -1,6 +1,7 @@
 import { updateSession } from "@/utils/supabase/middleware"
 import { NextRequest, NextResponse } from "next/server"
 import { validateCsrfToken } from "./lib/csrf"
+import { DISCORD_URL } from "./lib/seo"
 
 const ADMIN_HOSTNAME = "admin.orlon.org"
 
@@ -183,12 +184,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url, 307)
   }
 
-  // The public contact page is gone. Send old links to the app instead of a
-  // dead page.
+  // The public contact page is gone. Old links, including Orlon Code's help
+  // link in earlier builds, go to the Discord where people report bugs.
   if (pathname === "/contact" || pathname === "/contact/") {
-    const url = request.nextUrl.clone()
-    url.pathname = "/"
-    return NextResponse.redirect(url, 308)
+    return NextResponse.redirect(DISCORD_URL, 307)
   }
 
   // Admin subdomain: rewrite admin.orlon.org/* to /admin/*
