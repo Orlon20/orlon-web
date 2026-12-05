@@ -343,3 +343,8 @@ The live site passed all 15 smoke checks. A single signed-out device received
 three model replies, then received the sign-in prompt. The direct German memory
 command passed its signed-in Worker integration test. Six failures in the full
 Worker integration suite also occurred before this release.
+
+Orlon Code 2.5.6 uses Code source `f2374ac9ec`. Both production installers and
+update manifests were verified against the packaged SHA-512 digests. The older
+public installer objects were removed after the update endpoints returned 2.5.6.
+The desktop download state is independent of the Worker versions in this table.
