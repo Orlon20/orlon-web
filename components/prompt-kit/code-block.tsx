@@ -19,6 +19,7 @@ import {
   Ellipsis,
   PanelRight,
   SquareTerminal,
+  WrapText,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import React, { memo, useMemo, useState } from "react"
@@ -77,6 +78,16 @@ const LABELS: Record<string, string> = {
   xml: "XML",
   markdown: "Markdown",
   dockerfile: "Dockerfile",
+  diff: "Diff",
+  ruby: "Ruby",
+  php: "PHP",
+  swift: "Swift",
+  kotlin: "Kotlin",
+  powershell: "PowerShell",
+  graphql: "GraphQL",
+  svelte: "Svelte",
+  vue: "Vue",
+  scss: "SCSS",
   text: "Text",
 }
 
@@ -148,10 +159,12 @@ const CodeBody = memo(function CodeBody({
   code,
   language,
   complete,
+  wrap = false,
 }: {
   code: string
   language: string
   complete: boolean
+  wrap?: boolean
 }) {
   const [done, setDone] = useState<Highlighted | null>(null)
 
@@ -159,12 +172,17 @@ const CodeBody = memo(function CodeBody({
 
   return (
     <pre
-      className="m-0 min-w-0 max-w-full whitespace-pre-wrap [overflow-wrap:anywhere] bg-transparent px-4 py-3.5 font-mono text-[13px] leading-[1.6]"
+      className={cn(
+        "m-0 min-w-0 max-w-full bg-transparent px-4 py-3.5 font-mono text-[13px] leading-[1.65] [tab-size:2]",
+        wrap
+          ? "whitespace-pre-wrap [overflow-wrap:anywhere]"
+          : "overflow-x-auto overscroll-x-contain whitespace-pre [scrollbar-width:thin]"
+      )}
     >
       {complete ? (
         <CodeTokenizer code={code} language={language} onTokens={setDone} />
       ) : null}
-      <code>
+      <code className="block w-fit min-w-full">
         {highlighted
           ? highlighted.map((tokens, i) => <Line key={i} tokens={tokens} />)
           : code.split("\n").map((line, i) => (
@@ -178,6 +196,8 @@ const CodeBody = memo(function CodeBody({
 /* ---------- The block ---------- */
 
 const COLLAPSE_AFTER = 24
+const HEADER_BTN =
+  "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] focus-visible:ring-ring inline-flex h-10 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:h-7"
 
 export function CodeBlockView({
   code,
@@ -191,6 +211,7 @@ export function CodeBlockView({
   const language = normalizeLanguage(rawLanguage)
   const label = LABELS[language] ?? rawLanguage ?? "Code"
   const [copied, setCopied] = useState(false)
+  const [wrap, setWrap] = useState(false)
   const [expanded, setExpanded] = useState(!complete)
   const text = code.replace(/\n$/, "")
   const lineCount = useMemo(() => text.split("\n").length, [text])
@@ -219,16 +240,39 @@ export function CodeBlockView({
   }
 
   return (
-    <div className="not-prose border-border/60 bg-card my-4 min-w-0 max-w-full overflow-hidden rounded-xl border">
-      <div className="border-border/55 bg-muted flex min-h-11 items-center justify-between border-b pr-1 pl-3.5 sm:pl-4">
-        <span className="text-muted-foreground min-w-0 truncate font-mono text-xs">{label}</span>
-        <div className="flex shrink-0 items-center gap-1">
+    <div className="not-prose border-border/65 bg-card/90 my-4 min-w-0 max-w-full overflow-hidden rounded-xl border shadow-xs">
+      <div className="border-border/50 bg-foreground/[0.03] flex min-h-10 items-center justify-between border-b pr-1.5 pl-3.5 sm:min-h-9 sm:pl-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-muted-foreground min-w-0 truncate font-mono text-[11.5px] font-medium tracking-wide">
+            {label}
+          </span>
+          {lineCount > 1 && (
+            <span className="text-muted-foreground/50 shrink-0 text-[11px] tabular-nums">
+              {lineCount} lines
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => setWrap((w) => !w)}
+            aria-pressed={wrap}
+            aria-label={wrap ? "Disable line wrap" : "Wrap lines"}
+            title={wrap ? "Disable line wrap" : "Wrap lines"}
+            className={cn(
+              HEADER_BTN,
+              "w-10 sm:w-7",
+              wrap && "bg-foreground/[0.08] text-foreground"
+            )}
+          >
+            <WrapText className="size-3.5" strokeWidth={1.8} />
+          </button>
           <button
             type="button"
             onClick={copy}
             data-icon-motion={copied ? "none" : "copy"}
             aria-label={copied ? "Copied" : "Copy code"}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-11 min-w-[4.75rem] items-center justify-center gap-1.5 rounded-lg px-2 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:h-8"
+            className={cn(HEADER_BTN, "min-w-[4.5rem] gap-1.5 px-2 text-xs")}
           >
             {copied ? (
               <SuccessCheck />
@@ -242,7 +286,10 @@ export function CodeBlockView({
               <button
                 type="button"
                 aria-label="More code actions"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:size-8"
+                className={cn(
+                  HEADER_BTN,
+                  "data-[state=open]:bg-foreground/[0.08] w-10 sm:w-7"
+                )}
               >
                 <Ellipsis className="size-3.5" strokeWidth={1.8} />
               </button>
@@ -287,7 +334,7 @@ export function CodeBlockView({
           collapsed && "max-h-[calc(24*1.6*13px+28px)] overflow-y-hidden"
         )}
       >
-        <CodeBody code={text} language={language} complete={complete} />
+        <CodeBody code={text} language={language} complete={complete} wrap={wrap} />
         <AnimatePresence>
           {collapsed && (
             <motion.div
@@ -303,7 +350,7 @@ export function CodeBlockView({
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
-          className="text-muted-foreground hover:text-foreground hover:bg-accent border-border/60 flex h-8 w-full items-center justify-center gap-1 border-t text-xs transition-colors"
+          className="text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04] border-border/50 flex h-8 w-full items-center justify-center gap-1.5 border-t text-xs transition-colors"
         >
           {expanded ? "Show less" : `Show all ${lineCount} lines`}
           <ChevronDown

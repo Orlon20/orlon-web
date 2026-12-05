@@ -46,16 +46,16 @@ const noopSubscribe = () => () => {}
 
 const PAGE = "mx-auto w-full max-w-[1200px] px-6 sm:px-8"
 const HAIRLINE = "border-white/[0.08]"
-const TEXT_SECONDARY = "text-white/60"
+const TEXT_SECONDARY = "text-white/65"
 const MANIFEST = "font-mono text-xs text-white/45 tabular-nums"
 const ICON = "size-[18px] shrink-0"
 
 const PRIMARY =
-  "ease-standard inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#ededed] px-6 text-[15px] font-medium text-black transition-[background-color,transform] duration-150 outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]"
+  "ease-standard inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-6 text-[14.5px] font-medium text-[#09090b] shadow-[0_1px_2px_rgba(0,0,0,0.4)] transition-[background-color,transform] duration-150 outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b] active:scale-[0.98]"
 const SECONDARY =
-  "ease-standard inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/[0.08] bg-[#19191b] px-4 text-sm font-medium text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[background-color,transform] duration-150 outline-none hover:bg-[#232325] focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.98]"
+  "ease-standard inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/[0.1] bg-[#18181b] px-4 text-sm font-medium text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[background-color,border-color,transform] duration-150 outline-none hover:border-white/[0.16] hover:bg-[#222226] focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.98]"
 const QUIET_LINK =
-  "ease-standard inline-flex h-12 items-center gap-2 rounded-full px-2 text-[15px] font-medium text-white/60 transition-colors duration-150 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
+  "ease-standard inline-flex h-11 items-center gap-2 rounded-full px-3 text-[14.5px] font-medium text-white/65 transition-colors duration-150 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
 
 const SECTION_HEADING =
   "text-[32px] leading-[1.15] font-medium tracking-[-0.02em] text-balance text-[#ededed] sm:text-[40px]"
@@ -121,15 +121,19 @@ function ProductLabel({
   return (
     <div className="flex items-center gap-3">
       <Image
-        src={product === "chat" ? "/icon-192.png?v=ribbon-1" : "/orlon-code-icon.png?v=ribbon-1"}
+        src={product === "chat" ? "/icon-192.png?v=brand-20261204" : "/orlon-code-icon.png?v=ribbon-1"}
         alt=""
         aria-hidden
         width={32}
         height={32}
-        className="size-8 rounded-lg"
+        className="size-8 rounded-lg ring-1 ring-white/[0.08]"
       />
       <p className="text-[15px] font-medium text-[#ededed]">{name}</p>
-      {manifest ? <p className={MANIFEST}>{manifest}</p> : null}
+      {manifest ? (
+        <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-0.5 font-mono text-[11px] text-white/55 tabular-nums">
+          {manifest}
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -147,11 +151,13 @@ function PlatformRow({
   children?: React.ReactNode
 }) {
   return (
-    <li className={cn("flex min-h-16 items-center gap-4 border-t py-3", HAIRLINE)}>
-      <IconComponent aria-hidden className={cn(ICON, TEXT_SECONDARY)} />
+    <li className={cn("flex min-h-[4.25rem] items-center gap-3.5 border-t py-3.5", HAIRLINE)}>
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03]">
+        <IconComponent aria-hidden className={cn(ICON, "text-white/75")} />
+      </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] text-[#ededed]">{name}</p>
-        <p className={cn(MANIFEST, "mt-1 [overflow-wrap:anywhere]")}>{manifest}</p>
+        <p className="text-[15px] font-medium text-[#ededed]">{name}</p>
+        <p className={cn(MANIFEST, "mt-0.5 [overflow-wrap:anywhere]")}>{manifest}</p>
       </div>
       {children}
     </li>
@@ -170,8 +176,8 @@ function RowDownload({ href, filename }: { href: string; filename: string }) {
 function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className={cn("mt-4 flex items-center gap-2 rounded-lg border bg-[#0f0f10] py-1 pr-1 pl-3", HAIRLINE)}>
-      <code className="min-w-0 flex-1 truncate font-mono text-xs text-white/75">
+    <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/[0.09] bg-[#121215] py-1.5 pr-1.5 pl-3.5">
+      <code className="min-w-0 flex-1 truncate font-mono text-xs text-white/80">
         {command}
       </code>
       <button
@@ -182,9 +188,13 @@ function CopyCommand({ command }: { command: string }) {
           window.setTimeout(() => setCopied(false), 1600)
         }}
         aria-label={copied ? "Copied" : "Copy command"}
-        className="ease-standard grid size-8 shrink-0 place-items-center rounded-md text-white/45 transition-colors duration-150 outline-none hover:bg-white/[0.06] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
+        className="ease-standard grid size-8 shrink-0 place-items-center rounded-lg text-white/50 transition-colors duration-150 outline-none hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
       >
-        {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+        {copied ? (
+          <Check className="size-4 text-emerald-400" />
+        ) : (
+          <Copy className="size-4" />
+        )}
       </button>
     </div>
   )
@@ -221,7 +231,7 @@ export function DownloadView() {
     ({ "--rise-delay": `${ms}ms` }) as React.CSSProperties
 
   return (
-    <div className="dark min-h-svh w-full min-w-0 flex-1 overflow-x-clip bg-black font-sans text-[#ededed] antialiased [color-scheme:dark]">
+    <div className="dark min-h-svh w-full min-w-0 flex-1 overflow-x-clip bg-[#09090b] font-sans text-[#ededed] antialiased [color-scheme:dark]">
       <SiteHeader
         hideMobileChatAction
         anchors={[
@@ -235,7 +245,7 @@ export function DownloadView() {
         {/* Hero: the horizon scene, text on its dark upper half. */}
         <section
           aria-labelledby="landing-heading"
-          className="relative isolate flex min-h-[600px] flex-col overflow-clip sm:min-h-[680px] lg:min-h-[min(820px,calc(100svh-64px))]"
+          className="relative isolate flex min-h-[580px] flex-col overflow-clip sm:min-h-[660px] lg:min-h-[min(800px,calc(100svh-64px))]"
         >
           <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
             <Image
@@ -246,11 +256,11 @@ export function DownloadView() {
               sizes="100vw"
               className="object-cover object-[center_72%] opacity-90"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-black via-black/70 via-45% to-black/10" />
-            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#09090b] via-[#09090b]/70 via-45% to-[#09090b]/10" />
+            <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#09090b] to-transparent" />
           </div>
 
-          <div className={cn(PAGE, "pt-12 pb-40 sm:pt-24 lg:pt-28")}>
+          <div className={cn(PAGE, "pt-12 pb-36 sm:pt-24 lg:pt-28")}>
             <h1
               id="landing-heading"
               style={rise(0)}
@@ -268,7 +278,10 @@ export function DownloadView() {
 
             <div
               style={rise(100)}
-              className={cn("orlon-rise mt-10", device === undefined && "invisible")}
+              className={cn(
+                "orlon-rise mt-9 transition-opacity duration-200",
+                device === undefined ? "opacity-0" : "opacity-100"
+              )}
             >
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <a href={pick.href} download={pick.download} className={cn(PRIMARY, "max-sm:w-full")}>
@@ -306,7 +319,7 @@ export function DownloadView() {
                   {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the chat uses its own document shell */}
                   <a href="/" className={cn(SECONDARY, "max-sm:w-9 max-sm:px-0")}>
                     <span className="max-sm:sr-only">Open</span>
-                    <ArrowRight aria-hidden className="size-4 sm:hidden" />
+                    <ArrowRight aria-hidden className="size-3.5" />
                   </a>
                 </PlatformRow>
                 <PlatformRow
@@ -334,7 +347,7 @@ export function DownloadView() {
         <section
           id="orlon-code"
           aria-labelledby="code-heading"
-          className={cn("scroll-mt-16 border-t bg-[#0a0a0b] py-24 sm:py-32", HAIRLINE)}
+          className={cn("scroll-mt-16 border-t bg-[#0f0f12] py-24 sm:py-32", HAIRLINE)}
         >
           <div className={cn(PAGE, "grid items-center gap-12 lg:grid-cols-12 lg:gap-16")}>
             <div className="min-w-0 lg:order-2 lg:col-span-5">
@@ -386,9 +399,14 @@ export function DownloadView() {
             </div>
 
             <figure className="min-w-0 lg:order-1 lg:col-span-7">
-              <div className="overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0b0b0b] shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)]">
-                <div className="flex h-9 items-center border-b border-white/[0.06] px-4">
-                  <span className="text-xs text-white/55">Orlon Code</span>
+              <div className="overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111114] shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)]">
+                <div className="flex h-9 items-center justify-between border-b border-white/[0.06] bg-white/[0.02] px-4">
+                  <span className="text-xs font-medium text-white/60">Orlon Code</span>
+                  {version ? (
+                    <span className="font-mono text-[11px] text-white/40 tabular-nums">
+                      v{version}
+                    </span>
+                  ) : null}
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
                 <img
@@ -396,7 +414,7 @@ export function DownloadView() {
                   alt="Orlon Code starting a new session in a project"
                   loading="lazy"
                   decoding="async"
-                  className="aspect-[16/10] w-full bg-[#0b0b0b] object-cover object-top"
+                  className="aspect-[16/10] w-full bg-[#111114] object-cover object-top"
                 />
               </div>
             </figure>
@@ -416,7 +434,9 @@ export function DownloadView() {
             <div className={cn("mt-12 grid border-t md:grid-cols-3", HAIRLINE)}>
               <div className={cn("border-b py-8 md:border-r md:border-b-0 md:pr-8", HAIRLINE)}>
                 <p className="flex items-center gap-3 text-[15px] font-medium">
-                  <AndroidLogo aria-hidden className={cn(ICON, TEXT_SECONDARY)} />
+                  <span className="grid size-8 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03]">
+                    <AndroidLogo aria-hidden className={cn(ICON, "text-white/75")} />
+                  </span>
                   Android
                 </p>
                 <Steps
@@ -429,7 +449,9 @@ export function DownloadView() {
               </div>
               <div className={cn("border-b py-8 md:border-r md:border-b-0 md:px-8", HAIRLINE)}>
                 <p className="flex items-center gap-3 text-[15px] font-medium">
-                  <WindowsLogo aria-hidden className={cn(ICON, TEXT_SECONDARY)} />
+                  <span className="grid size-8 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03]">
+                    <WindowsLogo aria-hidden className={cn(ICON, "text-white/75")} />
+                  </span>
                   Windows
                 </p>
                 <Steps
@@ -442,7 +464,9 @@ export function DownloadView() {
               </div>
               <div className="py-8 md:pl-8">
                 <p className="flex items-center gap-3 text-[15px] font-medium">
-                  <LinuxLogo aria-hidden className={cn(ICON, TEXT_SECONDARY)} />
+                  <span className="grid size-8 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03]">
+                    <LinuxLogo aria-hidden className={cn(ICON, "text-white/75")} />
+                  </span>
                   Linux
                 </p>
                 <p className={cn("mt-4 text-[15px] leading-6", TEXT_SECONDARY)}>

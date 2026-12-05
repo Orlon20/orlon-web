@@ -232,7 +232,10 @@ async function askMe(token: string, device: string): Promise<OrlonSession> {
   const session = pending
     ? ({ state: "pending", token, user } as const)
     : ({ state: "signedIn", token, user } as const)
-  if (verified.size > 500) verified.clear()
+  if (verified.size >= 500) {
+    const oldest = verified.keys().next().value
+    if (oldest) verified.delete(oldest)
+  }
   // An answer without a confirmed plan is only trusted for a moment.
   verified.set(key, {
     until: Date.now() + (raw.planKnown === false ? 3000 : VERIFY_MS),

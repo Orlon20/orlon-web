@@ -14,11 +14,17 @@ import type { ThemedToken } from "shiki"
 
 export type Highlighted = { code: string; lines: ThemedToken[][] }
 
+const tokenCache = new Map<string, Highlighted>()
+
 /**
  * Tokens with both themes' colours (as CSS variables), so switching Light,
  * Dark or AMOLED never re-highlights. Unknown languages are plain text.
  */
 async function tokenize(code: string, language: string): Promise<Highlighted> {
+  const cacheKey = `${language}\0${code}`
+  const cached = tokenCache.get(cacheKey)
+  if (cached) return cached
+
   const { codeToTokens, bundledLanguages } = await import("shiki")
   const lang = language in bundledLanguages ? language : "text"
   const result = await codeToTokens(code, {
@@ -26,7 +32,13 @@ async function tokenize(code: string, language: string): Promise<Highlighted> {
     themes: { light: "github-light", dark: "github-dark" },
     defaultColor: false,
   })
-  return { code, lines: result.tokens }
+  const highlighted: Highlighted = { code, lines: result.tokens }
+  if (tokenCache.size >= 100) {
+    const oldest = tokenCache.keys().next().value
+    if (oldest) tokenCache.delete(oldest)
+  }
+  tokenCache.set(cacheKey, highlighted)
+  return highlighted
 }
 
 /** Renders nothing; reports the highlighted lines for `code` once ready. */
