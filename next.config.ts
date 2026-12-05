@@ -30,6 +30,11 @@ const nextConfig: NextConfig = withBundleAnalyzer({
   },
   serverExternalPackages: ["shiki", "vscode-oniguruma"],
   images: {
+    localPatterns: [
+      {
+        pathname: "/**",
+      },
+    ],
     remotePatterns: [
       {
         protocol: "https",
