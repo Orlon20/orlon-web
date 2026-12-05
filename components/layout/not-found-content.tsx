@@ -1,4 +1,4 @@
-import { OrlonLogoScene } from "@/components/three/orlon-logo-scene"
+import { OrlonIcon } from "@/components/icons/orlon"
 import { ArrowUpRight } from "lucide-react"
 import Link from "next/link"
 
@@ -12,7 +12,9 @@ export function NotFoundContent() {
             aria-label="Orlon home"
             className="focus-visible:ring-ring relative block h-[min(34vh,260px)] w-[min(86vw,340px)] rounded-2xl outline-none focus-visible:ring-2"
           >
-            <OrlonLogoScene className="absolute inset-0" />
+            <div className="grid h-full w-full place-items-center">
+              <OrlonIcon className="text-foreground h-[72%] w-auto" />
+            </div>
           </Link>
 
           <p className="text-muted-foreground mt-6 font-mono text-xs tracking-widest tabular-nums">
