@@ -67,7 +67,7 @@ export const viewport: Viewport = {
 }
 
 const siteUrl = new URL(SITE_URL)
-const SOCIAL_IMAGE = "/og-orlon.png?v=sculpted-2"
+const SOCIAL_IMAGE = "/og-orlon.png?v=ribbon-1"
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
@@ -86,8 +86,8 @@ export const metadata: Metadata = {
     : { index: true, follow: true },
   icons: {
     icon: [
-      { url: "/icon-192.png?v=sculpted-2", sizes: "192x192", type: "image/png" },
-      { url: "/icon-512.png?v=sculpted-2", sizes: "512x512", type: "image/png" },
+      { url: "/icon-192.png?v=ribbon-1", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png?v=ribbon-1", sizes: "512x512", type: "image/png" },
     ],
     apple: "/apple-icon.png",
   },
