@@ -22,6 +22,8 @@ import {
   type ScrollToBottomState,
 } from "@/components/prompt-kit/scroll-button"
 import { GreetingReveal } from "@/components/ui/greeting-reveal"
+import { OrlonMascot, type MascotMood } from "@/components/icons/orlon-mascot"
+import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
 import { AdultConfirm } from "./adult-confirm"
 import { CanvasPane } from "./canvas-pane"
 import { toNormalizedError } from "@/lib/chat-error"
@@ -77,6 +79,22 @@ const ImageLibrary = dynamic(
   () => import("./image-library").then((mod) => mod.ImageLibrary),
   { ssr: false }
 )
+
+const INACTIVITY_SLEEP_MS = 28_000
+const MASCOT_SEARCH_PHASES = new Set([
+  "search",
+  "recent",
+  "pricing",
+  "sources",
+  "comparison",
+  "modelPricing",
+  "discover",
+  "weather",
+  "market",
+  "stock",
+  "data",
+  "image_search",
+])
 
 export function Chat({
   greeting = DEFAULT_GREETING,
@@ -163,6 +181,12 @@ export function Chat({
   // Latches once the first message is on screen, so the greeting does not
   // flash back while the placeholder is swapped for the saved message.
   const [startedHere, setStartedHere] = useState(false)
+  const [pendingImage, setPendingImage] = useState(false)
+  const [activityTick, setActivityTick] = useState(0)
+  const [sleptForKey, setSleptForKey] = useState<string | null>(null)
+  const noteComposerActivity = useCallback(() => {
+    setActivityTick((tick) => tick + 1)
+  }, [])
   const [scrollState, setScrollState] = useState<ScrollToBottomState | null>(
     null
   )
@@ -210,6 +234,7 @@ export function Chat({
     isSubmitting,
     enableSearch,
     setEnableSearch,
+    searchDepth,
     submit,
     handleSuggestion,
     handleReload,
@@ -286,11 +311,13 @@ export function Chat({
       ? lastGeneratedImage?.id ?? undefined
       : undefined
     const hasImageContext = Boolean(remixId || referenceId || editReference || intent.kind !== "none")
+    setPendingImage(hasImageContext)
     const sent = await submit(hasImageContext ? {
       imageMode: true,
       remixId,
       referenceId: referenceId ?? editReference,
     } : undefined)
+    if (!sent) setPendingImage(false)
     if (sent && (remixId || referenceId)) clearImageReference()
     return sent
   }, [clearImageReference, files, input, lastGeneratedImage, lastUserText, remixId, referenceId, submit])
@@ -304,7 +331,14 @@ export function Chat({
 
   // Smart UI choices and follow-ups arrive here and go out as the person's
   // next message; the composer draft is left untouched.
-  useEffect(() => listenForSubmissions(handleSuggestion), [handleSuggestion])
+  useEffect(
+    () =>
+      listenForSubmissions((suggestion, ...rest) => {
+        setPendingImage(imageIntent(suggestion).kind !== "none")
+        return handleSuggestion(suggestion, ...rest)
+      }),
+    [handleSuggestion]
+  )
 
   useEffect(
     () =>
@@ -418,6 +452,79 @@ export function Chat({
   }, [handleSuggestion, isSubmitting, queuedMessages, status])
 
   // Memoize the chat input props
+  const sending =
+    isSubmitting || status === "submitted" || status === "streaming"
+  // Keep the greeting and the composer where they are until the first
+  // message is actually on screen. Using `isSubmitting` alone moved the
+  // composer onto an empty conversation before the message landed. The
+  // latch keeps it from flashing back during the placeholder swap.
+  const showOnboarding =
+    !chatId && messages.length === 0 && !(startedHere && sending)
+
+  const hasError = Boolean(chatError) || status === "error"
+  const lastAssistant = messages.findLast(
+    (message) => message.role === "assistant"
+  )
+  const activeTurn = useMemo(
+    () => (lastAssistant ? orlonTurnOf(lastAssistant.annotations) : null),
+    [lastAssistant]
+  )
+  const activeStep = activeTurn?.steps.findLast(
+    (step) => step.state === "active"
+  )
+  const activeActivityKey = `${activityTick}:${sending}:${hasError}:${input.length > 0 ? 1 : 0}:${messages.length}:${chatId ?? ""}:${enableSearch}`
+  const isMascotSleeping =
+    !sending && !hasError && sleptForKey === activeActivityKey
+
+  useEffect(() => {
+    if (sending || hasError) return
+    const timer = window.setTimeout(() => {
+      setSleptForKey(activeActivityKey)
+    }, INACTIVITY_SLEEP_MS)
+    return () => window.clearTimeout(timer)
+  }, [activeActivityKey, hasError, sending])
+
+  const mascotMood: MascotMood = useMemo(() => {
+    if (hasError) return "error"
+    if (sending) {
+      if (
+        activeStep?.phase === "creation" ||
+        activeStep?.phase === "model3d" ||
+        pendingImage
+      ) {
+        return "image"
+      }
+      if (
+        activeTurn?.research ||
+        searchDepth === "research" ||
+        searchDepth === "deep"
+      ) {
+        return "research"
+      }
+      if (
+        (activeStep && MASCOT_SEARCH_PHASES.has(activeStep.phase)) ||
+        (enableSearch && status === "submitted" && !activeStep)
+      ) {
+        return "searching"
+      }
+      return "thinking"
+    }
+    if (isMascotSleeping) return "sleeping"
+    if (input.trim().length > 0) return "typing"
+    return "idle"
+  }, [
+    activeStep,
+    activeTurn?.research,
+    enableSearch,
+    hasError,
+    input,
+    isMascotSleeping,
+    pendingImage,
+    searchDepth,
+    sending,
+    status,
+  ])
+
   const chatInputProps = useMemo(
     () => ({
       value: input,
@@ -441,6 +548,8 @@ export function Chat({
       onQueueMessage: enqueueMessage,
       onRemoveQueued: removeQueuedMessage,
       onEditQueued: editQueuedMessage,
+      mascotMood: !showOnboarding ? mascotMood : undefined,
+      onComposerActivity: noteComposerActivity,
     }),
     [
       input,
@@ -464,17 +573,11 @@ export function Chat({
       enqueueMessage,
       removeQueuedMessage,
       editQueuedMessage,
+      showOnboarding,
+      mascotMood,
+      noteComposerActivity,
     ]
   )
-
-  const sending =
-    isSubmitting || status === "submitted" || status === "streaming"
-  // Keep the greeting and the composer where they are until the first
-  // message is actually on screen. Using `isSubmitting` alone moved the
-  // composer onto an empty conversation before the message landed. The
-  // latch keeps it from flashing back during the placeholder swap.
-  const showOnboarding =
-    !chatId && messages.length === 0 && !(startedHere && sending)
   const composerSurface = useRef<HTMLDivElement>(null)
   const onboardingPosition = useRef<{ top: number; keyboardOpen: boolean } | null>(null)
 
@@ -537,6 +640,7 @@ export function Chat({
       chatError?.reconnecting
     )
       return
+    setPendingImage(false)
     retryingRef.current = true
     clearChatError()
     const work = retry === "send" ? sendFromComposer() : handleReload()
@@ -720,11 +824,16 @@ export function Chat({
               key="onboarding"
               className={cn(
                 COMPOSER_WELCOME_LAYOUT,
-                "max-md:px-5 max-md:in-data-[keyboard=open]:invisible"
+                "flex-col max-md:px-5 max-md:in-data-[keyboard=open]:invisible"
               )}
               initial={false}
               animate={{ opacity: 1 }}
             >
+              <OrlonMascot
+                mood={mascotMood}
+                placement="greeting"
+                className="text-foreground mb-3 h-[30px] w-9 max-md:mb-2 max-md:in-data-[keyboard=open]:hidden sm:h-[34px] sm:w-[42px]"
+              />
               <GreetingReveal
                 key={stableGreeting}
                 as="h1"

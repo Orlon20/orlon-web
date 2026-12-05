@@ -1513,6 +1513,160 @@ code {
   }
 }
 
+/* Orlon pixel mascot micro-animations (stepped pixel feel, honors reduced-motion). */
+@keyframes orlon-mascot-blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  94%,
+  96% {
+    transform: scaleY(0.18);
+  }
+}
+@keyframes orlon-mascot-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20%,
+  60% {
+    transform: rotate(-16deg);
+  }
+  40% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes orlon-mascot-scan {
+  0%,
+  100% {
+    transform: translateX(0px);
+  }
+  20%,
+  35% {
+    transform: translateX(-1px);
+  }
+  65%,
+  80% {
+    transform: translateX(1px);
+  }
+}
+@keyframes orlon-mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes orlon-mascot-dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+@keyframes orlon-mascot-paint {
+  0%,
+  100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  50% {
+    transform: translate(0.5px, -1px) rotate(-10deg);
+  }
+}
+@keyframes orlon-mascot-confused {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes orlon-mascot-zzz {
+  0% {
+    opacity: 0.25;
+    transform: translate(0px, 0.5px);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate(0.5px, -1px);
+  }
+  100% {
+    opacity: 0.25;
+    transform: translate(0px, 0.5px);
+  }
+}
+@keyframes orlon-mascot-glint {
+  0%,
+  70%,
+  100% {
+    opacity: 0.65;
+  }
+  85% {
+    opacity: 1;
+  }
+}
+
+.orlon-mascot-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orlon-mascot-blink 4.4s steps(1, end) infinite;
+}
+.orlon-mascot-wave {
+  transform-origin: 14px 6px;
+  animation: orlon-mascot-wave 2.6s ease-in-out infinite;
+}
+.orlon-mascot-scan {
+  animation: orlon-mascot-scan 1.6s steps(1, end) infinite;
+}
+.orlon-mascot-bob {
+  animation: orlon-mascot-bob 1.8s ease-in-out infinite;
+}
+.orlon-mascot-dot-1 {
+  animation: orlon-mascot-dot 1.4s ease-in-out infinite;
+}
+.orlon-mascot-dot-2 {
+  animation: orlon-mascot-dot 1.4s ease-in-out 0.35s infinite;
+}
+.orlon-mascot-paint {
+  transform-origin: 14px 6px;
+  animation: orlon-mascot-paint 1.1s ease-in-out infinite;
+}
+.orlon-mascot-confused {
+  transform-origin: center;
+  animation: orlon-mascot-confused 2.2s ease-in-out infinite;
+}
+.orlon-mascot-zzz {
+  animation: orlon-mascot-zzz 2.8s ease-in-out infinite;
+}
+.orlon-mascot-glint {
+  animation: orlon-mascot-glint 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orlon-mascot-blink,
+  .orlon-mascot-wave,
+  .orlon-mascot-scan,
+  .orlon-mascot-bob,
+  .orlon-mascot-dot-1,
+  .orlon-mascot-dot-2,
+  .orlon-mascot-paint,
+  .orlon-mascot-confused,
+  .orlon-mascot-zzz,
+  .orlon-mascot-glint {
+    animation: none;
+  }
+}
+
 /* In-app range slider (Smart UI calculator): a filled track up to the
    value, set through --fill, and a soft thumb that grows on use. */
 .orlon-range {

@@ -48,6 +48,7 @@ import { useCompactComposer } from "./use-compact-composer"
 import { useDictation } from "./use-dictation"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { VoiceWave } from "./voice-wave"
+import { OrlonMascot, type MascotMood } from "@/components/icons/orlon-mascot"
 
 type ChatInputProps = {
   value: string
@@ -72,6 +73,8 @@ type ChatInputProps = {
   onQueueMessage?: () => boolean
   onRemoveQueued?: (id: string) => void
   onEditQueued?: (id: string) => void
+  mascotMood?: MascotMood
+  onComposerActivity?: () => void
 }
 
 export function ChatInput({
@@ -96,6 +99,8 @@ export function ChatInput({
   onQueueMessage,
   onRemoveQueued,
   onEditQueued,
+  mascotMood,
+  onComposerActivity,
 }: ChatInputProps) {
   // The live catalog first (Orlon's models aren't in the static list).
   const { models: catalogModels } = useModel()
@@ -422,10 +427,18 @@ export function ChatInput({
     }
   }, [hasSearchSupport, enableSearch, setEnableSearch])
 
+  const effectiveMascotMood =
+    voiceActive && (mascotMood === "idle" || mascotMood === "sleeping")
+      ? "typing"
+      : mascotMood
+
   return (
     <div
       className="@container/composer relative w-full min-w-0"
+      onPointerDown={() => onComposerActivity?.()}
+      onKeyDown={() => onComposerActivity?.()}
       onClick={(event) => {
+        onComposerActivity?.()
         // Do not steal focus back from a menu, file picker or model button.
         const target = event.target as HTMLElement
         if (target.closest("button, a, input, textarea, [role='menu']")) return
@@ -615,6 +628,13 @@ export function ChatInput({
             "max-md:[&>button]:size-11",
             compact && "md:col-start-5 md:row-start-1 md:ps-1"
           )}>
+            {effectiveMascotMood && (
+              <OrlonMascot
+                mood={effectiveMascotMood}
+                placement="composer"
+                className="me-0.5 h-[19px] w-[23px] text-foreground/85"
+              />
+            )}
             {value.length > 2000 && (
               <span
                 aria-live="polite"
