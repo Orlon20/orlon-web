@@ -280,11 +280,11 @@ export function ModelSelector({
 
   const trigger = (
     <Button
-      variant="outline"
+      variant="ghost"
       data-icon-motion="chevron-down"
       data-icon-target="last"
       className={cn(
-        "dark:bg-secondary dark:border-border/80 dark:hover:bg-accent dark:active:bg-selected justify-between shadow-none disabled:opacity-100 md:h-[34px]",
+        "border border-transparent bg-black/[0.022] text-foreground/85 hover:bg-black/[0.05] hover:text-foreground active:bg-black/[0.075] dark:bg-white/[0.03] dark:hover:bg-white/[0.06] dark:active:bg-white/[0.09] justify-between shadow-none disabled:opacity-100 md:h-[34px]",
         className
       )}
       disabled={isLoadingModels}

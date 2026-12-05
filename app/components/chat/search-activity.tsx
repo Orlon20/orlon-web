@@ -26,7 +26,6 @@ import type {
 } from "@/lib/orlon/chat-annotations"
 import { activityHistory, activityLabel } from "@/lib/orlon/chat-activity"
 import { cn } from "@/lib/utils"
-import { OrlonIcon } from "@/components/icons/orlon"
 import {
   ArrowUpRight,
   Check,
@@ -152,11 +151,7 @@ export function ModelStatus({ label = "Understanding your request" }: { label?: 
     return () => window.clearTimeout(timer)
   }, [label, visible])
   return (
-    <div role="status" aria-atomic="true" className="text-muted-foreground flex h-7 min-w-0 items-center gap-2.5 text-[13.5px]">
-      <OrlonIcon
-        aria-hidden
-        className="text-foreground/80 h-auto w-3.5 shrink-0 motion-safe:animate-[orlon-breathe_1.8s_ease-in-out_infinite]"
-      />
+    <div role="status" aria-atomic="true" className="text-muted-foreground flex h-7 min-w-0 items-center gap-2 text-[13.5px]">
       <span className="sr-only">{visible}</span>
       <span aria-hidden className="relative grid min-w-0 overflow-hidden">
         <AnimatePresence initial={false}>

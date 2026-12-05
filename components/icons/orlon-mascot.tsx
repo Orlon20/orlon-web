@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { useReducedMotion } from "motion/react"
-import { useId } from "react"
+import { useEffect, useId, useState } from "react"
 
 export type MascotMood =
   | "idle"
@@ -34,6 +34,8 @@ const MOOD_TITLES: Record<MascotMood, string> = {
   sleeping: "Orlon is resting",
 }
 
+const SCAN_OFFSETS = [0, -1, 0, 1] as const
+
 /**
  * Orlon's signature pixel buddy.
  * Uses one consistent silhouette across every surface and expresses live chat
@@ -48,20 +50,39 @@ export function OrlonMascot({
   const maskId = useId()
   const reduceMotion = useReducedMotion()
   const animate = !reduceMotion
+  const [scanTick, setScanTick] = useState(0)
 
-  // Where the eyes naturally gaze during typing depends on where he sits:
-  // above the greeting he looks down toward the composer; inside the
-  // composer's right controls he glances left toward what the user is typing.
-  const eyeShift =
+  useEffect(() => {
+    if (mood !== "searching" || !animate) return
+    const timer = window.setInterval(() => {
+      setScanTick((tick) => (tick + 1) % SCAN_OFFSETS.length)
+    }, 380)
+    return () => window.clearInterval(timer)
+  }, [animate, mood])
+
+  // Compute exact integer eye coordinates instead of CSS transforms inside <mask>,
+  // so gaze shifts and eye scans render crisply in every browser engine.
+  const eyeDx =
+    mood === "searching" && animate
+      ? SCAN_OFFSETS[scanTick]
+      : mood === "typing"
+        ? placement === "greeting"
+          ? 0
+          : -1
+        : mood === "thinking"
+          ? -1
+          : mood === "image"
+            ? 1
+            : 0
+
+  const eyeDy =
     mood === "typing"
       ? placement === "greeting"
-        ? "translate(0px, 1px)"
-        : "translate(-1px, 0px)"
+        ? 1
+        : 0
       : mood === "thinking"
-        ? "translate(-1px, -1px)"
-        : mood === "image"
-          ? "translate(1px, 0px)"
-          : undefined
+        ? -1
+        : 0
 
   const showWave = mood === "idle" && placement === "greeting" && animate
   const isRightArmRaised = showWave || mood === "image"
@@ -75,6 +96,7 @@ export function OrlonMascot({
       data-mascot-placement={placement}
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center select-none",
+        animate && mood === "idle" && "orlon-mascot-idle-float",
         animate && mood === "thinking" && "orlon-mascot-bob",
         animate && mood === "error" && "orlon-mascot-confused",
         mood === "sleeping" && "opacity-75",
@@ -91,31 +113,23 @@ export function OrlonMascot({
         <defs>
           <mask id={maskId}>
             <rect x="0" y="0" width="18" height="14" fill="white" />
-            <g
-              style={eyeShift ? { transform: eyeShift } : undefined}
-              className={cn(
-                animate && mood === "idle" && "orlon-mascot-blink",
-                animate && mood === "searching" && "orlon-mascot-scan"
-              )}
-            >
-              {mood === "sleeping" ? (
-                <>
-                  <rect x="6" y="6" width="2" height="1" fill="black" />
-                  <rect x="10" y="6" width="2" height="1" fill="black" />
-                </>
-              ) : mood === "error" ? (
-                <>
-                  {/* Wide left eye + raised squinted right eye = puzzled look */}
-                  <rect x="6" y="5" width="2" height="2" fill="black" />
-                  <rect x="10" y="5" width="2" height="1" fill="black" />
-                </>
-              ) : (
-                <>
-                  <rect x="6" y="5" width="2" height="2" fill="black" />
-                  <rect x="10" y="5" width="2" height="2" fill="black" />
-                </>
-              )}
-            </g>
+            {mood === "sleeping" ? (
+              <>
+                <rect x="6" y="6" width="2" height="1" fill="black" />
+                <rect x="10" y="6" width="2" height="1" fill="black" />
+              </>
+            ) : mood === "error" ? (
+              <>
+                {/* Wide left eye + raised squinted right eye = puzzled look */}
+                <rect x="6" y="5" width="2" height="2" fill="black" />
+                <rect x="10" y="5" width="2" height="1" fill="black" />
+              </>
+            ) : (
+              <>
+                <rect x={6 + eyeDx} y={5 + eyeDy} width="2" height="2" fill="black" />
+                <rect x={10 + eyeDx} y={5 + eyeDy} width="2" height="2" fill="black" />
+              </>
+            )}
           </mask>
         </defs>
 
@@ -142,6 +156,14 @@ export function OrlonMascot({
           <rect x="10" y="10" width="3" height="1" />
         </g>
 
+        {/* Idle natural blink (top-row eyelids close down to crisp 1px horizontal slits) */}
+        {mood === "idle" && animate && (
+          <g fill="currentColor" className="orlon-mascot-eyelids">
+            <rect x="6" y="5" width="2" height="1" />
+            <rect x="10" y="5" width="2" height="1" />
+          </g>
+        )}
+
         {/* Idle homepage friendly wave */}
         {showWave && (
           <g fill="currentColor" className="orlon-mascot-wave">
@@ -153,22 +175,18 @@ export function OrlonMascot({
         {/* Deep Research: tiny pixel glasses */}
         {mood === "research" && (
           <g>
-            {/* Dark/silver high-contrast frames over the white/dark face */}
+            {/* High-contrast frames over the white/dark face */}
             <g fill="#71717a">
-              {/* Top rims */}
               <rect x="5" y="4" width="3" height="1" />
               <rect x="10" y="4" width="3" height="1" />
-              {/* Outer rims + bridge + temple tips */}
               <rect x="4" y="5" width="2" height="1" />
               <rect x="8" y="5" width="2" height="1" />
               <rect x="12" y="5" width="2" height="1" />
               <rect x="5" y="6" width="1" height="1" />
               <rect x="12" y="6" width="1" height="1" />
-              {/* Bottom rims */}
               <rect x="5" y="7" width="3" height="1" />
               <rect x="10" y="7" width="3" height="1" />
             </g>
-            {/* Subtle blue-white pixel lens glint */}
             <g
               fill="#38bdf8"
               className={animate ? "orlon-mascot-glint" : undefined}
@@ -182,11 +200,8 @@ export function OrlonMascot({
         {/* Image generation: tiny pixel paintbrush */}
         {mood === "image" && (
           <g className={animate ? "orlon-mascot-paint" : undefined}>
-            {/* Wooden handle */}
             <rect x="15" y="5" width="1" height="2" fill="#a1a1aa" />
-            {/* Metal ferrule */}
             <rect x="16" y="4" width="1" height="1" fill="#d4d4d8" />
-            {/* Paint-dipped bristles */}
             <rect x="16" y="3" width="1" height="1" fill="#fbbf24" />
             <rect x="17" y="2" width="1" height="1" fill="#f59e0b" />
           </g>

@@ -11,7 +11,6 @@ import {
   COMPOSER_TEXTAREA,
   COMPOSER_VOICE_BUTTON,
 } from "@/app/components/chat-input/composer-styles"
-import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { ModelSelector } from "@/components/common/model-selector/base"
 import {
   canFocusUnprompted,
@@ -605,7 +604,7 @@ export function ChatInput({
                   setSelectedModelId={onSelectModel}
                   menuAlign={compact && isDesktop ? "end" : "start"}
                   className={cn(
-                    COMPOSER_CONTROL,
+                    "h-9 rounded-full transition-[background-color,color,scale] duration-(--duration-hover) active:scale-[0.97]",
                     COMPOSER_MODEL,
                     "max-md:h-11 max-md:max-w-full",
                     compact && "md:max-w-40"
@@ -626,13 +625,13 @@ export function ChatInput({
           <div className={cn(
             COMPOSER_RIGHT_CONTROLS,
             "max-md:[&>button]:size-11",
-            compact && "md:col-start-5 md:row-start-1 md:ps-1"
+            compact && "md:col-start-5 md:row-start-1 md:ps-2"
           )}>
             {effectiveMascotMood && (
               <OrlonMascot
                 mood={effectiveMascotMood}
                 placement="composer"
-                className="me-0.5 h-[19px] w-[23px] text-foreground/85"
+                className="mx-1.5 h-[24px] w-[30px] text-foreground/85 md:ms-2 md:me-1.5"
               />
             )}
             {value.length > 2000 && (

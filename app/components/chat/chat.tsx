@@ -832,7 +832,7 @@ export function Chat({
               <OrlonMascot
                 mood={mascotMood}
                 placement="greeting"
-                className="text-foreground mb-3 h-[30px] w-9 max-md:mb-2 max-md:in-data-[keyboard=open]:hidden sm:h-[34px] sm:w-[42px]"
+                className="text-foreground mb-3 h-9 w-[46px] max-md:mb-2 max-md:in-data-[keyboard=open]:hidden sm:h-10 sm:w-[50px]"
               />
               <GreetingReveal
                 key={stableGreeting}

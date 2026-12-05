@@ -1514,15 +1514,33 @@ code {
 }
 
 /* Orlon pixel mascot micro-animations (stepped pixel feel, honors reduced-motion). */
-@keyframes orlon-mascot-blink {
+@keyframes orlon-mascot-eyelids {
   0%,
+  33%,
+  39%,
+  81%,
+  87%,
   90%,
+  95%,
   100% {
-    transform: scaleY(1);
+    opacity: 0;
   }
-  94%,
-  96% {
-    transform: scaleY(0.18);
+  34%,
+  38%,
+  82%,
+  86%,
+  91%,
+  94% {
+    opacity: 1;
+  }
+}
+@keyframes orlon-mascot-idle-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-0.75px);
   }
 }
 @keyframes orlon-mascot-wave {
@@ -1616,17 +1634,15 @@ code {
   }
 }
 
-.orlon-mascot-blink {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: orlon-mascot-blink 4.4s steps(1, end) infinite;
+.orlon-mascot-eyelids {
+  animation: orlon-mascot-eyelids 4.6s steps(1, end) infinite;
+}
+.orlon-mascot-idle-float {
+  animation: orlon-mascot-idle-float 3.6s ease-in-out infinite;
 }
 .orlon-mascot-wave {
   transform-origin: 14px 6px;
   animation: orlon-mascot-wave 2.6s ease-in-out infinite;
-}
-.orlon-mascot-scan {
-  animation: orlon-mascot-scan 1.6s steps(1, end) infinite;
 }
 .orlon-mascot-bob {
   animation: orlon-mascot-bob 1.8s ease-in-out infinite;
@@ -1653,9 +1669,9 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .orlon-mascot-blink,
+  .orlon-mascot-eyelids,
+  .orlon-mascot-idle-float,
   .orlon-mascot-wave,
-  .orlon-mascot-scan,
   .orlon-mascot-bob,
   .orlon-mascot-dot-1,
   .orlon-mascot-dot-2,
