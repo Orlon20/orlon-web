@@ -47,6 +47,7 @@ import {
 } from "@/lib/orlon-ui/actions"
 import { CanvasProvider } from "@/lib/orlon-ui/canvas"
 import { useProjects } from "@/lib/projects/provider"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
@@ -150,6 +151,7 @@ export function Chat({
   } = useMessages()
   const { user } = useUser()
   const { preferences } = useUserPreferences()
+  const [oruEnabled] = useDevicePreference("oru-companion")
   const { draftValue, clearDraft } = useChatDraft(chatId)
 
   // File upload functionality
@@ -507,7 +509,7 @@ export function Chat({
       ) {
         return "searching"
       }
-      return "thinking"
+      return status === "streaming" ? "generating" : "thinking"
     }
     if (isMascotSleeping) return "sleeping"
     if (input.trim().length > 0) return "typing"
@@ -829,11 +831,13 @@ export function Chat({
               initial={false}
               animate={{ opacity: 1 }}
             >
-              <OrlonMascot
-                mood={mascotMood}
-                placement="greeting"
-                className="text-foreground mb-3 h-9 w-[46px] max-md:mb-2 max-md:in-data-[keyboard=open]:hidden sm:h-10 sm:w-[50px]"
-              />
+              {oruEnabled && (
+                <OrlonMascot
+                  mood={mascotMood}
+                  placement="greeting"
+                  className="text-foreground mb-3 h-9 w-[46px] max-md:mb-2 max-md:in-data-[keyboard=open]:hidden sm:h-10 sm:w-[50px]"
+                />
+              )}
               <GreetingReveal
                 key={stableGreeting}
                 as="h1"
@@ -893,7 +897,7 @@ export function Chat({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 4 }}
                     transition={{ duration: 0.18 }}
-                    className="pointer-events-none absolute inset-x-0 bottom-full z-(--z-raised) mb-2 px-3"
+                    className="pointer-events-none absolute inset-x-0 bottom-full z-(--z-nav) mb-2 px-3"
                   >
                     <ErrorNotice
                       error={sendError}

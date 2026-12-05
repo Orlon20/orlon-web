@@ -47,7 +47,8 @@ import { useCompactComposer } from "./use-compact-composer"
 import { useDictation } from "./use-dictation"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { VoiceWave } from "./voice-wave"
-import { OrlonMascot, type MascotMood } from "@/components/icons/orlon-mascot"
+import { type MascotMood } from "@/components/icons/orlon-mascot"
+import { OruCompanion } from "./oru-companion"
 
 type ChatInputProps = {
   value: string
@@ -627,13 +628,6 @@ export function ChatInput({
             "max-md:[&>button]:size-11",
             compact && "md:col-start-5 md:row-start-1 md:ps-2"
           )}>
-            {effectiveMascotMood && (
-              <OrlonMascot
-                mood={effectiveMascotMood}
-                placement="composer"
-                className="mx-1.5 h-[24px] w-[30px] text-foreground/85 md:ms-2 md:me-1.5"
-              />
-            )}
             {value.length > 2000 && (
               <span
                 aria-live="polite"
@@ -706,6 +700,9 @@ export function ChatInput({
             )}
           </div>
         </PromptInputActions>
+        {effectiveMascotMood && (
+          <OruCompanion mood={effectiveMascotMood} />
+        )}
       </PromptInput>
     </div>
   )

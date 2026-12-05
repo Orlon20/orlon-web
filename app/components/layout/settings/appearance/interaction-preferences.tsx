@@ -54,6 +54,7 @@ export function InteractionPreferences() {
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const [enterToSend, setEnterToSend] = useDevicePreference("enter-to-send")
   const [attachPastes, setAttachPastes] = useDevicePreference("attach-long-pastes")
+  const [oruEnabled, setOruEnabled] = useDevicePreference("oru-companion")
   const { open, setSidebarOpen } = useSidebarToggle()
   const {
     preferences,
@@ -83,6 +84,12 @@ export function InteractionPreferences() {
           description="Show starter prompts and optional suggestions as you type."
           checked={preferences.promptSuggestions}
           onChange={setPromptSuggestions}
+        />
+        <ToggleRow
+          title="Oru companion"
+          description="Let Oru wander on the edge of the message box. Turn off to hide him completely."
+          checked={oruEnabled}
+          onChange={setOruEnabled}
         />
         <ToggleRow
           title="Tool details"

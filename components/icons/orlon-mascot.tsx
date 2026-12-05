@@ -8,6 +8,7 @@ export type MascotMood =
   | "idle"
   | "typing"
   | "thinking"
+  | "generating"
   | "searching"
   | "research"
   | "image"
@@ -27,6 +28,7 @@ const MOOD_TITLES: Record<MascotMood, string> = {
   idle: "Orlon",
   typing: "Orlon is listening",
   thinking: "Orlon is thinking",
+  generating: "Orlon is writing",
   searching: "Orlon is searching the web",
   research: "Orlon is doing Deep Research",
   image: "Orlon is creating an image",

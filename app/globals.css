@@ -1683,6 +1683,132 @@ code {
   }
 }
 
+/* Oru's desktop companion. Each pose is a short loop of whole pixel frames;
+   these rules only step which frame is visible. No scaling or easing. */
+.oru-sprite-button {
+  transform: translate3d(var(--oru-x, 0px), 0, 0);
+  opacity: 0;
+  will-change: transform;
+}
+.oru-sprite-button[data-ready="true"] {
+  opacity: 1;
+}
+.oru-sprite-button[data-ready="false"] {
+  pointer-events: none;
+}
+
+.oru-sprite .oru-frame {
+  opacity: 1;
+}
+
+.oru-sprite[data-animate="true"] .oru-frame-2,
+.oru-sprite[data-animate="true"] .oru-frame-3,
+.oru-sprite[data-animate="true"] .oru-frame-4,
+.oru-sprite[data-animate="true"] .oru-frame-6,
+.oru-sprite[data-animate="true"] .oru-frame-8 {
+  opacity: 0;
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
+}
+.oru-sprite[data-animate="true"] .oru-frame-2 {
+  animation-name: oru-frame-2;
+}
+.oru-sprite[data-animate="true"] .oru-frame-3 {
+  animation-name: oru-frame-3;
+}
+.oru-sprite[data-animate="true"] .oru-frame-4 {
+  animation-name: oru-frame-4;
+}
+.oru-sprite[data-animate="true"] .oru-frame-6 {
+  animation-name: oru-frame-6;
+}
+.oru-sprite[data-animate="true"] .oru-frame-8 {
+  animation-name: oru-frame-8;
+}
+
+.oru-sprite[data-animate="false"] .oru-frame {
+  opacity: 0;
+}
+.oru-sprite[data-animate="false"] .oru-frame:first-child {
+  opacity: 1;
+}
+
+.oru-sprite[data-paused="true"] .oru-frame,
+.oru-sprite[data-paused="true"] .orlon-mascot-eyelids {
+  animation-play-state: paused;
+}
+
+@keyframes oru-frame-2 {
+  0%,
+  49.99% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes oru-frame-3 {
+  0%,
+  33.32% {
+    opacity: 1;
+  }
+  33.33%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes oru-frame-4 {
+  0%,
+  24.99% {
+    opacity: 1;
+  }
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes oru-frame-6 {
+  0%,
+  16.65% {
+    opacity: 1;
+  }
+  16.66%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes oru-frame-8 {
+  0%,
+  12.49% {
+    opacity: 1;
+  }
+  12.5%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The app setting and the device preference both freeze the loop on frame one
+   instead of letting the global reduced-motion rule blank it after one tick. */
+html[data-reduce-motion="on"] .oru-sprite .oru-frame {
+  animation: none !important;
+  opacity: 0;
+}
+html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oru-sprite .oru-frame {
+    animation: none !important;
+    opacity: 0;
+  }
+  .oru-sprite .oru-frame:first-child {
+    opacity: 1;
+  }
+}
+
 /* In-app range slider (Smart UI calculator): a filled track up to the
    value, set through --fill, and a soft thumb that grows on use. */
 .orlon-range {

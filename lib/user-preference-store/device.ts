@@ -2,7 +2,11 @@
 
 import { useSyncExternalStore } from "react"
 
-type Preference = "enter-to-send" | "theme-motion" | "attach-long-pastes"
+type Preference =
+  | "enter-to-send"
+  | "theme-motion"
+  | "attach-long-pastes"
+  | "oru-companion"
 const event = "orlon:device-preferences"
 const values = new Map<Preference, boolean>()
 const keyOf = (name: Preference) => `orlon:${name}`
