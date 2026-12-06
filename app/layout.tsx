@@ -91,8 +91,8 @@ export const metadata: Metadata = {
     : { index: true, follow: true },
   icons: {
     icon: [
-      { url: "/icon-192.png?v=mark-2", sizes: "192x192", type: "image/png" },
-      { url: "/icon-512.png?v=mark-2", sizes: "512x512", type: "image/png" },
+      { url: "/icon-192.png?v=mark-3", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png?v=mark-3", sizes: "512x512", type: "image/png" },
     ],
     apple: "/apple-icon.png",
   },

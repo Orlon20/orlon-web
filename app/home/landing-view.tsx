@@ -177,7 +177,7 @@ export function LandingView() {
             <div className="min-w-0 lg:col-span-5">
               <div className="flex items-center gap-3">
                 <Image
-                  src="/icon-192.png?v=mark-2"
+                  src="/icon-192.png?v=mark-3"
                   alt=""
                   aria-hidden
                   width={40}

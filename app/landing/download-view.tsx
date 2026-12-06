@@ -121,7 +121,7 @@ function ProductLabel({
   return (
     <div className="flex items-center gap-3">
       <Image
-        src={product === "chat" ? "/icon-192.png?v=mark-2" : "/orlon-code-icon.png?v=mark-2"}
+        src={product === "chat" ? "/icon-192.png?v=mark-3" : "/orlon-code-icon.png?v=mark-2"}
         alt=""
         aria-hidden
         width={32}
