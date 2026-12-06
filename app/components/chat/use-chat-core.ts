@@ -393,6 +393,20 @@ export function useChatCore({
       // update behind when the status settles, so the save uses this copy.
       finishedReplyRef.current = m
       activeImageJob.current = null
+      // Flush the settled message (and any final CHAT_IMAGE annotation) into
+      // live React state right away so throttled stream batching never hides it.
+      setMessages((prev) => {
+        const last = prev[prev.length - 1]
+        if (
+          last &&
+          last.id === m.id &&
+          last.content === m.content &&
+          (last.annotations?.length ?? 0) === (m.annotations?.length ?? 0)
+        ) {
+          return prev
+        }
+        return withFinishedReply(prev, m)
+      })
       cacheAndAddMessage(m)
       setSearchDepth((d) => (d === "deep" ? "auto" : d))
       try {

@@ -1486,70 +1486,262 @@ code {
   }
 }
 
-/* Image generation: an empty frame that quietly develops. One soft band of
-   light travels across the frame and eases back the way it came, so the loop
-   has no seam to flicker on, and a faint halo behind the icon swells and
-   settles on the same clock. Both run slower than a spinner because a picture
-   takes a while and a fast rhythm reads as strobing. */
-@keyframes orlon-develop-sweep {
-  0% {
-    background-position: 135% 0;
-  }
-  50% {
-    background-position: -35% 0;
-  }
-  100% {
-    background-position: 135% 0;
-  }
-}
-@keyframes orlon-develop-breathe {
+/* Image generation: layered darkroom studio canvas + crisp resolve reveal. */
+@keyframes orlon-develop-aurora {
   0%,
   100% {
+    transform: translate3d(-4%, -3%, 0) rotate(0deg) scale(1);
+    opacity: 0.72;
+  }
+  33% {
+    transform: translate3d(5%, -2%, 0) rotate(12deg) scale(1.06);
+    opacity: 0.9;
+  }
+  66% {
+    transform: translate3d(-3%, 5%, 0) rotate(-9deg) scale(1.03);
+    opacity: 0.8;
+  }
+}
+@keyframes orlon-develop-grid {
+  0%,
+  100% {
+    mask-position: 18% 22%;
+    -webkit-mask-position: 18% 22%;
     opacity: 0.45;
-    transform: scale(0.97);
   }
   50% {
+    mask-position: 82% 78%;
+    -webkit-mask-position: 82% 78%;
     opacity: 0.85;
-    transform: scale(1.03);
+  }
+}
+@keyframes orlon-develop-sweep {
+  0%,
+  100% {
+    background-position: -90% 0%;
+    opacity: 0.55;
+  }
+  50% {
+    background-position: 190% 0%;
+    opacity: 0.85;
   }
 }
 @keyframes orlon-develop-halo {
   0%,
   100% {
-    opacity: 0.4;
-    transform: scale(0.94);
+    opacity: 0.3;
+    transform: scale(0.86);
   }
   50% {
-    opacity: 0.9;
-    transform: scale(1.06);
+    opacity: 0.75;
+    transform: scale(1.12);
   }
+}
+@keyframes orlon-develop-orbit {
+  from {
+    transform: rotate(0deg) scale(0.98);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.03);
+  }
+  to {
+    transform: rotate(360deg) scale(0.98);
+  }
+}
+@keyframes orlon-develop-ring {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.55;
+  }
+}
+@keyframes orlon-develop-corners {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scale(0.96);
+    opacity: 0.75;
+  }
+}
+@keyframes orlon-develop-mote {
+  0%,
+  100% {
+    transform: translate3d(0, 4px, 0) scale(0.75);
+    opacity: 0.15;
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) scale(1.15);
+    opacity: 0.65;
+  }
+}
+@keyframes orlon-develop-breathe {
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.96;
+    transform: scale(1.04);
+  }
+}
+@keyframes orlon-develop-spark {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: rotate(-10deg) scale(0.84);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(14deg) scale(1.12);
+  }
+}
+@keyframes orlon-image-reveal {
+  from {
+    opacity: 0;
+    filter: blur(10px) saturate(0.88);
+    transform: scale(1.035);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px) saturate(1);
+    transform: scale(1);
+  }
+}
+@keyframes orlon-image-actions {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.orlon-develop-aurora {
+  background:
+    radial-gradient(46% 42% at 24% 26%, color-mix(in oklab, var(--primary) 16%, oklch(0.68 0.17 288) 14%, transparent), transparent 72%),
+    radial-gradient(50% 46% at 78% 28%, color-mix(in oklab, oklch(0.72 0.14 215) 14%, transparent), transparent 74%),
+    radial-gradient(52% 48% at 56% 78%, color-mix(in oklab, oklch(0.76 0.13 42) 11%, transparent), transparent 74%);
+  filter: blur(18px);
+  animation: orlon-develop-aurora 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.orlon-develop-grid {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklab, var(--foreground) 15%, transparent) 1px,
+    transparent 0
+  );
+  background-size: 18px 18px;
+  mask-image: radial-gradient(circle 52% at 50% 50%, black 0%, rgba(0, 0, 0, 0.35) 55%, transparent 86%);
+  -webkit-mask-image: radial-gradient(circle 52% at 50% 50%, black 0%, rgba(0, 0, 0, 0.35) 55%, transparent 86%);
+  mask-size: 170% 170%;
+  -webkit-mask-size: 170% 170%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  animation: orlon-develop-grid 6.4s ease-in-out infinite;
 }
 .orlon-develop {
   background-image: linear-gradient(
-    110deg,
-    transparent 30%,
-    color-mix(in oklab, var(--foreground) 13%, transparent) 50%,
+    115deg,
+    transparent 28%,
+    color-mix(in oklab, var(--foreground) 9%, transparent) 48%,
+    color-mix(in oklab, var(--foreground) 13%, transparent) 51%,
     transparent 70%
   );
-  background-size: 200% 100%;
+  background-size: 210% 100%;
   background-repeat: no-repeat;
-  animation: orlon-develop-sweep 4.6s ease-in-out infinite;
+  animation: orlon-develop-sweep 4.8s ease-in-out infinite;
+}
+.orlon-develop-corners {
+  animation: orlon-develop-corners 4.2s ease-in-out infinite;
 }
 .orlon-develop-halo {
   background: radial-gradient(
     closest-side,
-    color-mix(in oklab, var(--foreground) 20%, transparent),
+    color-mix(in oklab, var(--primary) 22%, var(--foreground) 12%, transparent),
     transparent 74%
   );
-  animation: orlon-develop-halo 4.6s ease-in-out infinite;
+  animation: orlon-develop-halo 4.2s ease-in-out infinite;
+}
+.orlon-develop-ring {
+  animation: orlon-develop-ring 4.2s ease-in-out infinite;
+}
+.orlon-develop-orbit {
+  animation: orlon-develop-orbit 12s linear infinite;
 }
 .orlon-develop-icon {
-  animation: orlon-develop-breathe 4.6s ease-in-out infinite;
+  animation: orlon-develop-breathe 3.6s ease-in-out infinite;
+}
+.orlon-develop-spark {
+  animation: orlon-develop-spark 2.8s ease-in-out infinite;
+}
+.orlon-develop-mote {
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 32%, transparent);
+  animation: orlon-develop-mote 4.8s ease-in-out infinite;
+}
+.orlon-develop-mote-1 {
+  top: 24%;
+  left: 26%;
+  width: 5px;
+  height: 5px;
+}
+.orlon-develop-mote-2 {
+  top: 30%;
+  right: 22%;
+  width: 4px;
+  height: 4px;
+  animation-delay: -1.6s;
+}
+.orlon-develop-mote-3 {
+  bottom: 24%;
+  left: 34%;
+  width: 4px;
+  height: 4px;
+  animation-delay: -3.1s;
+}
+.orlon-image-reveal {
+  animation: orlon-image-reveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.orlon-image-actions {
+  animation: orlon-image-actions 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+html[data-reduce-motion="on"] .orlon-develop-aurora,
+html[data-reduce-motion="on"] .orlon-develop-grid,
+html[data-reduce-motion="on"] .orlon-develop,
+html[data-reduce-motion="on"] .orlon-develop-corners,
+html[data-reduce-motion="on"] .orlon-develop-halo,
+html[data-reduce-motion="on"] .orlon-develop-ring,
+html[data-reduce-motion="on"] .orlon-develop-orbit,
+html[data-reduce-motion="on"] .orlon-develop-icon,
+html[data-reduce-motion="on"] .orlon-develop-spark,
+html[data-reduce-motion="on"] .orlon-develop-mote,
+html[data-reduce-motion="on"] .orlon-image-reveal,
+html[data-reduce-motion="on"] .orlon-image-actions {
+  animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
+  .orlon-develop-aurora,
+  .orlon-develop-grid,
   .orlon-develop,
+  .orlon-develop-corners,
   .orlon-develop-halo,
-  .orlon-develop-icon {
+  .orlon-develop-ring,
+  .orlon-develop-orbit,
+  .orlon-develop-icon,
+  .orlon-develop-spark,
+  .orlon-develop-mote,
+  .orlon-image-reveal,
+  .orlon-image-actions {
     animation: none;
   }
   .orlon-develop {

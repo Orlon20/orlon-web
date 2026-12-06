@@ -365,7 +365,7 @@ export function MessageAssistant({
 
         {image ? (
           <GeneratedImage
-            key={image.id ?? image.title}
+            key={image.id ?? image.src}
             image={image}
             onRedo={isLast && onReload ? onReload : undefined}
             redoDisabled={status === "streaming" || status === "submitted"}

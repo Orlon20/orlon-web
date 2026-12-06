@@ -12,7 +12,7 @@
  * message so a reload shows the same thing.
  */
 import { clientIdOf } from "@/lib/chat-error"
-import { CHAT_IMAGE, IMAGE_DATA_URL, IMAGE_ID } from "@/lib/create-image/chat"
+import { CHAT_IMAGE, extractChatImage } from "@/lib/create-image/chat"
 import {
   ORLON_ANNOTATION,
   type OrlonSource,
@@ -521,25 +521,13 @@ export async function orlonPipelineStream(
                 items,
               })
           } else if (event === "image") {
-            const id =
-              typeof data.id === "string" && IMAGE_ID.test(data.id)
-                ? data.id
-                : null
-            const src =
-              typeof data.src === "string" &&
-              data.src.length <= 4_000_000 &&
-              IMAGE_DATA_URL.test(data.src)
-                ? data.src
-                : null
-            if (id || src) {
+            const extracted = extractChatImage(data)
+            if (extracted) {
               annotate({
                 type: CHAT_IMAGE,
-                id,
-                src,
-                title:
-                  typeof data.title === "string"
-                    ? data.title.slice(0, 160)
-                    : "Generated image",
+                id: extracted.id,
+                src: extracted.src,
+                title: extracted.title,
               })
             }
           } else if (event === "images") {
