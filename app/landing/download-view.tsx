@@ -121,7 +121,7 @@ function ProductLabel({
   return (
     <div className="flex items-center gap-3">
       <Image
-        src={product === "chat" ? "/icon-192.png" : "/orlon-code-icon.png?v=app-1"}
+        src={product === "chat" ? "/icon-192.png?v=mark-2" : "/orlon-code-icon.png?v=mark-2"}
         alt=""
         aria-hidden
         width={32}
@@ -143,20 +143,38 @@ function PlatformRow({
   icon: IconComponent,
   name,
   manifest,
+  recommended = false,
+  muted = false,
   children,
 }: {
   icon: Icon
   name: string
   manifest: string
+  recommended?: boolean
+  muted?: boolean
   children?: React.ReactNode
 }) {
   return (
-    <li className={cn("flex min-h-[4.25rem] items-center gap-3.5 border-t py-3.5", HAIRLINE)}>
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03]">
-        <IconComponent aria-hidden className={cn(ICON, "text-white/75")} />
+    <li
+      className={cn(
+        "flex min-h-[4.25rem] items-center gap-3.5 border-t py-3.5 transition-colors duration-150",
+        HAIRLINE,
+        !muted && "hover:bg-white/[0.02]",
+        muted && "opacity-60"
+      )}
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.035] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <IconComponent aria-hidden className={cn(ICON, "text-white/80")} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-medium text-[#ededed]">{name}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-[15px] font-medium text-[#ededed]">{name}</p>
+          {recommended ? (
+            <span className="rounded-full border border-white/[0.12] bg-white/[0.06] px-2 py-0.5 text-[10.5px] font-medium tracking-[0.01em] text-white/80">
+              Your device
+            </span>
+          ) : null}
+        </div>
         <p className={cn(MANIFEST, "mt-0.5 [overflow-wrap:anywhere]")}>{manifest}</p>
       </div>
       {children}
@@ -176,7 +194,7 @@ function RowDownload({ href, filename }: { href: string; filename: string }) {
 function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/[0.09] bg-[#121215] py-1.5 pr-1.5 pl-3.5">
+    <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/[0.09] bg-[#121215] py-1.5 pr-1.5 pl-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
       <code className="min-w-0 flex-1 truncate font-mono text-xs text-white/80">
         {command}
       </code>
@@ -188,12 +206,15 @@ function CopyCommand({ command }: { command: string }) {
           window.setTimeout(() => setCopied(false), 1600)
         }}
         aria-label={copied ? "Copied" : "Copy command"}
-        className="ease-standard grid size-8 shrink-0 place-items-center rounded-lg text-white/50 transition-colors duration-150 outline-none hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
+        className="ease-standard inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-white/55 transition-colors duration-150 outline-none hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
       >
         {copied ? (
-          <Check className="size-4 text-emerald-400" />
+          <>
+            <Check className="size-3.5 text-emerald-400" />
+            <span className="text-emerald-400">Copied</span>
+          </>
         ) : (
-          <Copy className="size-4" />
+          <Copy className="size-3.5" />
         )}
       </button>
     </div>
@@ -202,10 +223,13 @@ function CopyCommand({ command }: { command: string }) {
 
 function Steps({ steps }: { steps: string[] }) {
   return (
-    <ol className="mt-4 space-y-2">
+    <ol className="mt-4 space-y-2.5">
       {steps.map((step, index) => (
-        <li key={step} className={cn("flex gap-3 text-[15px] leading-6", TEXT_SECONDARY)}>
-          <span aria-hidden className={cn(MANIFEST, "w-4 shrink-0 pt-0.5")}>
+        <li key={step} className={cn("flex items-start gap-3 text-[14.5px] leading-6", TEXT_SECONDARY)}>
+          <span
+            aria-hidden
+            className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-white/[0.08] bg-white/[0.04] font-mono text-[11px] text-white/65 tabular-nums"
+          >
             {index + 1}
           </span>
           <span>{step}</span>
@@ -260,16 +284,25 @@ export function DownloadView() {
             <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#09090b] to-transparent" />
           </div>
 
-          <div className={cn(PAGE, "pt-12 pb-36 sm:pt-24 lg:pt-28")}>
+          <div className={cn(PAGE, "pt-14 pb-32 sm:pt-24 lg:pt-28")}>
+            {version ? (
+              <div
+                style={rise(0)}
+                className="orlon-rise mb-5 inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.04] px-3 py-1 font-mono text-[11.5px] text-white/70 tabular-nums backdrop-blur-sm"
+              >
+                <span className="size-1.5 rounded-full bg-emerald-400/90" aria-hidden />
+                <span>Orlon Code v{version}{published ? ` · ${published}` : ""}</span>
+              </div>
+            ) : null}
             <h1
               id="landing-heading"
-              style={rise(0)}
+              style={rise(20)}
               className="orlon-rise max-w-[15ch] text-[40px] leading-[1.06] font-medium tracking-[-0.03em] text-balance sm:text-[56px] lg:text-[68px]"
             >
               Orlon Chat for your phone, Orlon Code for your desktop
             </h1>
             <p
-              style={rise(50)}
+              style={rise(60)}
               className={cn("orlon-rise mt-6 max-w-[34rem] text-lg leading-8", TEXT_SECONDARY)}
             >
               Answers with sources you can open, on the web and Android. Code
@@ -278,10 +311,7 @@ export function DownloadView() {
 
             <div
               style={rise(100)}
-              className={cn(
-                "orlon-rise mt-9 transition-opacity duration-200",
-                device === undefined ? "opacity-0" : "opacity-100"
-              )}
+              className="orlon-rise mt-9"
             >
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                 <a href={pick.href} download={pick.download} className={cn(PRIMARY, "max-sm:w-full")}>
@@ -325,6 +355,7 @@ export function DownloadView() {
                 <PlatformRow
                   icon={AndroidLogo}
                   name="Android"
+                  recommended={device === "android"}
                   manifest={`${ANDROID_APP.filename} · ${formatSmallSize(ANDROID_APP.sizeBytes)} · v${ANDROID_APP.version}`}
                 >
                   <RowDownload href={ANDROID_APP.href} filename={ANDROID_APP.filename} />
@@ -332,6 +363,7 @@ export function DownloadView() {
                 <PlatformRow
                   icon={AppleLogo}
                   name="iPhone and iPad"
+                  recommended={device === "ios"}
                   manifest="Safari · Share · Add to Home Screen"
                 />
               </ul>
@@ -373,12 +405,18 @@ export function DownloadView() {
                     key={build.id}
                     icon={PLATFORM_ICON[build.id]}
                     name={build.label}
+                    recommended={device === build.id}
                     manifest={[build.filename, sizes[build.id]].filter(Boolean).join(" · ")}
                   >
                     <RowDownload href={build.href} filename={build.filename} />
                   </PlatformRow>
                 ))}
-                <PlatformRow icon={AppleLogo} name="macOS" manifest="Not available yet" />
+                <PlatformRow
+                  icon={AppleLogo}
+                  name="macOS"
+                  manifest="Coming soon"
+                  muted
+                />
               </ul>
               {notes ? (
                 <details className="group mt-4">
@@ -399,11 +437,21 @@ export function DownloadView() {
             </div>
 
             <figure className="min-w-0 lg:order-1 lg:col-span-7">
-              <div className="overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111114] shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)]">
-                <div className="flex h-9 items-center justify-between border-b border-white/[0.06] bg-white/[0.02] px-4">
-                  <span className="text-xs font-medium text-white/60">Orlon Code</span>
+              <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111114] shadow-[0_40px_80px_-40px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-white/[0.04]">
+                <div className="flex h-9 items-center justify-between border-b border-white/[0.06] bg-white/[0.025] px-4">
+                  <div className="flex items-center gap-2">
+                    <Image
+                      src="/orlon-code-icon.png?v=mark-2"
+                      alt=""
+                      aria-hidden
+                      width={16}
+                      height={16}
+                      className="size-4 rounded-[4px]"
+                    />
+                    <span className="text-xs font-medium text-white/70">Orlon Code</span>
+                  </div>
                   {version ? (
-                    <span className="font-mono text-[11px] text-white/40 tabular-nums">
+                    <span className="font-mono text-[11px] text-white/45 tabular-nums">
                       v{version}
                     </span>
                   ) : null}

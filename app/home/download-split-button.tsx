@@ -100,7 +100,7 @@ export function DownloadSplitButton({
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
           <img
-            src="/orlon-code-icon.png?v=app-1"
+            src="/orlon-code-icon.png?v=mark-2"
             alt=""
             aria-hidden="true"
             className="size-4.5 shrink-0 rounded-[4px]"

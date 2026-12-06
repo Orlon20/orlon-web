@@ -177,7 +177,7 @@ export function LandingView() {
             <div className="min-w-0 lg:col-span-5">
               <div className="flex items-center gap-3">
                 <Image
-                  src="/icon-192.png"
+                  src="/icon-192.png?v=mark-2"
                   alt=""
                   aria-hidden
                   width={40}
@@ -219,7 +219,7 @@ export function LandingView() {
             <div className="min-w-0 lg:order-2 lg:col-span-5">
               <div className="flex items-center gap-3">
                 <Image
-                  src="/orlon-code-icon.png?v=app-1"
+                  src="/orlon-code-icon.png?v=mark-2"
                   alt=""
                   aria-hidden
                   width={40}
