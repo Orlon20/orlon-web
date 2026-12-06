@@ -38,8 +38,8 @@ const EDGE_PADDING = 2
 const WALK_SPEED = 28
 
 type OruActivity = "idle" | "ambient" | "mood" | "interaction"
-type AmbientPose = "walk" | "sit" | "look" | "stretch"
-type InteractionPose = "wave" | "jump" | "dance" | "stretch"
+type AmbientPose = "walk" | "sit" | "look" | "stretch" | "jam"
+type InteractionPose = "wave" | "jump" | "dance" | "stretch" | "jam"
 
 type OruState = {
   pose: OruPose
@@ -60,6 +60,7 @@ const ACTION_MS: Partial<Record<OruPose, number>> = {
   wave: 1320,
   jump: 840,
   dance: 2880,
+  jam: 3200,
 }
 
 function poseForMood(mood: MascotMood): OruPose | null {
@@ -301,7 +302,7 @@ export function OruCompanion({
         }
       }
 
-      const pool: AmbientPose[] = ["sit", "look", "stretch"]
+      const pool: AmbientPose[] = ["sit", "look", "stretch", "jam"]
       const choices = pool.filter((pose) => pose !== lastAmbientRef.current)
       const next =
         choices[Math.floor(Math.random() * choices.length)] ?? "look"
@@ -373,7 +374,7 @@ export function OruCompanion({
       ? ["wave"]
       : effectiveMotion === "calm"
         ? ["wave", "stretch"]
-        : ["wave", "jump", "dance", "stretch"]
+        : ["wave", "jump", "dance", "jam", "stretch"]
     const next = pool[Math.floor(Math.random() * pool.length)]
     dispatch({ type: "interaction", pose: next })
   }

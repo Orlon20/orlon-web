@@ -1742,6 +1742,14 @@ html[data-reduce-motion="on"] .orlon-mascot-happy-hop {
   transform: translate3d(var(--oru-x, 0px), 0, 0);
   opacity: 0;
   will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: none), (max-width: 639px) {
+  .oru-sprite-button::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+  }
 }
 .oru-sprite-button[data-ready="true"] {
   opacity: 1;

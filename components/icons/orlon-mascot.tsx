@@ -164,7 +164,7 @@ export function OrlonMascot({
       style={tintColor ? { color: tintColor } : undefined}
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center select-none transition-transform duration-150",
-        canClick && "cursor-pointer active:scale-95 focus-visible:outline-none",
+        canClick && "cursor-pointer touch-manipulation active:scale-95 focus-visible:outline-none",
         animate &&
           !hopping &&
           mood === "idle" &&

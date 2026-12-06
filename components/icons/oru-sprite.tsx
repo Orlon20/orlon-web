@@ -31,6 +31,7 @@ export type OruPose =
   | "wave"
   | "jump"
   | "dance"
+  | "jam"
 
 export type OruFacing = "left" | "right"
 
@@ -137,6 +138,7 @@ const POSE_DURATION: Partial<Record<OruPose, number>> = {
   wave: 1.32,
   jump: 0.84,
   dance: 1.44,
+  jam: 1.6,
 }
 
 function Frame({
@@ -266,13 +268,26 @@ function Magnifier({ dx = 0, dy = 0 }: { dx?: number; dy?: number }) {
   )
 }
 
-/** Small pixel eighth note used in the joyful dance loop. */
+/** Small pixel eighth note used in the joyful dance and music loops. */
 function MusicNote({ x, y, color = "#38bdf8" }: { x: number; y: number; color?: string }) {
   return (
     <g fill={color}>
       <rect x={x} y={y + 2} width="2" height="1" />
       <rect x={x + 1} y={y} width="1" height="3" />
       <rect x={x + 2} y={y} width="1" height="1" />
+    </g>
+  )
+}
+
+/** Double beamed sixteenth-style pixel note for the jamming loop. */
+function DoubleNote({ x, y, color = "#f59e0b" }: { x: number; y: number; color?: string }) {
+  return (
+    <g fill={color}>
+      <rect x={x + 1} y={y} width="3" height="1" />
+      <rect x={x + 1} y={y + 1} width="1" height="2" />
+      <rect x={x + 3} y={y + 1} width="1" height="2" />
+      <rect x={x} y={y + 2} width="2" height="1" />
+      <rect x={x + 2} y={y + 2} width="2" height="1" />
     </g>
   )
 }
@@ -366,7 +381,7 @@ export const OruSprite = memo(function OruSprite({
     error: `${uid}-error`,
   } satisfies Record<EyeVariant, string>
 
-  const hideHeadgear = pose === "build"
+  const hideHeadgear = pose === "build" || pose === "jam"
   const hideGlasses = pose === "research"
 
   const body = (
@@ -381,6 +396,7 @@ export const OruSprite = memo(function OruSprite({
           transform={dy !== 0 ? `translate(0 ${dy})` : undefined}
           {...rest}
         />
+        {pose === "jam" && <OruAccessoryLayer accessory="headphones" dy={dy} />}
         <OruAccessoryLayer
           accessory={accessory}
           dy={dy}
@@ -1092,6 +1108,103 @@ export const OruSprite = memo(function OruSprite({
         </MoodFrame>,
         // Beat 8: clean finish beat
         <MoodFrame key="d7">{body("center")}</MoodFrame>,
+      ]
+      break
+
+    case "jam":
+      frames = [
+        // Beat 1: head nod down on bass hit + left note pops in
+        <MoodFrame key="jm0">
+          {body("blink", {
+            dy: 1,
+            leftArm: <rect x="2" y="6" width="2" height="1" />,
+            rightArm: <rect x="14" y="5" width="1" height="2" />,
+            feet: (
+              <>
+                <rect x="4" y="9" width="3" height="1" />
+                <rect x="10" y="10" width="3" height="1" />
+              </>
+            ),
+          })}
+          <MusicNote x={-3} y={2} color="#38bdf8" />
+        </MoodFrame>,
+        // Beat 2: upright groove + right note floats up
+        <MoodFrame key="jm1">
+          {body("right", {
+            leftArm: <rect x="2" y="4" width="1" height="2" />,
+            rightArm: <rect x="14" y="6" width="1" height="2" />,
+            feet: (
+              <>
+                <rect x="5" y="10" width="3" height="1" />
+                <rect x="11" y="9" width="3" height="1" />
+              </>
+            ),
+          })}
+          <MusicNote x={-3} y={0} color="#38bdf8" />
+          <DoubleNote x={15} y={1} color="#f59e0b" />
+        </MoodFrame>,
+        // Beat 3: head nod down + headphones bounce
+        <MoodFrame key="jm2">
+          {body("blink", {
+            dy: 1,
+            leftArm: <rect x="2" y="5" width="2" height="1" />,
+            rightArm: <rect x="14" y="5" width="2" height="1" />,
+          })}
+          <DoubleNote x={15} y={-1} color="#f59e0b" />
+        </MoodFrame>,
+        // Beat 4: lean left & groove arm up
+        <MoodFrame key="jm3">
+          {body("left", {
+            leftArm: <rect x="3" y="6" width="1" height="2" />,
+            rightArm: <rect x="15" y="4" width="1" height="2" />,
+            feet: (
+              <>
+                <rect x="4" y="9" width="3" height="1" />
+                <rect x="10" y="10" width="3" height="1" />
+              </>
+            ),
+          })}
+          <MusicNote x={0} y={-2} color="#8b5cf6" />
+          <MusicNote x={15} y={1} color="#10b981" />
+        </MoodFrame>,
+        // Beat 5: upbeat peak hop with both hands jamming!
+        <MoodFrame key="jm4">
+          {body("up", {
+            dy: -1,
+            leftArm: <rect x="2" y="4" width="2" height="1" />,
+            rightArm: <rect x="14" y="4" width="2" height="1" />,
+          })}
+          <DoubleNote x={-3} y={-1} color="#f43f5e" />
+          <MusicNote x={16} y={-2} color="#38bdf8" />
+        </MoodFrame>,
+        // Beat 6: deep groove head nod
+        <MoodFrame key="jm5">
+          {body("blink", {
+            dy: 1,
+            leftArm: <rect x="2" y="6" width="2" height="1" />,
+            rightArm: <rect x="14" y="6" width="2" height="1" />,
+            feet: (
+              <>
+                <rect x="5" y="10" width="3" height="1" />
+                <rect x="11" y="9" width="3" height="1" />
+              </>
+            ),
+          })}
+          <DoubleNote x={-2} y={-2} color="#f43f5e" />
+        </MoodFrame>,
+        // Beat 7: sway right with high note
+        <MoodFrame key="jm6">
+          {body("right", {
+            leftArm: <rect x="3" y="5" width="1" height="2" />,
+            rightArm: <rect x="14" y="4" width="1" height="2" />,
+          })}
+          <DoubleNote x={15} y={-2} color="#10b981" />
+        </MoodFrame>,
+        // Beat 8: happy cool settle beat
+        <MoodFrame key="jm7">
+          {body("center")}
+          <MusicNote x={15} y={0} color="#f59e0b" />
+        </MoodFrame>,
       ]
       break
   }

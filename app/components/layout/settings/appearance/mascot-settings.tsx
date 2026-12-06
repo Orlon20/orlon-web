@@ -33,6 +33,7 @@ const PREVIEW_POSES: ReadonlyArray<{ pose: OruPose; label: string }> = [
   { pose: "wave", label: "Wave" },
   { pose: "jump", label: "Jump" },
   { pose: "dance", label: "Dance" },
+  { pose: "jam", label: "Jam" },
   { pose: "think", label: "Think" },
   { pose: "build", label: "Build" },
   { pose: "search", label: "Search" },
@@ -88,7 +89,7 @@ export function MascotSettings() {
 
   const handlePreviewTap = () => {
     const reactions: OruPose[] = animatePreview
-      ? ["wave", "jump", "dance", "stretch"]
+      ? ["wave", "jump", "dance", "jam", "stretch"]
       : ["wave"]
     const choices = reactions.filter((p) => p !== tapPose)
     const next = choices[Math.floor(Math.random() * choices.length)] ?? "wave"
@@ -149,7 +150,7 @@ export function MascotSettings() {
                   }}
                   aria-pressed={selected}
                   className={cn(
-                    "ease-standard cursor-pointer rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors duration-(--duration-hover)",
+                    "ease-standard cursor-pointer touch-manipulation rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors duration-(--duration-hover) max-sm:min-h-8 max-sm:px-3 max-sm:py-1.5 max-sm:text-xs",
                     selected
                       ? "bg-selected text-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-accent"
@@ -274,7 +275,7 @@ export function MascotSettings() {
                   onClick={() => oru.setAccessory(option.value as OruAccessory)}
                   aria-pressed={selected}
                   className={cn(
-                    "ease-standard focus-visible:ring-ring flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-[13px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+                    "ease-standard focus-visible:ring-ring flex cursor-pointer touch-manipulation items-center gap-2 rounded-xl border px-3 py-1.5 text-[13px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-sm:min-h-10 max-sm:min-w-[calc(50%-0.25rem)] max-sm:flex-1",
                     selected
                       ? "border-foreground/25 bg-selected text-foreground"
                       : "border-(--edge) bg-background/40 text-muted-foreground hover:text-foreground hover:bg-accent"
@@ -323,7 +324,7 @@ export function MascotSettings() {
                   title={option.label}
                   onClick={() => oru.setTint(option.value)}
                   className={cn(
-                    "focus-visible:ring-ring relative grid size-7 cursor-pointer place-items-center rounded-full border transition-transform outline-none focus-visible:ring-[3px] active:scale-95",
+                    "focus-visible:ring-ring relative grid size-7 cursor-pointer touch-manipulation place-items-center rounded-full border transition-transform outline-none focus-visible:ring-[3px] active:scale-95 max-sm:size-9",
                     selected
                       ? "border-foreground ring-foreground/20 ring-2"
                       : "border-(--edge) hover:scale-105"
@@ -331,7 +332,7 @@ export function MascotSettings() {
                 >
                   <span
                     className={cn(
-                      "size-4.5 rounded-full",
+                      "size-4.5 rounded-full max-sm:size-5",
                       !option.swatch &&
                         "bg-gradient-to-br from-foreground to-foreground/40"
                     )}
