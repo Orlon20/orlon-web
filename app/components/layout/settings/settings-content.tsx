@@ -315,22 +315,10 @@ export function SettingsDesktop({
                           className={cn(
                             "focus-visible:ring-ring ease-standard relative isolate flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
                             on
-                              ? "text-foreground font-medium"
+                              ? "bg-selected text-foreground font-medium"
                               : "text-foreground/75 hover:text-foreground hover:bg-accent"
                           )}
                         >
-                          {on && (
-                            <motion.span
-                              layoutId="settings-nav"
-                              aria-hidden
-                              className="bg-selected absolute inset-0 -z-10 rounded-xl"
-                              transition={{
-                                type: "spring",
-                                stiffness: 520,
-                                damping: 42,
-                              }}
-                            />
-                          )}
                           <s.Icon
                             className="size-4 shrink-0"
                             strokeWidth={1.8}
