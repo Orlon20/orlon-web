@@ -1,12 +1,15 @@
-import { d1Mutate, d1Read, d1Ready } from "@/lib/server/d1"
-import { NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { createReadStream } from "node:fs"
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { Readable } from "node:stream"
+import { readCodeBuildManifest } from "@/lib/orlon/code-build"
+import { d1Mutate, d1Read, d1Ready } from "@/lib/server/d1"
+import { NextResponse } from "next/server"
 
 export type CodeArtifactInfo = {
+  version?: string
+  storageKey?: string
   filename: string
   size: number
   sha512: string
@@ -35,7 +38,8 @@ export function releaseStorageDir(): string {
 }
 
 function stateFilePath(): string {
-  const dir = process.env.ORLON_ADMIN_DATA_DIR || path.join(process.cwd(), ".data")
+  const dir =
+    process.env.ORLON_ADMIN_DATA_DIR || path.join(process.cwd(), ".data")
   return path.join(dir, "orlon-code-release.json")
 }
 
@@ -70,13 +74,18 @@ type R2BucketLike = {
     key: string,
     options?: { range?: { offset: number; length: number } }
   ) => Promise<R2ObjectLike | null>
-  head: (key: string) => Promise<{ size: number; httpEtag?: string; uploaded?: Date } | null>
+  head: (
+    key: string
+  ) => Promise<{ size: number; httpEtag?: string; uploaded?: Date } | null>
   put: (key: string, value: Uint8Array | ArrayBuffer) => Promise<unknown>
   createMultipartUpload?: (
     key: string,
     options?: { httpMetadata?: { contentType?: string } }
   ) => Promise<R2MultipartUploadLike>
-  resumeMultipartUpload?: (key: string, uploadId: string) => R2MultipartUploadLike
+  resumeMultipartUpload?: (
+    key: string,
+    uploadId: string
+  ) => R2MultipartUploadLike
 }
 
 export async function getDownloadsBucket(): Promise<R2BucketLike | null> {
@@ -149,6 +158,7 @@ export async function serveCodeArtifact(
   request: Request,
   options: {
     filename: string
+    storageKey?: string
     mime: string
     remoteUrl?: string | null
     headOnly?: boolean
@@ -158,7 +168,10 @@ export async function serveCodeArtifact(
     return NextResponse.redirect(options.remoteUrl, 302)
   }
 
-  const publicBase = process.env.ORLON_CODE_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "")
+  const publicBase = process.env.ORLON_CODE_PUBLIC_BASE_URL?.trim().replace(
+    /\/+$/,
+    ""
+  )
 
   const baseHeaders = (size: number, etag?: string): HeadersInit => ({
     "Content-Type": options.mime,
@@ -171,13 +184,16 @@ export async function serveCodeArtifact(
     "Content-Length": String(size),
   })
 
+  const artifactKey = options.storageKey ?? options.filename
   const bucket = await getDownloadsBucket()
   if (bucket) {
-    const head = await bucket.head(options.filename)
+    const head = await bucket.head(artifactKey)
     if (head) {
       if (publicBase && /^https:\/\//i.test(publicBase)) {
-        const tag = head.httpEtag ? `?v=${encodeURIComponent(head.httpEtag.replace(/"/g, ""))}` : ""
-        return NextResponse.redirect(`${publicBase}/${options.filename}${tag}`, 302)
+        const tag = head.httpEtag
+          ? `?v=${encodeURIComponent(head.httpEtag.replace(/"/g, ""))}`
+          : ""
+        return NextResponse.redirect(`${publicBase}/${artifactKey}${tag}`, 302)
       }
       const parsed = parseByteRange(request.headers.get("range"), head.size)
       if (parsed === "invalid") {
@@ -204,9 +220,14 @@ export async function serveCodeArtifact(
       }
 
       const obj = await bucket.get(
-        options.filename,
+        artifactKey,
         parsed
-          ? { range: { offset: parsed.start, length: parsed.end - parsed.start + 1 } }
+          ? {
+              range: {
+                offset: parsed.start,
+                length: parsed.end - parsed.start + 1,
+              },
+            }
           : undefined
       )
       if (obj) {
@@ -226,7 +247,10 @@ export async function serveCodeArtifact(
     }
   }
 
-  const fullPath = await resolveArtifactFile(options.filename)
+  const fullPath = await resolveArtifactFile(
+    options.filename,
+    options.storageKey
+  )
   if (!fullPath) {
     return NextResponse.json(
       {
@@ -271,25 +295,29 @@ export async function serveCodeArtifact(
   })
 }
 
-async function readLocalBuild(distDir: string, filename: string, manifest: string) {
+async function readLocalBuild(
+  distDir: string,
+  filename: string,
+  manifest: string
+) {
   const info = await stat(path.join(distDir, filename)).catch(() => null)
   if (!info?.isFile()) return null
 
-  const source = (await readFile(path.join(distDir, manifest), "utf8").catch(() => ""))
-    .replace(/\r\n/g, "\n")
-  const pathMatches = /^path: *([^\r\n]+)$/m.exec(source)?.[1]?.trim() === filename
-  const sizeMatches = Number(/^ +size: *(\d+)$/m.exec(source)?.[1]) === info.size
-  const matchesFile = pathMatches && sizeMatches
-  const version = matchesFile
-    ? /^version: *(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/m.exec(source)?.[1] ?? null
-    : null
-  const sha512 = matchesFile
-    ? /^sha512: *([A-Za-z0-9+/]{86}==)$/m.exec(source)?.[1] ?? ""
-    : ""
+  const source = await readFile(path.join(distDir, manifest), "utf8").catch(
+    () => ""
+  )
+  const metadata = readCodeBuildManifest(source, filename)
+  const verified = metadata && metadata.size === info.size ? metadata : null
 
   return {
-    version,
-    artifact: { filename, size: info.size, sha512, updatedAt: Math.floor(info.mtimeMs) },
+    version: verified?.version ?? null,
+    artifact: {
+      filename,
+      size: info.size,
+      sha512: "",
+      ...verified,
+      updatedAt: Math.floor(info.mtimeMs),
+    },
   }
 }
 
@@ -297,16 +325,23 @@ async function seedFromLocalDist(): Promise<CodeReleaseState | null> {
   const distDir = process.env.ORLON_CODE_DIST_DIR || DEFAULT_LOCAL_DIST_DIR
   const [win, linux] = await Promise.all([
     readLocalBuild(distDir, "orlon-code-win-x64.exe", "latest.yml"),
-    readLocalBuild(distDir, "orlon-code-linux-x86_64.AppImage", "latest-linux.yml"),
+    readLocalBuild(
+      distDir,
+      "orlon-code-linux-x86_64.AppImage",
+      "latest-linux.yml"
+    ),
   ])
   if (!win && !linux) return null
-  const version = win && linux && win.version !== linux.version
-    ? null
-    : (win ?? linux)?.version ?? null
+  const version =
+    win && linux && win.version !== linux.version
+      ? null
+      : ((win ?? linux)?.version ?? null)
 
   return {
     version,
-    publishedAt: new Date(Math.max(win?.artifact.updatedAt ?? 0, linux?.artifact.updatedAt ?? 0)).toISOString(),
+    publishedAt: new Date(
+      Math.max(win?.artifact.updatedAt ?? 0, linux?.artifact.updatedAt ?? 0)
+    ).toISOString(),
     windows: win?.artifact,
     linux: linux?.artifact,
   }
@@ -336,10 +371,12 @@ export async function readCodeRelease(): Promise<CodeReleaseState | null> {
       if (winHead || linuxHead) {
         return {
           version: null,
-          publishedAt: new Date(Math.max(
-            winHead?.uploaded?.getTime() ?? 0,
-            linuxHead?.uploaded?.getTime() ?? 0
-          )).toISOString(),
+          publishedAt: new Date(
+            Math.max(
+              winHead?.uploaded?.getTime() ?? 0,
+              linuxHead?.uploaded?.getTime() ?? 0
+            )
+          ).toISOString(),
           ...(winHead
             ? {
                 windows: {
@@ -402,8 +439,8 @@ export async function writeReleaseArtifact(
     }
   }
   const dir = releaseStorageDir()
-  await mkdir(dir, { recursive: true })
   const target = path.join(/*turbopackIgnore: true*/ dir, filename)
+  await mkdir(path.dirname(target), { recursive: true })
   const tmp = `${target}.${process.pid}.tmp`
   await writeFile(tmp, data)
   await rename(tmp, target)
@@ -414,16 +451,19 @@ export async function writeReleaseArtifact(
 }
 
 export async function resolveArtifactFile(
-  filename: string
+  filename: string,
+  storageKey?: string
 ): Promise<string | null> {
-  const candidates = [
-    path.join(/*turbopackIgnore: true*/ releaseStorageDir(), filename),
-    path.join(
-      /*turbopackIgnore: true*/ process.env.ORLON_CODE_DIST_DIR ||
-        DEFAULT_LOCAL_DIST_DIR,
-      filename
-    ),
-  ]
+  const candidates = storageKey
+    ? [path.join(/*turbopackIgnore: true*/ releaseStorageDir(), storageKey)]
+    : [
+        path.join(/*turbopackIgnore: true*/ releaseStorageDir(), filename),
+        path.join(
+          /*turbopackIgnore: true*/ process.env.ORLON_CODE_DIST_DIR ||
+            DEFAULT_LOCAL_DIST_DIR,
+          filename
+        ),
+      ]
   for (const candidate of candidates) {
     try {
       const info = await stat(/*turbopackIgnore: true*/ candidate)
@@ -435,18 +475,29 @@ export async function resolveArtifactFile(
   return null
 }
 
+export async function uploadedCodeArtifactSize(key: string) {
+  const bucket = await getDownloadsBucket()
+  if (bucket) return (await bucket.head(key))?.size
+
+  const location = path.join(/*turbopackIgnore: true*/ releaseStorageDir(), key)
+  return (await stat(location).catch(() => undefined))?.size
+}
+
 export function buildElectronManifestYaml(
   release: CodeReleaseState,
   artifact: CodeArtifactInfo,
   baseUrl: string
-): string {
+): string | null {
+  if (!artifact.version || !artifact.sha512) return null
+
   const fileUrl =
     artifact.url && /^https:\/\//i.test(artifact.url)
       ? artifact.url
-      : `${baseUrl}/api/orlon/code-update/${artifact.filename}`
+      : `${baseUrl}/api/orlon/code-update/${artifact.filename}${artifact.storageKey ? `?sha512=${encodeURIComponent(artifact.sha512)}` : ""}`
 
   return [
-    `version: ${release.version}`,
+    `version: ${artifact.version}`,
+    `orlonArtifactVersion: ${artifact.version}`,
     `files:`,
     `  - url: ${fileUrl}`,
     ...(artifact.sha512 ? [`    sha512: ${artifact.sha512}`] : []),

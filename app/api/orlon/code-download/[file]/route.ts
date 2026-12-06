@@ -8,7 +8,12 @@ export const dynamic = "force-dynamic"
 
 const FILES: Record<
   string,
-  { filename: string; mime: string; envUrlKey: string; platform: "windows" | "linux" }
+  {
+    filename: string
+    mime: string
+    envUrlKey: string
+    platform: "windows" | "linux"
+  }
 > = {
   "orlon-code-win-x64.exe": {
     filename: "orlon-code-win-x64.exe",
@@ -36,12 +41,14 @@ async function handle(
   }
 
   const release = await readCodeRelease()
-  const releaseUrl =
-    entry.platform === "windows" ? release?.windows?.url : release?.linux?.url
-  const remoteUrl = releaseUrl || process.env[entry.envUrlKey]?.trim()
+  const artifact = release?.[entry.platform]
+  const remoteUrl =
+    artifact?.url ||
+    (artifact?.storageKey ? undefined : process.env[entry.envUrlKey]?.trim())
 
   return serveCodeArtifact(request, {
     filename: entry.filename,
+    storageKey: artifact?.storageKey,
     mime: entry.mime,
     remoteUrl,
     headOnly,

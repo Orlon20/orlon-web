@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto"
+import { appendFile, mkdir, rename, unlink, writeFile } from "node:fs/promises"
+import path from "node:path"
 import { canUseAdminApi } from "@/lib/admin/access"
 import { authJson, gateFailure } from "@/lib/admin/auth-response"
 import {
@@ -8,10 +11,8 @@ import {
 import { getAdminGate } from "@/lib/admin/identity"
 import { sameOrigin } from "@/lib/admin/request"
 import { isRecentAdminAuth } from "@/lib/admin/session-store"
+import { codeArtifactKey } from "@/lib/orlon/code-build"
 import { NextRequest } from "next/server"
-import { randomUUID } from "node:crypto"
-import { appendFile, mkdir, rename, unlink, writeFile } from "node:fs/promises"
-import path from "node:path"
 
 export const dynamic = "force-dynamic"
 
@@ -57,28 +58,34 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as {
     action?: "start" | "complete" | "abort"
     filename?: string
+    sha512?: string
     uploadId?: string
     parts?: R2UploadedPartLike[]
   } | null
 
   const filename = String(body?.filename || "").trim()
   const contentType = ALLOWED_FILES[filename]
-  if (!contentType) {
-    return authJson({ error: "Unsupported artifact filename." }, 400)
+  const key = codeArtifactKey(filename, String(body?.sha512 ?? ""))
+  if (!contentType || !key) {
+    return authJson(
+      { error: "Choose a supported installer and its build manifest." },
+      400
+    )
   }
 
   const bucket = await getDownloadsBucket()
 
   if (body?.action === "start") {
     if (bucket?.createMultipartUpload) {
-      const upload = await bucket.createMultipartUpload(filename, {
+      const upload = await bucket.createMultipartUpload(key, {
         httpMetadata: { contentType },
       })
       return authJson({ uploadId: upload.uploadId, filename }, 200)
     }
     const uploadId = randomUUID()
-    await mkdir(releaseStorageDir(), { recursive: true })
-    await writeFile(localTempPath(filename, uploadId), Buffer.alloc(0))
+    const temp = localTempPath(key, uploadId)
+    await mkdir(path.dirname(temp), { recursive: true })
+    await writeFile(temp, Buffer.alloc(0))
     return authJson({ uploadId, filename }, 200)
   }
 
@@ -93,20 +100,23 @@ export async function POST(request: NextRequest) {
       if (parts.length === 0) {
         return authJson({ error: "No uploaded parts provided." }, 400)
       }
-      const upload = bucket.resumeMultipartUpload(filename, uploadId)
+      const upload = bucket.resumeMultipartUpload(key, uploadId)
       await upload.complete(parts)
       return authJson({ ok: true }, 200)
     }
-    const target = path.join(/*turbopackIgnore: true*/ releaseStorageDir(), filename)
-    await rename(localTempPath(filename, uploadId), target)
+    const target = path.join(/*turbopackIgnore: true*/ releaseStorageDir(), key)
+    await rename(localTempPath(key, uploadId), target)
     return authJson({ ok: true }, 200)
   }
 
   if (body?.action === "abort") {
     if (bucket?.resumeMultipartUpload) {
-      await bucket.resumeMultipartUpload(filename, uploadId).abort().catch(() => undefined)
+      await bucket
+        .resumeMultipartUpload(key, uploadId)
+        .abort()
+        .catch(() => undefined)
     } else {
-      await unlink(localTempPath(filename, uploadId)).catch(() => undefined)
+      await unlink(localTempPath(key, uploadId)).catch(() => undefined)
     }
     return authJson({ ok: true }, 200)
   }
@@ -123,8 +133,12 @@ export async function PUT(request: NextRequest) {
   const uploadId = String(url.searchParams.get("uploadId") || "").trim()
   const partNumber = Number(url.searchParams.get("partNumber") || "0")
 
-  if (!ALLOWED_FILES[filename]) {
-    return authJson({ error: "Unsupported artifact filename." }, 400)
+  const key = codeArtifactKey(filename, url.searchParams.get("sha512") ?? "")
+  if (!ALLOWED_FILES[filename] || !key) {
+    return authJson(
+      { error: "Choose a supported installer and its build manifest." },
+      400
+    )
   }
   if (!uploadId || !Number.isInteger(partNumber) || partNumber < 1) {
     return authJson({ error: "Invalid upload part parameters." }, 400)
@@ -137,11 +151,11 @@ export async function PUT(request: NextRequest) {
 
   const bucket = await getDownloadsBucket()
   if (bucket?.resumeMultipartUpload) {
-    const upload = bucket.resumeMultipartUpload(filename, uploadId)
+    const upload = bucket.resumeMultipartUpload(key, uploadId)
     const part = await upload.uploadPart(partNumber, chunk)
     return authJson({ partNumber: part.partNumber, etag: part.etag }, 200)
   }
 
-  await appendFile(localTempPath(filename, uploadId), Buffer.from(chunk))
+  await appendFile(localTempPath(key, uploadId), Buffer.from(chunk))
   return authJson({ partNumber, etag: `local-${partNumber}` }, 200)
 }
