@@ -4,10 +4,9 @@ import { CODE_BUILDS, desktopPlatform } from "@/lib/code-platform"
 import { EASE_STANDARD } from "@/lib/motion"
 import { useCodeRelease } from "@/lib/use-code-release"
 import { cn } from "@/lib/utils"
-import { ArrowDownToLine, ArrowUpRight, X } from "lucide-react"
+import { ArrowDownToLine, X } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import Image from "next/image"
-import Link from "next/link"
 import { useSyncExternalStore } from "react"
 
 const DISMISSED = "orlon:code-card-dismissed"
@@ -88,7 +87,7 @@ export function CodeReleaseCard({ className }: { className?: string }) {
           </span>
         </p>
         <p className="text-muted-foreground truncate text-[0.8125rem] leading-5">
-          Ask for a change, then review the edits in your files
+          Local AI coding client with inline diff review
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">

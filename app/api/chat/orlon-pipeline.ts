@@ -355,7 +355,7 @@ export async function orlonPipelineStream(
     ...(options.timeZone ? { timezone: options.timeZone } : {}),
     ...(options.effort ? { effort: options.effort } : {}),
     ...(options.deep ? { agent_mode: true } : {}),
-    ...(options.adultConfirmed ? { quark_adult: true } : {}),
+    ...(options.adultConfirmed ? { adult: true, quark_adult: true } : {}),
     ...(attachments.length ? { attachments } : {}),
   }
   const ask = (

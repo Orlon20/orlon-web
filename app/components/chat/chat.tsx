@@ -742,6 +742,7 @@ export function Chat({
       isAuthenticated,
       replyError,
       errorAction,
+      chatError?.action,
       chatError?.retry,
       chatError?.reconnecting,
       retryChat,

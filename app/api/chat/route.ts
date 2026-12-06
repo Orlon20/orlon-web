@@ -440,11 +440,11 @@ export async function POST(req: Request) {
     const token = sessionToken(req)
     const finishRoute = timer.stage("route")
 
-    // Orlon's own ids are never provider models, so the catalog is not read for
-    // them. That keeps a cold-cache model lookup (a disk read, or an Ollama
-    // probe that can hang) off the path to the first token.
-    const isOrlonModel = model.startsWith("orlon/")
-    const allModels = isOrlonModel ? [] : await getAllModels()
+    // Hosted models all route through Orlon's pipeline, so only explicit local
+    // Ollama models ever need the local catalog. Skipping getAllModels() for
+    // hosted models keeps cold catalog reads and Ollama probes off first-token.
+    const isLocalOllama = model.startsWith("ollama:")
+    const allModels = isLocalOllama ? await getAllModels() : []
     const modelConfig = allModels.find((m) => m.id === model)
     const capabilities = normalizeCapabilities(modelConfig)
     const thinkingEffort = parseThinkingEffort(requestedThinkingEffort)
@@ -513,32 +513,45 @@ export async function POST(req: Request) {
         typeof lastAssistantMessage?.content === "string"
           ? lastAssistantMessage.content
           : ""
+      const pureOpeningGreeting =
+        messages.length === 1 &&
+        /^(?:hi|hey|hello|yo|sup|hi there|hey there|hello there|good morning|good afternoon|good evening|how are you)[\s!.?]*$/i.test(
+          lastUserText.trim()
+        ) &&
+        !instructions &&
+        !project?.instructions &&
+        !hasFileAttachment &&
+        !standingPreferences.length &&
+        !savedFacts.length &&
+        !allowWeb
       const result = await orlonPipelineStream({
         request: req,
         model,
         messages,
         customInstructions: Boolean(instructions || project?.instructions),
-        instructions: buildOrlonInstructions({
-          search: allowWeb,
-          instructions,
-          project,
-          adaptive: adaptiveDecision(lastUserText).offered,
-          contextBrief: [
-            contextAnalysis.contextBrief,
-            isStandingAnswerPreference(lastUserText)
-              ? "The person just set a lasting preference for how you answer. Confirm in one short sentence that you will, then follow it in every later reply. Do not search, explain how, or add anything else."
-              : "",
-            standingPreferences.length
-              ? `How this person wants every answer (their own words; follow these over the default length and format unless the latest message asks otherwise):\n${standingPreferences.map((p) => `- ${p}`).join("\n")}`
-              : "",
-            savedFacts.length
-              ? `Saved context about the person (use quietly, defer to latest request): ${JSON.stringify(savedFacts)}`
-              : "",
-          ].filter(Boolean).join("\n"),
-          latest: lastUserText,
-          previousAnswer,
-          complexity: intent.complexity,
-        }),
+        instructions: pureOpeningGreeting
+          ? undefined
+          : buildOrlonInstructions({
+              search: allowWeb,
+              instructions,
+              project,
+              adaptive: adaptiveDecision(lastUserText).offered,
+              contextBrief: [
+                contextAnalysis.contextBrief,
+                isStandingAnswerPreference(lastUserText)
+                  ? "The person just set a lasting preference for how you answer. Confirm in one short sentence that you will, then follow it in every later reply. Do not search, explain how, or add anything else."
+                  : "",
+                standingPreferences.length
+                  ? `How this person wants every answer (their own words; follow these over the default length and format unless the latest message asks otherwise):\n${standingPreferences.map((p) => `- ${p}`).join("\n")}`
+                  : "",
+                savedFacts.length
+                  ? `Saved context about the person (use quietly, defer to latest request): ${JSON.stringify(savedFacts)}`
+                  : "",
+              ].filter(Boolean).join("\n"),
+              latest: lastUserText,
+              previousAnswer,
+              complexity: intent.complexity,
+            }),
         timeZone,
         effort: effortForTurn(thinkingEffort, intent),
         conversationId: conversationOf(messages) ?? undefined,

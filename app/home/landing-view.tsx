@@ -187,8 +187,8 @@ export function LandingView() {
                 <h2 className={PRODUCT_HEADING}>Orlon Chat</h2>
               </div>
               <p className={PRODUCT_DESCRIPTION}>
-                Search the web and open the sources yourself. Compare options,
-                ask about a document, or pick up an earlier chat.
+                Web research with citations, document analysis, image
+                generation, and 3D creation across web and Android.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <OpenChatLink />
@@ -229,7 +229,8 @@ export function LandingView() {
                 <h2 className={PRODUCT_HEADING}>Orlon Code</h2>
               </div>
               <p className={PRODUCT_DESCRIPTION}>
-                Open a project, ask for a change, and review the edits in your files.
+                Repository-aware AI coding client with inline diff review,
+                terminal execution, and multi-model routing for Windows and Linux.
               </p>
               <div className="mt-8">
                 <DownloadSplitButton

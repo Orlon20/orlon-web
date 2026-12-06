@@ -240,8 +240,8 @@ export function CodeBlockView({
   }
 
   return (
-    <div className="not-prose border-border/65 bg-card/90 my-4 min-w-0 max-w-full overflow-hidden rounded-xl border shadow-xs">
-      <div className="border-border/50 bg-foreground/[0.03] flex min-h-10 items-center justify-between border-b pr-1.5 pl-3.5 sm:min-h-9 sm:pl-4">
+    <div className="not-prose border-(--edge) bg-card/90 my-4 min-w-0 max-w-full overflow-hidden rounded-xl border [box-shadow:var(--bubble-shadow)]">
+      <div className="border-(--edge) bg-foreground/[0.03] flex min-h-10 items-center justify-between border-b pr-1.5 pl-3.5 sm:min-h-9 sm:pl-4">
         <div className="flex min-w-0 items-center gap-2">
           <span className="text-muted-foreground min-w-0 truncate font-mono text-[11.5px] font-medium tracking-wide">
             {label}
@@ -261,7 +261,7 @@ export function CodeBlockView({
             title={wrap ? "Disable line wrap" : "Wrap lines"}
             className={cn(
               HEADER_BTN,
-              "w-10 sm:w-7",
+              "w-10 active:scale-[0.95] sm:w-7",
               wrap && "bg-foreground/[0.08] text-foreground"
             )}
           >
@@ -272,7 +272,7 @@ export function CodeBlockView({
             onClick={copy}
             data-icon-motion={copied ? "none" : "copy"}
             aria-label={copied ? "Copied" : "Copy code"}
-            className={cn(HEADER_BTN, "min-w-[4.5rem] gap-1.5 px-2 text-xs")}
+            className={cn(HEADER_BTN, "min-w-[4.5rem] gap-1.5 px-2 text-xs active:scale-[0.96]")}
           >
             {copied ? (
               <SuccessCheck />
