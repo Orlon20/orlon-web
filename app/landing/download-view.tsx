@@ -121,7 +121,7 @@ function ProductLabel({
   return (
     <div className="flex items-center gap-3">
       <Image
-        src={product === "chat" ? "/icon-192.png" : "/orlon-code-icon.png"}
+        src={product === "chat" ? "/icon-192.png" : "/orlon-code-icon.png?v=app-1"}
         alt=""
         aria-hidden
         width={32}
@@ -410,11 +410,11 @@ export function DownloadView() {
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
                 <img
-                  src="/landing/real-orlon-code-auto.jpg"
-                  alt="Orlon Code starting a new session in a project"
+                  src="/landing/real-orlon-code.png"
+                  alt="Orlon Code with a project selected and a new session ready"
                   loading="lazy"
                   decoding="async"
-                  className="aspect-[16/10] w-full bg-[#111114] object-cover object-top"
+                  className="aspect-[1418/823] w-full bg-[#111114] object-cover object-top"
                 />
               </div>
             </figure>

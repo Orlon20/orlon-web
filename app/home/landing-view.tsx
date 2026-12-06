@@ -219,7 +219,7 @@ export function LandingView() {
             <div className="min-w-0 lg:order-2 lg:col-span-5">
               <div className="flex items-center gap-3">
                 <Image
-                  src="/orlon-code-icon.png"
+                  src="/orlon-code-icon.png?v=app-1"
                   alt=""
                   aria-hidden
                   width={40}
@@ -249,16 +249,16 @@ export function LandingView() {
                 <div className={PRODUCT_FRAME}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
                   <img
-                    src="/landing/real-orlon-code-auto.jpg"
-                    alt="Orlon Code desktop workspace showing a project, files, and an AI coding session"
+                    src="/landing/real-orlon-code.png"
+                    alt="Orlon Code desktop workspace showing a project list and a new coding session"
                     loading="lazy"
                     decoding="async"
-                    className="aspect-[16/10] w-full rounded-lg bg-[#0d0d0d] object-cover object-top"
+                    className="aspect-[1418/823] w-full rounded-lg bg-[#0d0d0d] object-cover object-top"
                   />
                 </div>
                 <figcaption className="mt-3 text-xs text-white/45">
-                  Orlon Code reviewing a change in a project, with the files it
-                  touched beside it.
+                  Orlon Code with a project selected and a new session ready to
+                  explain, test or review the code.
                 </figcaption>
               </figure>
             </div>
