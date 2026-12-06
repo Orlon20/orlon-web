@@ -21,7 +21,7 @@ export const COMPOSER_WELCOME_HEADING =
  * the surface quiet while a reply streams.
  */
 export const COMPOSER_SURFACE =
-  "bg-composer ease-standard relative z-10 rounded-3xl border border-(--edge) p-0 pt-2 transition-colors duration-(--duration-select) focus-within:border-ring/60 dark:focus-within:border-white/25"
+  "bg-composer ease-standard relative z-10 rounded-3xl border border-(--edge) p-0 pt-2 transition-[border-color,box-shadow] duration-(--duration-select) focus-within:border-ring/60 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] dark:focus-within:border-white/22 dark:focus-within:shadow-[inset_0_1px_0_rgb(255_255_255/0.065),0_8px_24px_-12px_rgb(0_0_0/0.6)]"
 
 export const COMPOSER_TEXTAREA =
   "min-h-11 px-4 pt-2 text-base leading-6 placeholder:text-muted-foreground sm:ps-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -44,11 +44,11 @@ export const COMPOSER_MODEL =
  * stop control while work is running.
  */
 export const COMPOSER_SEND_BUTTON =
-  "size-9 shrink-0 rounded-full border-0 bg-(--chip) text-muted-foreground shadow-none transition-colors duration-(--duration-hover) disabled:pointer-events-none disabled:opacity-65 md:size-10 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80"
+  "size-9 shrink-0 rounded-full border-0 bg-(--chip) text-muted-foreground shadow-none transition-[background-color,color,transform] duration-(--duration-hover) active:scale-[0.94] disabled:pointer-events-none disabled:opacity-65 md:size-10 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80"
 
 /** Voice input rests quietly beside Send and highlights an active recording. */
 export const COMPOSER_VOICE_BUTTON =
-  "size-9 shrink-0 rounded-full bg-transparent text-muted-foreground shadow-none transition-colors duration-(--duration-hover) hover:bg-(--chip-hover) hover:text-foreground active:bg-(--chip-active) disabled:pointer-events-none disabled:opacity-45 md:size-10 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25"
+  "size-9 shrink-0 rounded-full bg-transparent text-muted-foreground shadow-none transition-[background-color,color,transform] duration-(--duration-hover) hover:bg-(--chip-hover) hover:text-foreground active:scale-[0.94] active:bg-(--chip-active) disabled:pointer-events-none disabled:opacity-45 md:size-10 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25"
 
 export const COMPOSER_ICON_CLASS = "size-4"
 
