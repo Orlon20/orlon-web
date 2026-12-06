@@ -159,6 +159,7 @@ export function OrlonMascot({
       }
       aria-label={title ?? MOOD_TITLES[mood]}
       title={title ?? MOOD_TITLES[mood]}
+      data-oru-mascot=""
       data-mascot-mood={mood}
       data-mascot-placement={placement}
       style={tintColor ? { color: tintColor } : undefined}

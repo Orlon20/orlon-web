@@ -1,6 +1,8 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
+import { useDevicePrefsInitial } from "./device-context"
+import { isCookieMirroredPref, syncDevicePrefsCookie } from "./device-cookie"
 
 /**
  * Settings that belong to this device and hold a value rather than an on/off
@@ -49,14 +51,19 @@ export function writeDeviceValue(name: DeviceValue, value: string) {
   } catch {
     memory.set(name, value)
   }
+  if (isCookieMirroredPref(name)) {
+    syncDevicePrefsCookie(name, value)
+  }
   window.dispatchEvent(new Event(EVENT))
 }
 
 export function useDeviceValue(name: DeviceValue, fallback = "") {
+  const initial = useDevicePrefsInitial()
+  const serverFallback = name in initial ? initial[name] : fallback
   const value = useSyncExternalStore(
     subscribe,
     () => readDeviceValue(name, fallback),
-    () => fallback
+    () => serverFallback
   )
   return [value, (next: string) => writeDeviceValue(name, next)] as const
 }

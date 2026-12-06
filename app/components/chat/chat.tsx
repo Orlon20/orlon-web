@@ -826,10 +826,16 @@ export function Chat({
 
       <div
         className={cn(
-          "flex min-h-0 w-full flex-1 flex-col items-center justify-end md:justify-center",
+          "relative flex min-h-0 w-full flex-1 flex-col items-center justify-end md:justify-center",
           showOnboarding && "md:pt-[min(7vh,4rem)]"
         )}
       >
+        {showOnboarding && (
+          <div
+            aria-hidden
+            className="orlon-chat-stage-glow pointer-events-none absolute inset-0"
+          />
+        )}
         <AnimatePresence initial={false} mode="popLayout">
           {showOnboarding ? (
             <motion.div

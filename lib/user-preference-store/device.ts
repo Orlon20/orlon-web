@@ -1,6 +1,8 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
+import { useDevicePrefsInitial } from "./device-context"
+import { syncDevicePrefsCookie } from "./device-cookie"
 
 type Preference =
   | "enter-to-send"
@@ -21,24 +23,28 @@ function subscribe(change: () => void) {
 }
 
 export function useDevicePreference(name: Preference) {
+  const initial = useDevicePrefsInitial()
+  const serverFallback = name in initial ? initial[name] !== "off" : true
   const value = useSyncExternalStore(
     subscribe,
     () => {
       try {
         return window.localStorage.getItem(keyOf(name)) !== "off"
       } catch {
-        return values.get(name) ?? true
+        return values.get(name) ?? serverFallback
       }
     },
-    () => true
+    () => serverFallback
   )
 
   const setValue = (enabled: boolean) => {
+    const serialized = enabled ? "on" : "off"
     try {
-      window.localStorage.setItem(keyOf(name), enabled ? "on" : "off")
+      window.localStorage.setItem(keyOf(name), serialized)
     } catch {
       values.set(name, enabled)
     }
+    syncDevicePrefsCookie(name, serialized)
     window.dispatchEvent(new Event(event))
   }
   return [value, setValue] as const

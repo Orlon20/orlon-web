@@ -1,6 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
+  DEVICE_PREFS_COOKIE,
+  devicePrefsSeedScript,
+  isCookieMirroredPref,
+  parseDevicePrefsCookie,
+} from "../lib/user-preference-store/device-cookie.ts"
+import {
   DEFAULT_ORU_CUSTOMIZATION,
   getOruComposerDimensions,
   getOruGreetingSizeClasses,
@@ -69,4 +75,27 @@ test("size, tint, and reduced-motion resolution return expected tokens", () => {
   assert.equal(resolveEffectiveOruMotion("calm", false), "calm")
   assert.equal(resolveEffectiveOruMotion("playful", "on"), "reduced")
   assert.equal(resolveEffectiveOruMotion("playful", true), "reduced")
+})
+
+test("device-cookie mirrors allowed settings safely and ignores free text or oversize keys", () => {
+  const encoded = encodeURIComponent(
+    JSON.stringify({
+      "oru-accessory": "crown",
+      "oru-tint": "rose",
+      "oru-companion": "off",
+      "instructions-about": "should never leak into cookie",
+      "oru-size": "x".repeat(40),
+    })
+  )
+  assert.deepEqual(parseDevicePrefsCookie(encoded), {
+    "oru-accessory": "crown",
+    "oru-tint": "rose",
+    "oru-companion": "off",
+  })
+  assert.deepEqual(parseDevicePrefsCookie("not-valid-json%"), {})
+  assert.equal(isCookieMirroredPref("oru-accessory"), true)
+  assert.equal(isCookieMirroredPref("instructions-about"), false)
+  const script = devicePrefsSeedScript()
+  assert.match(script, new RegExp(DEVICE_PREFS_COOKIE))
+  assert.match(script, /oruPending/)
 })

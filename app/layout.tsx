@@ -35,6 +35,12 @@ import {
   themeSeedScript,
 } from "@/lib/theme"
 import { UserPreferencesProvider } from "@/lib/user-preference-store/provider"
+import { DevicePreferencesProvider } from "@/lib/user-preference-store/device-context"
+import {
+  DEVICE_PREFS_COOKIE,
+  devicePrefsSeedScript,
+  parseDevicePrefsCookie,
+} from "@/lib/user-preference-store/device-cookie"
 import {
   defaultPreferences,
   PREFERENCES_COOKIE,
@@ -212,6 +218,9 @@ export default async function RootLayout({
   // The sidebar cookie is written on every toggle; fall back to the saved
   // layout preference so the first server render already has the right width.
   const cookieStore = await cookies()
+  const initialDevicePrefs = parseDevicePrefsCookie(
+    cookieStore.get(DEVICE_PREFS_COOKIE)?.value
+  )
   const termsAccepted = hasCurrentTerms(cookieStore.get(TERMS_COOKIE)?.value)
   // A new person starts with the sidebar collapsed: the chat gets the full
   // width, and the rail is one tap away. Only an explicit earlier choice opens
@@ -272,7 +281,7 @@ if(side)localStorage.setItem("preferred-layout",side==="open"?"sidebar":"fullscr
 var root=document.documentElement,size=localStorage.getItem("orlon:text-size");
 if(size==="large"||size==="larger")root.dataset.textSize=size;
 if(localStorage.getItem("orlon:reduce-motion")==="on")root.dataset.reduceMotion="on";
-}catch(e){}})()`,
+}catch(e){}})();${devicePrefsSeedScript()}`,
           }}
         />
         {themeSeed && (
@@ -290,7 +299,8 @@ if(localStorage.getItem("orlon:reduce-motion")==="on")root.dataset.reduceMotion=
           />
         )}
         <TanstackQueryProvider>
-          <LayoutClient />
+          <DevicePreferencesProvider initial={initialDevicePrefs}>
+            <LayoutClient />
           <UserProvider initialUser={userProfile}>
             <ModelProvider>
               <TermsProvider initialAccepted={termsAccepted}>
@@ -348,6 +358,7 @@ if(localStorage.getItem("orlon:reduce-motion")==="on")root.dataset.reduceMotion=
               </TermsProvider>
             </ModelProvider>
           </UserProvider>
+          </DevicePreferencesProvider>
         </TanstackQueryProvider>
       </body>
     </html>

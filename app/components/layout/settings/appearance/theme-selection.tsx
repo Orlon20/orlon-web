@@ -305,7 +305,7 @@ export function ThemeSelection() {
     () => true,
     () => false
   )
-  const current = mounted ? theme || "system" : null
+  const current = mounted ? theme || "system" : preferences.theme || "system"
   const [accent, setAccent] = useState<AccentId | null>(null)
   const savedAccent: AccentId = isAccentId(preferences.accent)
     ? preferences.accent
@@ -330,7 +330,7 @@ export function ThemeSelection() {
     if (signedIn) saveAccountAppearance({ accent: id })
   }
 
-  const currentAccent = accent ?? (mounted ? savedAccent : "neutral")
+  const currentAccent = accent ?? savedAccent
   const systemAndLight = THEMES.filter((item) => item.kind !== "dark")
   const darkThemes = THEMES.filter((item) => item.kind === "dark" && !item.animated)
   const animatedThemes = THEMES.filter((item) => item.animated)
@@ -363,7 +363,7 @@ export function ThemeSelection() {
         <div className="flex flex-col gap-3 px-4 py-3.5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {ACCENTS.map((item) => {
-              const on = mounted && currentAccent === item.id
+              const on = currentAccent === item.id
               return (
                 <button
                   key={item.id}
