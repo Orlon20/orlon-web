@@ -630,6 +630,163 @@ function hullGeometry(p) {
   g.userData.world = true
   return g
 }
+function wedgeGeometry(p) {
+  const [w, h, d] = p.size || [1, 1, 1]
+  const hw = w / 2,
+    hh = h / 2
+  const shape = new T.Shape([
+    new T.Vector2(-hw, -hh),
+    new T.Vector2(hw, -hh),
+    new T.Vector2(-hw, hh),
+  ])
+  return extrudeGeometry(shape, d, p.bevel || 0)
+}
+function prismGeometry(p) {
+  const sides = Math.max(3, Math.min(24, Math.round(p.sides || 6)))
+  const r = p.radius || 0.5
+  const shape = new T.Shape()
+  for (let i = 0; i < sides; i++) {
+    const a = (i / sides) * Math.PI * 2 + Math.PI / sides
+    const x = Math.cos(a) * r,
+      y = Math.sin(a) * r
+    if (i === 0) shape.moveTo(x, y)
+    else shape.lineTo(x, y)
+  }
+  shape.closePath()
+  const g = extrudeGeometry(shape, p.height || 1, p.bevel || 0)
+  g.rotateX(-Math.PI / 2)
+  return g
+}
+function pyramidGeometry(p) {
+  const sides = Math.max(3, Math.min(12, Math.round(p.sides || 4)))
+  const g = new T.CylinderGeometry(
+    p.topRadius || 0,
+    p.radius || 0.5,
+    p.height || 1,
+    sides
+  )
+  if (sides === 4) g.rotateY(Math.PI / 4)
+  return g
+}
+function ringGeometry(p) {
+  const outer = p.outerRadius || 0.5,
+    inner = Math.min(outer * 0.96, Math.max(0.001, p.innerRadius || outer * 0.55)),
+    arcDeg = p.arc ?? 360,
+    shape = new T.Shape()
+  if (arcDeg >= 359.5) {
+    shape.absarc(0, 0, outer, 0, Math.PI * 2, false)
+    const hole = new T.Path()
+    hole.absarc(0, 0, inner, 0, Math.PI * 2, true)
+    shape.holes.push(hole)
+  } else {
+    const rad = T.MathUtils.degToRad(Math.max(1, arcDeg))
+    shape.absarc(0, 0, outer, 0, rad, false)
+    shape.absarc(0, 0, inner, rad, 0, true)
+    shape.closePath()
+  }
+  const g = extrudeGeometry(shape, p.height || 0.15, p.bevel || 0)
+  g.rotateX(-Math.PI / 2)
+  return g
+}
+function domeGeometry(p) {
+  const r = p.radius || 0.5,
+    h = p.height ?? r,
+    n = segments(r, 16, 64),
+    arc = T.MathUtils.degToRad(p.arc ?? 360),
+    theta = T.MathUtils.degToRad(p.thetaLength ?? 90)
+  const g = new T.SphereGeometry(r, n, Math.max(8, Math.round(n * 0.45)), 0, arc, 0, theta)
+  if (r > 0 && Math.abs(h - r) > 0.0005) g.scale(1, h / r, 1)
+  return g
+}
+function archGeometry(p) {
+  const w = p.width || 1,
+    h = p.height || 1,
+    d = p.depth || 0.25,
+    hw = w / 2,
+    t = Math.min(hw * 0.9, Math.max(0.005, p.thickness || Math.min(w, h) * 0.2)),
+    rx = hw,
+    springY = Math.max(0, h - rx),
+    innerRx = Math.max(0.002, rx - t)
+  const shape = new T.Shape()
+  shape.moveTo(-hw, 0)
+  shape.lineTo(-hw, springY)
+  shape.absarc(0, springY, rx, Math.PI, 0, true)
+  shape.lineTo(hw, 0)
+  shape.lineTo(innerRx, 0)
+  shape.lineTo(innerRx, springY)
+  shape.absarc(0, springY, innerRx, 0, Math.PI, false)
+  shape.lineTo(-innerRx, 0)
+  shape.closePath()
+  const g = extrudeGeometry(shape, d, p.bevel || 0)
+  g.translate(0, -h / 2, 0)
+  return g
+}
+function helixGeometry(p) {
+  const r0 = p.radius || 0.35,
+    r1 = p.topRadius ?? r0,
+    h = p.height || 1,
+    turns = Math.max(0.25, Math.min(16, p.turns || 3)),
+    tube = p.tube || 0.05,
+    samples = Math.min(280, Math.max(24, Math.round(turns * 28))),
+    pts = []
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples,
+      ang = t * turns * Math.PI * 2,
+      rad = r0 + (r1 - r0) * t
+    pts.push(new T.Vector3(Math.cos(ang) * rad, (t - 0.5) * h, Math.sin(ang) * rad))
+  }
+  const curve = new T.CatmullRomCurve3(pts, false, "centripetal", 0.5)
+  return new T.TubeGeometry(curve, samples, tube, Math.max(8, segments(tube, 8, 18)))
+}
+function starGeometry(p) {
+  const count = Math.max(3, Math.min(16, Math.round(p.points || 5))),
+    outer = p.outerRadius || 0.5,
+    inner = Math.min(outer * 0.95, Math.max(0.001, p.innerRadius || outer * 0.44)),
+    shape = new T.Shape()
+  for (let i = 0; i < count * 2; i++) {
+    const a = (i / (count * 2)) * Math.PI * 2 - Math.PI / 2,
+      r = i % 2 === 0 ? outer : inner,
+      x = Math.cos(a) * r,
+      y = Math.sin(a) * r
+    if (i === 0) shape.moveTo(x, y)
+    else shape.lineTo(x, y)
+  }
+  shape.closePath()
+  return extrudeGeometry(shape, p.depth || 0.15, p.bevel ?? 0.015)
+}
+function polyhedronGeometry(p) {
+  const r = p.radius || 0.5,
+    detail = Math.max(0, Math.min(3, Math.round(p.detail || 0))),
+    kind = p.kind || p.shape || "icosahedron"
+  let g
+  if (kind === "octahedron") g = new T.OctahedronGeometry(r, detail)
+  else if (kind === "dodecahedron") g = new T.DodecahedronGeometry(r, detail)
+  else if (kind === "tetrahedron") g = new T.TetrahedronGeometry(r, detail)
+  else g = new T.IcosahedronGeometry(r, detail)
+  g.setAttribute("uv", worldUV(g.attributes.position.array, g.attributes.normal.array))
+  g.userData.world = true
+  return g
+}
+function customMeshGeometry(p) {
+  const verts = Array.isArray(p.vertices) ? p.vertices : [],
+    faces = Array.isArray(p.faces) ? p.faces : []
+  if (verts.length < 3 || !faces.length) return null
+  const pos = new Float32Array(verts.length * 3)
+  for (let i = 0; i < verts.length; i++) {
+    pos[i * 3] = verts[i][0]
+    pos[i * 3 + 1] = verts[i][1]
+    pos[i * 3 + 2] = verts[i][2]
+  }
+  const idx = []
+  for (const f of faces) idx.push(f[0], f[1], f[2])
+  const g = new T.BufferGeometry()
+  g.setAttribute("position", new T.BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  g.setAttribute("uv", worldUV(pos, g.attributes.normal.array))
+  g.userData.world = true
+  return g
+}
 function buildGeometry(p) {
   switch (p.type) {
     case "hull":
@@ -638,6 +795,26 @@ function buildGeometry(p) {
       return blobGeometry(p)
     case "loft":
       return loftGeometry(p)
+    case "wedge":
+      return wedgeGeometry(p)
+    case "prism":
+      return prismGeometry(p)
+    case "pyramid":
+      return pyramidGeometry(p)
+    case "ring":
+      return ringGeometry(p)
+    case "dome":
+      return domeGeometry(p)
+    case "arch":
+      return archGeometry(p)
+    case "helix":
+      return helixGeometry(p)
+    case "star":
+      return starGeometry(p)
+    case "polyhedron":
+      return polyhedronGeometry(p)
+    case "mesh":
+      return customMeshGeometry(p)
     case "box": {
       const smallest = Math.min(...p.size),
         round = Math.min(
@@ -655,6 +832,14 @@ function buildGeometry(p) {
       return new T.SphereGeometry(p.radius, n, Math.round(n * 0.7))
     }
     case "cylinder": {
+      if (p.radialSegments != null && p.radialSegments < 16) {
+        return new T.CylinderGeometry(
+          p.radiusTop,
+          p.radiusBottom,
+          p.height,
+          Math.max(3, Math.min(64, Math.round(p.radialSegments)))
+        )
+      }
       const { radiusTop: t, radiusBottom: b, height: h } = p,
         biggest = Math.max(t, b),
         r = Math.min(
@@ -684,7 +869,9 @@ function buildGeometry(p) {
         0,
         p.radius,
         p.height,
-        segments(p.radius, 16, 64)
+        p.radialSegments != null
+          ? Math.max(3, Math.min(64, Math.round(p.radialSegments)))
+          : segments(p.radius, 16, 64)
       )
     case "torus":
       return new T.TorusGeometry(
@@ -1150,7 +1337,9 @@ export class Viewport {
       p.type === "lathe" ||
       p.type === "extrude" ||
       p.type === "vessel" ||
-      p.type === "hull"
+      p.type === "hull" ||
+      p.type === "dome" ||
+      p.type === "mesh"
     const look = {
       color: painted ? 0xffffff : tone,
       vertexColors: painted,

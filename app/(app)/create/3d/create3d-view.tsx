@@ -35,6 +35,7 @@ import {
   type BuildEvent,
 } from "@/lib/create3d/api"
 import type { ExportKind, Viewport } from "@/lib/create3d/engine"
+import { createShapePreset, SHAPE_PRESETS, type ShapeCategory } from "@/lib/create3d/shapes"
 import { CREATE3D_SUGGESTIONS } from "@/lib/create3d/suggestions"
 import type { Library, Model3D, Part } from "@/lib/create3d/types"
 import { normalizeError, type NormalizedError } from "@/lib/errors"
@@ -54,13 +55,13 @@ import {
 import { cn, generateUUID } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
-  Box,
   Check,
   ChevronDown,
   History,
   LibraryBig,
   Loader2,
   Plus,
+  Shapes,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -68,7 +69,6 @@ import { Create3DComposer } from "./composer"
 import { LibraryDialog } from "./library"
 import { PartPanel } from "./part-panel"
 import { EXPORTS, Stage } from "./stage"
-import { StudioHomeShelf } from "./studio-home-shelf"
 
 type Turn = {
   id: number
@@ -772,6 +772,95 @@ export function Create3DView() {
     }, 700)
   }
 
+  const commitModelParts = (next: Model3D) => {
+    setModel(next)
+    setVersions((all) => [...all, next])
+    withViewport((v) => v.showParts(next.parts))
+    void persist(next)
+  }
+
+  const addShapePart = (presetId: string) => {
+    if (busy) return
+    const part = createShapePreset(presetId)
+    const base: Model3D = model ?? {
+      id: null,
+      name: part.name || "Custom 3D model",
+      prompt: "",
+      quality: "draft",
+      parts: [],
+    }
+    const existingNames = new Set(base.parts.map((p) => p?.name).filter(Boolean))
+    let candidate = part.name
+    let n = 2
+    while (existingNames.has(candidate)) candidate = `${part.name} ${n++}`
+    part.name = candidate
+    const parts = [...base.parts, part]
+    const next = { ...base, parts }
+    setModel(next)
+    setVersions((all) => [...all, next])
+    withViewport((v) => {
+      v.addPart(part, true)
+      v.select([parts.length - 1])
+    })
+    void persist(next)
+  }
+
+  const duplicateSelected = () => {
+    if (busy || !model || !selected.length) return
+    const clones = selected
+      .map((i) => model.parts[i])
+      .filter(Boolean)
+      .map((p) => {
+        const copy = JSON.parse(JSON.stringify(p)) as Part
+        copy.position = [
+          copy.position[0] + 0.35,
+          copy.position[1],
+          copy.position[2],
+        ]
+        copy.name = `${copy.name || "Part"} copy`
+        return copy
+      })
+    if (!clones.length) return
+    const nextParts = [...model.parts, ...clones]
+    const next = { ...model, parts: nextParts }
+    const startIdx = model.parts.length
+    commitModelParts(next)
+    withViewport((v) =>
+      v.select(clones.map((_, offset) => startIdx + offset))
+    )
+  }
+
+  const mirrorSelected = () => {
+    if (busy || !model || !selected.length) return
+    const mirrored = selected
+      .map((i) => model.parts[i])
+      .filter(Boolean)
+      .map((p) => {
+        const copy = JSON.parse(JSON.stringify(p)) as Part
+        copy.position = [-copy.position[0], copy.position[1], copy.position[2]]
+        copy.rotation = [copy.rotation[0], -copy.rotation[1], -copy.rotation[2]]
+        copy.name = `${copy.name || "Part"} (mirrored)`
+        return copy
+      })
+    if (!mirrored.length) return
+    const nextParts = [...model.parts, ...mirrored]
+    const next = { ...model, parts: nextParts }
+    const startIdx = model.parts.length
+    commitModelParts(next)
+    withViewport((v) =>
+      v.select(mirrored.map((_, offset) => startIdx + offset))
+    )
+  }
+
+  const deleteSelected = () => {
+    if (busy || !model || !selected.length) return
+    const removeSet = new Set(selected)
+    const remaining = model.parts.filter((_, i) => !removeSet.has(i))
+    const next = { ...model, parts: remaining }
+    setSelected([])
+    commitModelParts(next)
+  }
+
   const commitRename = async () => {
     if (renaming === null || !model) return
     const name = renaming.trim().slice(0, 60)
@@ -915,13 +1004,9 @@ export function Create3DView() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 0.985 }}
             transition={{ duration: 0.2, ease: EASE_STANDARD }}
-            className="@container/main relative flex min-h-0 flex-1 flex-col items-center justify-end overflow-x-hidden overflow-y-auto md:justify-center md:pt-[min(6vh,3.5rem)] md:pb-8"
+            className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center md:pt-[min(7vh,4rem)] md:pb-9"
           >
-            <div
-              aria-hidden
-              className="orlon-3d-stage-backdrop pointer-events-none absolute inset-0"
-            />
-            <div className={cn(COMPOSER_WELCOME_LAYOUT, "relative flex-col")}>
+            <div className={cn(COMPOSER_WELCOME_LAYOUT, "flex-col")}>
               {showGreetingMascot && (
                 <OrlonMascot
                   mood={homeMood}
@@ -935,18 +1020,6 @@ export function Create3DView() {
                   )}
                 />
               )}
-              <div className="bg-card/55 border-border/55 text-muted-foreground mb-2.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium backdrop-blur-sm max-md:in-data-[keyboard=open]:hidden">
-                <Box className="size-3 opacity-80" strokeWidth={1.8} />
-                <span>3D Studio</span>
-                {highLeft !== null && (
-                  <>
-                    <span aria-hidden className="opacity-35">·</span>
-                    <span className="tabular-nums">
-                      {highLeft} high-quality left
-                    </span>
-                  </>
-                )}
-              </div>
               <GreetingReveal
                 as="h1"
                 text="What would you like to build?"
@@ -955,7 +1028,7 @@ export function Create3DView() {
               />
             </div>
             <ComposerDock
-              className="relative max-md:shrink-0 max-md:px-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2"
+              className="max-md:shrink-0 max-md:px-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2"
               composer={composer}
               suggestions={
                 <Suggestions
@@ -965,12 +1038,6 @@ export function Create3DView() {
                   onSuggestion={(s) => void build(s)}
                 />
               }
-            />
-            <StudioHomeShelf
-              models={library.data?.models ?? []}
-              onOpenModel={openSaved}
-              onBrowseAll={() => setLibraryOpen(true)}
-              onPickStarter={(starterPrompt) => void build(starterPrompt)}
             />
           </motion.div>
         ) : (
@@ -1030,6 +1097,7 @@ export function Create3DView() {
                   {/* Icon buttons with tooltips: the panel can be narrow,
                       and the model's name should get the room. */}
                   <div className="ml-auto flex shrink-0 items-center">
+                    <AddShapeMenu disabled={busy !== null} onAdd={addShapePart} />
                     {signedIn && (
                       <HeaderAction
                         compact
@@ -1066,6 +1134,9 @@ export function Create3DView() {
                         .filter(Boolean)}
                       palette={model.parts.map((p) => p.color)}
                       onChange={applyPartChange}
+                      onDuplicate={duplicateSelected}
+                      onMirror={mirrorSelected}
+                      onDelete={deleteSelected}
                       onClear={() => viewport.current?.clearSelection()}
                     />
                   )}
@@ -1128,6 +1199,11 @@ export function Create3DView() {
                         </div>
                       )}
                       <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                        <AddShapeMenu
+                          disabled={busy !== null}
+                          onAdd={addShapePart}
+                          className={GLASS_BUTTON}
+                        />
                         {signedIn && (
                           <button
                             type="button"
@@ -1168,6 +1244,23 @@ export function Create3DView() {
                     />
                   </div>
                 )}
+                <AnimatePresence>
+                  {selected.length > 0 && model && (
+                    <div className="mb-2 max-h-60 overflow-y-auto">
+                      <PartPanel
+                        parts={selected
+                          .map((i) => model.parts[i])
+                          .filter(Boolean)}
+                        palette={model.parts.map((p) => p.color)}
+                        onChange={applyPartChange}
+                        onDuplicate={duplicateSelected}
+                        onMirror={mirrorSelected}
+                        onDelete={deleteSelected}
+                        onClear={() => viewport.current?.clearSelection()}
+                      />
+                    </div>
+                  )}
+                </AnimatePresence>
                 {composer}
               </div>
             )}
@@ -1235,6 +1328,62 @@ function VersionMenu({
             </span>
             {i === index && <Check className="size-4" strokeWidth={2} />}
           </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+const SHAPE_CATEGORIES: readonly ShapeCategory[] = [
+  "Basic",
+  "Architectural",
+  "Sculpted & Mechanical",
+]
+
+function AddShapeMenu({
+  onAdd,
+  disabled,
+  className,
+}: {
+  onAdd: (presetId: string) => void
+  disabled?: boolean
+  className?: string
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <button
+          type="button"
+          aria-label="Add 3D shape"
+          title="Add shape"
+          className={
+            className ??
+            "text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:opacity-50"
+          }
+        >
+          <Shapes className="size-4" strokeWidth={1.8} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="max-h-80 w-52 overflow-y-auto"
+      >
+        {SHAPE_CATEGORIES.map((category) => (
+          <div key={category} className="py-0.5">
+            <DropdownMenuLabel className="text-muted-foreground px-2 py-1 text-[11px] font-medium">
+              {category}
+            </DropdownMenuLabel>
+            {SHAPE_PRESETS.filter((s) => s.category === category).map(
+              (preset) => (
+                <DropdownMenuItem
+                  key={preset.id}
+                  onSelect={() => onAdd(preset.id)}
+                >
+                  {preset.label}
+                </DropdownMenuItem>
+              )
+            )}
+          </div>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>

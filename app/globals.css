@@ -1729,28 +1729,6 @@ html[data-reduce-motion="on"] .orlon-image-reveal,
 html[data-reduce-motion="on"] .orlon-image-actions {
   animation: none !important;
 }
-/* 3D Studio welcome backdrop: subtle blueprint grid + ambient zenith glow. */
-.orlon-3d-stage-backdrop {
-  background:
-    radial-gradient(52% 40% at 50% 42%, color-mix(in oklab, oklch(0.68 0.16 262) 10%, transparent), transparent 74%),
-    radial-gradient(38% 30% at 50% 36%, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 76%),
-    radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) 12%, transparent) 1px, transparent 0);
-  background-size: 100% 100%, 100% 100%, 26px 26px;
-  mask-image: radial-gradient(ellipse 68% 58% at 50% 48%, black 15%, rgba(0, 0, 0, 0.35) 56%, transparent 86%);
-  -webkit-mask-image: radial-gradient(ellipse 68% 58% at 50% 48%, black 15%, rgba(0, 0, 0, 0.35) 56%, transparent 86%);
-}
-.orlon-3d-tile-grid {
-  background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) 14%, transparent) 1px, transparent 0);
-  background-size: 14px 14px;
-}
-/* Subtle zenith aura behind Orlon Chat's start screen. */
-.orlon-chat-stage-glow {
-  background: radial-gradient(
-    48% 36% at 50% 42%,
-    color-mix(in oklab, var(--primary) 7%, var(--foreground) 3%, transparent),
-    transparent 74%
-  );
-}
 /* One-time cookie sync guard so customized Oru never flashes default colors on load. */
 html[data-oru-pending="1"] .oru-sprite-button,
 html[data-oru-pending="1"] [data-oru-mascot] {
