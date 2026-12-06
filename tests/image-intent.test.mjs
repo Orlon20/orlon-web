@@ -62,9 +62,33 @@ test("a change to an earlier picture is an edit", () => {
   assert.equal(kindOf("Redesign it with a flatter style", context), "edit")
 })
 
+test("colouring an attached picture is an edit", () => {
+  for (const text of [
+    "Add color to this",
+    "Add colour to this",
+    "Colour it in",
+    "Color this in",
+    "Paint it blue",
+    "Fill the body with dark wood",
+  ]) {
+    assert.equal(kindOf(text, { hasAttachment: true }), "edit", text)
+  }
+})
+
+test("asking about a picture's colour is not an edit", () => {
+  for (const text of [
+    "What color is this?",
+    "Which colors are in this image?",
+    "How many colors does this use?",
+  ]) {
+    assert.equal(kindOf(text, { hasAttachment: true }), "none", text)
+  }
+})
+
 test("an edit with no picture to change does not invent one", () => {
   assert.equal(kindOf("Make it cleaner"), "none")
   assert.equal(kindOf("Generate another version"), "none")
+  assert.equal(kindOf("Color this in"), "none")
 })
 
 test("an edit prompt keeps the earlier subject when there is no image", () => {
