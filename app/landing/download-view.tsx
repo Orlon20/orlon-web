@@ -103,8 +103,8 @@ function pickFor(
     href: "/",
     manifest:
       device === "ios"
-        ? "Runs in Safari · add it to your Home Screen"
-        : "Runs in your browser · nothing to install",
+        ? "Web app · Add to Home Screen via Safari"
+        : "Web app · No installation required",
   }
 }
 
@@ -261,7 +261,7 @@ export function DownloadView() {
         anchors={[
           { href: "#orlon-chat", label: "Orlon Chat" },
           { href: "#orlon-code", label: "Orlon Code" },
-          { href: "#install", label: "Installing" },
+          { href: "#install", label: "Installation" },
         ]}
       />
 
@@ -297,16 +297,16 @@ export function DownloadView() {
             <h1
               id="landing-heading"
               style={rise(20)}
-              className="orlon-rise max-w-[15ch] text-[40px] leading-[1.06] font-medium tracking-[-0.03em] text-balance sm:text-[56px] lg:text-[68px]"
+              className="orlon-rise max-w-[14ch] text-[40px] leading-[1.06] font-medium tracking-[-0.03em] text-balance sm:text-[56px] lg:text-[68px]"
             >
-              Orlon Chat for your phone, Orlon Code for your desktop
+              Download Orlon
             </h1>
             <p
               style={rise(60)}
               className={cn("orlon-rise mt-6 max-w-[34rem] text-lg leading-8", TEXT_SECONDARY)}
             >
-              Answers with sources you can open, on the web and Android. Code
-              changes you review in your own files, on Windows and Linux.
+              Native desktop builds for Orlon Code on Windows and Linux, plus
+              Orlon Chat for Android and the web.
             </p>
 
             <div
@@ -338,14 +338,14 @@ export function DownloadView() {
             <div className="min-w-0 lg:col-span-5">
               <ProductLabel product="chat" name="Orlon Chat" />
               <h2 id="chat-heading" className={cn(SECTION_HEADING, "mt-6")}>
-                Answers with the sources beside them
+                Web and mobile
               </h2>
               <p className={SECTION_LEAD}>
-                Search the web and open the sources yourself. Compare options,
-                ask about a document, or pick up an earlier chat.
+                Web research with citations, document analysis, image
+                generation, and 3D creation across browser and Android.
               </p>
               <ul className={cn("mt-10 border-b", HAIRLINE)}>
-                <PlatformRow icon={Globe} name="Web" manifest="Any modern browser · nothing to install">
+                <PlatformRow icon={Globe} name="Web" manifest="Modern browsers · No installation required">
                   {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the chat uses its own document shell */}
                   <a href="/" className={cn(SECONDARY, "max-sm:w-9 max-sm:px-0")}>
                     <span className="max-sm:sr-only">Open</span>
@@ -362,7 +362,7 @@ export function DownloadView() {
                 </PlatformRow>
                 <PlatformRow
                   icon={AppleLogo}
-                  name="iPhone and iPad"
+                  name="iOS and iPadOS"
                   recommended={device === "ios"}
                   manifest="Safari · Share · Add to Home Screen"
                 />
@@ -393,11 +393,11 @@ export function DownloadView() {
                 }
               />
               <h2 id="code-heading" className={cn(SECTION_HEADING, "mt-6")}>
-                Changes you review before you keep them
+                Local coding desktop app
               </h2>
               <p className={SECTION_LEAD}>
-                Open a project, ask for a change, and review the edits in your
-                files.
+                Repository-aware AI coding client with inline diff review,
+                terminal execution, and multi-model routing on Windows and Linux.
               </p>
               <ul className={cn("mt-10 border-b", HAIRLINE)}>
                 {CODE_BUILDS.map((build) => (
@@ -426,7 +426,7 @@ export function DownloadView() {
                       TEXT_SECONDARY
                     )}
                   >
-                    What changed in v{version}
+                    Release notes (v{version})
                     <CaretDown aria-hidden className="size-3.5 transition-transform duration-200 group-open:rotate-180" />
                   </summary>
                   <p className={cn("mt-2 text-sm leading-6 whitespace-pre-line", TEXT_SECONDARY)}>
@@ -469,7 +469,7 @@ export function DownloadView() {
           </div>
         </section>
 
-        {/* Installing */}
+        {/* Installation */}
         <section
           id="install"
           aria-labelledby="install-heading"
@@ -477,7 +477,7 @@ export function DownloadView() {
         >
           <div className={PAGE}>
             <h2 id="install-heading" className={SECTION_HEADING}>
-              Installing
+              Installation
             </h2>
             <div className={cn("mt-12 grid border-t md:grid-cols-3", HAIRLINE)}>
               <div className={cn("border-b py-8 md:border-r md:border-b-0 md:pr-8", HAIRLINE)}>
@@ -489,9 +489,9 @@ export function DownloadView() {
                 </p>
                 <Steps
                   steps={[
-                    "Open the downloaded orlon.apk",
-                    "If Android asks, allow your browser to install apps",
-                    "Tap Install, then open Orlon",
+                    "Download and open orlon.apk.",
+                    "Allow app installations from your browser if prompted.",
+                    "Confirm installation and launch Orlon.",
                   ]}
                 />
               </div>
@@ -504,9 +504,9 @@ export function DownloadView() {
                 </p>
                 <Steps
                   steps={[
-                    "Run the downloaded .exe installer",
-                    "If SmartScreen appears, choose More info, then Run anyway",
-                    "Open Orlon Code from the Start menu",
+                    "Run the downloaded .exe installer.",
+                    "If Windows SmartScreen appears, select More info, then Run anyway.",
+                    "Launch Orlon Code from the Start menu.",
                   ]}
                 />
               </div>
@@ -517,9 +517,9 @@ export function DownloadView() {
                   </span>
                   Linux
                 </p>
-                <p className={cn("mt-4 text-[15px] leading-6", TEXT_SECONDARY)}>
-                  Make the AppImage executable, then run it from the folder you
-                  saved it to.
+                <p className={cn("mt-4 text-[14.5px] leading-6", TEXT_SECONDARY)}>
+                  Mark the AppImage as executable and launch it from your
+                  terminal or file manager.
                 </p>
                 <CopyCommand command={linux.installHint} />
               </div>
@@ -527,13 +527,13 @@ export function DownloadView() {
           </div>
         </section>
 
-        {/* In the browser */}
+        {/* Web access */}
         <section className={cn("border-t py-24 sm:py-32", HAIRLINE)}>
           <div className={cn(PAGE, "flex flex-col items-start gap-8 sm:flex-row sm:items-end sm:justify-between")}>
             <div>
-              <h2 className={SECTION_HEADING}>Or start in your browser</h2>
+              <h2 className={SECTION_HEADING}>Use Orlon in the browser</h2>
               <p className={cn("mt-4 text-base leading-7", TEXT_SECONDARY)}>
-                Orlon Chat runs in any modern browser, on any device.
+                Full access to Orlon Chat with no installation required.
               </p>
             </div>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the chat uses its own document shell */}
