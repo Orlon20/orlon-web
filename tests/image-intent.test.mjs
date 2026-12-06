@@ -68,6 +68,7 @@ test("colouring an attached picture is an edit", () => {
     "Add colour to this",
     "Colour it in",
     "Color this in",
+    "Colorize this",
     "Paint it blue",
     "Fill the body with dark wood",
   ]) {

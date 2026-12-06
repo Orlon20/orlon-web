@@ -129,7 +129,7 @@ const DRAW_FIGURATIVE = new RegExp(
 
 /** Natural image-edit phrasings that only apply when an image is actually present. */
 const IMAGE_REF_EDIT =
-  /\b(?:turn\s+(?:the|this|that|it|him|her|them)\b|replace\b.{1,60}\bwith|swap\b|remove\b|erase\b|recolou?r\b|crop\b|blur\b|brighten\b|darken\b|make\s+(?:the|this|that|it|him|her|them)\b|add\s+(?:a|an|some|more)\b|put\s+(?:a|an)\b|(?:add|apply|give|put)\b[^.!?\n]{0,40}\bcolou?rs?\b|colou?r\s+(?:this|that|it|them|the|in|up)\b|(?:paint|fill|shade|tint)\b[^.!?\n]{0,40}\b(?:with|in|to|it|this|that|them|the)\b)/i
+  /\b(?:turn\s+(?:the|this|that|it|him|her|them)\b|replace\b.{1,60}\bwith|swap\b|remove\b|erase\b|recolou?r\b|crop\b|blur\b|brighten\b|darken\b|make\s+(?:the|this|that|it|him|her|them)\b|add\s+(?:a|an|some|more)\b|put\s+(?:a|an)\b|(?:add|apply|give|put)\b[^.!?\n]{0,40}\bcolou?rs?\b|colou?ri[sz]e\s+(?:this|that|it|them|the)\b|colou?r\s+(?:this|that|it|them|the|in|up)\b|(?:paint|fill|shade|tint)\b[^.!?\n]{0,40}\b(?:with|in|to|it|this|that|them|the)\b)/i
 
 const IMAGE_NON_VISUAL =
   /\b(?:code|error|bug|function|script|equation|formula|math|answer|explain|solve|translate)\b/i
