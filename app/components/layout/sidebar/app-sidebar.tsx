@@ -47,7 +47,6 @@ import { useEffect, useMemo, useState } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
 import {
-  ChatNavIcon,
   FolderNavIcon,
   PenIcon,
   TerminalNavIcon,
@@ -127,12 +126,12 @@ function PrimaryNav({
     <div className="flex flex-col gap-px">
       <NavLink
         href="/"
-        icon={signedIn ? <PenIcon {...ICON} /> : <ChatNavIcon {...ICON} />}
-        label={signedIn ? "New chat" : "Chat"}
-        className={signedIn ? "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground" : undefined}
-        active={!signedIn && (pathname === "/" || pathname.startsWith("/c/"))}
+        icon={<PenIcon {...ICON} />}
+        label="New chat"
+        className="bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground"
+        active={false}
         onNavigate={() => {
-          if (signedIn) triggerNewChat({ signedIn })
+          triggerNewChat({ signedIn })
           onNavigate()
         }}
       />

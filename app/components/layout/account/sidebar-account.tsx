@@ -406,10 +406,10 @@ function GuestMenu({
           >
             {avatar}
             <span className="min-w-0 flex-1">
-              <span className="text-foreground block truncate text-[0.9375rem] leading-5 max-md:text-[1rem]">
+              <span className="text-foreground block truncate text-[0.9375rem] leading-5">
                 Guest
               </span>
-              <span className="text-muted-foreground block truncate text-[0.75rem] leading-4 max-md:text-[0.8125rem]">
+              <span className="text-muted-foreground block truncate text-[0.75rem] leading-4">
                 Not signed in
               </span>
             </span>

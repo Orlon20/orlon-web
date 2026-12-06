@@ -18,7 +18,6 @@ import Link from "next/link"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible, type AccountNavItem } from "./nav-flags"
 import {
-  ChatNavIcon,
   FolderNavIcon,
   PenIcon,
   TerminalNavIcon,
@@ -93,21 +92,18 @@ export function SidebarRail({
             (item) =>
               !("account" in item) || isNavVisible(item.account, signedIn)
           ).map(({ href, label, Icon, isActive }) => {
-            const guestChat = href === "/" && !signedIn
-            const name = guestChat ? "Chat" : label
-            const IconComponent = guestChat ? ChatNavIcon : Icon
-            const active = isActive(pathname) || (guestChat && (pathname === "/" || pathname.startsWith("/c/")))
+            const active = isActive(pathname)
             return (
               <Tooltip key={href}>
                 <TooltipTrigger asChild>
                   <Link
                     href={href}
                     onClick={
-                      href === "/" && signedIn
+                      href === "/"
                         ? () => triggerNewChat({ signedIn })
                         : undefined
                     }
-                    aria-label={name}
+                    aria-label={label}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       RAIL_BUTTON,
@@ -115,11 +111,11 @@ export function SidebarRail({
                       active && RAIL_BUTTON_ACTIVE
                     )}
                   >
-                    <IconComponent {...NAV_ICON} />
+                    <Icon {...NAV_ICON} />
                   </Link>
                 </TooltipTrigger>
                 <TooltipContent side="right" sideOffset={8}>
-                  {name}
+                  {label}
                 </TooltipContent>
               </Tooltip>
             )
