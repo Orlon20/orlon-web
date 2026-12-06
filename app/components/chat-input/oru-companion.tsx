@@ -6,7 +6,13 @@ import {
   type OruPose,
 } from "@/components/icons/oru-sprite"
 import type { MascotMood } from "@/components/icons/orlon-mascot"
-import { useDevicePreference } from "@/lib/user-preference-store/device"
+import {
+  getOruComposerDimensions,
+  resolveEffectiveOruMotion,
+  resolveOruTintColor,
+  shouldShowOruOnSurface,
+  useOruCustomization,
+} from "@/lib/orlon/oru-preferences"
 import { useDeviceValue } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
 import { useReducedMotion } from "motion/react"
@@ -28,7 +34,6 @@ import {
  * variable), so the component renders only when a pose actually changes.
  */
 
-const SPRITE_WIDTH = 50
 const EDGE_PADDING = 2
 const WALK_SPEED = 28
 
@@ -49,12 +54,12 @@ type OruEvent =
   | { type: "finish"; base: OruPose | null }
 
 const ACTION_MS: Partial<Record<OruPose, number>> = {
-  sit: 3800,
-  look: 2500,
+  sit: 2800,
+  look: 2200,
   stretch: 2400,
-  wave: 1200,
-  jump: 850,
-  dance: 3200,
+  wave: 1320,
+  jump: 840,
+  dance: 2880,
 }
 
 function poseForMood(mood: MascotMood): OruPose | null {
@@ -85,7 +90,6 @@ function poseForMood(mood: MascotMood): OruPose | null {
 function reduceOru(state: OruState, event: OruEvent): OruState {
   switch (event.type) {
     case "ambient":
-      // Ambient life never interrupts a mood or a click gesture.
       if (state.activity === "mood" || state.activity === "interaction") {
         return state
       }
@@ -96,7 +100,6 @@ function reduceOru(state: OruState, event: OruEvent): OruState {
       }
 
     case "interaction":
-      // One click gesture at a time, and it takes the stage for its duration.
       if (state.activity === "interaction") return state
       return { pose: event.pose, facing: state.facing, activity: "interaction" }
 
@@ -145,10 +148,25 @@ export function OruCompanion({
   mood: MascotMood
   className?: string
 }) {
-  const [enabled] = useDevicePreference("oru-companion")
+  const {
+    enabled: prefEnabled,
+    placement,
+    motion,
+    size,
+    accessory,
+    tint,
+  } = useOruCustomization()
+  const enabled = shouldShowOruOnSurface(prefEnabled, placement, "composer")
   const [reduceSetting] = useDeviceValue("reduce-motion")
   const prefersReduced = useReducedMotion()
-  const reduceMotion = reduceSetting === "on" || prefersReduced === true
+  const systemReduced = reduceSetting === "on" || prefersReduced === true
+  const effectiveMotion = resolveEffectiveOruMotion(motion, systemReduced)
+  const reduceMotion =
+    effectiveMotion === "reduced" || effectiveMotion === "minimal"
+  const allowPlayful = effectiveMotion === "playful"
+
+  const dimensions = getOruComposerDimensions(size)
+  const tintColor = resolveOruTintColor(tint)
   const visible = usePageVisible()
   const moodPose = poseForMood(mood)
 
@@ -175,17 +193,18 @@ export function OruCompanion({
 
   const maxX = useCallback(() => {
     const width = hostRef.current?.clientWidth ?? 0
-    return Math.max(0, width - SPRITE_WIDTH - EDGE_PADDING * 2)
-  }, [])
+    return Math.max(0, width - dimensions.width - EDGE_PADDING * 2)
+  }, [dimensions.width])
 
   const applyX = useCallback(() => {
     spriteRef.current?.style.setProperty("--oru-x", `${xRef.current}px`)
   }, [])
 
-  // Place once before the first paint, then keep him inside the composer on
-  // resize. Movement is a CSS variable so a resize never resets his position.
   useLayoutEffect(() => {
-    if (!enabled) return
+    if (!enabled) {
+      placedRef.current = false
+      return
+    }
     const host = hostRef.current
     const sprite = spriteRef.current
     if (!host || !sprite) return
@@ -198,7 +217,17 @@ export function OruCompanion({
       sprite.dataset.ready = "true"
     }
 
-    if (maxX() > 0) place()
+    if (maxX() > 0) {
+      if (placedRef.current) {
+        const nextMax = maxX()
+        xRef.current = Math.min(xRef.current, nextMax)
+        targetRef.current = Math.min(targetRef.current, nextMax)
+        applyX()
+        sprite.dataset.ready = "true"
+      } else {
+        place()
+      }
+    }
 
     const observer = new ResizeObserver(() => {
       const nextMax = maxX()
@@ -222,32 +251,26 @@ export function OruCompanion({
     dispatch({ type: "mood", pose: moodPose })
   }, [moodPose])
 
-  // Turning Oru off settles any gesture and stops the idle clock. Turning him
-  // back on re-runs the placement effect below.
   useEffect(() => {
     if (!enabled) dispatch({ type: "finish", base: basePoseRef.current })
   }, [enabled])
 
-  // Hidden tabs freeze the companion. He settles where he is, then resumes a
-  // fresh idle beat when the tab comes back.
   useEffect(() => {
     if (!visible) dispatch({ type: "finish", base: basePoseRef.current })
   }, [visible])
 
-  // Reduced motion also stops ambient wandering, even if the setting changes
-  // halfway through a walk. Only react to the change so a reduced-motion click
-  // can still show its single static wave frame.
-  const wasReducedRef = useRef(reduceMotion)
+  // Switching to calm/minimal/reduced-motion settles any active wandering.
+  const wasPlayfulRef = useRef(allowPlayful)
   useEffect(() => {
-    if (reduceMotion && !wasReducedRef.current) {
+    if (!allowPlayful && wasPlayfulRef.current) {
       dispatch({ type: "finish", base: basePoseRef.current })
     }
-    wasReducedRef.current = reduceMotion
-  }, [reduceMotion])
+    wasPlayfulRef.current = allowPlayful
+  }, [allowPlayful])
 
-  // The idle beat: a randomized pause, then one small intentional gesture.
+  // Playful idle clock: randomized pause, then an intentional walk or gesture.
   useEffect(() => {
-    if (!enabled || !visible || reduceMotion || moodPose) return
+    if (!enabled || !visible || !allowPlayful || moodPose) return
     if (state.activity !== "idle") return
 
     const timer = window.setTimeout(() => {
@@ -256,7 +279,10 @@ export function OruCompanion({
 
       if (limit > 40 && Math.random() < 0.44) {
         const direction = Math.random() < 0.5 ? -1 : 1
-        const distance = randomBetween(45, Math.min(150, Math.max(45, limit - 8)))
+        const distance = randomBetween(
+          45,
+          Math.min(150, Math.max(45, limit - 8))
+        )
         let target = xRef.current + direction * distance
         if (target < EDGE_PADDING || target > limit - EDGE_PADDING) {
           target = xRef.current - direction * distance
@@ -277,17 +303,18 @@ export function OruCompanion({
 
       const pool: AmbientPose[] = ["sit", "look", "stretch"]
       const choices = pool.filter((pose) => pose !== lastAmbientRef.current)
-      const next = choices[Math.floor(Math.random() * choices.length)] ?? "look"
+      const next =
+        choices[Math.floor(Math.random() * choices.length)] ?? "look"
       lastAmbientRef.current = next
       dispatch({ type: "ambient", pose: next })
-    }, randomBetween(2800, 7600))
+    }, randomBetween(2800, 7400))
 
     return () => window.clearTimeout(timer)
   }, [
+    allowPlayful,
     enabled,
     maxX,
     moodPose,
-    reduceMotion,
     state.activity,
     visible,
   ])
@@ -310,10 +337,9 @@ export function OruCompanion({
     return () => window.clearTimeout(timer)
   }, [state.activity, state.pose, visible])
 
-  // Walk to the chosen spot with a steady gait. No spring, no bounce: the
-  // sprite's own four-frame stride carries the motion.
+  // Walk to the chosen spot with a steady gait.
   useEffect(() => {
-    if (!enabled || !visible || reduceMotion) return
+    if (!enabled || !visible || !allowPlayful) return
     if (state.activity !== "ambient" || state.pose !== "walk") return
 
     let raf = 0
@@ -339,13 +365,15 @@ export function OruCompanion({
 
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-  }, [applyX, enabled, reduceMotion, state.activity, state.pose, visible])
+  }, [allowPlayful, applyX, enabled, state.activity, state.pose, visible])
 
   const handleClick = () => {
     if (!enabled || state.activity === "interaction") return
     const pool: InteractionPose[] = reduceMotion
       ? ["wave"]
-      : ["wave", "jump", "dance", "stretch"]
+      : effectiveMotion === "calm"
+        ? ["wave", "stretch"]
+        : ["wave", "jump", "dance", "stretch"]
     const next = pool[Math.floor(Math.random() * pool.length)]
     dispatch({ type: "interaction", pose: next })
   }
@@ -355,8 +383,9 @@ export function OruCompanion({
   return (
     <div
       ref={hostRef}
+      style={{ height: `${dimensions.height}px` }}
       className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-[calc(100%+1px)] z-(--z-raised) h-[30px]",
+        "pointer-events-none absolute inset-x-0 bottom-[calc(100%+1px)] z-(--z-raised)",
         className
       )}
     >
@@ -369,11 +398,20 @@ export function OruCompanion({
         data-ready="false"
         onClick={handleClick}
         onPointerDown={(event) => event.preventDefault()}
-        className="oru-sprite-button pointer-events-auto absolute bottom-0 left-0 h-[30px] w-[50px] cursor-pointer border-0 bg-transparent p-0 text-foreground/85 select-none [touch-action:manipulation]"
+        style={{
+          width: `${dimensions.width}px`,
+          height: `${dimensions.height}px`,
+          color: tintColor,
+        }}
+        className={cn(
+          "oru-sprite-button pointer-events-auto absolute bottom-0 left-0 cursor-pointer border-0 bg-transparent p-0 select-none [touch-action:manipulation]",
+          !tintColor && "text-foreground/85"
+        )}
       >
         <OruSprite
           pose={state.pose}
           facing={state.facing}
+          accessory={accessory}
           animate={!reduceMotion}
           paused={!visible}
           className="size-full"

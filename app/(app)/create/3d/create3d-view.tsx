@@ -45,7 +45,12 @@ import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { useSaveSnapshot, useSnapshot } from "@/lib/query-snapshot"
 import { useThinkingEffort } from "@/lib/thinking-effort/store"
-import { useDevicePreference } from "@/lib/user-preference-store/device"
+import {
+  getOruGreetingSizeClasses,
+  resolveOruTintColor,
+  shouldShowOruOnSurface,
+  useOruCustomization,
+} from "@/lib/orlon/oru-preferences"
 import { cn, generateUUID } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -145,7 +150,12 @@ export function Create3DView() {
   const { account } = useOrlonAccount()
   const { acceptTerms } = useTermsAcceptance()
   const signedIn = account.state === "signedIn"
-  const [oruEnabled] = useDevicePreference("oru-companion")
+  const oru = useOruCustomization()
+  const showGreetingMascot = shouldShowOruOnSurface(
+    oru.enabled,
+    oru.placement,
+    "greeting"
+  )
   const queryClient = useQueryClient()
   const effort = useThinkingEffort()
   const { models } = useModel()
@@ -906,11 +916,17 @@ export function Create3DView() {
             className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center md:pt-[min(7vh,4rem)] md:pb-9"
           >
             <div className={cn(COMPOSER_WELCOME_LAYOUT, "flex-col")}>
-              {oruEnabled && (
+              {showGreetingMascot && (
                 <OrlonMascot
                   mood={homeMood}
                   placement="greeting"
-                  className="text-foreground mb-3 h-9 w-[46px] max-md:mb-2 max-md:in-data-[keyboard=open]:hidden sm:h-10 sm:w-[50px]"
+                  accessory={oru.accessory}
+                  motion={oru.motion}
+                  tintColor={resolveOruTintColor(oru.tint)}
+                  className={cn(
+                    "text-foreground max-md:in-data-[keyboard=open]:hidden",
+                    getOruGreetingSizeClasses(oru.size)
+                  )}
                 />
               )}
               <GreetingReveal

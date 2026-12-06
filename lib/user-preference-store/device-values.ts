@@ -14,6 +14,11 @@ export type DeviceValue =
   | "instructions-name"
   | "instructions-about"
   | "instructions-style"
+  | "oru-placement"
+  | "oru-motion"
+  | "oru-size"
+  | "oru-accessory"
+  | "oru-tint"
 
 const EVENT = "orlon:device-preferences"
 const memory = new Map<DeviceValue, string>()

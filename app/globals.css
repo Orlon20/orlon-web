@@ -1683,6 +1683,26 @@ code {
 .orlon-mascot-glint {
   animation: orlon-mascot-glint 2.4s ease-in-out infinite;
 }
+@keyframes orlon-mascot-happy-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  20% {
+    transform: translateY(1px) scale(1.06, 0.94);
+  }
+  50% {
+    transform: translateY(-7px) scale(0.97, 1.04);
+  }
+  80% {
+    transform: translateY(1px) scale(1.03, 0.97);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+.orlon-mascot-happy-hop {
+  animation: orlon-mascot-happy-hop 0.68s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .orlon-mascot-eyelids,
@@ -1692,11 +1712,28 @@ code {
   .orlon-mascot-dot-1,
   .orlon-mascot-dot-2,
   .orlon-mascot-paint,
+  .orlon-mascot-build,
   .orlon-mascot-confused,
   .orlon-mascot-zzz,
-  .orlon-mascot-glint {
+  .orlon-mascot-glint,
+  .orlon-mascot-happy-hop {
     animation: none;
   }
+}
+
+html[data-reduce-motion="on"] .orlon-mascot-eyelids,
+html[data-reduce-motion="on"] .orlon-mascot-idle-float,
+html[data-reduce-motion="on"] .orlon-mascot-wave,
+html[data-reduce-motion="on"] .orlon-mascot-bob,
+html[data-reduce-motion="on"] .orlon-mascot-dot-1,
+html[data-reduce-motion="on"] .orlon-mascot-dot-2,
+html[data-reduce-motion="on"] .orlon-mascot-paint,
+html[data-reduce-motion="on"] .orlon-mascot-build,
+html[data-reduce-motion="on"] .orlon-mascot-confused,
+html[data-reduce-motion="on"] .orlon-mascot-zzz,
+html[data-reduce-motion="on"] .orlon-mascot-glint,
+html[data-reduce-motion="on"] .orlon-mascot-happy-hop {
+  animation: none !important;
 }
 
 /* Oru's desktop companion. Each pose is a short loop of whole pixel frames;

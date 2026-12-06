@@ -1,11 +1,13 @@
 "use client"
 
 import { useSidebarToggle } from "@/app/components/layout/sidebar/use-sidebar-toggle"
+import type { SettingsTab } from "@/app/components/layout/settings/settings-content"
 import { SquishSwitch } from "@/components/ui/squish-switch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
+import { ChevronRight } from "lucide-react"
 import { useId } from "react"
 import { Group } from "../account/shared"
 
@@ -50,7 +52,12 @@ export function ToggleRow({
   )
 }
 
-export function InteractionPreferences() {
+export function InteractionPreferences({
+  onSelectTab,
+}: {
+  onNavigate?: () => void
+  onSelectTab?: (tab: SettingsTab) => void
+}) {
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const [enterToSend, setEnterToSend] = useDevicePreference("enter-to-send")
   const [attachPastes, setAttachPastes] = useDevicePreference("attach-long-pastes")
@@ -87,10 +94,30 @@ export function InteractionPreferences() {
         />
         <ToggleRow
           title="Oru companion"
-          description="Let Oru wander on the edge of the message box. Turn off to hide him completely."
+          description="Show Oru on the start screen and composer edge. Turn off to hide him completely."
           checked={oruEnabled}
           onChange={setOruEnabled}
         />
+        {onSelectTab && (
+          <button
+            type="button"
+            onClick={() => onSelectTab("mascot")}
+            className="hover:bg-accent active:bg-selected flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 px-4 py-2 text-left transition-colors duration-(--duration-hover)"
+          >
+            <span className="min-w-0">
+              <span className="block text-[13.5px] font-medium">
+                Customize mascot
+              </span>
+              <span className="text-muted-foreground mt-0.5 block text-[12.5px]">
+                Placement, liveliness, size, accessories, and color.
+              </span>
+            </span>
+            <ChevronRight
+              className="text-muted-icon size-4 shrink-0"
+              strokeWidth={1.8}
+            />
+          </button>
+        )}
         <ToggleRow
           title="Tool details"
           description="Show activity details below a reply."

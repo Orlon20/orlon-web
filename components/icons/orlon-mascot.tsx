@@ -1,8 +1,14 @@
 "use client"
 
+import type {
+  OruAccessory,
+  OruMotion,
+} from "@/lib/orlon/oru-preferences-config"
+import { useDeviceValue } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
 import { useReducedMotion } from "motion/react"
-import { useEffect, useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
+import { OruAccessoryLayer } from "./oru-accessories"
 
 export type MascotMood =
   | "idle"
@@ -21,6 +27,10 @@ export type MascotPlacement = "greeting" | "composer"
 type OrlonMascotProps = {
   mood?: MascotMood
   placement?: MascotPlacement
+  accessory?: OruAccessory
+  motion?: OruMotion
+  tintColor?: string
+  interactive?: boolean
   className?: string
   title?: string
 }
@@ -48,13 +58,21 @@ const SCAN_OFFSETS = [0, -1, 0, 1] as const
 export function OrlonMascot({
   mood = "idle",
   placement = "greeting",
+  accessory = "none",
+  motion = "playful",
+  tintColor,
+  interactive = true,
   className,
   title,
 }: OrlonMascotProps) {
   const maskId = useId()
-  const reduceMotion = useReducedMotion()
-  const animate = !reduceMotion
+  const systemReduceMotion = useReducedMotion()
+  const [reduceMotionPref] = useDeviceValue("reduce-motion", "off")
+  const motionAllowed = !systemReduceMotion && reduceMotionPref !== "on"
+  const animate = motionAllowed && motion !== "minimal"
   const [scanTick, setScanTick] = useState(0)
+  const [hopping, setHopping] = useState(false)
+  const hopTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (mood !== "searching" || !animate) return
@@ -63,6 +81,29 @@ export function OrlonMascot({
     }, 380)
     return () => window.clearInterval(timer)
   }, [animate, mood])
+
+  useEffect(() => {
+    return () => {
+      if (hopTimerRef.current !== null) {
+        window.clearTimeout(hopTimerRef.current)
+      }
+    }
+  }, [])
+
+  const triggerHop = () => {
+    if (!interactive || !animate) return
+    if (hopTimerRef.current !== null) {
+      window.clearTimeout(hopTimerRef.current)
+    }
+    setHopping(false)
+    window.requestAnimationFrame(() => {
+      setHopping(true)
+    })
+    hopTimerRef.current = window.setTimeout(() => {
+      setHopping(false)
+      hopTimerRef.current = null
+    }, 750)
+  }
 
   // Compute exact integer eye coordinates instead of CSS transforms inside <mask>,
   // so gaze shifts and eye scans render crisply in every browser engine.
@@ -90,20 +131,46 @@ export function OrlonMascot({
           ? 1
           : 0
 
-  const showWave = mood === "idle" && placement === "greeting" && animate
+  const showWave =
+    animate &&
+    (hopping ||
+      (mood === "idle" &&
+        placement === "greeting" &&
+        motion === "playful"))
   const isRightArmRaised =
     showWave || mood === "image" || mood === "building"
 
+  const canClick = interactive && animate
+
   return (
     <span
-      role="img"
+      role={canClick ? "button" : "img"}
+      tabIndex={canClick ? 0 : undefined}
+      onClick={canClick ? triggerHop : undefined}
+      onKeyDown={
+        canClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault()
+                triggerHop()
+              }
+            }
+          : undefined
+      }
       aria-label={title ?? MOOD_TITLES[mood]}
       title={title ?? MOOD_TITLES[mood]}
       data-mascot-mood={mood}
       data-mascot-placement={placement}
+      style={tintColor ? { color: tintColor } : undefined}
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center select-none",
-        animate && mood === "idle" && "orlon-mascot-idle-float",
+        "relative inline-flex shrink-0 items-center justify-center select-none transition-transform duration-150",
+        canClick && "cursor-pointer active:scale-95 focus-visible:outline-none",
+        animate &&
+          !hopping &&
+          mood === "idle" &&
+          motion === "playful" &&
+          "orlon-mascot-idle-float",
+        hopping && "orlon-mascot-happy-hop",
         animate && mood === "thinking" && "orlon-mascot-bob",
         animate && mood === "error" && "orlon-mascot-confused",
         mood === "sleeping" && "opacity-75",
@@ -127,7 +194,6 @@ export function OrlonMascot({
               </>
             ) : mood === "error" ? (
               <>
-                {/* Wide left eye + raised squinted right eye = puzzled look */}
                 <rect x="6" y="5" width="2" height="2" fill="black" />
                 <rect x="10" y="5" width="2" height="1" fill="black" />
               </>
@@ -155,7 +221,7 @@ export function OrlonMascot({
           <rect x="4" y="4" width="10" height="6" />
           {/* Left arm */}
           <rect x="3" y="6" width="1" height="2" />
-          {/* Right arm (resting unless waving or holding paintbrush) */}
+          {/* Right arm */}
           {!isRightArmRaised && <rect x="14" y="6" width="1" height="2" />}
           {mood === "image" && <rect x="14" y="5" width="1" height="2" />}
           {mood === "building" && <rect x="14" y="5" width="1" height="2" />}
@@ -163,6 +229,14 @@ export function OrlonMascot({
           <rect x="5" y="10" width="3" height="1" />
           <rect x="10" y="10" width="3" height="1" />
         </g>
+
+        {/* Custom pixel accessory */}
+        <OruAccessoryLayer
+          accessory={accessory}
+          dy={mood === "sleeping" ? 1 : 0}
+          hideHeadgear={mood === "building"}
+          hideGlasses={mood === "research"}
+        />
 
         {/* 3D builds: a hammer and a hard hat. */}
         {mood === "building" && (
@@ -181,7 +255,7 @@ export function OrlonMascot({
           </>
         )}
 
-        {/* Idle natural blink (top-row eyelids close down to crisp 1px horizontal slits) */}
+        {/* Idle natural blink */}
         {mood === "idle" && animate && (
           <g fill="currentColor" className="orlon-mascot-eyelids">
             <rect x="6" y="5" width="2" height="1" />
@@ -189,7 +263,7 @@ export function OrlonMascot({
           </g>
         )}
 
-        {/* Idle homepage friendly wave */}
+        {/* Friendly wave */}
         {showWave && (
           <g fill="currentColor" className="orlon-mascot-wave">
             <rect x="14" y="5" width="1" height="2" />
@@ -200,7 +274,6 @@ export function OrlonMascot({
         {/* Deep Research: tiny pixel glasses */}
         {mood === "research" && (
           <g>
-            {/* High-contrast frames over the white/dark face */}
             <g fill="#71717a">
               <rect x="5" y="4" width="3" height="1" />
               <rect x="10" y="4" width="3" height="1" />

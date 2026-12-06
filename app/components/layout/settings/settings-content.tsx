@@ -18,6 +18,7 @@ import {
   Database,
   Palette,
   Settings2,
+  Smile,
   UserPen,
   X,
   type LucideIcon,
@@ -31,6 +32,7 @@ import { MemorySettings } from "./account/memory-settings"
 import { SubscriptionSettings } from "./account/subscription-settings"
 import { UsageSettings } from "./account/usage-settings"
 import { InteractionPreferences } from "./appearance/interaction-preferences"
+import { MascotSettings } from "./appearance/mascot-settings"
 import { PersonalizationSettings } from "./appearance/personalization-settings"
 import { ThemeSelection } from "./appearance/theme-selection"
 import { useSettingsAuth } from "./settings-auth-context"
@@ -39,6 +41,7 @@ import { ModelsSettings } from "./models/models-settings"
 export type SettingsTab =
   | "general"
   | "appearance"
+  | "mascot"
   | "memory"
   | "models"
   | "account"
@@ -53,7 +56,10 @@ type Section = {
   label: string
   description: string
   Icon: LucideIcon
-  Panel: ComponentType<{ onNavigate: () => void }>
+  Panel: ComponentType<{
+    onNavigate: () => void
+    onSelectTab?: (tab: SettingsTab) => void
+  }>
   group: "Preferences" | "Account" | "Help"
 }
 
@@ -81,6 +87,14 @@ const SECTIONS: Section[] = [
     description: "Theme, accent, text size and motion on this device.",
     Icon: Palette,
     Panel: ThemeSelection,
+    group: "Preferences",
+  },
+  {
+    id: "mascot",
+    label: "Mascot",
+    description: "Customize Oru's animations, placement, size and style.",
+    Icon: Smile,
+    Panel: MascotSettings,
     group: "Preferences",
   },
   {
@@ -239,9 +253,11 @@ function AccountCard({
 function SectionPage({
   section,
   onNavigate,
+  onSelectTab,
 }: {
   section: Section
   onNavigate: () => void
+  onSelectTab?: (tab: SettingsTab) => void
 }) {
   const reduce = useReducedMotion()
   const { Panel } = section
@@ -252,7 +268,7 @@ function SectionPage({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: EASE_STANDARD }}
     >
-      <Panel onNavigate={onNavigate} />
+      <Panel onNavigate={onNavigate} onSelectTab={onSelectTab} />
     </motion.div>
   )
 }
@@ -354,7 +370,11 @@ export function SettingsDesktop({
                 {active.description}
               </p>
             </header>
-            <SectionPage section={active} onNavigate={onClose} />
+            <SectionPage
+              section={active}
+              onNavigate={onClose}
+              onSelectTab={select}
+            />
           </div>
         </div>
       </div>
@@ -436,7 +456,7 @@ export function SettingsMobile({
               <p className="text-muted-foreground mt-1 mb-5 px-1 text-[13.5px] leading-5">
                 {page.description}
               </p>
-              <page.Panel onNavigate={onClose} />
+              <page.Panel onNavigate={onClose} onSelectTab={push} />
             </motion.div>
           ) : (
             <motion.div

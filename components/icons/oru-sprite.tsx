@@ -1,16 +1,16 @@
 "use client"
 
+import type { OruAccessory } from "@/lib/orlon/oru-preferences-config"
 import { cn } from "@/lib/utils"
 import { memo, useId, type CSSProperties, type ReactNode } from "react"
+import { OruAccessoryLayer } from "./oru-accessories"
 
 /**
  * Oru's animated sprite.
  *
  * The mascot is drawn on the same 18x14 pixel grid as OrlonMascot, cropped to
- * the 18x11 rows he occupies. Every pose is a real set of pixel frames; CSS
- * only steps between them, so limbs never squash, scale or blur. Gestures
- * that used to be separate moods (thought dots, glasses, paintbrush, Zs) are
- * kept here so the companion reads as the same character everywhere.
+ * the 18x11 rows he occupies. Every pose is a real set of whole-pixel frames;
+ * CSS only steps between them via `steps(1, end)` so pixels stay crisp.
  */
 
 export type OruPose =
@@ -121,20 +121,22 @@ function CoreBody({
 }
 
 const POSE_DURATION: Partial<Record<OruPose, number>> = {
-  walk: 0.48,
-  look: 2.4,
+  idle: 3.2,
+  walk: 0.44,
+  sit: 2.8,
+  look: 2.2,
   stretch: 2.4,
-  think: 2.1,
-  work: 0.9,
-  build: 0.9,
-  search: 1.2,
-  research: 1.6,
-  paint: 0.8,
-  sleep: 3.6,
+  think: 2.0,
+  work: 0.84,
+  build: 0.88,
+  search: 1.12,
+  research: 1.8,
+  paint: 0.96,
+  sleep: 3.4,
   error: 1.6,
-  wave: 1.2,
-  jump: 0.8,
-  dance: 1.6,
+  wave: 1.32,
+  jump: 0.84,
+  dance: 1.44,
 }
 
 function Frame({
@@ -149,8 +151,7 @@ function Frame({
   duration: number
 }) {
   const animated = count > 1
-  // The count picks the matching `oru-frame-N` step in globals.css. New frame
-  // counts need a rule there or the loop will stay on frame one.
+  // Supported counts: 2, 3, 4, 6, 8 (matching `.oru-frame-N` in globals.css).
   const style = animated
     ? ({
         animationDuration: `${duration}s`,
@@ -198,7 +199,7 @@ function SleepZ({
   )
 }
 
-function Glasses({ glint }: { glint: boolean }) {
+function Glasses({ glintSide }: { glintSide?: "left" | "right" | null }) {
   return (
     <g>
       <g fill="#71717a">
@@ -212,30 +213,50 @@ function Glasses({ glint }: { glint: boolean }) {
         <rect x="5" y="7" width="3" height="1" />
         <rect x="10" y="7" width="3" height="1" />
       </g>
-      {glint && (
+      {glintSide === "left" && (
         <g fill="#38bdf8">
           <rect x="6" y="5" width="1" height="1" />
+        </g>
+      )}
+      {glintSide === "right" && (
+        <g fill="#38bdf8">
           <rect x="10" y="5" width="1" height="1" />
+          <rect x="11" y="6" width="1" height="1" opacity="0.7" />
         </g>
       )}
     </g>
   )
 }
 
-function Paintbrush({ dy = 0 }: { dy?: number }) {
+function Paintbrush({
+  dy = 0,
+  dx = 0,
+  tipColor = "#f59e0b",
+  spark,
+}: {
+  dy?: number
+  dx?: number
+  tipColor?: string
+  spark?: { x: number; y: number; color: string }
+}) {
   return (
-    <g transform={`translate(0 ${dy})`}>
-      <rect x="15" y="5" width="1" height="2" fill="#a1a1aa" />
-      <rect x="16" y="4" width="1" height="1" fill="#d4d4d8" />
-      <rect x="16" y="3" width="1" height="1" fill="#fbbf24" />
-      <rect x="17" y="2" width="1" height="1" fill="#f59e0b" />
-    </g>
+    <>
+      <g transform={`translate(${dx} ${dy})`}>
+        <rect x="15" y="5" width="1" height="2" fill="#a1a1aa" />
+        <rect x="16" y="4" width="1" height="1" fill="#d4d4d8" />
+        <rect x="16" y="3" width="1" height="1" fill="#fbbf24" />
+        <rect x="17" y="2" width="1" height="1" fill={tipColor} />
+      </g>
+      {spark && (
+        <rect x={spark.x} y={spark.y} width="1" height="1" fill={spark.color} />
+      )}
+    </>
   )
 }
 
-function Magnifier({ dy = 0 }: { dy?: number }) {
+function Magnifier({ dx = 0, dy = 0 }: { dx?: number; dy?: number }) {
   return (
-    <g fill="currentColor" opacity="0.8" transform={`translate(0 ${dy})`}>
+    <g fill="currentColor" opacity="0.82" transform={`translate(${dx} ${dy})`}>
       <rect x="14" y="1" width="2" height="1" />
       <rect x="13" y="2" width="1" height="2" />
       <rect x="16" y="2" width="1" height="2" />
@@ -245,15 +266,13 @@ function Magnifier({ dy = 0 }: { dy?: number }) {
   )
 }
 
-/** The hard hat Oru wears while a model is being built. */
-function HardHat() {
+/** Small pixel eighth note used in the joyful dance loop. */
+function MusicNote({ x, y, color = "#38bdf8" }: { x: number; y: number; color?: string }) {
   return (
-    <g>
-      {/* Crown, highlight, then the brim over the ears. */}
-      <rect x="5" y="0" width="8" height="2" fill="#f59e0b" />
-      <rect x="6" y="0" width="6" height="1" fill="#fde68a" />
-      <rect x="3" y="2" width="12" height="1" fill="#fbbf24" />
-      <rect x="8" y="1" width="1" height="1" fill="#d97706" />
+    <g fill={color}>
+      <rect x={x} y={y + 2} width="2" height="1" />
+      <rect x={x + 1} y={y} width="1" height="3" />
+      <rect x={x + 2} y={y} width="1" height="1" />
     </g>
   )
 }
@@ -290,16 +309,15 @@ function Hammer({ stage }: { stage: "up" | "mid" | "down" }) {
     <g>
       <rect x="15" y="5" width="1" height="3" fill="#92400e" />
       <rect x="14" y="7" width="3" height="1" fill="#d4d4d8" />
-      {/* Impact spark. */}
       <rect x="17" y="7" width="1" height="1" fill="#fbbf24" />
       <rect x="17" y="9" width="1" height="1" fill="#f59e0b" />
     </g>
   )
 }
 
-function Question({ x }: { x: number }) {
+function Question({ x, y = 0 }: { x: number; y?: number }) {
   return (
-    <g fill="#f59e0b">
+    <g fill="#f59e0b" transform={y !== 0 ? `translate(0 ${y})` : undefined}>
       <rect x={x} y="0" width="2" height="1" />
       <rect x={x + 2} y="1" width="1" height="1" />
       <rect x={x + 1} y="2" width="1" height="1" />
@@ -308,18 +326,34 @@ function Question({ x }: { x: number }) {
   )
 }
 
+/** The hard hat Oru wears while a model is being built. */
+function HardHat({ dy = 0 }: { dy?: number }) {
+  return (
+    <g transform={dy !== 0 ? `translate(0 ${dy})` : undefined}>
+      <rect x="5" y="0" width="8" height="2" fill="#f59e0b" />
+      <rect x="6" y="0" width="6" height="1" fill="#fde68a" />
+      <rect x="3" y="2" width="12" height="1" fill="#fbbf24" />
+      <rect x="8" y="1" width="1" height="1" fill="#d97706" />
+    </g>
+  )
+}
+
 export const OruSprite = memo(function OruSprite({
   pose,
   facing = "right",
+  accessory = "none",
   animate = true,
   paused = false,
   className,
+  style,
 }: {
   pose: OruPose
   facing?: OruFacing
+  accessory?: OruAccessory
   animate?: boolean
   paused?: boolean
   className?: string
+  style?: CSSProperties
 }) {
   const uid = useId()
   const maskIds = {
@@ -332,121 +366,258 @@ export const OruSprite = memo(function OruSprite({
     error: `${uid}-error`,
   } satisfies Record<EyeVariant, string>
 
-  const body = (eye: EyeVariant, limbs: LimbProps & { transform?: string } = {}) => (
-    <CoreBody maskId={maskIds[eye]} {...limbs} />
-  )
+  const hideHeadgear = pose === "build"
+  const hideGlasses = pose === "research"
+
+  const body = (
+    eye: EyeVariant,
+    limbs: LimbProps & { dy?: number } = {}
+  ) => {
+    const { dy = 0, ...rest } = limbs
+    return (
+      <>
+        <CoreBody
+          maskId={maskIds[eye]}
+          transform={dy !== 0 ? `translate(0 ${dy})` : undefined}
+          {...rest}
+        />
+        <OruAccessoryLayer
+          accessory={accessory}
+          dy={dy}
+          hideHeadgear={hideHeadgear}
+          hideGlasses={hideGlasses}
+        />
+      </>
+    )
+  }
 
   let frames: ReactNode[] = []
-  let duration = 0
 
   switch (pose) {
     case "idle":
-      frames = [body("center")]
+      frames = [
+        <MoodFrame key="i0">{body("center")}</MoodFrame>,
+        <MoodFrame key="i1">{body("center")}</MoodFrame>,
+        <MoodFrame key="i2">{body("center")}</MoodFrame>,
+        <MoodFrame key="i3">
+          {body("center", {
+            leftArm: <rect x="3" y="5" width="1" height="2" />,
+            rightArm: <rect x="14" y="5" width="1" height="2" />,
+          })}
+        </MoodFrame>,
+      ]
       break
 
     case "watch":
-      frames = [body("left")]
+      frames = [<MoodFrame key="wt0">{body("left")}</MoodFrame>]
       break
 
     case "walk":
       frames = [
-        body("center", {
-          leftArm: <rect x="3" y="7" width="1" height="2" />,
-          rightArm: <rect x="14" y="5" width="1" height="2" />,
-          feet: (
-            <>
-              <rect x="4" y="10" width="3" height="1" />
-              <rect x="11" y="9" width="2" height="1" />
-            </>
-          ),
-        }),
-        body("center"),
-        body("center", {
-          leftArm: <rect x="3" y="5" width="1" height="2" />,
-          rightArm: <rect x="14" y="7" width="1" height="2" />,
-          feet: (
-            <>
-              <rect x="5" y="9" width="2" height="1" />
-              <rect x="10" y="10" width="3" height="1" />
-            </>
-          ),
-        }),
-        body("center"),
+        <MoodFrame key="wk0">
+          {body("center", {
+            leftArm: <rect x="3" y="7" width="1" height="2" />,
+            rightArm: <rect x="14" y="5" width="1" height="2" />,
+            feet: (
+              <>
+                <rect x="4" y="10" width="3" height="1" />
+                <rect x="11" y="9" width="2" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="wk1">
+          {body("center", {
+            dy: -1,
+            feet: (
+              <>
+                <rect x="6" y="10" width="2" height="1" />
+                <rect x="10" y="10" width="2" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="wk2">
+          {body("center", {
+            leftArm: <rect x="3" y="5" width="1" height="2" />,
+            rightArm: <rect x="14" y="7" width="1" height="2" />,
+            feet: (
+              <>
+                <rect x="5" y="9" width="2" height="1" />
+                <rect x="10" y="10" width="3" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="wk3">
+          {body("center", {
+            dy: -1,
+            feet: (
+              <>
+                <rect x="6" y="10" width="2" height="1" />
+                <rect x="10" y="10" width="2" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
       ]
       break
 
     case "sit":
       frames = [
-        body("center", {
-          transform: "translate(0 1)",
-          leftArm: <rect x="3" y="6" width="1" height="3" />,
-          rightArm: <rect x="14" y="6" width="1" height="3" />,
-          feet: (
-            <>
-              <rect x="2" y="9" width="3" height="1" />
-              <rect x="13" y="9" width="3" height="1" />
-            </>
-          ),
-        }),
+        <MoodFrame key="st0">
+          {body("center", {
+            dy: 1,
+            leftArm: <rect x="3" y="6" width="1" height="3" />,
+            rightArm: <rect x="14" y="6" width="1" height="3" />,
+            feet: (
+              <>
+                <rect x="2" y="9" width="3" height="1" />
+                <rect x="13" y="9" width="3" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="st1">
+          {body("center", {
+            dy: 1,
+            leftArm: <rect x="3" y="6" width="1" height="3" />,
+            rightArm: <rect x="14" y="6" width="1" height="3" />,
+            feet: (
+              <>
+                <rect x="2" y="8" width="2" height="1" />
+                <rect x="4" y="9" width="1" height="1" />
+                <rect x="13" y="9" width="3" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="st2">
+          {body("blink", {
+            dy: 1,
+            leftArm: <rect x="3" y="6" width="1" height="3" />,
+            rightArm: <rect x="14" y="6" width="1" height="3" />,
+            feet: (
+              <>
+                <rect x="2" y="9" width="3" height="1" />
+                <rect x="13" y="9" width="3" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="st3">
+          {body("center", {
+            dy: 1,
+            leftArm: <rect x="3" y="6" width="1" height="3" />,
+            rightArm: <rect x="14" y="6" width="1" height="3" />,
+            feet: (
+              <>
+                <rect x="2" y="9" width="3" height="1" />
+                <rect x="13" y="9" width="1" height="1" />
+                <rect x="14" y="8" width="2" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
       ]
       break
 
     case "look":
       frames = [
-        body("left"),
-        body("center"),
-        body("right"),
-        body("center"),
+        <MoodFrame key="lk0">{body("left")}</MoodFrame>,
+        <MoodFrame key="lk1">{body("center")}</MoodFrame>,
+        <MoodFrame key="lk2">
+          {body("right", {
+            rightArm: <rect x="14" y="5" width="1" height="2" />,
+          })}
+        </MoodFrame>,
+        <MoodFrame key="lk3">{body("center")}</MoodFrame>,
       ]
       break
 
     case "stretch":
       frames = [
-        body("center"),
-        body("up", {
-          leftArm: <rect x="3" y="5" width="1" height="2" />,
-          rightArm: <rect x="14" y="5" width="1" height="2" />,
-        }),
-        body("up", {
-          leftArm: (
-            <>
-              <rect x="3" y="3" width="1" height="3" />
-              <rect x="3" y="2" width="1" height="1" />
-            </>
-          ),
-          rightArm: (
-            <>
-              <rect x="14" y="3" width="1" height="3" />
-              <rect x="14" y="2" width="1" height="1" />
-            </>
-          ),
-        }),
-        body("blink", {
-          leftArm: <rect x="2" y="6" width="2" height="1" />,
-          rightArm: <rect x="14" y="6" width="2" height="1" />,
-        }),
+        <MoodFrame key="sr0">{body("center")}</MoodFrame>,
+        <MoodFrame key="sr1">
+          {body("up", {
+            leftArm: <rect x="3" y="5" width="1" height="2" />,
+            rightArm: <rect x="14" y="5" width="1" height="2" />,
+          })}
+        </MoodFrame>,
+        <MoodFrame key="sr2">
+          {body("up", {
+            dy: -1,
+            leftArm: (
+              <>
+                <rect x="3" y="3" width="1" height="3" />
+                <rect x="3" y="2" width="1" height="1" />
+              </>
+            ),
+            rightArm: (
+              <>
+                <rect x="14" y="3" width="1" height="3" />
+                <rect x="14" y="2" width="1" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="sr3">
+          {body("blink", {
+            dy: -1,
+            leftArm: (
+              <>
+                <rect x="3" y="3" width="1" height="3" />
+                <rect x="3" y="2" width="1" height="1" />
+              </>
+            ),
+            rightArm: (
+              <>
+                <rect x="14" y="3" width="1" height="3" />
+                <rect x="14" y="2" width="1" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="sr4">
+          {body("blink", {
+            leftArm: <rect x="2" y="6" width="2" height="1" />,
+            rightArm: <rect x="14" y="6" width="2" height="1" />,
+          })}
+        </MoodFrame>,
+        <MoodFrame key="sr5">{body("center")}</MoodFrame>,
       ]
       break
 
     case "think":
       frames = [
-        body("up", {
-          rightArm: <rect x="14" y="5" width="1" height="3" />,
-        }),
+        <MoodFrame key="t0">
+          {body("up", {
+            rightArm: <rect x="14" y="5" width="1" height="3" />,
+          })}
+          <ThoughtDot x={14} y={2} opacity={0.45} />
+        </MoodFrame>,
         <MoodFrame key="t1">
+          {body("up", {
+            rightArm: <rect x="14" y="5" width="1" height="3" />,
+          })}
+          <ThoughtDot x={14} y={2} opacity={0.6} />
+          <ThoughtDot x={16} y={1} opacity={0.75} />
+        </MoodFrame>,
+        <MoodFrame key="t2">
           {body("center", {
             rightArm: <rect x="14" y="5" width="1" height="3" />,
           })}
           <ThoughtDot x={14} y={2} opacity={0.55} />
-          <ThoughtDot x={16} y={1} opacity={0.7} />
+          <ThoughtDot x={16} y={1} opacity={0.8} />
+          <ThoughtDot x={17} y={2} opacity={0.95} />
         </MoodFrame>,
-        <MoodFrame key="t2">
+        <MoodFrame key="t3">
           {body("up", {
+            leftArm: <rect x="3" y="5" width="1" height="2" />,
             rightArm: <rect x="14" y="5" width="1" height="3" />,
           })}
-          <ThoughtDot x={14} y={2} opacity={0.55} />
-          <ThoughtDot x={16} y={1} opacity={0.75} />
-          <ThoughtDot x={17} y={2} opacity={0.9} />
+          <ThoughtDot x={16} y={1} opacity={0.5} />
+          <ThoughtDot x={17} y={2} opacity={0.65} />
         </MoodFrame>,
       ]
       break
@@ -469,11 +640,16 @@ export const OruSprite = memo(function OruSprite({
               </>
             ),
           })}
-          <ThoughtDot x={16} y={3} opacity={0.6} />
+          <ThoughtDot x={16} y={3} opacity={0.75} />
         </MoodFrame>,
         <MoodFrame key="w1">
           {body("center", {
-            leftArm: <rect x="3" y="5" width="1" height="2" />,
+            leftArm: (
+              <>
+                <rect x="3" y="5" width="1" height="2" />
+                <rect x="2" y="5" width="1" height="1" />
+              </>
+            ),
             rightArm: <rect x="14" y="7" width="1" height="2" />,
             feet: (
               <>
@@ -482,10 +658,16 @@ export const OruSprite = memo(function OruSprite({
               </>
             ),
           })}
-          <ThoughtDot x={17} y={2} opacity={0.65} />
+          <ThoughtDot x={17} y={2} opacity={0.85} />
         </MoodFrame>,
-        body("down"),
-        body("center"),
+        <MoodFrame key="w2">
+          {body("down", {
+            leftArm: <rect x="3" y="5" width="1" height="2" />,
+            rightArm: <rect x="14" y="5" width="1" height="2" />,
+          })}
+          <ThoughtDot x={15} y={1} opacity={0.55} />
+        </MoodFrame>,
+        <MoodFrame key="w3">{body("center")}</MoodFrame>,
       ]
       break
 
@@ -495,24 +677,29 @@ export const OruSprite = memo(function OruSprite({
           {body("down", {
             rightArm: <rect x="14" y="4" width="1" height="3" />,
           })}
+          <HardHat />
           <Hammer stage="up" />
         </MoodFrame>,
         <MoodFrame key="b1">
           {body("down", {
             rightArm: <rect x="14" y="5" width="1" height="3" />,
           })}
+          <HardHat />
           <Hammer stage="mid" />
         </MoodFrame>,
         <MoodFrame key="b2">
           {body("down", {
+            dy: 1,
             rightArm: <rect x="14" y="6" width="1" height="2" />,
           })}
+          <HardHat dy={1} />
           <Hammer stage="down" />
         </MoodFrame>,
         <MoodFrame key="b3">
           {body("center", {
             rightArm: <rect x="14" y="5" width="1" height="2" />,
           })}
+          <HardHat />
           <Hammer stage="up" />
         </MoodFrame>,
       ]
@@ -524,25 +711,25 @@ export const OruSprite = memo(function OruSprite({
           {body("left", {
             rightArm: <rect x="14" y="5" width="1" height="2" />,
           })}
-          <Magnifier dy={0} />
+          <Magnifier dx={0} dy={0} />
         </MoodFrame>,
         <MoodFrame key="s1">
-          {body("center", {
+          {body("down", {
             rightArm: <rect x="14" y="5" width="1" height="2" />,
           })}
-          <Magnifier dy={1} />
+          <Magnifier dx={0} dy={1} />
         </MoodFrame>,
         <MoodFrame key="s2">
           {body("right", {
             rightArm: <rect x="14" y="5" width="1" height="2" />,
           })}
-          <Magnifier dy={0} />
+          <Magnifier dx={1} dy={0} />
         </MoodFrame>,
         <MoodFrame key="s3">
           {body("center", {
             rightArm: <rect x="14" y="5" width="1" height="2" />,
           })}
-          <Magnifier dy={1} />
+          <Magnifier dx={0} dy={1} />
         </MoodFrame>,
       ]
       break
@@ -550,16 +737,28 @@ export const OruSprite = memo(function OruSprite({
     case "research":
       frames = [
         <MoodFrame key="r0">
-          {body("down", {
+          {body("left", {
             rightArm: <rect x="14" y="5" width="1" height="3" />,
           })}
-          <Glasses glint />
+          <Glasses glintSide="left" />
         </MoodFrame>,
         <MoodFrame key="r1">
           {body("down", {
             rightArm: <rect x="14" y="5" width="1" height="3" />,
           })}
-          <Glasses glint={false} />
+          <Glasses glintSide={null} />
+        </MoodFrame>,
+        <MoodFrame key="r2">
+          {body("right", {
+            rightArm: <rect x="14" y="5" width="1" height="3" />,
+          })}
+          <Glasses glintSide="right" />
+        </MoodFrame>,
+        <MoodFrame key="r3">
+          {body("down", {
+            rightArm: <rect x="14" y="5" width="1" height="3" />,
+          })}
+          <Glasses glintSide={null} />
         </MoodFrame>,
       ]
       break
@@ -568,37 +767,72 @@ export const OruSprite = memo(function OruSprite({
       frames = [
         <MoodFrame key="p0">
           {body("right", {
-            rightArm: <rect x="14" y="4" width="1" height="2" />,
+            rightArm: <rect x="14" y="5" width="1" height="2" />,
           })}
-          <Paintbrush dy={0} />
+          <Paintbrush dx={0} dy={1} tipColor="#f59e0b" />
         </MoodFrame>,
         <MoodFrame key="p1">
           {body("right", {
             rightArm: <rect x="14" y="4" width="1" height="2" />,
           })}
-          <Paintbrush dy={-1} />
+          <Paintbrush
+            dx={0}
+            dy={-1}
+            tipColor="#38bdf8"
+            spark={{ x: 17, y: 0, color: "#38bdf8" }}
+          />
+        </MoodFrame>,
+        <MoodFrame key="p2">
+          {body("up", {
+            rightArm: <rect x="14" y="4" width="1" height="2" />,
+          })}
+          <Paintbrush
+            dx={-1}
+            dy={0}
+            tipColor="#f43f5e"
+            spark={{ x: 17, y: 1, color: "#f43f5e" }}
+          />
+        </MoodFrame>,
+        <MoodFrame key="p3">
+          {body("right", {
+            rightArm: <rect x="14" y="4" width="1" height="2" />,
+          })}
+          <Paintbrush
+            dx={0}
+            dy={0}
+            tipColor="#fbbf24"
+            spark={{ x: 15, y: 1, color: "#fbbf24" }}
+          />
         </MoodFrame>,
       ]
       break
 
     case "sleep":
       frames = [
-        <g key="z0" opacity="0.8">
-          {body("blink", { transform: "translate(0 1)" })}
-          <SleepZ x={15} y={2} opacity={0.4} />
+        <g key="z0" opacity="0.82">
+          {body("blink", { dy: 1 })}
+          <SleepZ x={15} y={2} opacity={0.45} />
         </g>,
-        <g key="z1" opacity="0.8">
-          {body("blink", { transform: "translate(0 1)" })}
-          <SleepZ x={15} y={1} opacity={0.6} />
+        <g key="z1" opacity="0.85">
+          {body("blink", {
+            dy: 1,
+            leftArm: <rect x="3" y="7" width="1" height="1" />,
+            rightArm: <rect x="14" y="7" width="1" height="1" />,
+          })}
+          <SleepZ x={15} y={1} opacity={0.65} />
           <SleepZ x={14} y={4} opacity={0.3} />
         </g>,
-        <g key="z2" opacity="0.8">
-          {body("blink", { transform: "translate(0 1)" })}
-          <SleepZ x={16} y={0} opacity={0.8} />
+        <g key="z2" opacity="0.85">
+          {body("blink", {
+            dy: 1,
+            leftArm: <rect x="3" y="7" width="1" height="1" />,
+            rightArm: <rect x="14" y="7" width="1" height="1" />,
+          })}
+          <SleepZ x={16} y={0} opacity={0.85} />
           <SleepZ x={14} y={3} opacity={0.45} />
         </g>,
-        <g key="z3" opacity="0.8">
-          {body("blink", { transform: "translate(0 1)" })}
+        <g key="z3" opacity="0.82">
+          {body("blink", { dy: 1 })}
           <SleepZ x={16} y={-1} opacity={0.9} />
           <SleepZ x={14} y={2} opacity={0.55} />
         </g>,
@@ -609,11 +843,23 @@ export const OruSprite = memo(function OruSprite({
       frames = [
         <MoodFrame key="e0">
           {body("error")}
-          <Question x={15} />
+          <Question x={15} y={0} />
         </MoodFrame>,
         <MoodFrame key="e1">
+          {body("error", {
+            rightArm: <rect x="14" y="4" width="1" height="3" />,
+          })}
+          <Question x={16} y={-1} />
+        </MoodFrame>,
+        <MoodFrame key="e2">
+          {body("left", {
+            rightArm: <rect x="14" y="4" width="1" height="3" />,
+          })}
+          <Question x={16} y={0} />
+        </MoodFrame>,
+        <MoodFrame key="e3">
           {body("error")}
-          <Question x={16} />
+          <Question x={15} y={-1} />
         </MoodFrame>,
       ]
       break
@@ -624,8 +870,8 @@ export const OruSprite = memo(function OruSprite({
           {body("center", {
             rightArm: (
               <>
-                <rect x="14" y="4" width="1" height="3" />
-                <rect x="15" y="4" width="1" height="1" />
+                <rect x="14" y="5" width="1" height="2" />
+                <rect x="15" y="4" width="1" height="2" />
               </>
             ),
           })}
@@ -651,6 +897,26 @@ export const OruSprite = memo(function OruSprite({
           })}
         </MoodFrame>,
         <MoodFrame key="v3">
+          {body("blink", {
+            rightArm: (
+              <>
+                <rect x="14" y="5" width="1" height="2" />
+                <rect x="15" y="3" width="1" height="2" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="v4">
+          {body("up", {
+            rightArm: (
+              <>
+                <rect x="14" y="4" width="1" height="2" />
+                <rect x="16" y="2" width="1" height="2" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="v5">
           {body("center", {
             rightArm: (
               <>
@@ -665,81 +931,180 @@ export const OruSprite = memo(function OruSprite({
 
     case "jump":
       frames = [
-        body("up", {
-          transform: "translate(0 1)",
-          leftArm: <rect x="2" y="6" width="2" height="1" />,
-          rightArm: <rect x="14" y="6" width="2" height="1" />,
-          feet: (
-            <>
-              <rect x="4" y="9" width="3" height="1" />
-              <rect x="11" y="9" width="3" height="1" />
-            </>
-          ),
-        }),
-        body("up", {
-          transform: "translate(0 -1)",
-          leftArm: <rect x="3" y="4" width="1" height="2" />,
-          rightArm: <rect x="14" y="4" width="1" height="2" />,
-        }),
-        body("up", {
-          transform: "translate(0 -3)",
-          leftArm: <rect x="3" y="3" width="1" height="2" />,
-          rightArm: <rect x="14" y="3" width="1" height="2" />,
-          feet: (
-            <>
-              <rect x="5" y="9" width="2" height="1" />
-              <rect x="11" y="9" width="2" height="1" />
-            </>
-          ),
-        }),
-        body("blink", {
-          transform: "translate(0 1)",
-          leftArm: <rect x="2" y="6" width="2" height="1" />,
-          rightArm: <rect x="14" y="6" width="2" height="1" />,
-          feet: (
-            <>
-              <rect x="4" y="9" width="3" height="1" />
-              <rect x="11" y="9" width="3" height="1" />
-            </>
-          ),
-        }),
+        <MoodFrame key="j0">
+          {body("up", {
+            dy: 1,
+            leftArm: <rect x="2" y="6" width="2" height="1" />,
+            rightArm: <rect x="14" y="6" width="2" height="1" />,
+            feet: (
+              <>
+                <rect x="4" y="9" width="3" height="1" />
+                <rect x="11" y="9" width="3" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="j1">
+          {body("up", {
+            dy: -1,
+            leftArm: <rect x="3" y="4" width="1" height="2" />,
+            rightArm: <rect x="14" y="4" width="1" height="2" />,
+          })}
+        </MoodFrame>,
+        <MoodFrame key="j2">
+          {body("up", {
+            dy: -3,
+            leftArm: <rect x="3" y="3" width="1" height="2" />,
+            rightArm: <rect x="14" y="3" width="1" height="2" />,
+            feet: (
+              <>
+                <rect x="5" y="9" width="2" height="1" />
+                <rect x="11" y="9" width="2" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="j3">
+          {body("center", {
+            dy: -2,
+            leftArm: <rect x="3" y="4" width="1" height="2" />,
+            rightArm: <rect x="14" y="4" width="1" height="2" />,
+            feet: (
+              <>
+                <rect x="5" y="10" width="2" height="1" />
+                <rect x="11" y="10" width="2" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="j4">
+          {body("blink", {
+            dy: 1,
+            leftArm: <rect x="2" y="6" width="2" height="1" />,
+            rightArm: <rect x="14" y="6" width="2" height="1" />,
+            feet: (
+              <>
+                <rect x="4" y="9" width="3" height="1" />
+                <rect x="11" y="9" width="3" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        <MoodFrame key="j5">{body("center")}</MoodFrame>,
       ]
       break
 
-    case "dance": {
-      const spin = (armY: number, transform?: string) =>
-        body("center", {
-          transform,
-          leftArm: <rect x="2" y={armY} width="2" height="1" />,
-          rightArm: <rect x="14" y={armY} width="2" height="1" />,
-          feet: (
-            <>
-              <rect x="4" y="10" width="3" height="1" />
-              <rect x="11" y="10" width="3" height="1" />
-            </>
-          ),
-        })
+    case "dance":
       frames = [
-        spin(6),
-        spin(6, "translate(0 -1) rotate(90 9 6)"),
-        spin(6, "translate(0 -1) rotate(180 9 6)"),
-        spin(6, "translate(0 -1) rotate(270 9 6)"),
-        spin(5),
-        spin(5, "translate(0 -1) rotate(90 9 6)"),
-        spin(5, "translate(0 -1) rotate(180 9 6)"),
-        spin(5, "translate(0 -1) rotate(270 9 6)"),
+        // Beat 1: crouch bounce
+        <MoodFrame key="d0">
+          {body("center", {
+            dy: 1,
+            leftArm: <rect x="2" y="6" width="2" height="1" />,
+            rightArm: <rect x="14" y="6" width="2" height="1" />,
+          })}
+        </MoodFrame>,
+        // Beat 2: pump left arm up, tap left foot
+        <MoodFrame key="d1">
+          {body("left", {
+            leftArm: (
+              <>
+                <rect x="2" y="4" width="1" height="2" />
+                <rect x="3" y="5" width="1" height="2" />
+              </>
+            ),
+            rightArm: <rect x="14" y="7" width="1" height="2" />,
+            feet: (
+              <>
+                <rect x="4" y="9" width="3" height="1" />
+                <rect x="10" y="10" width="3" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        // Beat 3: center bounce + note
+        <MoodFrame key="d2">
+          {body("blink", {
+            dy: 1,
+            leftArm: <rect x="2" y="6" width="2" height="1" />,
+            rightArm: <rect x="14" y="6" width="2" height="1" />,
+          })}
+          <MusicNote x={15} y={0} color="#38bdf8" />
+        </MoodFrame>,
+        // Beat 4: pump right arm up, tap right foot
+        <MoodFrame key="d3">
+          {body("right", {
+            leftArm: <rect x="3" y="7" width="1" height="2" />,
+            rightArm: (
+              <>
+                <rect x="14" y="5" width="1" height="2" />
+                <rect x="15" y="4" width="1" height="2" />
+              </>
+            ),
+            feet: (
+              <>
+                <rect x="5" y="10" width="3" height="1" />
+                <rect x="11" y="9" width="3" height="1" />
+              </>
+            ),
+          })}
+        </MoodFrame>,
+        // Beat 5: cheerful hop both arms raised!
+        <MoodFrame key="d4">
+          {body("up", {
+            dy: -2,
+            leftArm: (
+              <>
+                <rect x="3" y="3" width="1" height="3" />
+                <rect x="2" y="2" width="1" height="2" />
+              </>
+            ),
+            rightArm: (
+              <>
+                <rect x="14" y="3" width="1" height="3" />
+                <rect x="15" y="2" width="1" height="2" />
+              </>
+            ),
+          })}
+          <MusicNote x={0} y={1} color="#f59e0b" />
+        </MoodFrame>,
+        // Beat 6: bounce landing
+        <MoodFrame key="d5">
+          {body("blink", {
+            dy: 1,
+            leftArm: <rect x="2" y="6" width="2" height="1" />,
+            rightArm: <rect x="14" y="6" width="2" height="1" />,
+          })}
+        </MoodFrame>,
+        // Beat 7: shimmy step with high sparkle note
+        <MoodFrame key="d6">
+          {body("up", {
+            leftArm: <rect x="2" y="5" width="2" height="1" />,
+            rightArm: <rect x="14" y="5" width="2" height="1" />,
+            feet: (
+              <>
+                <rect x="4" y="10" width="3" height="1" />
+                <rect x="11" y="10" width="3" height="1" />
+              </>
+            ),
+          })}
+          <MusicNote x={15} y={-1} color="#10b981" />
+        </MoodFrame>,
+        // Beat 8: clean finish beat
+        <MoodFrame key="d7">{body("center")}</MoodFrame>,
       ]
       break
-    }
   }
 
-  duration = POSE_DURATION[pose] ?? 1
+  const duration = POSE_DURATION[pose] ?? 1
   const count = frames.length
-  const blink = animate && (pose === "idle" || pose === "watch")
+  const blink =
+    animate && (pose === "idle" || pose === "watch" || pose === "look")
 
   return (
     <span
       className={cn("oru-sprite block select-none", className)}
+      style={style}
       data-pose={pose}
       data-animate={animate ? "true" : "false"}
       data-paused={paused ? "true" : "false"}
@@ -786,12 +1151,7 @@ export const OruSprite = memo(function OruSprite({
           ))}
         </g>
 
-        {pose === "build" && (
-          <>
-            <BuildBlock />
-            <HardHat />
-          </>
-        )}
+        {pose === "build" && <BuildBlock />}
 
         {blink && (
           <g fill="currentColor" className="orlon-mascot-eyelids">

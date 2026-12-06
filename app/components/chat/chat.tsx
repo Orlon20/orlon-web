@@ -47,7 +47,12 @@ import {
 } from "@/lib/orlon-ui/actions"
 import { CanvasProvider } from "@/lib/orlon-ui/canvas"
 import { useProjects } from "@/lib/projects/provider"
-import { useDevicePreference } from "@/lib/user-preference-store/device"
+import {
+  getOruGreetingSizeClasses,
+  resolveOruTintColor,
+  shouldShowOruOnSurface,
+  useOruCustomization,
+} from "@/lib/orlon/oru-preferences"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
@@ -151,7 +156,12 @@ export function Chat({
   } = useMessages()
   const { user } = useUser()
   const { preferences } = useUserPreferences()
-  const [oruEnabled] = useDevicePreference("oru-companion")
+  const oru = useOruCustomization()
+  const showGreetingMascot = shouldShowOruOnSurface(
+    oru.enabled,
+    oru.placement,
+    "greeting"
+  )
   const { draftValue, clearDraft } = useChatDraft(chatId)
 
   // File upload functionality
@@ -831,11 +841,17 @@ export function Chat({
               initial={false}
               animate={{ opacity: 1 }}
             >
-              {oruEnabled && (
+              {showGreetingMascot && (
                 <OrlonMascot
                   mood={mascotMood}
                   placement="greeting"
-                  className="text-foreground mb-3 h-9 w-[46px] max-md:mb-2 max-md:in-data-[keyboard=open]:hidden sm:h-10 sm:w-[50px]"
+                  accessory={oru.accessory}
+                  motion={oru.motion}
+                  tintColor={resolveOruTintColor(oru.tint)}
+                  className={cn(
+                    "text-foreground max-md:in-data-[keyboard=open]:hidden",
+                    getOruGreetingSizeClasses(oru.size)
+                  )}
                 />
               )}
               <GreetingReveal
