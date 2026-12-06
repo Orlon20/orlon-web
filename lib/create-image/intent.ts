@@ -183,6 +183,10 @@ const NOT_A_PICTURE =
 const CODE_DELIVERABLE =
   /\b(?:functions?|programs?|scripts?|class(?:es)?|methods?|apis?|components?|endpoints?|algorithms?|modules?|hooks?|shaders?)\b/i
 
+/** Explicit text-editing prefixes like "improve: ...", "rewrite: ...", "fix: ...". */
+const TEXT_REWRITE =
+  /^(?:please\s+)?(?:improve|rewrite|reword|rephrase|polish|edit|proofread|fix|shorten|expand|summarize|summarise|translate)\s*:/i
+
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
 const tidy = (value: string) =>
@@ -250,25 +254,43 @@ export function imageIntent(
   }
 
   // Something to change must actually exist. A pronoun alone is not a target:
-  // "make it cleaner" in a fresh chat is not a request for a picture.
+  // "make it cleaner" in a fresh chat is not a request for a picture. And an
+  // earlier plain-text turn ("why did u say that") is not a picture either —
+  // only an attached image, an earlier generated image, or an earlier message
+  // that itself described a visual subject can be edited as an image.
   const hasImage = Boolean(context.hasAttachment || context.previousImage)
-  const hasSubject = hasImage || Boolean(context.previousUser)
+  const previousText = tidy(context.previousUser || "")
+  const previousLooksVisual =
+    Boolean(previousText) &&
+    !CODE_DELIVERABLE.test(previousText) &&
+    !NOT_A_PICTURE.test(previousText) &&
+    (ARTIFACT.test(previousText) ||
+      (DRAW_VERB.test(previousText) && !DRAW_FIGURATIVE.test(previousText)) ||
+      SCENE_SUBJECT.test(previousText))
+  const hasSubject = hasImage || previousLooksVisual
   const target = context.hasAttachment
     ? "attached image"
     : context.previousImage
       ? "earlier image"
-      : context.previousUser
+      : previousLooksVisual
         ? "earlier request"
         : ""
 
   // 5. Changing something already there: an edit verb, a degree ("warmer",
   //    "cleaner"), or "another version" — each needs a picture to act on.
+  //    Explicit text-rewrite / code / non-picture deliverables are never image
+  //    edits unless the message itself names an image artifact.
+  const nonVisualTextEdit =
+    !artifact &&
+    (TEXT_REWRITE.test(message) ||
+      CODE_DELIVERABLE.test(message) ||
+      NOT_A_PICTURE.test(message))
   const asksForChange =
     edit ||
     ANOTHER.test(message) ||
     EDIT_DEGREE.test(message) ||
     (hasImage && IMAGE_REF_EDIT.test(message) && !IMAGE_NON_VISUAL.test(message))
-  if (hasSubject && asksForChange) {
+  if (hasSubject && asksForChange && !nonVisualTextEdit) {
     return {
       kind: "edit",
       // With a reference image the picture carries the subject; the message is

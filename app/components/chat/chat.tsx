@@ -486,7 +486,7 @@ export function Chat({
   const showOnboarding =
     !chatId && messages.length === 0 && !(startedHere && sending)
 
-  const hasError = Boolean(chatError) || status === "error"
+  const hasError = Boolean(chatError) || (!showOnboarding && status === "error")
   const lastAssistant = messages.findLast(
     (message) => message.role === "assistant"
   )

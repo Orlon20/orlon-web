@@ -101,6 +101,19 @@ test("an edit prompt keeps the earlier subject when there is no image", () => {
   assert.match(intent.prompt, /cleaner/)
 })
 
+test("a normal text follow-up after a plain-text turn is never an image edit", () => {
+  const context = { previousUser: "why did u say that" }
+  for (const text of [
+    "improve: Orlon is soon gonna offer 10$ a month api that offers plenty of ai models :thumbsup:",
+    "Make it simpler",
+    "Tell me more",
+    "Try again",
+    "Can you refine that explanation?",
+  ]) {
+    assert.equal(kindOf(text, context), "none", text)
+  }
+})
+
 /* ── Not making a picture ───────────────────────────────────────────────── */
 
 test("an explicitly requested format is written as code", () => {
