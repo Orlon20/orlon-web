@@ -108,19 +108,19 @@ test("stale, duplicate and unrecognized events are ignored; retries get distinct
 })
 
 test("initialActivityLabel derives accurate pre-stream status from real attachments", () => {
-  assert.equal(initialActivityLabel(undefined), "Understanding your request")
-  assert.equal(initialActivityLabel([]), "Understanding your request")
+  assert.equal(initialActivityLabel(undefined), "Sending your message")
+  assert.equal(initialActivityLabel([]), "Sending your message")
   assert.equal(
     initialActivityLabel([{ contentType: "image/png" }]),
-    "Analyzing the uploaded image"
+    "Sending your image"
   )
   assert.equal(
     initialActivityLabel([{ contentType: "application/pdf" }]),
-    "Reading your document"
+    "Sending your document"
   )
   assert.equal(
     initialActivityLabel([{ contentType: "text/plain" }]),
-    "Reading your document"
+    "Sending your document"
   )
 })
 

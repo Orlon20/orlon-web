@@ -318,6 +318,8 @@ export function useChatCore({
 
       if (
         !previousImageRequest.current &&
+        errorCode !== "startup_unknown" &&
+        errorCode !== "stream_stalled" &&
         canAutoRetry(described) &&
         retryKey &&
         !autoRetriedRef.current &&

@@ -392,15 +392,19 @@ export async function orlonPipelineStream(
       }),
       cache: "no-store",
       signal: AbortSignal.any([request.signal, headerTimeout.signal]),
+    }).catch((error) => {
+      if (headerTimeout.signal.aborted) throw new Error("chat_start_timeout")
+      throw error
     }).finally(() => clearTimeout(timer))
   }
 
   let upstream: Response
   try {
     upstream = await ask(conversationId, options.depth)
-  } catch {
+  } catch (error) {
     return {
       type: "error",
+      ...(error instanceof Error && error.message === "chat_start_timeout" ? { code: "startup_unknown" } : {}),
       message: "Orlon could not be reached. Try again.",
       status: 503,
     }
@@ -453,8 +457,9 @@ export async function orlonPipelineStream(
   const first = upstream.body
   const response = createDataStreamResponse({
     headers: {
-      "Cache-Control": "no-store",
+      "Cache-Control": "no-store, no-transform",
       "X-Accel-Buffering": "no",
+      "Content-Encoding": "identity",
     },
     execute: async (writer) => {
       let attempt = 0
@@ -585,7 +590,17 @@ export async function orlonPipelineStream(
               .filter(Boolean)
               .slice(0, 20)
             const meter = data.meter as { in?: unknown; out?: unknown } | undefined
+            const timings: Record<string, number> = {}
+            if (data.timings && typeof data.timings === "object") {
+              for (const name of ["authMs", "bodyMs", "conversationMs", "dashboardMs", "catalogMs", "guestPassMs", "lockMs",
+                "writeUserMs", "historyMs", "searchMs", "memoryMs", "contextMs", "providerHeadersMs", "providerFirstOutputMs",
+                "firstReasoningMs", "firstDeltaMs", "proxy_validate", "proxy_reserve", "proxy_upstream", "proxy_firsttoken"]) {
+                const duration = (data.timings as Record<string, unknown>)[name]
+                if (typeof duration === "number" && Number.isFinite(duration) && duration >= 0) timings[name] = duration
+              }
+            }
             turn.done = {
+              ...(Object.keys(timings).length ? { timings } : {}),
               ...(typeof meter?.in === "number" && typeof meter.out === "number"
                 ? { meter: { in: meter.in, out: meter.out } }
                 : {}),
@@ -702,8 +717,7 @@ export async function orlonPipelineStream(
         writer.write(
           formatDataStreamPart("finish_message", {
             finishReason: "stop",
-            // The private worker does not expose provider usage in this stream.
-            // Omit unknown usage rather than falsely reporting zero tokens.
+            // Usage is attached to the completed turn when supplied by the worker.
           })
         )
       }

@@ -2,8 +2,9 @@
 // arguments, filenames and model reasoning never become presentation text.
 const phases = {
   understanding: ["Understanding your request", "Understood your request"],
-  documentReply: ["Preparing a response to your document", "Prepared a response to your document"],
-  generation: ["Preparing your response", "Prepared the response"],
+  documentReply: ["Waiting for the model to answer about your document", "Received the model’s response"],
+  reasoning: ["Model is reasoning", "Finished reasoning"],
+  generation: ["Waiting for the model", "Received the model’s response"],
   search: ["Searching the web", "Searched the web"],
   recent: ["Checking for recent information", "Checked for recent information"],
   pricing: ["Checking current prices", "Checked current prices"],
@@ -45,11 +46,11 @@ function sanitizeCustomStatus(value: unknown): string | undefined {
 export function initialActivityLabel(
   attachments?: { contentType?: string }[]
 ): string {
-  if (!attachments?.length) return phases.understanding[0]
+  if (!attachments?.length) return "Sending your message"
   if (attachments.some((file) => file.contentType?.startsWith("image/"))) {
-    return phases.image[0]
+    return "Sending your image"
   }
-  return phases.file[0]
+  return "Sending your document"
 }
 
 export function activityLabel(step: PublicActivity) {
@@ -69,6 +70,7 @@ const SILENT_IN_HISTORY: ReadonlySet<ActivityPhase> = new Set([
   // "Understood your request" is true of every answer and says nothing.
   "understanding",
   "generation",
+  "reasoning",
   "documentReply",
   "creation",
   "model3d",

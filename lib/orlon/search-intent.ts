@@ -218,6 +218,12 @@ export function needsWebSearch(
   // current-facts signals, so "what is the population of Tokyo this year"
   // still searches.
   if (TEXTBOOK.test(value)) return false
+  // These requests can be answered from the supplied words or stable concepts.
+  // Explicit lookup, current facts, recommendations and product comparisons already matched above.
+  if (/\b(?:synonyms?|antonyms?|rhymes?|acronym|stand(?:s)? for|birthday wish(?:es)?|one[- ]sentence (?:wish|greeting))\b/i.test(value)) return false
+  if (/\b(?:hobb(?:y|ies)|writing prompts?|story ideas?)\b/i.test(value) && /^(?:name|list|give|suggest|brainstorm)\b/i.test(value)) return false
+  if (/^(?:what (?:causes?|is|are)|why (?:do|does|is|are)|how (?:do|does))\b/i.test(value) &&
+      /\b(?:tides?|rainbows?|photosynthesis|leaves|pencils?|gravity|seasons|evaporation|condensation|HTTP [1-5]\d{2}|arrays?|stacks?|queues?)\b/i.test(value)) return false
   // A unit conversion is arithmetic on numbers already in the message.
   if (UNITS.test(value)) return false
   // Editing text the person already has never needs a lookup: the material is

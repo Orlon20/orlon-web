@@ -123,7 +123,7 @@ function dateOf(value?: string) {
 
 /* ---------- live search steps ---------- */
 
-export function ModelStatus({ label = "Understanding your request" }: { label?: string }) {
+export function ModelStatus({ label = "Sending your message" }: { label?: string }) {
   const reduce = useReducedMotion()
   const [visible, setVisible] = useState(label)
   const changedAt = useRef(0)
@@ -190,7 +190,7 @@ export function SearchActivity({
   live,
   waiting,
   showHistory,
-  fallbackLabel = "Understanding your request",
+  fallbackLabel = "Sending your message",
 }: {
   turn: OrlonTurn | null
   live: boolean

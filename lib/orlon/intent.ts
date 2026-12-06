@@ -42,7 +42,16 @@ export type IntentProfile = {
 }
 
 const TROUBLESHOOTING_SIGNALS =
-  /\b(error|exception|crash(?:ing|ed)?|fail(?:ing|ed)?|bug|broken|not working|doesn'?t work|won'?t (?:start|build|compile|load|run)|stack trace|traceback|undefined|nullpointer|timeout|hanging|stuck|so slow|too slow|401|403|404|429|(?:http|status|error)\s+50[023]|502|503|cors|why is (?:it|my|this)|fix (?:my|this))\b/i
+  /\b(error|exception|crash(?:ing|ed)?|fail(?:ing|ed)?|bug|broken|not working|doesn'?t work|won'?t (?:start|build|compile|load|run)|stack trace|traceback|undefined|nullpointer|timeout|hanging|stuck|so slow|too slow|why is (?:it|my|this)|fix (?:my|this))\b/i
+
+const STATUS_OR_PROTOCOL_SIGNAL =
+  /\b(?:401|403|404|429|(?:http|status|error)\s+50[023]|502|503|cors)\b/i
+
+const DEFINITION_PREFIX =
+  /^\s*(?:what(?:'s| is| does| are)|explain|define|meaning of)\b/i
+
+const ACTIVE_FAILURE_CONTEXT =
+  /\b(?:my|our|i(?:'m| am)|get(?:ting)?|return(?:s|ing)?|throw(?:s|ing)?|threw|seeing|hitting|fix|debug|solve|keeps?)\b/i
 
 const CODING_SIGNALS =
   /\b(code|function|class|component|hook|api|endpoint|sql|query|regex|typescript|javascript|python|rust|golang|html|css|react|next\.?js|node|script|helper|batch|refactor|unit test|interface|architecture|webhook|project setup|schema|database|mobile|backend|frontend|type\s+\w+|```)\b/i
@@ -108,7 +117,12 @@ export function classifyIntent(
   if (isGen) intents.push("image_generation")
   if (isImageAnalysis) intents.push("image_analysis")
   if (isImageRetrieval) intents.push("image_retrieval")
-  if (TROUBLESHOOTING_SIGNALS.test(text)) intents.push("troubleshooting")
+  const hasTroubleshootingStatus =
+    STATUS_OR_PROTOCOL_SIGNAL.test(text) &&
+    (!DEFINITION_PREFIX.test(text) || ACTIVE_FAILURE_CONTEXT.test(text))
+  if (TROUBLESHOOTING_SIGNALS.test(text) || hasTroubleshootingStatus) {
+    intents.push("troubleshooting")
+  }
   if (CODING_SIGNALS.test(text)) intents.push("coding")
   if (MATH_SIGNALS.test(text)) intents.push("math")
   if (DISCOVER_SIGNALS.test(text)) intents.push("opportunity_discovery")
