@@ -903,7 +903,7 @@ export function Create3DView() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 0.985 }}
             transition={{ duration: 0.2, ease: EASE_STANDARD }}
-            className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center md:pt-[min(7vh,4rem)]"
+            className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center md:pt-[min(7vh,4rem)] md:pb-9"
           >
             <div className={cn(COMPOSER_WELCOME_LAYOUT, "flex-col")}>
               {oruEnabled && (
@@ -921,7 +921,7 @@ export function Create3DView() {
               />
             </div>
             <ComposerDock
-              className="max-md:shrink-0 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2"
+              className="max-md:shrink-0 max-md:px-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2"
               composer={composer}
               suggestions={
                 <Suggestions
@@ -1118,7 +1118,7 @@ export function Create3DView() {
 
             {/* Phones: the composer stays anchored under the model. */}
             {stacked && (
-              <div className="shrink-0 px-4 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2">
+              <div className="shrink-0 px-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2">
                 {turns.at(-1)?.state === "error" && turns.at(-1)?.error && (
                   <div className="mb-2">
                     <ErrorNotice

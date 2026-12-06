@@ -20,6 +20,7 @@ import {
 } from "@/app/components/chat-input/composer-styles"
 import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { OruCompanion } from "@/app/components/chat-input/oru-companion"
+import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useCompactComposer } from "@/app/components/chat-input/use-compact-composer"
 import { useImprovePrompt } from "@/app/components/chat-input/use-improve-prompt"
 import { VoiceInput } from "@/app/components/chat-input/voice-input"
@@ -102,6 +103,7 @@ export function Create3DComposer({
   disabled?: boolean
 }) {
   const [enterToSend] = useDevicePreference("enter-to-send")
+  const isDesktop = !useBreakpoint(768)
   const { improve, canImprove, isImproving } = useImprovePrompt(
     value,
     onValueChange,
@@ -112,9 +114,13 @@ export function Create3DComposer({
   const [speaking, setSpeaking] = useState(false)
   const canSend = (value.trim().length > 0 || Boolean(picture)) && !disabled
   const noHigh = highLeft === 0
-  // The same resting shape as chat: one row on the home screen while the
-  // prompt fits a line; two rows inside the narrow workspace panel.
-  const compact = useCompactComposer(value, textareaRef, allowCompact && !picture && !speaking)
+  // The same resting shape as chat: phones keep the full two-row field; a
+  // desktop home or workspace panel can rest as one row while the prompt fits.
+  const compact = useCompactComposer(
+    value,
+    textareaRef,
+    allowCompact && isDesktop && !picture && !speaking
+  )
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     if (busy) return
@@ -171,12 +177,28 @@ export function Create3DComposer({
           aria-label="Describe a 3D model"
           placeholder={placeholder}
           onPaste={handlePaste}
-          className={cn(COMPOSER_TEXTAREA, compact && COMPOSER_COMPACT_TEXTAREA)}
+          className={cn(
+            COMPOSER_TEXTAREA,
+            "max-md:min-h-12",
+            compact && COMPOSER_COMPACT_TEXTAREA
+          )}
           disabled={disabled}
         />
-        <PromptInputActions className={cn(COMPOSER_ACTIONS, compact && "contents")}>
-          <div className={cn(COMPOSER_LEFT_CONTROLS, compact && COMPOSER_COMPACT_LEFT)}>
-            <div className="col-start-1">
+        <PromptInputActions
+          className={cn(
+            COMPOSER_ACTIONS,
+            "max-md:items-center max-md:px-2 max-md:pt-0 max-md:pb-2",
+            compact && "contents"
+          )}
+        >
+          <div
+            className={cn(
+              COMPOSER_LEFT_CONTROLS,
+              "max-md:flex-nowrap",
+              compact && COMPOSER_COMPACT_LEFT
+            )}
+          >
+            <div className="col-start-1 shrink-0 max-md:[&_button]:size-11">
               <ButtonPlusMenu
                 imagesOnly
                 single
@@ -194,7 +216,12 @@ export function Create3DComposer({
                 selectedModelId={modelId}
                 setSelectedModelId={onModelChange}
                 menuAlign={compact ? "end" : "start"}
-                className={cn(COMPOSER_CONTROL, COMPOSER_MODEL, compact && COMPOSER_COMPACT_MODEL)}
+                className={cn(
+                  COMPOSER_CONTROL,
+                  COMPOSER_MODEL,
+                  "max-md:h-11 max-md:max-w-full",
+                  compact && COMPOSER_COMPACT_MODEL
+                )}
               />
             </div>
             {showQuality && (
@@ -249,7 +276,13 @@ export function Create3DComposer({
               </div>
             )}
           </div>
-          <div className={cn(COMPOSER_RIGHT_CONTROLS, compact && "col-start-5 row-start-1 ps-1")}>
+          <div
+            className={cn(
+              COMPOSER_RIGHT_CONTROLS,
+              "max-md:[&>button]:size-11",
+              compact && "col-start-5 row-start-1 ps-1"
+            )}
+          >
             <VoiceInput
               value={value}
               onChange={onValueChange}
