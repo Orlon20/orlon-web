@@ -69,5 +69,7 @@ export const COMPOSER_COMPACT_TEXTAREA =
 export const COMPOSER_COMPACT_LEFT =
   "contents [&>*]:row-start-1"
 
+// Phones give the prompt the room: the pill keeps the logo and its menu but
+// drops the model name and chevron until the composer is tablet-width.
 export const COMPOSER_COMPACT_MODEL =
-  "max-w-[10rem] @max-[22rem]/composer:max-w-25 @max-[19rem]/composer:w-9 @max-[19rem]/composer:justify-center @max-[19rem]/composer:px-0 @max-[19rem]/composer:[&>div]:justify-center @max-[19rem]/composer:[&>div>span]:sr-only @max-[19rem]/composer:[&>svg:last-child]:hidden"
+  "max-w-[10rem] @max-[26rem]/composer:w-9 @max-[26rem]/composer:justify-center @max-[26rem]/composer:px-0 @max-[26rem]/composer:[&>div]:justify-center @max-[26rem]/composer:[&>div>span]:sr-only @max-[26rem]/composer:[&>svg:last-child]:hidden"

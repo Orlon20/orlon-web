@@ -1,6 +1,5 @@
 "use client"
 
-import { HistoryTrigger } from "@/app/components/history/history-trigger"
 import { groupChatsByDate } from "@/app/components/history/utils"
 import {
   OrlonAuthDialog,
@@ -42,7 +41,6 @@ import {
   FolderOpen,
   MessageCircle,
   RefreshCw,
-  Search,
   SquareTerminal,
   X,
 } from "lucide-react"
@@ -117,13 +115,10 @@ function PrimaryNav({
   pathname,
   signedIn,
   onNavigate,
-  search,
 }: {
   pathname: string
   signedIn: boolean
   onNavigate: () => void
-  /** Account-backed chat search. */
-  search?: React.ReactNode
 }) {
   const inProjects = pathname === "/projects" || pathname.startsWith("/p/")
   return (
@@ -139,7 +134,6 @@ function PrimaryNav({
           onNavigate()
         }}
       />
-      {search}
       {isNavVisible("projects", signedIn) && (
         <NavLink
           href="/projects"
@@ -393,27 +387,6 @@ export function AppSidebar() {
     openAuth: (mode) => openFromSidebar(() => setAuthMode(mode)),
   }
 
-  const searchChats = signedIn ? (
-    <HistoryTrigger
-      hasSidebar={false}
-      hasPopover={false}
-      ariaLabel="Search chats"
-      shortcut={!isMobile && open}
-      classNameTrigger={cn(SIDEBAR_ROW, "bg-transparent")}
-      icon={<Search {...ICON} />}
-      label={
-        <>
-          <span className="flex-1 truncate">Search chats</span>
-          {!isMobile && (
-            <kbd className="text-muted-foreground font-sans text-xs tabular-nums opacity-0 transition-opacity duration-(--duration-hover) group-hover/row:opacity-100 group-focus-visible/row:opacity-100">
-              {shortcutLabel(["mod", "K"])}
-            </kbd>
-          )}
-        </>
-      }
-    />
-  ) : undefined
-
   return (
     <>
       {isMobile && !openMobile && (
@@ -512,7 +485,6 @@ export function AppSidebar() {
               pathname={pathname}
               signedIn={signedIn}
               onNavigate={closeMobile}
-              search={searchChats}
             />
           </nav>
         )}
@@ -531,7 +503,6 @@ export function AppSidebar() {
                     pathname={pathname}
                     signedIn={signedIn}
                     onNavigate={closeMobile}
-                    search={searchChats}
                   />
                 </nav>
               )}

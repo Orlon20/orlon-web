@@ -1,6 +1,5 @@
 "use client"
 
-import { HistoryTrigger } from "@/app/components/history/history-trigger"
 import {
   SidebarAccount,
   type AccountSurfaces,
@@ -17,14 +16,11 @@ import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { FolderOpen, MessageCircle, SquareTerminal } from "lucide-react"
 import Link from "next/link"
-import { useSyncExternalStore } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible, type AccountNavItem } from "./nav-flags"
 import { PenIcon } from "./nav-icons"
 import { NAV_ICON, RAIL_BUTTON, RAIL_BUTTON_ACTIVE } from "./nav-styles"
 import { SidebarToggleIcon } from "./sidebar-toggle-icon"
-
-const noopSubscribe = () => () => {}
 
 // Mirrors the sidebar's main navigation, glyph for glyph.
 const ITEMS = [
@@ -51,11 +47,6 @@ export function SidebarRail({
   surfaces: AccountSurfaces
   signedIn: boolean
 }) {
-  const mounted = useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false
-  )
   return (
     <TooltipProvider delayDuration={150}>
       <div
@@ -166,10 +157,6 @@ export function SidebarRail({
             </TooltipContent>
           </Tooltip>
         </nav>
-        {mounted && (
-          <HistoryTrigger hasSidebar={false} hasPopover={false} shortcutOnly shortcut={!open} />
-        )}
-
         <div className="mt-auto">
           <SidebarAccount variant="rail" surfaces={surfaces} />
         </div>

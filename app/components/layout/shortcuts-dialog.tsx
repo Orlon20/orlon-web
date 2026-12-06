@@ -13,7 +13,6 @@ import { useEffect, useState } from "react"
 
 const SHORTCUTS: Array<{ label: string; keys: string[] }> = [
   { label: "New chat", keys: ["mod", "shift", "U"] },
-  { label: "Search chats", keys: ["mod", "K"] },
   { label: "Toggle sidebar", keys: ["mod", "B"] },
   { label: "Copy last response", keys: ["mod", "shift", "C"] },
   { label: "Focus composer", keys: ["shift", "Esc"] },

@@ -1,6 +1,6 @@
 "use client"
 
-import { fetchClient } from "@/lib/fetch"
+import { csrfToken, fetchClient } from "@/lib/fetch"
 import type { Library, Part } from "./types"
 
 const BASE = "/api/orlon/create3d"
@@ -16,11 +16,21 @@ export class Create3DError extends Error {
   }
 }
 
+/**
+ * A write needs the CSRF cookie before it leaves. The app layout asks for one
+ * on mount, but a page opened directly (or a first request that wins the race)
+ * would otherwise fail with "Your session expired" before the cookie lands.
+ */
+async function ensureCsrf() {
+  if (!csrfToken()) await fetch("/api/csrf", { cache: "no-store" })
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const response =
-    init?.method && init.method !== "GET"
-      ? await fetchClient(`${BASE}${path}`, init)
-      : await fetch(`${BASE}${path}`, { cache: "no-store" })
+  const mutating = Boolean(init?.method && init.method !== "GET")
+  if (mutating) await ensureCsrf()
+  const response = mutating
+    ? await fetchClient(`${BASE}${path}`, init)
+    : await fetch(`${BASE}${path}`, { cache: "no-store" })
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     const error = data?.error
@@ -104,6 +114,7 @@ export async function streamBuild(
   signal: AbortSignal,
   requestId?: string
 ) {
+  await ensureCsrf()
   const response = await fetchClient(`${BASE}/stream`, {
     method: "POST",
     body: JSON.stringify(body),

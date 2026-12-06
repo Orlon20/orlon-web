@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils"
 import {
   Download,
   Ellipsis,
+  Loader2,
   Maximize2,
   Minimize2,
   Move,
@@ -342,7 +343,14 @@ export function Stage({
                   )}
                   aria-busy={exporting || undefined}
                 >
-                  <Download className="size-4" strokeWidth={1.8} />
+                  {exporting ? (
+                    <Loader2
+                      className="size-4 animate-spin"
+                      strokeWidth={1.8}
+                    />
+                  ) : (
+                    <Download className="size-4" strokeWidth={1.8} />
+                  )}
                   <span className={narrow ? "sr-only" : undefined}>
                     {exporting ? "Exporting…" : "Export"}
                   </span>

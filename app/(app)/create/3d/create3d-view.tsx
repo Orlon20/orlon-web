@@ -1,7 +1,6 @@
 "use client"
 
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
-import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
 import {
   COMPOSER_WELCOME_HEADING,
   COMPOSER_WELCOME_LAYOUT,
@@ -15,6 +14,7 @@ import {
 } from "@/app/components/layout/header-action"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { ErrorNotice } from "@/components/errors/error-notice"
+import { OrlonMascot, type MascotMood } from "@/components/icons/orlon-mascot"
 import { GreetingReveal } from "@/components/ui/greeting-reveal"
 import { Button } from "@/components/ui/button"
 import {
@@ -45,6 +45,7 @@ import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { useSaveSnapshot, useSnapshot } from "@/lib/query-snapshot"
 import { useThinkingEffort } from "@/lib/thinking-effort/store"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { cn, generateUUID } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -144,6 +145,7 @@ export function Create3DView() {
   const { account } = useOrlonAccount()
   const { acceptTerms } = useTermsAcceptance()
   const signedIn = account.state === "signedIn"
+  const [oruEnabled] = useDevicePreference("oru-companion")
   const queryClient = useQueryClient()
   const effort = useThinkingEffort()
   const { models } = useModel()
@@ -825,13 +827,24 @@ export function Create3DView() {
     [selected, model]
   )
   const placeholder = !workspace
-    ? "Describe it…"
+    ? "Describe a model or scene…"
     : selected.length === 1
-      ? `Change ${selectedNames[0]?.toLowerCase() || "this part"}`
+      ? `Edit ${selectedNames[0]?.toLowerCase() || "this part"}…`
       : selected.length > 1
-        ? `Change these ${selected.length} parts`
-        : "Edit model..."
+        ? `Edit ${selected.length} parts…`
+        : "Describe a change…"
   const running = turns.find((t) => t.state === "running")
+  const homeMood: MascotMood = prompt.trim() || picture ? "typing" : "idle"
+  const mascotMood: MascotMood =
+    turns.at(-1)?.state === "error"
+      ? "error"
+      : busy
+        ? running?.activity.startsWith("Checking")
+          ? "thinking"
+          : "image"
+        : prompt.trim() || picture
+          ? "typing"
+          : "idle"
   const versionIndex = model ? versions.indexOf(model) : -1
 
   const retryTurn = (turn: Turn) => {
@@ -857,6 +870,7 @@ export function Create3DView() {
       onMode={chooseMode}
       showQuality={!workspace && signedIn}
       highLeft={highLeft}
+      mascotMood={workspace ? mascotMood : undefined}
     />
   )
 
@@ -891,7 +905,14 @@ export function Create3DView() {
             transition={{ duration: 0.2, ease: EASE_STANDARD }}
             className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center md:pt-[min(7vh,4rem)]"
           >
-            <div className={COMPOSER_WELCOME_LAYOUT}>
+            <div className={cn(COMPOSER_WELCOME_LAYOUT, "flex-col")}>
+              {oruEnabled && (
+                <OrlonMascot
+                  mood={homeMood}
+                  placement="greeting"
+                  className="text-foreground mb-3 h-9 w-[46px] max-md:mb-2 max-md:in-data-[keyboard=open]:hidden sm:h-10 sm:w-[50px]"
+                />
+              )}
               <GreetingReveal
                 as="h1"
                 text="What would you like to build?"
@@ -900,7 +921,7 @@ export function Create3DView() {
               />
             </div>
             <ComposerDock
-              className="max-md:shrink-0 max-md:in-data-[keyboard=open]:pb-2"
+              className="max-md:shrink-0 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2"
               composer={composer}
               suggestions={
                 <Suggestions
@@ -1097,7 +1118,7 @@ export function Create3DView() {
 
             {/* Phones: the composer stays anchored under the model. */}
             {stacked && (
-              <div className="shrink-0 px-4 max-md:in-data-[keyboard=open]:pb-2">
+              <div className="shrink-0 px-4 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2">
                 {turns.at(-1)?.state === "error" && turns.at(-1)?.error && (
                   <div className="mb-2">
                     <ErrorNotice
@@ -1113,7 +1134,6 @@ export function Create3DView() {
           </motion.div>
         )}
       </AnimatePresence>
-      <ComposerFooter />
       <LibraryDialog
         open={libraryOpen}
         onOpenChange={setLibraryOpen}
@@ -1269,9 +1289,9 @@ function TurnList({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-1 py-2">
       {turns.length === 0 ? (
-        <div className="flex flex-col gap-1 px-2 pt-2">
-          <p className="text-muted-foreground text-sm">
-            Describe a change, or pick a part to change just that part.
+        <div className="flex h-full flex-col justify-center px-2 pb-6">
+          <p className="text-muted-foreground text-sm text-pretty">
+            Describe a change, or pick a part to edit just that part.
           </p>
           {parts.length > 1 && onPickPart && (
             <PartChips parts={parts} selected={selected} onPick={onPickPart} />

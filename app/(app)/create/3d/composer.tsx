@@ -19,9 +19,11 @@ import {
   COMPOSER_TEXTAREA,
 } from "@/app/components/chat-input/composer-styles"
 import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
+import { OruCompanion } from "@/app/components/chat-input/oru-companion"
 import { useCompactComposer } from "@/app/components/chat-input/use-compact-composer"
 import { useImprovePrompt } from "@/app/components/chat-input/use-improve-prompt"
 import { VoiceInput } from "@/app/components/chat-input/voice-input"
+import type { MascotMood } from "@/components/icons/orlon-mascot"
 import { ModelSelector } from "@/components/common/model-selector/base"
 import {
   PromptInput,
@@ -37,6 +39,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { cn } from "@/lib/utils"
 import { ChevronDown, SlidersHorizontal, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
@@ -74,6 +77,7 @@ export function Create3DComposer({
   onMode,
   showQuality,
   highLeft,
+  mascotMood,
   allowCompact = true,
   disabled,
 }: {
@@ -92,9 +96,12 @@ export function Create3DComposer({
   showQuality: boolean
   /** High-quality builds left today, when Orlon reports it. */
   highLeft: number | null
+  /** Oru's pose while a build is on screen. */
+  mascotMood?: MascotMood
   allowCompact?: boolean
   disabled?: boolean
 }) {
+  const [enterToSend] = useDevicePreference("enter-to-send")
   const { improve, canImprove, isImproving } = useImprovePrompt(
     value,
     onValueChange,
@@ -127,7 +134,8 @@ export function Create3DComposer({
         maxHeight="min(200px, 28dvh)"
         value={value}
         onValueChange={onValueChange}
-        onSubmit={() => (busy ? undefined : canSend && onSubmit())}
+        onSubmit={!busy && canSend ? onSubmit : undefined}
+        submitOnEnter={enterToSend}
       >
         <AnimatePresence initial={false}>
           {picture && (
@@ -262,6 +270,7 @@ export function Create3DComposer({
             )}
           </div>
         </PromptInputActions>
+        {mascotMood && <OruCompanion mood={mascotMood} />}
       </PromptInput>
     </div>
   )
