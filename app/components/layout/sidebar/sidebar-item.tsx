@@ -133,8 +133,8 @@ export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProp
   const menuClassName = useMemo(
     () =>
       cn(
-        "absolute top-0 right-0 flex h-full w-10 items-center justify-center opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 pointer-coarse:opacity-100",
-        isActive && "opacity-100"
+        "absolute top-0 right-0 flex h-full w-10 items-center justify-center opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 pointer-coarse:opacity-45",
+        isActive && "opacity-100 pointer-coarse:opacity-100"
       ),
     [isActive]
   )
@@ -189,7 +189,7 @@ export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProp
               className={cn(
                 // A fixed gutter for the action button: titles end in a clean
                 // ellipsis before it and never shift when it appears.
-                "text-foreground/85 truncate py-2 pr-10 pl-3 text-[0.875rem] leading-5 max-md:py-2.5 max-md:pr-12 max-md:text-[1rem] max-md:leading-6",
+                "text-foreground/85 truncate py-2 pr-10 pl-3 text-[0.875rem] leading-5 max-md:py-2.5 max-md:pr-11 max-md:text-[0.9375rem] max-md:leading-5",
                 isActive && "text-foreground"
               )}
               title={displayTitle}

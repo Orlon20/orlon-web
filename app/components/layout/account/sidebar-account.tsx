@@ -59,7 +59,7 @@ export type AccountSurfaces = {
 const ROW = `text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-6 ${NAV_TRANSITION}`
 // The avatar's 30px box + 6px inset puts the account name on the same 50px
 // column as every nav label.
-const ACCOUNT_ROW = `text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset flex h-11 w-full items-center gap-2.5 rounded-[10px] pr-2.5 pl-2 text-left outline-none focus-visible:ring-[3px] max-md:h-12 max-md:rounded-xl ${NAV_TRANSITION}`
+const ACCOUNT_ROW = `text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset flex h-11 w-full items-center gap-2.5 rounded-[10px] pr-2.5 pl-2 text-left outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl ${NAV_TRANSITION}`
 const ICON = NAV_ICON.className
 const STROKE = NAV_ICON.strokeWidth
 
@@ -161,11 +161,11 @@ function AccountMenu({
             >
               {avatar("size-[30px]")}
               <span className="min-w-0 flex-1">
-                <span className="text-foreground block truncate text-[0.9375rem] leading-5 max-md:text-[1rem]">
+                <span className="text-foreground block truncate text-[0.9375rem] leading-5">
                   {name}
                 </span>
                 {planLine && (
-                  <span className="text-muted-foreground block truncate text-[0.75rem] leading-4 max-md:text-[0.8125rem]">
+                  <span className="text-muted-foreground block truncate text-[0.75rem] leading-4">
                     {planLine}
                   </span>
                 )}

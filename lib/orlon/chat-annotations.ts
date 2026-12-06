@@ -15,6 +15,8 @@ export const ORLON_ANNOTATION = {
   truncated: "orlon-truncated",
   /** The turn needed current information, but this model cannot search. */
   noSearch: "orlon-no-search",
+  /** The person stopped this reply before it finished. */
+  stopped: "orlon-stopped",
 } as const
 
 export type OrlonSource = {
@@ -47,6 +49,8 @@ export type OrlonTurn = {
    * instead of being left to assume it is up to date.
    */
   noSearch?: boolean
+  /** The person stopped this reply before it finished. */
+  stopped?: boolean
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -116,6 +120,9 @@ export function orlonTurnOf(annotations: unknown): OrlonTurn | null {
     } else if (a.type === ORLON_ANNOTATION.noSearch) {
       found = true
       turn.noSearch = a.noSearch !== false
+    } else if (a.type === ORLON_ANNOTATION.stopped) {
+      found = true
+      turn.stopped = a.stopped !== false
     } else if (a.type === ORLON_ANNOTATION.done) {
       found = true
       if (typeof a.conversationId === "string" && a.conversationId)

@@ -24,7 +24,7 @@ import { isAdultConfirmed } from "@/lib/orlon/adult"
 import { isOrlonImage, prepareOrlonAttachments } from "@/lib/orlon/attachments"
 import { updateLocalMemoriesFromTurn } from "@/lib/orlon/client-memory"
 import { useModel } from "@/lib/model-store/provider"
-import { conversationOf } from "@/lib/orlon/chat-annotations"
+import { conversationOf, ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { API_ROUTE_CHAT } from "@/lib/routes"
 import { supportsThinkingEffort } from "@/lib/thinking-effort/config"
@@ -435,14 +435,54 @@ export function useChatCore({
     onError: handleError,
   })
 
-  const stopGeneration = useCallback(() => {
-    abortSubmitRef.current = true
-    if (activeImageJob.current) {
-      void imageApi.stop(activeImageJob.current)
-      activeImageJob.current = null
-    }
-    stop()
-  }, [stop])
+  const stopGeneration = useCallback(
+    (markStopped = true) => {
+      abortSubmitRef.current = true
+      if (activeImageJob.current) {
+        void imageApi.stop(activeImageJob.current)
+        activeImageJob.current = null
+      }
+      stop()
+      if (!markStopped) return
+      setMessages((prev) => {
+        if (!prev.length) return prev
+        const last = prev[prev.length - 1]
+        const stoppedNote = { type: ORLON_ANNOTATION.stopped, stopped: true }
+        if (last.role === "assistant") {
+          const existing = Array.isArray(last.annotations)
+            ? last.annotations
+            : []
+          const already = existing.some(
+            (a) =>
+              Boolean(a) &&
+              typeof a === "object" &&
+              (a as { type?: unknown }).type === ORLON_ANNOTATION.stopped
+          )
+          if (already) return prev
+          const updated = prev.slice()
+          updated[updated.length - 1] = {
+            ...last,
+            annotations: [...existing, stoppedNote],
+          }
+          return updated
+        }
+        if (last.role === "user") {
+          return [
+            ...prev,
+            {
+              id: generateUUID(),
+              role: "assistant",
+              content: "",
+              createdAt: new Date(),
+              annotations: [stoppedNote],
+            },
+          ]
+        }
+        return prev
+      })
+    },
+    [setMessages, stop]
+  )
 
   // Handle search params on mount
   useEffect(() => {
@@ -517,7 +557,7 @@ export function useChatCore({
   // (for example, a guest whose address stayed on `/` after their first send).
   useEffect(() => {
     const onNewChat = () => {
-      stopGeneration()
+      stopGeneration(false)
       activeChatIdRef.current = null
       prevChatIdRef.current = null
       routeChatIdRef.current = null
@@ -1209,7 +1249,7 @@ export function useChatCore({
       const limit = partial ? STREAM_BETWEEN_EVENTS_MS : STREAM_FIRST_EVENT_MS
       if (Date.now() - lastStreamActivityRef.current < limit) return
       window.clearInterval(timer)
-      stopGeneration()
+      stopGeneration(false)
       const lastUser = [...messagesRef.current]
         .reverse()
         .find((message) => message.role === "user")

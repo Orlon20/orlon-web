@@ -44,6 +44,7 @@ const ACTION_BUTTON = MESSAGE_ACTION_BUTTON
 type MessageAssistantProps = {
   children: string
   isLast?: boolean
+  animateIn?: boolean
   reply?: string | null
   copied?: boolean
   copyToClipboard?: () => void
@@ -58,6 +59,7 @@ type MessageAssistantProps = {
 export function MessageAssistant({
   children: streamedText,
   isLast,
+  animateIn = true,
   reply = null,
   copied,
   copyToClipboard,
@@ -330,7 +332,10 @@ export function MessageAssistant({
     >
       <div
         ref={messageRef}
-        className="animate-in fade-in-0 relative flex min-w-full flex-col gap-1.5 duration-200 motion-reduce:animate-none"
+        className={cn(
+          "relative flex min-w-full flex-col gap-1.5 motion-reduce:animate-none",
+          animateIn && "orlon-msg-assistant-in"
+        )}
       >
         <SearchActivity
           turn={turn}
@@ -347,7 +352,25 @@ export function MessageAssistant({
           !image &&
           !(isLast && (status === "streaming" || status === "submitted")) &&
           !(toolInvocationParts && toolInvocationParts.length > 0) &&
-          searchImageResults.length === 0 && (
+          searchImageResults.length === 0 &&
+          (turn?.stopped ? (
+            <div
+              role="status"
+              className="text-muted-foreground flex items-center gap-2.5 py-0.5 text-[13.5px]"
+            >
+              <span>You stopped this response.</span>
+              {isLast && onReload && (
+                <button
+                  type="button"
+                  onClick={onReload}
+                  className="text-foreground/85 hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
+                >
+                  <RotateCcw className="size-3" strokeWidth={1.8} />
+                  <span>Try again</span>
+                </button>
+              )}
+            </div>
+          ) : (
             <ErrorNotice
               error={{
                 requestId: messageId,
@@ -361,7 +384,7 @@ export function MessageAssistant({
               }}
               onRetry={isLast && onReload ? onReload : undefined}
             />
-          )}
+          ))}
 
         {image ? (
           <GeneratedImage
@@ -394,10 +417,16 @@ export function MessageAssistant({
           </p>
         )}
 
-        {turn?.truncated && !isLastStreaming && !image && (
+        {turn?.truncated && !isLastStreaming && !image && !turn?.stopped && (
           <p className="text-muted-foreground text-xs">
             This answer reached the model&apos;s length limit and stopped
             there. Ask it to continue if you need the rest.
+          </p>
+        )}
+
+        {turn?.stopped && !contentNullOrEmpty && !isLastStreaming && !image && (
+          <p className="text-muted-foreground text-xs">
+            You stopped this response.
           </p>
         )}
 

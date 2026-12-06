@@ -93,6 +93,11 @@ export function Conversation({
   // Captured once: removing or adding the animation class later would replay
   // it, and a fresh send must show its message immediately.
   const [animateOnMount] = useState(animateIn)
+  // Remember IDs already loaded when opening an existing chat so historical
+  // messages don't individually pop in while newly sent turns glide in.
+  const [initialIds] = useState(
+    () => new Set(animateIn ? messages.map((m) => m.id) : [])
+  )
   const last = messages[messages.length - 1]
   // A failed reply with no words is replaced by the inline error, not shown
   // beside it as an empty assistant bubble.
@@ -145,6 +150,7 @@ export function Conversation({
                 variant={message.role}
                 attachments={message.experimental_attachments}
                 isLast={isLast}
+                animateIn={!initialIds.has(message.id)}
                 reply={
                   shown[index + 1]?.role === "user"
                     ? shown[index + 1].content
@@ -168,7 +174,7 @@ export function Conversation({
           {waitingForReply && (
             <div
               className={cn(
-                "group flex w-full flex-col items-start px-3 pb-2 md:px-6",
+                "orlon-msg-status-in group flex w-full flex-col items-start px-3 pb-2 motion-reduce:animate-none md:px-6",
                 COMPOSER_MAX_WIDTH
               )}
             >
@@ -180,7 +186,12 @@ export function Conversation({
             </div>
           )}
           {error && (
-            <div className={cn("w-full px-3 pb-2 md:px-6", COMPOSER_MAX_WIDTH)}>
+            <div
+              className={cn(
+                "orlon-msg-status-in w-full px-3 pb-2 motion-reduce:animate-none md:px-6",
+                COMPOSER_MAX_WIDTH
+              )}
+            >
               <ErrorNotice
                 error={error}
                 onRetry={onRetryError}

@@ -403,6 +403,19 @@ export function Chat({
     stop()
   }, [stop])
 
+  // Press Escape while a reply is streaming (and no dialog/menu is open) to stop it.
+  useKeyShortcut(
+    (e) =>
+      e.key === "Escape" &&
+      !e.shiftKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      isGenerating &&
+      !document.querySelector('[role="dialog"], [role="menu"], [data-state="open"][role="listbox"]'),
+    () => stopWithQueueReset()
+  )
+
   const enqueueMessage = useCallback(() => {
     const trimmed = input.trim()
     if (!trimmed || files.length > 0) return false
