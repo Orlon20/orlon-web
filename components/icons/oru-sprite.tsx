@@ -22,6 +22,7 @@ export type OruPose =
   | "watch"
   | "think"
   | "work"
+  | "build"
   | "search"
   | "research"
   | "paint"
@@ -125,6 +126,7 @@ const POSE_DURATION: Partial<Record<OruPose, number>> = {
   stretch: 2.4,
   think: 2.1,
   work: 0.9,
+  build: 0.9,
   search: 1.2,
   research: 1.6,
   paint: 0.8,
@@ -239,6 +241,58 @@ function Magnifier({ dy = 0 }: { dy?: number }) {
       <rect x="16" y="2" width="1" height="2" />
       <rect x="14" y="4" width="2" height="1" />
       <rect x="17" y="5" width="1" height="1" />
+    </g>
+  )
+}
+
+/** The hard hat Oru wears while a model is being built. */
+function HardHat() {
+  return (
+    <g>
+      {/* Crown, highlight, then the brim over the ears. */}
+      <rect x="5" y="0" width="8" height="2" fill="#f59e0b" />
+      <rect x="6" y="0" width="6" height="1" fill="#fde68a" />
+      <rect x="3" y="2" width="12" height="1" fill="#fbbf24" />
+      <rect x="8" y="1" width="1" height="1" fill="#d97706" />
+    </g>
+  )
+}
+
+/** Small brick Oru is hammering, kept outside the animated frames. */
+function BuildBlock() {
+  return (
+    <g>
+      <rect x="14" y="9" width="4" height="1" fill="#7c2d12" />
+      <rect x="15" y="8" width="2" height="1" fill="#c2410c" />
+    </g>
+  )
+}
+
+function Hammer({ stage }: { stage: "up" | "mid" | "down" }) {
+  if (stage === "up") {
+    return (
+      <g>
+        <rect x="15" y="3" width="1" height="3" fill="#92400e" />
+        <rect x="14" y="2" width="3" height="1" fill="#d4d4d8" />
+        <rect x="14" y="2" width="1" height="1" fill="#f8fafc" />
+      </g>
+    )
+  }
+  if (stage === "mid") {
+    return (
+      <g>
+        <rect x="15" y="4" width="1" height="3" fill="#92400e" />
+        <rect x="14" y="5" width="3" height="1" fill="#d4d4d8" />
+      </g>
+    )
+  }
+  return (
+    <g>
+      <rect x="15" y="5" width="1" height="3" fill="#92400e" />
+      <rect x="14" y="7" width="3" height="1" fill="#d4d4d8" />
+      {/* Impact spark. */}
+      <rect x="17" y="7" width="1" height="1" fill="#fbbf24" />
+      <rect x="17" y="9" width="1" height="1" fill="#f59e0b" />
     </g>
   )
 }
@@ -432,6 +486,35 @@ export const OruSprite = memo(function OruSprite({
         </MoodFrame>,
         body("down"),
         body("center"),
+      ]
+      break
+
+    case "build":
+      frames = [
+        <MoodFrame key="b0">
+          {body("down", {
+            rightArm: <rect x="14" y="4" width="1" height="3" />,
+          })}
+          <Hammer stage="up" />
+        </MoodFrame>,
+        <MoodFrame key="b1">
+          {body("down", {
+            rightArm: <rect x="14" y="5" width="1" height="3" />,
+          })}
+          <Hammer stage="mid" />
+        </MoodFrame>,
+        <MoodFrame key="b2">
+          {body("down", {
+            rightArm: <rect x="14" y="6" width="1" height="2" />,
+          })}
+          <Hammer stage="down" />
+        </MoodFrame>,
+        <MoodFrame key="b3">
+          {body("center", {
+            rightArm: <rect x="14" y="5" width="1" height="2" />,
+          })}
+          <Hammer stage="up" />
+        </MoodFrame>,
       ]
       break
 
@@ -702,6 +785,13 @@ export const OruSprite = memo(function OruSprite({
             </Frame>
           ))}
         </g>
+
+        {pose === "build" && (
+          <>
+            <BuildBlock />
+            <HardHat />
+          </>
+        )}
 
         {blink && (
           <g fill="currentColor" className="orlon-mascot-eyelids">

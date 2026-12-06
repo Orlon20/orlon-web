@@ -841,7 +841,7 @@ export function Create3DView() {
       : busy
         ? running?.activity.startsWith("Checking")
           ? "thinking"
-          : "image"
+          : "building"
         : prompt.trim() || picture
           ? "typing"
           : "idle"

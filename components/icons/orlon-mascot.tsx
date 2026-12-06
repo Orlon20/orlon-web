@@ -9,6 +9,7 @@ export type MascotMood =
   | "typing"
   | "thinking"
   | "generating"
+  | "building"
   | "searching"
   | "research"
   | "image"
@@ -29,6 +30,7 @@ const MOOD_TITLES: Record<MascotMood, string> = {
   typing: "Orlon is listening",
   thinking: "Orlon is thinking",
   generating: "Orlon is writing",
+  building: "Orlon is building",
   searching: "Orlon is searching the web",
   research: "Orlon is doing Deep Research",
   image: "Orlon is creating an image",
@@ -84,10 +86,13 @@ export function OrlonMascot({
         : 0
       : mood === "thinking"
         ? -1
-        : 0
+        : mood === "building"
+          ? 1
+          : 0
 
   const showWave = mood === "idle" && placement === "greeting" && animate
-  const isRightArmRaised = showWave || mood === "image"
+  const isRightArmRaised =
+    showWave || mood === "image" || mood === "building"
 
   return (
     <span
@@ -153,10 +158,28 @@ export function OrlonMascot({
           {/* Right arm (resting unless waving or holding paintbrush) */}
           {!isRightArmRaised && <rect x="14" y="6" width="1" height="2" />}
           {mood === "image" && <rect x="14" y="5" width="1" height="2" />}
+          {mood === "building" && <rect x="14" y="5" width="1" height="2" />}
           {/* Feet */}
           <rect x="5" y="10" width="3" height="1" />
           <rect x="10" y="10" width="3" height="1" />
         </g>
+
+        {/* 3D builds: a hammer and a hard hat. */}
+        {mood === "building" && (
+          <>
+            <g className={animate ? "orlon-mascot-build" : undefined}>
+              <rect x="15" y="4" width="1" height="3" fill="#92400e" />
+              <rect x="14" y="3" width="3" height="1" fill="#d4d4d8" />
+              <rect x="14" y="3" width="1" height="1" fill="#f8fafc" />
+            </g>
+            <g>
+              <rect x="5" y="1" width="8" height="2" fill="#f59e0b" />
+              <rect x="6" y="1" width="6" height="1" fill="#fde68a" />
+              <rect x="3" y="3" width="12" height="1" fill="#fbbf24" />
+              <rect x="8" y="2" width="1" height="1" fill="#d97706" />
+            </g>
+          </>
+        )}
 
         {/* Idle natural blink (top-row eyelids close down to crisp 1px horizontal slits) */}
         {mood === "idle" && animate && (

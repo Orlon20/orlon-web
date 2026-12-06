@@ -1597,6 +1597,18 @@ code {
     transform: translate(0.5px, -1px) rotate(-10deg);
   }
 }
+@keyframes orlon-mascot-build {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(-24deg);
+  }
+  60% {
+    transform: rotate(12deg);
+  }
+}
 @keyframes orlon-mascot-confused {
   0%,
   100% {
@@ -1656,6 +1668,10 @@ code {
 .orlon-mascot-paint {
   transform-origin: 14px 6px;
   animation: orlon-mascot-paint 1.1s ease-in-out infinite;
+}
+.orlon-mascot-build {
+  transform-origin: 15px 5px;
+  animation: orlon-mascot-build 0.9s ease-in-out infinite;
 }
 .orlon-mascot-confused {
   transform-origin: center;

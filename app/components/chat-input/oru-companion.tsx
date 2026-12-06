@@ -67,6 +67,8 @@ function poseForMood(mood: MascotMood): OruPose | null {
       return "think"
     case "generating":
       return "work"
+    case "building":
+      return "build"
     case "searching":
       return "search"
     case "research":
