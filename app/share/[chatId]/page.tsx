@@ -1,4 +1,5 @@
 import { APP_DOMAIN } from "@/lib/config"
+import { SOCIAL_IMAGE } from "@/lib/seo"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { createClient } from "@/lib/supabase/server"
 import type { Metadata } from "next"
@@ -40,13 +41,13 @@ export async function generateMetadata({
       description,
       type: "article",
       url: `${APP_DOMAIN}/share/${chatId}`,
-      images: ["/og-orlon.png?v=ribbon-1"],
+      images: [SOCIAL_IMAGE],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: ["/og-orlon.png?v=ribbon-1"],
+      images: [SOCIAL_IMAGE],
     },
     robots: { index: false, follow: false, nocache: true },
   }

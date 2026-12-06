@@ -22,7 +22,7 @@ import { hasCurrentTerms, TERMS_COOKIE } from "@/lib/orlon/terms"
 import { TermsProvider } from "@/lib/orlon/terms-provider"
 import { getAccountTheme } from "@/lib/orlon/theme-store"
 import { ProjectsProvider } from "@/lib/projects/provider"
-import { IS_STAGING, SITE_NAME, SITE_URL } from "@/lib/seo"
+import { IS_STAGING, SITE_NAME, SITE_URL, SOCIAL_IMAGE } from "@/lib/seo"
 import { TanstackQueryProvider } from "@/lib/tanstack-query/tanstack-query-provider"
 import {
   DEFAULT_THEME,
@@ -67,7 +67,6 @@ export const viewport: Viewport = {
 }
 
 const siteUrl = new URL(SITE_URL)
-const SOCIAL_IMAGE = "/og-orlon.png?v=ribbon-1"
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
