@@ -38,10 +38,7 @@ import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
   ChevronRight,
   ArrowUpRight,
-  FolderOpen,
-  MessageCircle,
   RefreshCw,
-  SquareTerminal,
   X,
 } from "lucide-react"
 import Link from "next/link"
@@ -49,7 +46,12 @@ import { useParams, usePathname, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
-import { PenIcon } from "./nav-icons"
+import {
+  ChatNavIcon,
+  FolderNavIcon,
+  PenIcon,
+  TerminalNavIcon,
+} from "./nav-icons"
 import {
   NAV_ICON,
   NAV_ICON_ACTIVE,
@@ -125,7 +127,7 @@ function PrimaryNav({
     <div className="flex flex-col gap-px">
       <NavLink
         href="/"
-        icon={signedIn ? <PenIcon {...ICON} /> : <MessageCircle {...ICON} />}
+        icon={signedIn ? <PenIcon {...ICON} /> : <ChatNavIcon {...ICON} />}
         label={signedIn ? "New chat" : "Chat"}
         className={signedIn ? "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground" : undefined}
         active={!signedIn && (pathname === "/" || pathname.startsWith("/c/"))}
@@ -137,7 +139,7 @@ function PrimaryNav({
       {isNavVisible("projects", signedIn) && (
         <NavLink
           href="/projects"
-          icon={<FolderOpen {...ICON} />}
+          icon={<FolderNavIcon {...ICON} />}
           label="Projects"
           active={inProjects}
           onNavigate={onNavigate}
@@ -162,7 +164,7 @@ function PrimaryNav({
         onClick={onNavigate}
         className={SIDEBAR_ROW}
       >
-        <SquareTerminal {...ICON} />
+        <TerminalNavIcon {...ICON} />
         <span className="flex-1 truncate">Orlon Code</span>
         <ArrowUpRight
           aria-hidden
@@ -206,7 +208,7 @@ function ProjectsSection() {
                 active && "bg-selected hover:bg-selected text-foreground"
               )}
             >
-              <FolderOpen
+              <FolderNavIcon
                 className="text-muted-icon size-[18px] shrink-0"
                 strokeWidth={1.8}
               />

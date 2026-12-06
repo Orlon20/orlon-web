@@ -1401,6 +1401,56 @@ code {
   }
 }
 
+/* Crisp UI surface and press polish across buttons, cards, and navigation rows. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="on"]) [data-slot="button"]:not(:disabled):active,
+  html:not([data-reduce-motion="on"]) [data-slot="sidebar-menu-button"]:active {
+    transform: scale(0.98);
+    transition: transform var(--duration-press) var(--ease-standard);
+  }
+
+  html:not([data-reduce-motion="on"]) [data-slot="dropdown-menu-item"],
+  html:not([data-reduce-motion="on"]) [data-slot="select-item"] {
+    transition:
+      background-color var(--duration-hover) var(--ease-standard),
+      color var(--duration-hover) var(--ease-standard),
+      transform var(--duration-press) var(--ease-standard);
+  }
+
+  html:not([data-reduce-motion="on"]) [data-slot="dialog-content"][data-state="open"],
+  html:not([data-reduce-motion="on"]) [data-slot="alert-dialog-content"][data-state="open"] {
+    animation: orlon-dialog-spring var(--duration-dialog) var(--ease-standard);
+  }
+
+  html:not([data-reduce-motion="on"]) [data-slot="popover-content"][data-state="open"],
+  html:not([data-reduce-motion="on"]) [data-slot="dropdown-menu-content"][data-state="open"],
+  html:not([data-reduce-motion="on"]) [data-slot="select-content"][data-state="open"] {
+    animation: orlon-menu-spring var(--duration-dropdown) var(--ease-standard);
+  }
+}
+
+@keyframes orlon-dialog-spring {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes orlon-menu-spring {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Live activity: one quiet sweep across the label. No spinner, dot or icon:
    the words themselves carry the change of state. */
 .shimmer-text {

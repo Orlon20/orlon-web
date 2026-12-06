@@ -31,11 +31,12 @@ const pen = (part: number | string): Motion[] => [
   [
     part,
     [
-      { translate: "-1.5px 1.5px", rotate: "-12deg" },
-      { translate: "1px .5px", rotate: "4deg" },
+      { translate: "-1.5px 1.5px", rotate: "-14deg" },
+      { translate: "1.2px 0.2px", rotate: "6deg" },
     ],
-    { duration: 380, origin: "0% 100%" },
+    { duration: 400, origin: "0% 100%" },
   ],
+  ["[data-part=line]", null, { draw: true, duration: 420, delay: 40 }],
 ]
 const needle = (part: number | string): Motion[] => [
   [
@@ -107,13 +108,60 @@ export const MOTIONS: Record<string, Motion[]> = {
     ],
   ],
   images: stack(0, [1, 2, 3]),
-  "nav-icon-images": stack("[data-part=back]", ["[data-part=front]"]),
+  "nav-icon-images": [
+    ...stack("[data-part=back]", ["[data-part=front]"]),
+    [
+      "[data-part=sun]",
+      [{ scale: "1.32" }, { scale: "0.95" }],
+      { duration: 380, delay: 40 },
+    ],
+    ["[data-part=ridge]", [{ translate: "0.75px -0.5px" }], { duration: 340 }],
+  ],
+  "nav-icon-folder": [
+    [
+      "[data-part=front]",
+      [{ translate: "0 0.8px", scale: "1 0.9" }],
+      { duration: 360, origin: "50% 100%" },
+    ],
+    [
+      "[data-part=sheet]",
+      null,
+      { draw: true, duration: 380, delay: 60 },
+    ],
+  ],
+  "nav-icon-terminal": [
+    [
+      "[data-part=prompt]",
+      [{ translate: "1.6px 0" }, { translate: "-0.4px 0" }],
+      { duration: 320 },
+    ],
+    ["[data-part=cursor]", null, { draw: true, duration: 360, delay: 70 }],
+  ],
+  "nav-icon-chat": [
+    [
+      "[data-part=dot-1]",
+      [{ translate: "0 -2px", scale: "1.25" }],
+      { duration: 300, delay: 0 },
+    ],
+    [
+      "[data-part=dot-2]",
+      [{ translate: "0 -2px", scale: "1.25" }],
+      { duration: 300, delay: 65 },
+    ],
+    [
+      "[data-part=dot-3]",
+      [{ translate: "0 -2px", scale: "1.25" }],
+      { duration: 300, delay: 130 },
+    ],
+  ],
+  "nav-icon-menu": [[1, [{ scale: "1 1" }], { duration: 280, origin: "0% 50%" }]],
   "folder-open": [
     [
       0,
       [{ rotate: "-6deg", translate: "0 -1px" }],
       { duration: 360, origin: "0% 100%" },
     ],
+    [1, [{ translate: "0 0.6px" }], { duration: 360, delay: 40 }],
   ],
   bookmark: [
     [
@@ -138,9 +186,27 @@ export const MOTIONS: Record<string, Motion[]> = {
   ],
 
   // Composer
-  send: [["*", [{ translate: "0 -2px" }], { duration: 280 }]],
-  "arrow-up": [["*", [{ translate: "0 -2px" }], { duration: 280 }]],
-  mic: [["*", [{ scale: "1.12 1", translate: "0 -1px" }], { duration: 300 }]],
+  send: [
+    [0, [{ translate: "0 -2px" }], { duration: 280 }],
+    [1, [{ translate: "0 -3px" }], { duration: 280, delay: 30 }],
+  ],
+  "arrow-up": [
+    [0, [{ translate: "0 -2.5px" }], { duration: 280 }],
+    [1, [{ translate: "0 -2px" }], { duration: 280, delay: 30 }],
+  ],
+  mic: [
+    [0, [{ scale: "1.12", translate: "0 -1px" }], { duration: 320 }],
+    [1, null, { draw: true, duration: 360 }],
+  ],
+  "square-terminal": [
+    [0, [{ translate: "1.5px 0" }], { duration: 300 }],
+    [1, null, { draw: true, duration: 340, delay: 50 }],
+  ],
+  "message-circle": [[0, null, { draw: true, duration: 420 }]],
+  "arrow-up-right": [
+    [0, null, { draw: true, duration: 280 }],
+    [1, [{ translate: "1.5px -1.5px" }], { duration: 280, delay: 30 }],
+  ],
   improve: [
     [
       "*",
@@ -260,7 +326,12 @@ export const MOTIONS: Record<string, Motion[]> = {
     [2, [{ translate: "2px 0" }], { duration: 360 }],
     [3, [{ translate: "-2px 0" }], { duration: 360, delay: 40 }],
   ],
-  brain: [["*", [{ scale: "1.08" }], { duration: 380 }]],
+  brain: [
+    [0, [{ translate: "-0.7px -0.5px", scale: "1.05" }], { duration: 360 }],
+    [1, [{ translate: "0.7px -0.5px", scale: "1.05" }], { duration: 360, delay: 40 }],
+    [2, null, { draw: true, duration: 380 }],
+    [3, null, { draw: true, duration: 380, delay: 40 }],
+  ],
   boxes: [
     [0, lift, { duration: 340 }],
     [1, lift, { duration: 340, delay: 50 }],
@@ -270,10 +341,17 @@ export const MOTIONS: Record<string, Motion[]> = {
     [1, lift, { duration: 380 }],
     [0, [{ scale: "1.06 1" }], { duration: 380 }],
   ],
-  "circle-user": [["*", lift, { duration: 380 }]],
-  "circle-user-round": [["*", lift, { duration: 380 }]],
+  "circle-user": [
+    [1, [{ translate: "0 -1.5px" }], { duration: 340 }],
+    [2, null, { draw: true, duration: 380, delay: 30 }],
+  ],
+  "circle-user-round": [
+    [1, [{ translate: "0 -1.5px" }], { duration: 340 }],
+    [2, null, { draw: true, duration: 380, delay: 30 }],
+  ],
   "credit-card": [
-    ["*", [{ translate: "0 -2px", rotate: "-4deg" }], { duration: 340 }],
+    [0, [{ translate: "0 -1px" }], { duration: 340 }],
+    [1, null, { draw: true, duration: 360, delay: 40 }],
   ],
   "chart-no-axes-column": [
     [
@@ -313,8 +391,14 @@ export const MOTIONS: Record<string, Motion[]> = {
     [1, lift, { duration: 380 }],
     [2, lift, { duration: 380 }],
   ],
-  "log-out": [["*", [{ translate: "3px 0" }], { duration: 320 }]],
-  "log-in": [["*", [{ translate: "3px 0" }], { duration: 320 }]],
+  "log-out": [
+    [1, [{ translate: "2.2px 0" }], { duration: 320 }],
+    [2, [{ translate: "2.2px 0" }], { duration: 320 }],
+  ],
+  "log-in": [
+    [1, [{ translate: "2.2px 0" }], { duration: 320 }],
+    [2, [{ translate: "2.2px 0" }], { duration: 320 }],
+  ],
   sun: [["*", [{ rotate: "90deg" }], { spin: true, duration: 520 }]],
   moon: [["*", [{ rotate: "-20deg" }, { rotate: "8deg" }], { duration: 440 }]],
 }

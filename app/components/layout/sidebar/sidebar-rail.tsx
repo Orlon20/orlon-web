@@ -14,11 +14,15 @@ import {
 import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
-import { FolderOpen, MessageCircle, SquareTerminal } from "lucide-react"
 import Link from "next/link"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible, type AccountNavItem } from "./nav-flags"
-import { PenIcon } from "./nav-icons"
+import {
+  ChatNavIcon,
+  FolderNavIcon,
+  PenIcon,
+  TerminalNavIcon,
+} from "./nav-icons"
 import { NAV_ICON, RAIL_BUTTON, RAIL_BUTTON_ACTIVE } from "./nav-styles"
 import { SidebarToggleIcon } from "./sidebar-toggle-icon"
 
@@ -29,7 +33,7 @@ const ITEMS = [
     href: "/projects",
     account: "projects" as AccountNavItem,
     label: "Projects",
-    Icon: FolderOpen,
+    Icon: FolderNavIcon,
     isActive: (p: string) => p === "/projects" || p.startsWith("/p/"),
   },
 ] as const
@@ -91,7 +95,7 @@ export function SidebarRail({
           ).map(({ href, label, Icon, isActive }) => {
             const guestChat = href === "/" && !signedIn
             const name = guestChat ? "Chat" : label
-            const IconComponent = guestChat ? MessageCircle : Icon
+            const IconComponent = guestChat ? ChatNavIcon : Icon
             const active = isActive(pathname) || (guestChat && (pathname === "/" || pathname.startsWith("/c/")))
             return (
               <Tooltip key={href}>
@@ -149,7 +153,7 @@ export function SidebarRail({
                 aria-label="Orlon Code downloads (opens in a new tab)"
                 className={RAIL_BUTTON}
               >
-                <SquareTerminal {...NAV_ICON} />
+                <TerminalNavIcon {...NAV_ICON} />
               </a>
             </TooltipTrigger>
             <TooltipContent side="right" sideOffset={8}>
