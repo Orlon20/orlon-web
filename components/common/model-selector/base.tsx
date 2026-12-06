@@ -298,7 +298,7 @@ export function ModelSelector({
           </>
         ) : isLoadingModels ? (
           <>
-            <OrlonIcon className="text-foreground/85 size-4 shrink-0" />
+            <OrlonIcon className="text-foreground/85 size-[14px] shrink-0" />
             <span className="shimmer-text text-sm font-medium">Orlon</span>
             <span className="sr-only">Loading models</span>
           </>

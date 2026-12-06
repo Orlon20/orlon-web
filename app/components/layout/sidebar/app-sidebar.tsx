@@ -428,7 +428,7 @@ export function AppSidebar() {
                 aria-label={`${APP_NAME} home`}
                 className="text-foreground hover:bg-accent focus-visible:ring-ring flex h-10 items-center gap-2.5 rounded-xl px-2.5 outline-none focus-visible:ring-[3px]"
               >
-                <OrlonIcon className="h-auto w-[21px]" />
+                <OrlonIcon className="size-[18px] shrink-0" />
               </Link>
               <button
                 type="button"
@@ -445,9 +445,9 @@ export function AppSidebar() {
                 href="/"
                 onClick={() => closeMobile()}
                 aria-label={`${APP_NAME} home`}
-                className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring ease-standard flex h-10 items-center gap-2.5 rounded-[10px] px-3 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring ease-standard inline-flex size-9 items-center justify-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
               >
-                <OrlonIcon className="h-auto w-[22px] shrink-0" />
+                <OrlonIcon className="size-[18px] shrink-0" />
               </Link>
 
               <div className="flex items-center gap-0.5">

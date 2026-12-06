@@ -91,7 +91,7 @@ export function AdminSidebar({
             href={home}
             className="focus-visible:ring-ring hover:bg-accent active:scale-[0.98] flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-1.5 transition-[background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
           >
-            <OrlonIcon className="text-foreground h-auto w-[22px] shrink-0" />
+            <OrlonIcon className="text-foreground size-[18px] shrink-0" />
             <span className="text-sm font-semibold">Orlon Console</span>
           </Link>
           <button
