@@ -20,7 +20,7 @@ import {
 import { activityTracker } from "@/lib/orlon/chat-activity"
 import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { webFetch } from "@/lib/orlon/legacy-web"
-import { deviceId, SESSION_COOKIE, sessionToken } from "@/lib/orlon/session"
+import { deviceCookie, deviceId, SESSION_COOKIE, sessionToken } from "@/lib/orlon/session"
 import { logTokenBudget, estimateTextTokens } from "@/lib/orlon/token-budget"
 import {
   createDataStreamResponse,
@@ -75,9 +75,10 @@ export type PipelineResult =
 
 function cookies(request: Request) {
   const token = sessionToken(request)
-  const { device } = deviceId(request)
+  const { device, fresh } = deviceId(request)
   return {
     device,
+    fresh,
     signedIn: Boolean(token),
     header: [
       `orlon_device=${device}`,
@@ -312,7 +313,8 @@ export async function orlonPipelineStream(
   if (!last || (!text && !(last.experimental_attachments || []).length)) {
     return { type: "error", message: "Message must not be empty.", status: 400 }
   }
-  const { header: cookie } = cookies(request)
+  const identity = cookies(request)
+  const cookie = identity.header
 
   // The page's id for this submission. Retries send it again, so Orlon can
   // echo an answer it already saved instead of generating and charging twice.
@@ -429,7 +431,7 @@ export async function orlonPipelineStream(
     if (retry) upstream = retry
   }
 
-  if (!cookies(request).signedIn && upstream.status === 409) {
+  if (!identity.signedIn && upstream.status === 409) {
     const retryInstructions = [options.instructions?.trim(), recapOf(messages, lastUserIndex)]
       .filter(Boolean)
       .join("\n\n")
@@ -438,7 +440,13 @@ export async function orlonPipelineStream(
       ...baseBody,
       ...(retryInstructions ? { instructions: retryInstructions } : {}),
     }
-    const freshCookie = `orlon_device=${crypto.randomUUID()}`
+    // The device id is 32 lowercase hex everywhere else; a UUID is not a
+    // valid device and would be rejected by Orlon's own validation.
+    const retryDevice = Array.from(
+      crypto.getRandomValues(new Uint8Array(16)),
+      (byte) => byte.toString(16).padStart(2, "0")
+    ).join("")
+    const freshCookie = `orlon_device=${retryDevice}`
     const retry = await ask(undefined, options.depth, retryBody, freshCookie).catch(
       () => null
     )
@@ -460,6 +468,9 @@ export async function orlonPipelineStream(
       "Cache-Control": "no-store, no-transform",
       "X-Accel-Buffering": "no",
       "Content-Encoding": "identity",
+      // Adopt the device identity on the first visit, like the direct path:
+      // otherwise every message looks like a brand-new guest.
+      ...(identity.fresh ? { "Set-Cookie": deviceCookie(identity.device) } : {}),
     },
     execute: async (writer) => {
       let attempt = 0

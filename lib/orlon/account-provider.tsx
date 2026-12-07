@@ -181,8 +181,12 @@ export function OrlonAccountProvider({
   const settle = useCallback(
     async (next: OrlonAccountState) => {
       queryClient.setQueryData(ACCOUNT_KEY, next)
-      // The 3D library is private: never keep it for the next account.
+      // Private per-viewer caches are dropped, never inherited by the next
+      // account: the 3D library, gallery hearts and saved favorites.
       queryClient.removeQueries({ queryKey: ["create3d-library"] })
+      queryClient.removeQueries({ queryKey: ["gallery"] })
+      queryClient.removeQueries({ queryKey: ["gallery-spotlight"] })
+      queryClient.removeQueries({ queryKey: ["favorite-models"] })
       await queryClient.invalidateQueries({ queryKey: ["orlon-profile"] })
       await queryClient.invalidateQueries({ queryKey: ["orlon-usage"] })
       // The model list depends on who is asking.

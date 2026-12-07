@@ -336,10 +336,16 @@ async function guestToken(
       }
     }
 
-    return {
-      token: data.token,
-      left: typeof data.left === "number" ? data.left : undefined,
+    const left = typeof data.left === "number" ? data.left : undefined
+    // Cache briefly so a burst of messages from one device asks Orlon once.
+    // The token's real expiry belongs to Orlon, so a minute is deliberately
+    // short; expired entries are pruned below.
+    if (guestCache.size >= 500) {
+      const oldest = guestCache.keys().next().value
+      if (oldest) guestCache.delete(oldest)
     }
+    guestCache.set(device, { token: data.token, left, until: Date.now() + 60_000 })
+    return { token: data.token, left }
   } catch (error) {
     console.error("Orlon guest session:", error)
     return {

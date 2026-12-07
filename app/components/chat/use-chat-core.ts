@@ -20,6 +20,7 @@ import { CHAT_IMAGE, chatImageOf } from "@/lib/create-image/chat"
 import { imageIntent } from "@/lib/create-image/intent"
 import { csrfToken } from "@/lib/fetch"
 import { Attachment } from "@/lib/file-handling"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { isAdultConfirmed } from "@/lib/orlon/adult"
 import { isOrlonImage, prepareOrlonAttachments } from "@/lib/orlon/attachments"
 import { updateLocalMemoriesFromTurn } from "@/lib/orlon/client-memory"
@@ -170,6 +171,14 @@ export function useChatCore({
   const activeChatIdRef = useRef<string | null>(chatId)
   if (chatId) activeChatIdRef.current = chatId
   const isAuthenticated = useMemo(() => !!user?.id, [user?.id])
+  const { account: orlonAccount } = useOrlonAccount()
+  // Local memories are private to a person. In Orlon-only deployments the
+  // Supabase profile is a shared "guest" row, so scope by the Orlon account
+  // first and fall back to the Supabase id or guest.
+  const memoryScope =
+    orlonAccount.state === "signedIn"
+      ? `user-${orlonAccount.user.username}`
+      : (user?.id ?? "guest")
   // Custom instructions from Settings > Personalization come first; the
   // server passes anything other than the default on as the person's own
   // instructions.
@@ -729,7 +738,7 @@ export function useChatCore({
       activeChatIdRef.current = currentChatId
       const localMemories = updateLocalMemoriesFromTurn(
         optimisticMessage.content,
-        isAuthenticated ? uid : "guest"
+        memoryScope
       )
       const options = {
         body: {

@@ -284,8 +284,14 @@ export async function proxy(request: NextRequest) {
   }
 
   // CSRF protection for state-changing page requests: the header must be a
-  // valid token *and* match this browser's cookie.
-  if (["POST", "PUT", "DELETE"].includes(request.method)) {
+  // valid token *and* match this browser's cookie. Next server actions cannot
+  // send that header; Next validates their Origin/Host itself and their action
+  // id is unguessable, so they are left to that check.
+  const isServerAction = request.headers.has("next-action")
+  if (
+    !isServerAction &&
+    ["POST", "PUT", "DELETE", "PATCH"].includes(request.method)
+  ) {
     const csrfCookie = request.cookies.get("csrf_token")?.value
     const headerToken = request.headers.get("x-csrf-token")
 

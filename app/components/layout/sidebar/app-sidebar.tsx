@@ -391,10 +391,12 @@ export function AppSidebar() {
   return (
     <>
       {isMobile && !openMobile && (
-        // Thin strip on the left edge; a rightward swipe opens the drawer.
+        // Narrow strip on the left edge; a rightward swipe opens the drawer.
+        // It must stay narrow: it sits above the content, so any tap inside it
+        // is swallowed (the composer's attach button starts ~14px in).
         <div
           aria-hidden
-          className="fixed inset-y-0 left-0 z-(--z-nav) w-12 touch-pan-y"
+          className="fixed inset-y-0 left-0 z-(--z-nav) w-5 touch-pan-y"
           {...edgeSwipe}
         />
       )}

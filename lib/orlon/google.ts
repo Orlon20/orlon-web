@@ -28,7 +28,10 @@ export function safeReturn(value: unknown) {
     return "/"
   try {
     const parsed = new URL(text, "http://x")
-    return parsed.host === "x" ? parsed.pathname + parsed.search : "/"
+    // `pathname` can still be protocol-relative after normalization
+    // ("/./\\evil.com" becomes "//evil.com"), which would be an open redirect.
+    const path = parsed.pathname + parsed.search
+    return parsed.host === "x" && !path.startsWith("//") ? path : "/"
   } catch {
     return "/"
   }

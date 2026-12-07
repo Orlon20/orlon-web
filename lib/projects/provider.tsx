@@ -126,6 +126,7 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
       await writeProjects(sorted)
     } catch {
       latest.current = previous
+      cachedProjects = previous
       setProjects(previous)
       toast({ title: "Couldn't save that change", status: "error" })
       throw new Error("save failed")
