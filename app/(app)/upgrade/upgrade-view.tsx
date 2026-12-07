@@ -20,7 +20,7 @@ import {
   planIsUpgrade,
   type PlanAction,
 } from "@/lib/orlon/plan-actions"
-import { KOFI_ACCOUNT_URL, koFiBillingOf } from "@/lib/orlon/billing"
+import { hasActiveKoFiMembership, KOFI_ACCOUNT_URL, koFiBillingOf } from "@/lib/orlon/billing"
 import { buildComparison, type CompareCell } from "@/lib/orlon/plan-compare"
 import { cn } from "@/lib/utils"
 import {
@@ -294,7 +294,9 @@ export function UpgradeView({
   const signedIn = account.state === "signedIn"
   const user = signedIn ? account.user : null
   const billing = user ? koFiBillingOf(user) : null
-  const paidMembership = billing?.status === "active"
+  // Status alone is not enough: an "active" record whose `until` has passed
+  // is an expired membership.
+  const paidMembership = user ? hasActiveKoFiMembership(user) : false
   const expiredMembership = billing?.status === "expired"
   const manageUrl = data?.manageUrl ?? (billing ? KOFI_ACCOUNT_URL : null)
   const checkoutOwner = user ? ownerOf(user) : null
@@ -383,7 +385,11 @@ export function UpgradeView({
       const billing = next.state === "signedIn" && ownerOf(next.user) === current.owner
         ? koFiBillingOf(next.user)
         : null
-      if (billing?.status === "active" && PLAN_RANK[billing.plan] >= PLAN_RANK[current.plan]) {
+      if (
+        billing &&
+        hasActiveKoFiMembership(next.state === "signedIn" ? next.user : null) &&
+        PLAN_RANK[billing.plan] >= PLAN_RANK[current.plan]
+      ) {
         setCheckoutState({ state: "active", plan: billing.plan, owner: current.owner })
       }
     } catch {
@@ -419,7 +425,10 @@ export function UpgradeView({
   /* eslint-disable react-hooks/purity -- checked in the click handler, never during render */
   const startCheckout = (plan: OrlonPlan) => {
     // Only an upgrade can be bought here. Lower tiers are managed on Ko-fi.
-    if (!checkoutOwner || !planIsUpgrade(plan, currentPlan)) return false
+    // A null current plan means Orlon could not confirm it: never risk a
+    // duplicate purchase for someone who may already be on a paid plan.
+    if (!checkoutOwner || currentPlan === null || !planIsUpgrade(plan, currentPlan))
+      return false
     const current = checkoutRef.current
     // Reopening the same waiting checkout is allowed, but must not restart
     // its patience timer.

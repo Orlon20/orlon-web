@@ -36,17 +36,18 @@ export async function POST(request: Request) {
 
   const body = await readBody(request, 2000)
   const action = body?.action
+  // Limit both sending and checking per account: a guessed code would link
+  // someone else's payment email to this account. The per-IP brake above
+  // alone is not enough for a signed-in attacker.
+  const perAccount = await checkRateLimit(
+    "RATE_AUTH",
+    `billing-email:${String(action)}:${session.user.username}`
+  )
+  if (!perAccount.success)
+    return fail(429, "Too many tries. Wait a few minutes.")
   if (action === "send") {
     if (!session.user.membershipEmailVerificationAvailable)
       return fail(403, "Linking a payment email isn't available for this account.")
-    // A single account should not be able to spray codes at many inboxes, so
-    // limit per account in addition to the per-IP brake above.
-    const perAccount = await checkRateLimit(
-      "RATE_AUTH",
-      `billing-email:${session.user.username}`
-    )
-    if (!perAccount.success)
-      return fail(429, "Too many tries. Wait a few minutes.")
     const email = typeof body?.email === "string" ? body.email.trim() : ""
     if (!EMAIL.test(email)) return fail(400, "Enter your Ko-fi payment email.")
     const { reply, data } = await orlonFetch(

@@ -31,7 +31,8 @@ function imageMimeOf(reply: Response) {
 
 export async function GET(request: Request, { params }: Ctx) {
   const parts = (await params).path ?? []
-  const identity = cookieFor(request)
+  const identityDevice = deviceId(request)
+  const identity = cookieFor(request, identityDevice)
   const { setCookie } = identity
   try {
     if (parts.length === 0) {
@@ -45,7 +46,7 @@ export async function GET(request: Request, { params }: Ctx) {
         if (Array.isArray(data.items)) {
           const hidden = await hiddenImageIds(
             sessionToken(request),
-            deviceId(request).device
+            identityDevice.device
           )
           data.items = data.items.filter(
             (item) => typeof item.id !== "string" || !hidden.has(item.id)

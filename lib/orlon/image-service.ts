@@ -6,8 +6,13 @@ import { assertSameOrigin, deviceCookie, deviceId, SESSION_COOKIE, sessionToken 
 const ID = /^[0-9a-f]{32}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-export function cookieFor(request: Request) {
-  const { device, fresh } = deviceId(request)
+export function cookieFor(
+  request: Request,
+  known?: { device: string; fresh: boolean }
+) {
+  // Callers that also read the device (the image library's hidden list) pass
+  // it in, so both see the same id on a first request instead of two random ones.
+  const { device, fresh } = known ?? deviceId(request)
   const token = sessionToken(request)
   return {
     cookie: [

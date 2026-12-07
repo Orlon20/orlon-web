@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, develop]
     tags: ["v*"]
+  pull_request:
+    branches: [main, develop]
 
 env:
   REGISTRY: ghcr.io
@@ -21,7 +23,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "18"
+          node-version: "22"
           cache: "npm"
 
       - name: Install dependencies
@@ -33,9 +35,8 @@ jobs:
       - name: Run TypeScript checks
         run: npm run type-check
 
-      # TODO: Uncomment when tests are added
-      # - name: Run Tests
-      #   run: npm test
+      - name: Run Tests
+        run: npm test
 
   build:
     name: Build Application
@@ -50,7 +51,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "18"
+          node-version: "22"
           cache: "npm"
 
       - name: Install dependencies

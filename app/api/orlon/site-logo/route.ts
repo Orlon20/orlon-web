@@ -1,4 +1,5 @@
 import { webFetch } from "@/lib/orlon/legacy-web"
+import { readBoundedResponse } from "@/lib/orlon/route-utils"
 
 export const dynamic = "force-dynamic"
 
@@ -46,8 +47,10 @@ export async function GET(request: Request) {
       await reply.body?.cancel().catch(() => {})
       return new Response(null, { status: 404 })
     }
-    const image = await reply.arrayBuffer()
-    if (image.byteLength > MAX) return new Response(null, { status: 404 })
+    // Count the stream itself: a chunked body with no length header must not
+    // be buffered in full before the cap is enforced.
+    const image = await readBoundedResponse(reply, MAX)
+    if (!image) return new Response(null, { status: 404 })
     return new Response(image, {
       headers: {
         "Content-Type": type,

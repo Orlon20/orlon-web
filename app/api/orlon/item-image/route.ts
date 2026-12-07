@@ -1,5 +1,6 @@
 import { worker } from "@/lib/orlon/image-service"
 import { fail, json } from "@/lib/orlon/route-utils"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 
 export const dynamic = "force-dynamic"
 
@@ -26,6 +27,13 @@ const relay = (value: unknown) =>
  * never delays the reply.
  */
 export async function GET(request: Request) {
+  // Each uncached name costs a worker-side web search and verification, so
+  // cap how often one network can ask for new pictures.
+  const rl = await checkRateLimit(
+    "RATE_API",
+    `item-image:${clientNetworkKey(request)}`
+  )
+  if (!rl.success) return fail(429, "Too many pictures. Try again shortly.")
   const url = new URL(request.url)
   const name = (url.searchParams.get("name") ?? "")
     .replace(/[\u0000-\u001f<>]/g, "")

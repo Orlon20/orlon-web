@@ -106,6 +106,11 @@ function pictureFor(name: string, kind: string) {
           : null
       )
       .catch(() => null)
+    // Bounded like the favicon cache: a long chat must not grow this forever.
+    if (pictures.size >= 200) {
+      const oldest = pictures.keys().next().value
+      if (oldest) pictures.delete(oldest)
+    }
     pictures.set(key, found)
   }
   return found

@@ -279,12 +279,19 @@ export async function releaseUsage(
   const observed = row[column]
   if (observed !== reservation.countAfter) return
 
-  const { error } = await supabase
+  const reset = row[resetColumn]
+  const refund = supabase
     .from("users")
     .update({ [column]: observed - 1 })
     .eq("id", reservation.userId)
     .eq(column, observed)
-    .select("id")
+  // Include the reset stamp in the compare-and-swap: a midnight reset (and a
+  // new reservation landing on the same count) must not be refunded. A null
+  // stamp needs `is`, not `eq`, or the filter never matches.
+  const { error } = await (reset === null
+    ? refund.is(resetColumn, null)
+    : refund.eq(resetColumn, reset)
+  ).select("id")
 
   if (error) {
     console.error("Failed to return the reserved message:", error.message)

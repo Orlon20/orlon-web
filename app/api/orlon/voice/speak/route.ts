@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/orlon/api-client"
-import { fail } from "@/lib/orlon/route-utils"
+import { fail, readBody } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
   deviceId,
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const token = sessionToken(request)
   if (!token) return fail(401, "Sign in to read replies aloud.")
 
-  const body = await request.json().catch(() => null)
+  const body = await readBody(request, 20_000)
   const text = typeof body?.text === "string" ? body.text.trim() : ""
   if (!text) return fail(400, "Nothing to read.")
   if (text.length > MAX)
