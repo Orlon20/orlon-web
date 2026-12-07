@@ -9,6 +9,8 @@ export type CanvasArtifact =
       html: string
       css?: string
       js?: string
+      /** Set when the preview was opened from a code block, so the pane can flip back to the source. */
+      source?: { code: string; language?: string }
     }
   | {
       kind: "code"

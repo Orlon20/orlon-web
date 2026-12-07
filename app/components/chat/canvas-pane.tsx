@@ -100,6 +100,25 @@ function DraftCanvas({
 export function CanvasPane() {
   const { artifact, closeCanvas } = useCanvas()
   const [editPrompt, setEditPrompt] = useState("")
+  const [showSource, setShowSource] = useState(false)
+
+  // Each artifact opens on its natural view: a preview renders, code reads.
+  useEffect(() => setShowSource(false), [artifact])
+
+  // Source behind the current view, for the Preview/Code switch and handoff.
+  const source =
+    artifact?.kind === "adaptive"
+      ? artifact.source
+      : artifact?.kind === "code"
+        ? { code: artifact.code, language: artifact.language }
+        : undefined
+  const runnable =
+    artifact?.kind === "adaptive" ||
+    (artifact?.kind === "code" &&
+      /^(html|svg)$/i.test(artifact.language ?? ""))
+  const canToggle = Boolean(source && runnable)
+  const previewing =
+    artifact?.kind === "adaptive" ? !showSource : canToggle && showSource
 
   useEffect(() => {
     if (!artifact) return
@@ -149,17 +168,47 @@ export function CanvasPane() {
               </span>
             </div>
             <div className="flex items-center gap-1">
-              {(artifact.kind === "code" || artifact.kind === "draft") && (
+              {canToggle && (
+                <div className="bg-muted/70 mr-1 flex h-7 items-center rounded-lg p-0.5 text-xs">
+                  {(["Preview", "Code"] as const).map((label) => {
+                    const active = (label === "Preview") === previewing
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setShowSource(
+                            artifact.kind === "adaptive"
+                              ? label === "Code"
+                              : label === "Preview"
+                          )
+                        }
+                        className={
+                          active
+                            ? "bg-background text-foreground h-6 rounded-md px-2.5 font-medium shadow-sm"
+                            : "text-muted-foreground hover:text-foreground h-6 rounded-md px-2.5"
+                        }
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              {(source || artifact.kind === "draft") && (
                 <button
                   type="button"
                   onClick={() =>
-                    artifact.kind === "code"
+                    source
                       ? openInOrlonCode({
-                          code: artifact.code,
-                          language: artifact.language,
+                          code: source.code,
+                          language: source.language,
                           title: artifact.title,
                         })
-                      : openInOrlonCode({ prompt: artifact.body })
+                      : artifact.kind === "draft"
+                        ? openInOrlonCode({ prompt: artifact.body })
+                        : undefined
                   }
                   aria-label="Open in Orlon Code"
                   title="Open in Orlon Code"
@@ -180,22 +229,22 @@ export function CanvasPane() {
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {artifact.kind === "adaptive" && (
+            {previewing && (artifact.kind === "adaptive" || source) && (
               <div className="p-4">
                 <AdaptiveFrame
-                  html={artifact.html}
-                  css={artifact.css}
-                  js={artifact.js}
+                  html={artifact.kind === "adaptive" ? artifact.html : source!.code}
+                  css={artifact.kind === "adaptive" ? artifact.css : undefined}
+                  js={artifact.kind === "adaptive" ? artifact.js : undefined}
                   label={artifact.title}
                   onPrompt={(text) => void submitToChat(text)}
                 />
               </div>
             )}
-            {artifact.kind === "code" && (
+            {!previewing && source && (
               <div className="p-4">
                 <CodeBlockView
-                  code={artifact.code}
-                  language={artifact.language}
+                  code={source.code}
+                  language={source.language}
                   complete={true}
                 />
               </div>

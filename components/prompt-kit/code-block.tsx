@@ -18,6 +18,7 @@ import {
   Download,
   Ellipsis,
   PanelRight,
+  Play,
   SquareTerminal,
   WrapText,
 } from "lucide-react"
@@ -218,6 +219,18 @@ export function CodeBlockView({
   const collapsible = complete && lineCount > COLLAPSE_AFTER + 6
   const { openCanvas } = useCanvas()
   const collapsed = collapsible && !expanded
+  // HTML and SVG can run as-is in the sandboxed frame (no network, opaque
+  // origin), so they get a one-click live preview once the fence closes.
+  const previewable =
+    complete &&
+    (language === "html" || language === "svg" || (language === "xml" && /^\s*<svg[\s>]/i.test(text)))
+  const preview = () =>
+    openCanvas({
+      kind: "adaptive",
+      title: language === "html" ? "Preview" : "SVG preview",
+      html: text,
+      source: { code: text, language },
+    })
 
   const copy = async () => {
     if (await copyText(text)) {
@@ -253,6 +266,18 @@ export function CodeBlockView({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
+          {previewable && (
+            <button
+              type="button"
+              onClick={preview}
+              aria-label="Preview"
+              title="Preview"
+              className={cn(HEADER_BTN, "gap-1.5 px-2 text-xs active:scale-[0.96]")}
+            >
+              <Play className="size-3.5" strokeWidth={1.8} />
+              Preview
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setWrap((w) => !w)}
