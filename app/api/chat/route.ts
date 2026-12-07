@@ -197,8 +197,14 @@ function parseChatRequest(
       thinkingEffort: smallString(body.thinkingEffort, 20) || undefined,
       timeZone: smallString(body.timeZone, 64) || undefined,
       message_group_id: smallString(body.message_group_id, 120) || undefined,
-      editCutoffTimestamp:
-        smallString(body.editCutoffTimestamp, 40) || undefined,
+      editCutoffTimestamp: (() => {
+        // Used for a delete: accept only a real ISO timestamp, never a
+        // client number like "0" that would wipe the whole chat.
+        const raw = smallString(body.editCutoffTimestamp, 40)
+        if (!raw) return undefined
+        const parsed = Date.parse(raw)
+        return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString()
+      })(),
       project: projectOf(body.project),
       searchDepth: DEPTHS.has(body.searchDepth as string)
         ? (body.searchDepth as ResearchDepth)

@@ -71,7 +71,7 @@ const dateOf = (value: unknown): string | null => {
   // Sync records sometimes carry epoch seconds, not milliseconds. Values
   // below 1e12 can only be seconds, so normalize before making a date.
   const parsed = Number.isFinite(raw) && raw > 0 && raw < 1e12 ? raw * 1000 : raw
-  if (!Number.isFinite(parsed)) return null
+  if (!Number.isFinite(parsed) || parsed <= 0) return null
   const date = new Date(parsed)
   return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }

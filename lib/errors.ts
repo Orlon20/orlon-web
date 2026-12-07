@@ -139,11 +139,14 @@ export function errorReference(requestId: string) {
 function retryAfterFrom(raw: string): number {
   try {
     const parsed = JSON.parse(raw)
+    // `retryAfterMs` is already milliseconds; only the second-named fields
+    // need the small-value heuristic.
+    const ms =
+      parsed?.retryAfterMs ?? parsed?.error?.retryAfterMs
+    if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) return ms
     const value =
-      parsed?.retryAfterMs ??
       parsed?.retryAfter ??
       parsed?.retry_after ??
-      parsed?.error?.retryAfterMs ??
       parsed?.error?.retryAfter ??
       parsed?.error?.retry_after
     if (typeof value === "number" && Number.isFinite(value)) {

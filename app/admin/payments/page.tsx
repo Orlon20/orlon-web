@@ -18,7 +18,7 @@ import {
 import { useAdminAction, useAdminKofi } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { formatAgo, formatDate, formatDateTime } from "@/lib/admin/format"
+import { formatAgo, formatDate, formatDateTime, toMs } from "@/lib/admin/format"
 import type { AdminKofiEntry } from "@/lib/admin/types"
 import { Clock, CreditCard, Inbox, Loader2, Receipt } from "lucide-react"
 import Link from "next/link"
@@ -64,7 +64,7 @@ export default function PaymentsPage() {
   const totals = useMemo(() => {
     const log = kofi.data?.log ?? []
     const monthAgo = openedAt - 30 * 86_400_000
-    const recent = log.filter((e) => e.t >= monthAgo && e.plan)
+    const recent = log.filter((e) => (toMs(e.t) ?? 0) >= monthAgo && e.plan)
     return {
       month: recent.length,
       applied: recent.filter((e) => outcome(e).tone === "success").length,

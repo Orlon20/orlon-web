@@ -16,6 +16,7 @@ export async function GET(
     const response = await apiFetch(`/v1/logo/${key}`, {
       headers: { Accept: "image/webp,image/png,image/*" },
       next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(8000),
     })
     const contentType = response.headers.get("content-type") || ""
 

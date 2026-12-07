@@ -28,7 +28,15 @@ const timeOf = (value: unknown): number => {
     if (value <= 0) return Number.NaN
     return value < 1e12 ? value * 1000 : value
   }
-  return Date.parse(string(value))
+  const text = string(value)
+  // A numeric string is an epoch value, not a date: Date.parse("1765...")
+  // is NaN and Date.parse("0") is the year 2000.
+  if (/^\d+(?:\.\d+)?$/.test(text)) {
+    const n = Number(text)
+    if (!Number.isFinite(n) || n <= 0) return Number.NaN
+    return n < 1e12 ? n * 1000 : n
+  }
+  return Date.parse(text)
 }
 
 function messageOf(value: unknown): LegacyChatMessage | null {

@@ -74,7 +74,15 @@ export async function POST(request: Request) {
   } catch {
     location = null
   }
-  if (!location || new URL(location).origin !== "https://accounts.google.com")
+  let allowed = false
+  if (location) {
+    try {
+      allowed = new URL(location).origin === "https://accounts.google.com"
+    } catch {
+      // A malformed Location is simply not allowed.
+    }
+  }
+  if (!allowed)
     return fail(502, "Google sign-in couldn't start. Try again.")
 
   const headers = new Headers({

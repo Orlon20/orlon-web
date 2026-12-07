@@ -18,8 +18,12 @@ export function groupChatsByDate(
     now.getMonth(),
     now.getDate()
   ).getTime()
-  const weekAgo = today - 7 * 24 * 60 * 60 * 1000
-  const monthAgo = today - 30 * 24 * 60 * 60 * 1000
+  // Subtract calendar days, not fixed 24h spans, so DST shifts don't move a
+  // chat into the neighbouring group twice a year.
+  const daysAgo = (days: number) =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).getTime()
+  const weekAgo = daysAgo(7)
+  const monthAgo = daysAgo(30)
   const yearStart = new Date(now.getFullYear(), 0, 1).getTime()
 
   const todayChats: Chats[] = []
@@ -33,9 +37,8 @@ export function groupChatsByDate(
     if (chat.project_id) return
     if (chat.pinned) return
 
-    const chatTimestamp = chat.updated_at
-      ? new Date(chat.updated_at).getTime()
-      : Number.NaN
+    const raw = chat.updated_at || chat.created_at
+    const chatTimestamp = raw ? new Date(raw).getTime() : Number.NaN
 
     if (Number.isNaN(chatTimestamp)) {
       // A row with no usable timestamp is not "today"; keep it in its own

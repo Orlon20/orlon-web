@@ -1,6 +1,7 @@
 import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
 import { getOrlonModels, type CatalogViewer } from "@/lib/orlon/catalog"
 import { getSession } from "@/lib/orlon/session"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -43,6 +44,18 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  // A forced refresh skips both the catalog cache and its de-duplication, so
+  // it must not be a free way to hammer the Orlon API.
+  const rl = await checkRateLimit(
+    "RATE_API",
+    `models-refresh:${clientNetworkKey(request)}`
+  )
+  if (!rl.success) {
+    return NextResponse.json(
+      { error: "Too many refreshes. Try again shortly." },
+      { status: 429, headers: { "Cache-Control": "no-store" } }
+    )
+  }
   const [catalog, unlimited] = await Promise.all([
     viewerFor(request).then((viewer) => getOrlonModels(true, viewer)),
     readUnlimitedModels().catch(() => ({ chat: [], code: [] })),

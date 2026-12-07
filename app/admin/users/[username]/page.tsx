@@ -18,6 +18,7 @@ import {
   PLAN_LABEL,
   planOf,
   providerList,
+  toMs,
 } from "@/lib/admin/format"
 import type { AdminPlan, AdminUser } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
@@ -520,9 +521,10 @@ function SupportCard({ user }: { user: AdminUser }) {
   const [password, setPassword] = useState("")
   const [message, setMessage] = useState<string | null>(null)
   const warnings = user.warnings ?? []
+  const lockedUntil = toMs(user.lockedUntil)
   const locked =
     // eslint-disable-next-line react-hooks/purity -- lock status is intentionally evaluated at render time
-    typeof user.lockedUntil === "number" && user.lockedUntil > Date.now()
+    lockedUntil !== null && lockedUntil > Date.now()
 
   const run = async (path: string, body: unknown, done: string) => {
     setMessage(null)
