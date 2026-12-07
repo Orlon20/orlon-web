@@ -510,16 +510,6 @@ export async function orlonPipelineStream(
               .slice(0, 20)
             if (sources.length)
               annotate({ type: ORLON_ANNOTATION.sources, sources })
-          } else if (event === "listings") {
-            const items = Array.isArray(data.listings)
-              ? data.listings.slice(0, 6)
-              : []
-            if (items.length)
-              annotate({
-                type: "discover-listings",
-                query: String(data.query || ""),
-                items,
-              })
           } else if (event === "image") {
             const extracted = extractChatImage(data)
             if (extracted) {

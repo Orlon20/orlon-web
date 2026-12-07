@@ -106,16 +106,6 @@ test("bad time zones fall back to UTC", () => {
   assert.ok(build([user("hi")], { timeZone: "Mars/Olympus" }).turn.includes("(UTC)"))
 })
 
-test("only messages looking for opportunities trigger a Discover search", async () => {
-  const { wantsListings } = await import("../lib/prompt/build.ts")
-  assert.ok(wantsListings("Find me remote internships for beginners"))
-  assert.ok(wantsListings("any hackathons this month?"))
-  assert.ok(wantsListings("Are there grants for student climate projects"))
-  assert.equal(wantsListings("How do I write a cover letter for a job I already found?"), false)
-  assert.equal(wantsListings("what is the capital of peru"), false)
-  assert.equal(wantsListings("write a python function"), false)
-})
-
 test("a chat in a project carries the project and its instructions in the turn part", () => {
   const p = build([user("draft the intro")], {
     project: { name: "Thesis", instructions: "Use British spelling." },

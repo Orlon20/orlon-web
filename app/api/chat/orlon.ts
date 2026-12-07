@@ -184,7 +184,6 @@ function toOrlonMessages(
     complexity?: "low" | "medium" | "high"
     timeZone?: string
     rawSystem?: string
-    listings?: string
   }
 ): OrlonMessage[] {
   const result: OrlonMessage[] = []
@@ -199,7 +198,6 @@ function toOrlonMessages(
     contextBrief: options.contextBrief,
     timeZone: options.timeZone,
     search: false,
-    listings: options.listings,
     complexity: options.complexity,
   })
   // Keep prompt selection on the original history (including UI references),

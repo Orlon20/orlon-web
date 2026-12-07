@@ -94,7 +94,6 @@ const MASCOT_SEARCH_PHASES = new Set([
   "sources",
   "comparison",
   "modelPricing",
-  "discover",
   "weather",
   "market",
   "stock",

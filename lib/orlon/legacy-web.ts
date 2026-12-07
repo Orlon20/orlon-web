@@ -8,9 +8,7 @@
  * have no binding and use the public URL.
  */
 const ORIGIN = (
-  process.env.ORLON_WEB_ORIGIN ||
-  process.env.ORLON_DISCOVER_ORIGIN ||
-  "https://legacy.orlon.org"
+  process.env.ORLON_WEB_ORIGIN || "https://legacy.orlon.org"
 ).replace(/\/$/, "")
 
 type ServiceBinding = {

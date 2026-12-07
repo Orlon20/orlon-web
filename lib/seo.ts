@@ -190,11 +190,10 @@ export const softwareJsonLd = {
   operatingSystem: "Web, Android",
   url: `${SITE_URL}/`,
   description:
-    "Orlon brings web research with citations, Discover listings, image generation, a 3D builder, projects, and saved chats into one app.",
+    "Orlon brings web research with citations, image generation, a 3D builder, projects, and saved chats into one app.",
   featureList: [
     "Chat with multiple AI models",
     "Web research with cited sources",
-    "Discover jobs, internships, grants and events",
     "Create images and 3D models",
     "Projects and saved conversations",
     "Light, dark and AMOLED themes",

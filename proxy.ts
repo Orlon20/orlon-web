@@ -92,9 +92,7 @@ function privateForRobots(pathname: string): boolean {
     pathname.startsWith("/create/") ||
     pathname === "/share" ||
     pathname.startsWith("/share/") ||
-    pathname === "/chat" ||
-    pathname === "/discover" ||
-    pathname.startsWith("/discover/")
+    pathname === "/chat"
   )
 }
 
@@ -319,6 +317,6 @@ export const config = {
   // assets are skipped by exact path. Suffix-based exclusions are avoided
   // because they also match dynamic HTML routes such as /c/<id>.png.
   matcher: [
-    "/((?!_next/static|_next/image|(?:favicon\\.ico|apple-icon\\.png|banner_forest\\.jpg|banner_ocean\\.jpg|downloads/orlon\\.apk|icon-192\\.png|icon-512\\.png|landing/hero-horizon\\.jpg|landing/real-orlon-chat\\.png|landing/real-orlon-code\\.png|landing/real-orlon-discover\\.png|llms\\.txt|og-orlon\\.jpg|orlon-code-icon\\.png|orlon-mark\\.svg|orlon-wordmark\\.svg)$).*)",
+    "/((?!_next/static|_next/image|(?:favicon\\.ico|apple-icon\\.png|banner_forest\\.jpg|banner_ocean\\.jpg|downloads/orlon\\.apk|icon-192\\.png|icon-512\\.png|landing/hero-horizon\\.jpg|landing/real-orlon-chat\\.png|landing/real-orlon-code\\.png|llms\\.txt|og-orlon\\.jpg|orlon-code-icon\\.png|orlon-mark\\.svg|orlon-wordmark\\.svg)$).*)",
   ],
 }

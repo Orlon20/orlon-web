@@ -1,6 +1,6 @@
 # Orlon
 
-> Orlon is a chat-first AI workspace for research with cited sources, writing, code, images, 3D ideas and real opportunity discovery. Ask in natural language; Orlon chooses an appropriate model, keeps the conversation together, and can search the web when a question needs current information.
+> Orlon is a chat-first AI workspace for research with cited sources, writing, code, images and 3D ideas. Ask in natural language; Orlon chooses an appropriate model, keeps the conversation together, and can search the web when a question needs current information.
 
 Orlon is operated from Rhode Island, United States. The public site is https://orlon.org. The chat interface is the homepage; there is no separate marketing landing page.
 

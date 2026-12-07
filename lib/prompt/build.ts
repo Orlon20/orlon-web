@@ -17,9 +17,6 @@ import {
   ADAPTIVE_UI,
   ATTACHMENTS,
   CORE,
-  DISCOVER,
-  DISCOVER_LISTINGS,
-  DISCOVER_NONE,
   FORMAT,
   IMAGES,
   NO_SEARCH,
@@ -47,11 +44,6 @@ export type PromptOptions = {
   /** Time zone from the browser, for "today" and "tonight". */
   timeZone?: string
   now?: Date
-  /**
-   * Real Discover listings found for this message (numbered facts), "" when
-   * a search ran and found none, undefined when no search ran.
-   */
-  listings?: string
   /** The project this chat belongs to, with its shared instructions. */
   project?: { name: string; instructions: string }
   /** Compact, token-bounded context brief (corrections, constraints, referents). */
@@ -119,9 +111,6 @@ export function wantsPhotos(latest: string) {
   return VISUAL_SUBJECT.test(latest) && !NOT_VISUAL.test(latest)
 }
 
-const DISCOVER_TRIGGER =
-  /\b(jobs?|internships?|apprenticeships?|grants?|scholarships?|fellowships?|hackathons?|bootcamps?|competitions?|opportunit(y|ies)|hiring|vacanc(y|ies)|career fairs?|volunteer(ing)?)\b/i
-
 // The image module explains what Orlon can do with pictures. It is needed
 // whenever the turn is about pictures at all, whether that is a format the
 // person wants as code, a prompt for a generator, or a question about one.
@@ -131,11 +120,6 @@ const IMAGE_WORD =
   /\b(images?|pictures?|photos?|photographs?|illustrations?|drawings?|logos?|icons?|wallpapers?|posters?|artwork|svg|midjourney|dall-?e|stable diffusion|image generator)\b/i
 
 const UI_BLOCK = /```orlon[-_]?ui\s*\n([\s\S]*?)```/gi
-
-// Looking for opportunities, not just mentioning them: a search verb or
-// question shape plus an opportunity word.
-const SEEKING =
-  /\b(find|show|list|search|look(ing)? for|any|are there|where can i|recommend|suggest|need|want|get me|help me find|apply (to|for)|open|upcoming|good)\b/i
 
 // A repair, a build instruction or a lookup has an obvious next step already:
 // adding suggestion chips there is noise, and the instruction block that
@@ -165,12 +149,6 @@ export function wantsFollowups(text: string) {
     return false
   }
   return true
-}
-
-/** Whether a message should search Discover for real listings. */
-export function wantsListings(text: string) {
-  const t = text.slice(0, 1000)
-  return DISCOVER_TRIGGER.test(t) && SEEKING.test(t)
 }
 
 function textOf(message: PromptMessage | undefined) {

@@ -46,9 +46,6 @@ await Promise.all([
     json: (data) => typeof data?.available === "boolean",
   }),
   check("memory authorization", "/api/orlon/memories", { status: 401 }),
-  check("discover", "/api/orlon/discover/categories", {
-    json: (data) => Array.isArray(data?.categories),
-  }),
   check("community images", "/create/community"),
   check("create 3D", "/create/3d"),
   check("privacy", "/privacy"),

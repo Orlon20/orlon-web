@@ -16,7 +16,6 @@ const phases = {
   creation: ["Generating an image", "Generated an image"],
   model3d: ["Generating a 3D model", "Generated a 3D model"],
   retry: ["Starting another attempt", "Started another attempt"],
-  discover: ["Searching Discover", "Searched Discover"],
   weather: ["Checking the forecast", "Checked the forecast"],
   market: ["Checking market rates", "Checked market rates"],
   stock: ["Checking the stock price", "Checked the stock price"],

@@ -172,7 +172,7 @@ export function normalizeError({
   status = 0,
   retry = true,
 }: {
-  surface: "chat" | "image" | "3d" | "discover"
+  surface: "chat" | "image" | "3d"
   requestId: string
   raw?: string
   code?: string
@@ -190,24 +190,15 @@ export function normalizeError({
   }
 
   const unavailable = (): NormalizedError =>
-    surface === "discover"
-      ? {
-          ...base,
-          category: "provider",
-          title: "Discover is temporarily unavailable",
-          message: "The opportunity feed couldn't load. Try again in a moment.",
-          retry,
-          retryAfterMs: retryAfterFrom(raw),
-        }
-      : {
-          ...base,
-          category: "provider",
-          title: "This model is temporarily unavailable",
-          message:
-            "This model is temporarily unavailable. Try again in a moment, or choose another model.",
-          retry,
-          retryAfterMs: retryAfterFrom(raw),
-        }
+    ({
+      ...base,
+      category: "provider",
+      title: "This model is temporarily unavailable",
+      message:
+        "This model is temporarily unavailable. Try again in a moment, or choose another model.",
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    })
 
   if (
     AUTH.has(normalizedCode) ||
