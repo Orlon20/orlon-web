@@ -127,7 +127,7 @@ function CellValue({
   return <span className={className}>{value}</span>
 }
 
-const BUTTON_BASE = cn(SETTINGS_ACTION, "w-full whitespace-normal")
+const BUTTON_BASE = cn(SETTINGS_ACTION, "w-full whitespace-normal max-md:min-h-11")
 const PLAN_GRID = "mt-6 grid gap-3 @min-[28rem]/upgrade:grid-cols-2 @min-[55rem]/upgrade:grid-cols-4"
 
 function planPrice(plan: OrlonPlanInfo) {
@@ -420,13 +420,19 @@ export function UpgradeView({
   const startCheckout = (plan: OrlonPlan) => {
     // Only an upgrade can be bought here. Lower tiers are managed on Ko-fi.
     if (!checkoutOwner || !planIsUpgrade(plan, currentPlan)) return false
-    // Reopening the same waiting checkout should not restart its patience.
     const current = checkoutRef.current
-    if (current.state === "waiting" && current.plan === plan && current.owner === checkoutOwner) return false
+    // Reopening the same waiting checkout is allowed, but must not restart
+    // its patience timer.
+    const reopening =
+      current.state === "waiting" &&
+      current.plan === plan &&
+      current.owner === checkoutOwner
     // Guard against double clicks opening several Ko-fi tabs.
     if (Date.now() - lastOpen.current < 2000) return false
     lastOpen.current = Date.now()
-    setCheckoutState({ state: "waiting", plan, owner: checkoutOwner, since: Date.now() })
+    if (!reopening) {
+      setCheckoutState({ state: "waiting", plan, owner: checkoutOwner, since: Date.now() })
+    }
     return true
   }
   /* eslint-enable react-hooks/purity */
@@ -451,6 +457,8 @@ export function UpgradeView({
     manageUrl,
     primaryPlanId,
     pendingPlan,
+    planSource: user?.planSource ?? null,
+    billing,
   }
 
   const banner =
@@ -538,7 +546,7 @@ function formatPerk(perk: string): string {
             </p>
           </div>
           {comparison.length > 0 && (
-            <Button variant="outline" className={SETTINGS_ACTION} asChild>
+            <Button variant="outline" className={cn(SETTINGS_ACTION, "max-md:min-h-11")} asChild>
               <a href="#compare-plans" onClick={() => setCompareOpen(true)}>Compare plans</a>
             </Button>
           )}
@@ -623,7 +631,7 @@ function formatPerk(perk: string): string {
             </p>
             <Button
               variant="outline"
-              className={cn(SETTINGS_ACTION, "mt-3")}
+              className={cn(SETTINGS_ACTION, "mt-3 max-md:min-h-11")}
               onClick={() => void refetch()}
               disabled={isFetching}
               aria-busy={isFetching || undefined}
@@ -751,7 +759,7 @@ function formatPerk(perk: string): string {
                 <button
                   type="button"
                   onClick={copyEmail}
-                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
                 >
                   {copied ? (
                     <Check className="size-3.5" strokeWidth={2} />
@@ -765,7 +773,7 @@ function formatPerk(perk: string): string {
                 <button
                   type="button"
                   onClick={() => setBillingOpen(true)}
-                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
                 >
                   {user.membershipEmailVerified
                     ? "Change linked email"
@@ -777,7 +785,7 @@ function formatPerk(perk: string): string {
                   href={manageUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
                 >
                   Manage membership
                   <ArrowUpRight className="size-3.5" strokeWidth={1.8} />
@@ -840,7 +848,7 @@ function formatPerk(perk: string): string {
                             aria-pressed={selected}
                             onClick={() => setComparePlan(p.id)}
                             className={cn(
-                              "ease-standard focus-visible:ring-ring h-9 rounded-md text-[13px] font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
+                              "ease-standard focus-visible:ring-ring h-9 rounded-md text-[13px] font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px] max-md:min-h-11",
                               selected
                                 ? "bg-background text-foreground dark:bg-selected shadow-xs dark:shadow-none"
                                 : "text-muted-foreground hover:text-foreground"

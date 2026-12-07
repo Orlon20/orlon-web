@@ -37,7 +37,12 @@ import {
 import type { ExportKind, Viewport } from "@/lib/create3d/engine"
 import { createShapePreset, SHAPE_PRESETS, type ShapeCategory } from "@/lib/create3d/shapes"
 import { CREATE3D_SUGGESTIONS } from "@/lib/create3d/suggestions"
-import type { Library, Model3D, Part } from "@/lib/create3d/types"
+import {
+  libraryQueryKey,
+  type Library,
+  type Model3D,
+  type Part,
+} from "@/lib/create3d/types"
 import { normalizeError, type NormalizedError } from "@/lib/errors"
 import { useModel } from "@/lib/model-store/provider"
 import { EASE_STANDARD } from "@/lib/motion"
@@ -152,6 +157,8 @@ export function Create3DView() {
   const { account } = useOrlonAccount()
   const { acceptTerms } = useTermsAcceptance()
   const signedIn = account.state === "signedIn"
+  const signedInUsername =
+    account.state === "signedIn" ? account.user.username : null
   const oru = useOruCustomization()
   const showGreetingMascot = shouldShowOruOnSurface(
     oru.enabled,
@@ -248,9 +255,12 @@ export function Create3DView() {
 
   // Last visit's models show at once (allowance left out: only Orlon's
   // fresh answer says how many builds remain).
-  const librarySnapshot = useSnapshot<Library>("create3d-library", signedIn)
+  const librarySnapshot = useSnapshot<Library>(
+    `create3d-library:${signedInUsername}`,
+    signedIn
+  )
   const library = useQuery<Library, Create3DError>({
-    queryKey: ["create3d-library"],
+    queryKey: libraryQueryKey(signedInUsername),
     queryFn: create3dApi.library,
     enabled: signedIn,
     staleTime: 30_000,
@@ -277,7 +287,7 @@ export function Create3DView() {
     [library.data]
   )
   useSaveSnapshot(
-    "create3d-library",
+    `create3d-library:${signedInUsername}`,
     librarySave,
     library.isSuccess && !library.isPlaceholderData
   )
@@ -612,8 +622,9 @@ export function Create3DView() {
       })
       setPicture(null)
       if (typeof done.left === "number") {
-        queryClient.setQueryData<Library>(["create3d-library"], (old) =>
-          old ? { ...old, left: done.left as number } : old
+        queryClient.setQueryData<Library>(
+          libraryQueryKey(signedInUsername),
+          (old) => (old ? { ...old, left: done.left as number } : old)
         )
       }
       const canSee = useModelId === AUTO || Boolean(chosen?.vision)
@@ -1271,6 +1282,7 @@ export function Create3DView() {
         open={libraryOpen}
         onOpenChange={setLibraryOpen}
         library={library}
+        libraryKey={libraryQueryKey(signedInUsername)}
         onOpen={openSaved}
         currentId={model?.id ?? null}
         onNew={() => {

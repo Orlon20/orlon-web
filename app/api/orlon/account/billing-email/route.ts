@@ -11,6 +11,7 @@ import {
   getSession,
   throttled,
 } from "@/lib/orlon/session"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 
 const EMAIL = /^[^@\s]{1,64}@[^@\s]{1,255}$/
 
@@ -24,6 +25,11 @@ export async function POST(request: Request) {
   if (origin) return fail(403, origin)
   if (throttled(request))
     return fail(429, "Too many tries. Wait a few minutes.")
+  const rl = await checkRateLimit(
+    "RATE_AUTH",
+    `billing:${clientNetworkKey(request)}`
+  )
+  if (!rl.success) return fail(429, "Too many tries. Wait a few minutes.")
   const session = await getSession(request)
   if (session.state !== "signedIn")
     return fail(401, "Sign in to link a Ko-fi email.")
@@ -31,6 +37,16 @@ export async function POST(request: Request) {
   const body = await readBody(request, 2000)
   const action = body?.action
   if (action === "send") {
+    if (!session.user.membershipEmailVerificationAvailable)
+      return fail(403, "Linking a payment email isn't available for this account.")
+    // A single account should not be able to spray codes at many inboxes, so
+    // limit per account in addition to the per-IP brake above.
+    const perAccount = await checkRateLimit(
+      "RATE_AUTH",
+      `billing-email:${session.user.username}`
+    )
+    if (!perAccount.success)
+      return fail(429, "Too many tries. Wait a few minutes.")
     const email = typeof body?.email === "string" ? body.email.trim() : ""
     if (!EMAIL.test(email)) return fail(400, "Enter your Ko-fi payment email.")
     const { reply, data } = await orlonFetch(

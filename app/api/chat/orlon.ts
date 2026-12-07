@@ -20,6 +20,12 @@ import {
 const DEVICE_COOKIE = "orlon_device"
 const DEVICE_PATTERN = /^[a-f0-9]{32}$/
 const GUEST_TIMEOUT_MS = 10_000
+/**
+ * SSE events that carry the model's private thinking. They are a different
+ * channel from the answer, even when their payload looks like a completion.
+ */
+const REASONING_EVENT =
+  /^(?:reasoning|thinking|analysis|thought|chain[-_]?of[-_]?thought)(?:[.:_-].*)?$/i
 const guestCache = new Map<
   string,
   { token: string; left?: number; until: number }
@@ -511,6 +517,10 @@ export async function orlonChatStream({
       let reportedCompletionTokens = false
       let finished = false
       let receivedFinishReason = false
+      // The SSE event the next `data:` line belongs to. A named reasoning
+      // frame is skipped even when it is shaped like a normal completion, so
+      // the model's thinking can never become the visible answer.
+      let eventName = ""
 
       const writeFinish = () => {
         if (finished) return
@@ -546,8 +556,22 @@ export async function orlonChatStream({
             const line = buffer.slice(0, newline).trim()
             buffer = buffer.slice(newline + 1)
 
-            if (line.startsWith("data:")) {
+            if (!line) {
+              // A blank line ends the SSE event; the next data line starts a
+              // new one with its own event name.
+              eventName = ""
+            } else if (line.startsWith("event:")) {
+              eventName = line.slice(6).trim()
+            } else if (line.startsWith("data:")) {
               const payload = line.slice(5).trim()
+
+              // A named reasoning frame is the model's private thinking, even
+              // when its payload looks like a completion. It is never written
+              // to the visible answer.
+              if (REASONING_EVENT.test(eventName)) {
+                newline = buffer.indexOf("\n")
+                continue
+              }
 
               if (payload === "[DONE]") {
                 writeFinish()
@@ -582,6 +606,10 @@ export async function orlonChatStream({
                   for (const choice of chunk?.choices || []) {
                     const delta = choice?.delta || {}
 
+                    // Only `content` is the answer. Providers stream their
+                    // thinking in sibling fields (`reasoning_content`,
+                    // `reasoning`, `thinking`); those are deliberately ignored
+                    // so chain-of-thought can never be rendered as the reply.
                     if (typeof delta.content === "string" && delta.content) {
                       if (preparing) {
                         preparing = false

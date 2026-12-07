@@ -107,7 +107,7 @@ export default async function AdminLayout({
     >
       <AdminReauth>
         <SidebarProvider
-          className="orlon-app-shell bg-sidebar h-svh overflow-hidden"
+          className="orlon-app-shell bg-sidebar fixed inset-x-0 top-(--app-top,0px) isolate flex h-(--app-height,100dvh) min-h-0 w-full overflow-hidden"
           // Same rule as the app: a first visit starts collapsed.
           defaultOpen={adminSidebar === "true"}
           cookieName="admin_sidebar_state"
@@ -133,7 +133,7 @@ export default async function AdminLayout({
           <SidebarInset className="min-h-0 overflow-y-auto md:rounded-2xl md:border md:border-(--workspace-border) md:[box-shadow:var(--workspace-shadow)]">
             <AdminHeader />
             <div className="flex-1">
-              <div className="@container mx-auto w-full max-w-7xl px-4 py-5 md:px-6 md:py-6">
+              <div className="@container mx-auto w-full max-w-7xl px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:px-6 md:py-6">
                 {children}
               </div>
             </div>

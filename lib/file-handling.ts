@@ -1,6 +1,5 @@
 import { toast } from "@/components/ui/toast"
 import { SupabaseClient } from "@supabase/supabase-js"
-import * as fileType from "file-type"
 import { DAILY_FILE_UPLOAD_LIMIT } from "./config"
 import { createClient } from "./supabase/client"
 import { isSupabaseEnabled } from "./supabase/config"
@@ -37,8 +36,11 @@ export async function validateFile(
   }
 
   const buffer = await file.arrayBuffer()
-  const type = await fileType.fileTypeFromBuffer(
-    Buffer.from(buffer.slice(0, 4100))
+  // `file-type` is Node-oriented and ESM-only. Import it lazily so it stays out
+  // of the initial client chunk, and hand it a Uint8Array (no Node Buffer).
+  const { fileTypeFromBuffer } = await import("file-type")
+  const type = await fileTypeFromBuffer(
+    new Uint8Array(buffer, 0, Math.min(4100, buffer.byteLength))
   )
 
   if (!type || !ALLOWED_FILE_TYPES.includes(type.mime)) {
@@ -77,7 +79,9 @@ export async function uploadFile(
 export function createAttachment(file: File, url: string): Attachment {
   return {
     name: file.name,
-    contentType: file.type,
+    // Browsers leave `type` empty for unknown extensions; never hand an empty
+    // MIME string to the chat route.
+    contentType: file.type || "application/octet-stream",
     url,
   }
 }

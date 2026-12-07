@@ -896,7 +896,11 @@ export function useChatCore({
       }
 
       const target = messages[editIndex]
-      const cutoffIso = target?.createdAt?.toISOString()
+      const targetDate = target?.createdAt
+      const cutoffIso =
+        targetDate && !Number.isNaN(targetDate.getTime())
+          ? targetDate.toISOString()
+          : undefined
       if (!cutoffIso) {
         console.error("Unable to locate message timestamp.")
         return

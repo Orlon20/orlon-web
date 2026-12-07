@@ -152,6 +152,7 @@ function BulkPlanDialog({
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
                 placeholder="Filter accounts..."
+                aria-label="Filter accounts"
                 className="h-8 text-[12px]"
                 disabled={action.isPending}
               />
@@ -230,6 +231,7 @@ function BulkPlanDialog({
               onChange={(event) => setNames(event.target.value)}
               rows={2}
               placeholder="alex, sam, taylor"
+              aria-label="Usernames to grant"
               className="min-h-14 text-[12px]"
               disabled={action.isPending}
             />
@@ -241,6 +243,7 @@ function BulkPlanDialog({
               <AdminSelect
                 value={plan}
                 onValueChange={(v) => setPlan(v as AdminPlan)}
+                aria-label="Plan"
                 options={[
                   { value: "free", label: "No manual grant" },
                   { value: "go", label: "Go" },
@@ -255,6 +258,7 @@ function BulkPlanDialog({
               <AdminSelect
                 value={days}
                 onValueChange={setDays}
+                aria-label="Access duration"
                 options={[
                   { value: "0", label: "Until changed" },
                   { value: "7", label: "7 days" },

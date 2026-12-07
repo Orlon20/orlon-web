@@ -1,6 +1,7 @@
 "use client"
 
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
+import { setChatPublic } from "@/app/share/[chatId]/actions"
 import XIcon from "@/components/icons/x"
 import { Button } from "@/components/ui/button"
 import {
@@ -26,7 +27,6 @@ import {
 } from "@/components/ui/tooltip"
 import { useChatSession } from "@/lib/chat-store/session/provider"
 import { APP_DOMAIN } from "@/lib/config"
-import { createClient } from "@/lib/supabase/client"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { Check, Copy, Globe, Spinner } from "@phosphor-icons/react"
 import type React from "react"
@@ -65,27 +65,16 @@ export function DialogPublish() {
   const handlePublish = async () => {
     setIsLoading(true)
 
-    const supabase = createClient()
+    const published = await setChatPublic(chatId, true)
 
-    if (!supabase) {
-      throw new Error("Supabase is not configured")
+    setIsLoading(false)
+
+    if (!published) {
+      console.error("Failed to publish chat")
+      return
     }
 
-    const { data, error } = await supabase
-      .from("chats")
-      .update({ public: true })
-      .eq("id", chatId)
-      .select()
-      .single()
-
-    if (error) {
-      console.error(error)
-    }
-
-    if (data) {
-      setIsLoading(false)
-      setOpenDialog(true)
-    }
+    setOpenDialog(true)
   }
 
   const copyLink = () => {
@@ -129,10 +118,18 @@ export function DialogPublish() {
         <div className="grid gap-2">
           <div className="flex items-center gap-1">
             <div className="relative flex-1">
-              <Input id="slug" value={publicLink} readOnly className="flex-1" />
+              <Input
+                id="slug"
+                value={publicLink}
+                readOnly
+                aria-label="Public link"
+                className="flex-1"
+              />
               <Button
                 variant="outline"
                 onClick={copyLink}
+                type="button"
+                aria-label={copied ? "Copied public link" : "Copy public link"}
                 className="bg-background hover:bg-background absolute top-0 right-0 rounded-l-none transition-colors"
               >
                 {copied ? (

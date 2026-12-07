@@ -50,9 +50,10 @@ async function exportFile() {
               m.role === "assistant"
                 ? shownText(m as Parameters<typeof shownText>[0])
                 : m.content,
-            created_at: m.createdAt
-              ? new Date(m.createdAt).toISOString()
-              : null,
+            created_at:
+              m.createdAt && !Number.isNaN(new Date(m.createdAt).getTime())
+                ? new Date(m.createdAt).toISOString()
+                : null,
             ...(turn?.sources.length
               ? {
                   sources: turn.sources.map(({ url, title }) => ({

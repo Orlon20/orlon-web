@@ -48,13 +48,14 @@ export function LayoutClient() {
   useQuery({
     queryKey: ["csrf-init"],
     queryFn: async () => {
-      await fetch(API_ROUTE_CSRF)
+      const response = await fetch(API_ROUTE_CSRF)
+      if (!response.ok) throw new Error("CSRF bootstrap failed")
       return true
     },
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnMount: false,
-    retry: false,
+    retry: 2,
   })
 
   // Orlon's animated icons: one delegated listener for the whole app.

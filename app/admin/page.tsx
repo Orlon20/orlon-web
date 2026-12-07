@@ -505,7 +505,7 @@ export default function AdminOverviewPage() {
         >
           {models.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[640px] text-left text-xs">
                 <thead className="bg-background/35 text-muted-foreground">
                   <tr className="border-border/50 border-b">
                     <th className="px-4 py-2 font-medium">Model</th>

@@ -19,6 +19,7 @@ import {
 import { clearChatStores, deleteFromIndexedDB } from "@/lib/chat-store/persist"
 import { fetchClient } from "@/lib/fetch"
 import { PROJECTS_STORAGE_KEY } from "@/lib/projects/store"
+import { clearSnapshots } from "@/lib/query-snapshot"
 import { Trash2 } from "lucide-react"
 import { useId, useState } from "react"
 import { Group } from "./shared"
@@ -77,6 +78,7 @@ export function DeleteAccount({
       }
       // The account is gone: its chats on this device go with it.
       await clearChatStores().catch(() => {})
+      await clearSnapshots().catch(() => {})
       await deleteFromIndexedDB("vault", ownerKey(username)).catch(() => {})
       await deleteFromIndexedDB("sync", PROJECTS_STORAGE_KEY).catch(() => {})
       await rememberActiveOwner(GUEST_OWNER).catch(() => {})

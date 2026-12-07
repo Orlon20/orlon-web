@@ -278,6 +278,10 @@ export async function clearChatStores() {
   await ensureDbReady()
   await deleteFromIndexedDB("chats")
   await deleteFromIndexedDB("messages")
+  // Saved list snapshots are part of the live copy too. Imported lazily
+  // because query-snapshot reads and writes through this module.
+  const { clearSnapshots } = await import("@/lib/query-snapshot")
+  await clearSnapshots()
 }
 
 export async function clearAllIndexedDBStores() {

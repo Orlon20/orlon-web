@@ -11,7 +11,11 @@ import {
   useOrlonAccount,
   useOrlonPlans,
 } from "@/lib/orlon/account-provider"
-import { KOFI_ACCOUNT_URL, koFiBillingOf } from "@/lib/orlon/billing"
+import {
+  KOFI_ACCOUNT_URL,
+  koFiBillingOf,
+  timestampMs,
+} from "@/lib/orlon/billing"
 import { cn } from "@/lib/utils"
 import { ArrowUpRight, Check } from "lucide-react"
 import Link from "next/link"
@@ -84,9 +88,13 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
 
   const { user } = account
   const { plan, planSource } = user
-  const expired = user.planStatus === "expired"
+  const untilMs = user.planUntil ? timestampMs(user.planUntil) : null
+  const expired =
+    user.planStatus === "expired" ||
+    (untilMs !== null && untilMs <= Date.now())
   const paid = plan !== null && plan !== "free" && !expired
   const billing = koFiBillingOf(user)
+  const koFiManaged = planSource === "kofi" || Boolean(billing)
   const info = catalog?.plans.find((item) => item.id === plan)
   const perks = info?.perks.slice(0, 5) ?? []
   const until = formatDate(user.planUntil)
@@ -144,33 +152,37 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
         </Group>
       )}
 
-      <Group label="Billing" index={2}>
-        {billing && (
-          <Row label="Ko-fi membership">
-            Orlon {PLAN_LABELS[billing.plan]}{billing.status === "expired" ? " · Ended" : ""}
-          </Row>
-        )}
-        {billingUntil && (
-          <Row label={billing?.status === "expired" ? "Access ended" : "Access through"}>{billingUntil}</Row>
-        )}
-        {billing?.status === "active" && billingInfo?.price && (
-          <Row label="Listed price">
-            <span className="tabular-nums">${billingInfo.price} / {catalog?.period ?? "month"}</span>
-          </Row>
-        )}
-        {planSource === "owner" && (
-          <Row label="Orlon grant">{expired ? "Ended" : until ? `Access through ${until}` : "No end date"}</Row>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-4">
-          <p className="text-muted-foreground text-xs leading-5">Update payment details, view receipts, or cancel</p>
-          <Button variant="outline" size="sm" className={cn(SETTINGS_ACTION, "whitespace-normal")} asChild>
-            <a href={manageUrl} target="_blank" rel="noopener noreferrer">
-              Manage on Ko-fi
-              <ArrowUpRight aria-hidden className="size-4" strokeWidth={1.8} />
-            </a>
-          </Button>
-        </div>
-      </Group>
+      {(billing || planSource) && (
+        <Group label="Billing" index={2}>
+          {billing && (
+            <Row label="Ko-fi membership">
+              Orlon {PLAN_LABELS[billing.plan]}{billing.status === "expired" ? " · Ended" : ""}
+            </Row>
+          )}
+          {billingUntil && (
+            <Row label={billing?.status === "expired" ? "Access ended" : "Access through"}>{billingUntil}</Row>
+          )}
+          {billing?.status === "active" && billingInfo?.price && (
+            <Row label="Listed price">
+              <span className="tabular-nums">${billingInfo.price} / {catalog?.period ?? "month"}</span>
+            </Row>
+          )}
+          {planSource === "owner" && (
+            <Row label="Orlon grant">{expired ? "Ended" : until ? `Access through ${until}` : "No end date"}</Row>
+          )}
+          {koFiManaged && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+              <p className="text-muted-foreground text-xs leading-5">Update payment details, view receipts, or cancel</p>
+              <Button variant="outline" size="sm" className={cn(SETTINGS_ACTION, "whitespace-normal")} asChild>
+                <a href={manageUrl} target="_blank" rel="noopener noreferrer">
+                  Manage on Ko-fi
+                  <ArrowUpRight aria-hidden className="size-4" strokeWidth={1.8} />
+                </a>
+              </Button>
+            </div>
+          )}
+        </Group>
+      )}
     </div>
   )
 }

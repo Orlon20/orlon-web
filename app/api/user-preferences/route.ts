@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server"
 import { isAccentId, isThemeId } from "@/lib/theme"
 import { NextRequest, NextResponse } from "next/server"
 
+const NO_STORE = { "Cache-Control": "private, no-store" }
+
 export async function GET() {
   try {
     const supabase = await createClient()
@@ -9,7 +11,7 @@ export async function GET() {
     if (!supabase) {
       return NextResponse.json(
         { error: "Database connection failed" },
-        { status: 500 }
+        { status: 500, headers: NO_STORE }
       )
     }
 
@@ -20,7 +22,10 @@ export async function GET() {
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers: NO_STORE }
+      )
     }
 
     // Get the user's preferences
@@ -33,20 +38,23 @@ export async function GET() {
     if (error) {
       // If no preferences exist, return defaults
       if (error.code === "PGRST116") {
-        return NextResponse.json({
-          layout: "fullscreen",
-          prompt_suggestions: true,
-          show_tool_invocations: true,
-          show_conversation_previews: true,
-          multi_model_enabled: false,
-          hidden_models: [],
-        })
+        return NextResponse.json(
+          {
+            layout: "fullscreen",
+            prompt_suggestions: true,
+            show_tool_invocations: true,
+            show_conversation_previews: true,
+            multi_model_enabled: false,
+            hidden_models: [],
+          },
+          { headers: NO_STORE }
+        )
       }
 
       console.error("Error fetching user preferences:", error)
       return NextResponse.json(
         { error: "Failed to fetch user preferences" },
-        { status: 500 }
+        { status: 500, headers: NO_STORE }
       )
     }
 
@@ -55,21 +63,24 @@ export async function GET() {
       accent?: string | null
     }
 
-    return NextResponse.json({
-      layout: data.layout,
-      prompt_suggestions: data.prompt_suggestions,
-      show_tool_invocations: data.show_tool_invocations,
-      show_conversation_previews: data.show_conversation_previews,
-      multi_model_enabled: data.multi_model_enabled,
-      hidden_models: data.hidden_models || [],
-      theme: appearance.theme ?? null,
-      accent: appearance.accent ?? null,
-    })
+    return NextResponse.json(
+      {
+        layout: data.layout,
+        prompt_suggestions: data.prompt_suggestions,
+        show_tool_invocations: data.show_tool_invocations,
+        show_conversation_previews: data.show_conversation_previews,
+        multi_model_enabled: data.multi_model_enabled,
+        hidden_models: data.hidden_models || [],
+        theme: appearance.theme ?? null,
+        accent: appearance.accent ?? null,
+      },
+      { headers: NO_STORE }
+    )
   } catch (error) {
     console.error("Error in user-preferences GET API:", error)
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE }
     )
   }
 }

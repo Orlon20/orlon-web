@@ -109,7 +109,13 @@ function readCookie(request: Request, name: string): string | undefined {
   if (!header) return undefined
   for (const part of header.split(";")) {
     const [key, ...rest] = part.trim().split("=")
-    if (key === name) return decodeURIComponent(rest.join("="))
+    if (key !== name) continue
+    try {
+      return decodeURIComponent(rest.join("="))
+    } catch {
+      // A malformed percent escape must not turn every request into a 500.
+      return rest.join("=")
+    }
   }
   return undefined
 }
@@ -130,17 +136,19 @@ const secure = () => process.env.NODE_ENV === "production"
 
 /** Whether this request arrived over HTTPS, including behind a proxy. */
 export function isSecureRequest(request: Request): boolean {
+  // The request URL is set by the runtime, so trust it before a header a
+  // client can try to influence.
+  try {
+    if (new URL(request.url).protocol === "https:") return true
+  } catch {
+    // fall through to proxy headers
+  }
   const forwarded = request.headers
     .get("x-forwarded-proto")
     ?.split(",")[0]
     .trim()
     .toLowerCase()
-  if (forwarded) return forwarded === "https"
-  try {
-    return new URL(request.url).protocol === "https:"
-  } catch {
-    return false
-  }
+  return forwarded === "https"
 }
 const cookieDomain = () => {
   const value = process.env.ORLON_COOKIE_DOMAIN?.trim()
@@ -294,9 +302,17 @@ export function assertSameOrigin(request: Request): string | null {
 // A soft per-instance brake on password attempts; Orlon's server has its own.
 const attempts = new Map<string, number[]>()
 export function throttled(request: Request, scope = "account"): boolean {
+  // Prefer Cloudflare's edge-set client IP. Falling back to the *last*
+  // X-Forwarded-For hop avoids trusting a value the client can prepend.
+  const forwarded = request.headers
+    .get("x-forwarded-for")
+    ?.split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
   const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("cf-connecting-ip") ||
     request.headers.get("x-real-ip") ||
+    forwarded?.[forwarded.length - 1] ||
     "-"
   const now = Date.now()
   const key = `${scope}:${ip}`

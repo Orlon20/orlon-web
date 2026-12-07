@@ -184,7 +184,7 @@ function PlatformRow({
 
 function RowDownload({ href, filename }: { href: string; filename: string }) {
   return (
-    <a href={href} download={filename} className={cn(SECONDARY, "max-sm:w-9 max-sm:px-0")}>
+    <a href={href} download={filename} className={cn(SECONDARY, "max-sm:h-11 max-sm:w-11 max-sm:px-0")}>
       <DownloadSimple aria-hidden className="size-4" />
       <span className="max-sm:sr-only">Download</span>
     </a>
@@ -347,7 +347,7 @@ export function DownloadView() {
               <ul className={cn("mt-10 border-b", HAIRLINE)}>
                 <PlatformRow icon={Globe} name="Web" manifest="Modern browsers · No installation required">
                   {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the chat uses its own document shell */}
-                  <a href="/" className={cn(SECONDARY, "max-sm:w-9 max-sm:px-0")}>
+                  <a href="/" className={cn(SECONDARY, "max-sm:h-11 max-sm:w-11 max-sm:px-0")}>
                     <span className="max-sm:sr-only">Open</span>
                     <ArrowRight aria-hidden className="size-3.5" />
                   </a>

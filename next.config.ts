@@ -20,6 +20,7 @@ const devAllowedOrigins = [
 
 const nextConfig: NextConfig = withBundleAnalyzer({
   output: "standalone",
+  poweredByHeader: false,
   devIndicators: false,
   ...(devAllowedOrigins.length > 0 && {
     allowedDevOrigins: devAllowedOrigins,
@@ -28,7 +29,34 @@ const nextConfig: NextConfig = withBundleAnalyzer({
   experimental: {
     optimizePackageImports: ["@phosphor-icons/react"],
   },
-  serverExternalPackages: ["shiki", "vscode-oniguruma"],
+  serverExternalPackages: ["shiki"],
+  async headers() {
+    // HSTS belongs on the real HTTPS origin. Sending it from `next dev` on
+    // http://localhost can pin the browser to HTTPS for local development.
+    const transportSecurity =
+      process.env.NODE_ENV === "production"
+        ? [
+            {
+              key: "Strict-Transport-Security",
+              value: "max-age=63072000; includeSubDomains",
+            },
+          ]
+        : []
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          ...transportSecurity,
+        ],
+      },
+    ]
+  },
   images: {
     localPatterns: [
       {

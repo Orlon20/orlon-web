@@ -76,7 +76,9 @@ export async function GET(request: Request, { params }: Ctx) {
       return new Response(reply.body, {
         headers: {
           "Content-Type": mime,
-          "Cache-Control": "private, max-age=3600",
+          // Private images can be deleted or hidden; don't let a browser copy
+          // outlive sign-out.
+          "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "default-src 'none'; sandbox",
         },

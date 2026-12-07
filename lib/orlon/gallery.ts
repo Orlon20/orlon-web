@@ -82,7 +82,11 @@ export function displayName(item: GalleryItem) {
   return item.authorName.trim() || item.owner
 }
 
-export function relativeDate(ms: number, now = Date.now()) {
+export function relativeDate(value: number, now = Date.now()) {
+  if (!Number.isFinite(value) || value <= 0) return ""
+  // The gallery API is inconsistent about units; anything below 1e12 is
+  // epoch seconds, not milliseconds.
+  const ms = value < 1e12 ? value * 1000 : value
   const minutes = Math.round((now - ms) / 60_000)
   if (minutes < 1) return "Just now"
   if (minutes < 60) return `${minutes}m ago`

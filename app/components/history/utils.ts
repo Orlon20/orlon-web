@@ -27,17 +27,22 @@ export function groupChatsByDate(
   const last30DaysChats: Chats[] = []
   const thisYearChats: Chats[] = []
   const olderChats: Record<number, Chats[]> = {}
+  const undatedChats: Chats[] = []
 
   chats.forEach((chat) => {
     if (chat.project_id) return
     if (chat.pinned) return
 
-    if (!chat.updated_at) {
-      todayChats.push(chat)
+    const chatTimestamp = chat.updated_at
+      ? new Date(chat.updated_at).getTime()
+      : Number.NaN
+
+    if (Number.isNaN(chatTimestamp)) {
+      // A row with no usable timestamp is not "today"; keep it in its own
+      // bucket so it cannot jump above genuinely recent chats.
+      undatedChats.push(chat)
       return
     }
-
-    const chatTimestamp = new Date(chat.updated_at).getTime()
 
     if (chatTimestamp >= today) {
       todayChats.push(chat)
@@ -48,7 +53,7 @@ export function groupChatsByDate(
     } else if (chatTimestamp >= yearStart) {
       thisYearChats.push(chat)
     } else {
-      const year = new Date(chat.updated_at).getFullYear()
+      const year = new Date(chatTimestamp).getFullYear()
       if (!olderChats[year]) {
         olderChats[year] = []
       }
@@ -80,6 +85,10 @@ export function groupChatsByDate(
       result.push({ name: year, chats: yearChats })
     })
 
+  if (undatedChats.length > 0) {
+    result.push({ name: "Undated", chats: undatedChats })
+  }
+
   return result
 }
 
@@ -88,6 +97,7 @@ export function formatDate(dateString?: string | null): string {
   if (!dateString) return "No date"
 
   const date = new Date(dateString)
+  if (Number.isNaN(date.getTime())) return "No date"
   const now = new Date()
   const diffMs = now.getTime() - date.getTime()
   const diffMinutes = Math.floor(diffMs / (1000 * 60))

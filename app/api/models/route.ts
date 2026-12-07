@@ -52,12 +52,20 @@ export async function POST(request: Request) {
     chatSet.has(m.id) ? { ...m, unlimited: true } : m
   )
 
-  return NextResponse.json({
-    models,
-    error: catalog.error,
-    fetchedAt: catalog.fetchedAt,
-    stale: catalog.stale,
-    source: "orlon",
-    refreshed: true,
-  })
+  return NextResponse.json(
+    {
+      models,
+      error: catalog.error,
+      fetchedAt: catalog.fetchedAt,
+      stale: catalog.stale,
+      source: "orlon",
+      refreshed: true,
+    },
+    {
+      headers: {
+        // Varies by account, so browsers must not reuse it across sign-ins.
+        "Cache-Control": "private, no-store",
+      },
+    }
+  )
 }

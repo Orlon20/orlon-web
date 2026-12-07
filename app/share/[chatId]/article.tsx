@@ -24,22 +24,31 @@ export default function Article({
   subtitle,
   messages,
 }: ArticleProps) {
+  // `created_at` is nullable, so an older or imported chat can arrive with an
+  // empty date. `new Date("").toISOString()` throws and would 500 the whole
+  // public share page, so parse once and guard.
+  const created = new Date(date)
+  const valid = date.length > 0 && !Number.isNaN(created.getTime())
+  const pad = (value: number) => String(value).padStart(2, "0")
+  const day = valid
+    ? `${created.getFullYear()}-${pad(created.getMonth() + 1)}-${pad(created.getDate())}`
+    : undefined
+
   return (
     <>
       <Header />
       <div className="mx-auto max-w-3xl px-4 py-12 md:py-24">
-        <div className="mb-8 flex items-center justify-center gap-2 text-sm font-medium">
-          <time
-            dateTime={new Date(date).toISOString().split("T")[0]}
-            className="text-foreground"
-          >
-            {new Date(date).toLocaleDateString("en-US", {
-              year: "numeric",
-              month: "long",
-              day: "numeric",
-            })}
-          </time>
-        </div>
+        {valid && (
+          <div className="mb-8 flex items-center justify-center gap-2 text-sm font-medium">
+            <time dateTime={day} className="text-foreground">
+              {created.toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
+            </time>
+          </div>
+        )}
 
         <h1 className="mb-4 text-center text-4xl font-medium tracking-tight md:text-5xl">
           {title}

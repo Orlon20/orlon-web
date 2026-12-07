@@ -300,9 +300,21 @@ export function dateLabel(o: Opportunity, now = Date.now()): string | null {
       day: "numeric",
     })
   if (o.deadline) {
-    const days = Math.ceil((Date.parse(o.deadline) - now) / 86_400_000)
+    const deadline = Date.parse(o.deadline)
+    if (Number.isNaN(deadline)) return null
+    // Compare calendar days, not elapsed hours: a deadline 20h away is still
+    // "tomorrow", and one that passed hours ago is already closed.
+    const startOfDay = (ms: number) => {
+      const date = new Date(ms)
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+    }
+    const days = Math.round(
+      (startOfDay(deadline) - startOfDay(now)) / 86_400_000
+    )
     if (days < 0) return "Closed"
-    if (days <= 7) return days <= 1 ? "Closes today" : `Closes in ${days} days`
+    if (days === 0) return "Closes today"
+    if (days === 1) return "Closes tomorrow"
+    if (days <= 7) return `Closes in ${days} days`
     return `Closes ${fmt(o.deadline)}`
   }
   if (o.startsAt) return `Starts ${fmt(o.startsAt)}`

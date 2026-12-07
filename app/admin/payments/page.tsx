@@ -181,6 +181,7 @@ export default function PaymentsPage() {
                           value={assign.username}
                           onChange={(e) => setAssign({ email: w.email, username: e.target.value })}
                           placeholder="@username"
+                          aria-label="Username to assign"
                           className="h-8 w-40 text-sm"
                         />
                         <AdminConfirm
@@ -290,6 +291,7 @@ export default function PaymentsPage() {
                 value={test.username}
                 onChange={(e) => setTest((t) => ({ ...t, username: e.target.value }))}
                 placeholder="@username"
+                aria-label="Test username"
                 className="h-8 w-44 text-sm"
               />
               <AdminSelect

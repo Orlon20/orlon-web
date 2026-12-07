@@ -18,9 +18,15 @@ const MAX_ATTEMPTS = 8
 const MAX_ENTRIES = 2000
 
 export function clientIp(headers: Headers) {
+  const forwarded = headers
+    .get("x-forwarded-for")
+    ?.split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
   return (
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    headers.get("cf-connecting-ip") ||
     headers.get("x-real-ip") ||
+    forwarded?.[forwarded.length - 1] ||
     "unknown"
   )
 }

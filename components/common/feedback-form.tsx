@@ -94,6 +94,8 @@ export function FeedbackForm({ authUserId, onClose }: FeedbackFormProps) {
         {status === "success" ? (
           <motion.div
             key="success"
+            role="status"
+            aria-live="polite"
             className="flex h-[200px] w-full flex-col items-center justify-center"
             initial={{ opacity: 0, y: -10, filter: "blur(2px)" }}
             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -137,6 +139,7 @@ export function FeedbackForm({ authUserId, onClose }: FeedbackFormProps) {
             </motion.span>
             <textarea
               className="text-foreground h-full w-full resize-none rounded-md bg-transparent px-4 py-3.5 text-sm outline-hidden"
+              aria-label="What would make Orlon better for you?"
               autoFocus
               onChange={(e) => setFeedback(e.target.value)}
               disabled={status === "submitting"}

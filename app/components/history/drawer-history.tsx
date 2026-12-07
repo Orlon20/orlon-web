@@ -135,6 +135,7 @@ export function DrawerHistory({
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                   className="h-8 flex-1"
+                  aria-label="Chat title"
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -147,17 +148,19 @@ export function DrawerHistory({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-8 w-8"
+                    className="h-8 w-8 max-md:size-11"
                     type="submit"
+                    aria-label="Save title"
                   >
                     <Check className="size-4" />
                   </Button>
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-8 w-8"
+                    className="h-8 w-8 max-md:size-11"
                     type="button"
                     onClick={handleCancelEdit}
+                    aria-label="Cancel rename"
                   >
                     <X className="size-4" />
                   </Button>
@@ -178,6 +181,7 @@ export function DrawerHistory({
                   <input
                     type="text"
                     className="sr-only"
+                    aria-label="Confirm delete chat"
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Escape") {
@@ -194,17 +198,19 @@ export function DrawerHistory({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="text-muted-foreground hover:text-destructive size-8"
+                    className="text-muted-foreground hover:text-destructive size-8 max-md:size-11"
                     type="submit"
+                    aria-label="Confirm delete"
                   >
                     <Check className="size-4" />
                   </Button>
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="text-muted-foreground hover:text-destructive size-8"
+                    className="text-muted-foreground hover:text-destructive size-8 max-md:size-11"
                     onClick={handleCancelDelete}
                     type="button"
+                    aria-label="Cancel delete"
                   >
                     <X className="size-4" />
                   </Button>
@@ -233,7 +239,7 @@ export function DrawerHistory({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="text-muted-foreground hover:text-foreground size-8"
+                    className="text-muted-foreground hover:text-foreground size-8 max-md:size-11"
                     onClick={(e) => {
                       e.preventDefault()
                       togglePinned(chat.id, !chat.pinned)
@@ -250,7 +256,7 @@ export function DrawerHistory({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="text-muted-foreground hover:text-foreground size-8"
+                    className="text-muted-foreground hover:text-foreground size-8 max-md:size-11"
                     aria-label="Rename chat"
                     onClick={(e) => {
                       e.preventDefault()
@@ -263,7 +269,7 @@ export function DrawerHistory({
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="text-muted-foreground hover:text-destructive size-8"
+                    className="text-muted-foreground hover:text-destructive size-8 max-md:size-11"
                     aria-label="Delete chat"
                     onClick={(e) => {
                       e.preventDefault()
@@ -305,7 +311,7 @@ export function DrawerHistory({
         <TooltipContent>History</TooltipContent>
       </Tooltip>
       <DrawerContent>
-        <div className="flex h-dvh max-h-[80vh] flex-col">
+        <div className="flex h-dvh max-h-[80dvh] flex-col">
           <div className="border-border shrink-0 border-b px-4 pb-4">
             <div className="mb-2 flex items-center justify-between">
               <DrawerTitle className="text-base font-medium">Search chats</DrawerTitle>

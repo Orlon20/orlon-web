@@ -32,7 +32,7 @@ export function AdminHeader() {
   return (
     <header className="bg-background/80 supports-[backdrop-filter]:bg-background/65 border-border/55 sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:rounded-t-2xl md:px-5">
       <SidebarTrigger
-        className="-ml-0.5 size-9"
+        className="-ml-0.5 size-9 max-md:size-11"
         aria-label="Toggle admin menu"
       />
       <span aria-hidden className="bg-border/70 mx-0.5 h-4 w-px" />
@@ -78,7 +78,7 @@ export function AdminHeader() {
         <div
           role="tablist"
           aria-label={`${area?.title} pages`}
-          className="bg-muted/60 border-border/50 ml-2 hidden items-center gap-0.5 rounded-[10px] border p-0.5 sm:flex"
+          className="bg-muted/60 border-border/50 ml-2 flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-[10px] border p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => {
             const active = tabMatches(tab, pathname)
@@ -89,7 +89,7 @@ export function AdminHeader() {
                 role="tab"
                 aria-selected={active}
                 className={cn(
-                  "focus-visible:ring-ring relative h-7 rounded-[8px] px-3 text-[12.5px] leading-7 font-medium whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+                  "focus-visible:ring-ring relative h-7 shrink-0 rounded-[8px] px-3 text-[12.5px] leading-7 font-medium whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 max-md:leading-11",
                   active
                     ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -119,7 +119,7 @@ export function AdminHeader() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Open the Orlon site in a new tab"
-          className="border-border/60 bg-card/70 text-muted-foreground hover:text-foreground hover:bg-accent hover:border-border focus-visible:ring-ring ease-standard inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+          className="border-border/60 bg-card/70 text-muted-foreground hover:text-foreground hover:bg-accent hover:border-border focus-visible:ring-ring ease-standard inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11 max-sm:w-11 max-sm:px-0"
         >
           <span className="hidden sm:inline">View site</span>
           <ArrowUpRight className="size-3.5" strokeWidth={1.8} />

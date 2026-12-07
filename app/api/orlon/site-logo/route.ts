@@ -34,9 +34,11 @@ export async function GET(request: Request) {
       .toLowerCase()
     if (!reply.ok || !type.startsWith("image/")) {
       await reply.body?.cancel().catch(() => {})
+      // A miss may be temporary (the site could add an icon): retry soon
+      // instead of pinning the 404 for a day. Successes below stay long-lived.
       return new Response(null, {
         status: 404,
-        headers: { "Cache-Control": "public, max-age=86400" },
+        headers: { "Cache-Control": "public, max-age=300" },
       })
     }
     const length = Number(reply.headers.get("content-length") || 0)

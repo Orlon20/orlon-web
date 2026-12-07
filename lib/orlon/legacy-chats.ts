@@ -62,12 +62,15 @@ const idOf = (value: unknown) =>
     : ""
 
 const dateOf = (value: unknown): string | null => {
-  const parsed =
+  const raw =
     typeof value === "number"
       ? value
       : typeof value === "string"
         ? Date.parse(value)
         : NaN
+  // Sync records sometimes carry epoch seconds, not milliseconds. Values
+  // below 1e12 can only be seconds, so normalize before making a date.
+  const parsed = Number.isFinite(raw) && raw > 0 && raw < 1e12 ? raw * 1000 : raw
   if (!Number.isFinite(parsed)) return null
   const date = new Date(parsed)
   return Number.isNaN(date.getTime()) ? null : date.toISOString()

@@ -209,8 +209,7 @@ export function ModelSelector({
       <button
         key={model.id}
         type="button"
-        role="option"
-        aria-selected={selectedModelId === model.id}
+        aria-pressed={selectedModelId === model.id}
         data-selected={selectedModelId === model.id}
         className={cn(
           "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors duration-(--duration-hover) max-md:min-h-11",

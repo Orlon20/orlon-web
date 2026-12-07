@@ -44,17 +44,22 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "SAMEORIGIN",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
+  "Permissions-Policy":
+    "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), display-capture=(), browsing-topics=(), interest-cohort=()",
   "Cross-Origin-Opener-Policy": "same-origin",
 }
 
 function withSecurityHeaders(
   response: NextResponse,
   secure: boolean,
-  noindex = false
+  noindex = false,
+  denyFraming = false
 ) {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     response.headers.set(name, value)
+  }
+  if (denyFraming) {
+    response.headers.set("X-Frame-Options", "DENY")
   }
   if (noindex) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow")
@@ -62,7 +67,7 @@ function withSecurityHeaders(
   if (secure) {
     response.headers.set(
       "Strict-Transport-Security",
-      "max-age=31536000; includeSubDomains"
+      "max-age=63072000; includeSubDomains"
     )
   }
   return response
@@ -113,14 +118,26 @@ function supabaseOrigin(): string {
  * `frame-ancestors`/`form-action` stop the page being framed or silently
  * posting elsewhere.
  */
-function contentSecurityPolicy(isDev: boolean): string {
+function contentSecurityPolicy(isDev: boolean, denyFraming = false): string {
   const supabase = supabaseOrigin()
+  // The browser client subscribes to Supabase Realtime, which opens a
+  // WebSocket to the project host. Allow that exact host rather than `wss:`.
+  const supabaseRealtime = supabase ? supabase.replace(/^https:/, "wss:") : ""
   const script = isDev
-    ? "'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://assets.onedollarstats.com https://static.cloudflareinsights.com https://challenges.cloudflare.com"
-    : "'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://analytics.umami.is https://vercel.live https://assets.onedollarstats.com https://static.cloudflareinsights.com https://challenges.cloudflare.com"
-  const connect = isDev
-    ? `'self' wss: https://api.openai.com https://api.mistral.ai https://api.supabase.com ${supabase} https://api.github.com https://collector.onedollarstats.com https://cloudflareinsights.com https://challenges.cloudflare.com`
-    : `'self' wss: https://api.openai.com https://api.mistral.ai https://api.supabase.com ${supabase} https://api-gateway.umami.dev https://api.github.com https://collector.onedollarstats.com https://cloudflareinsights.com https://challenges.cloudflare.com`
+    ? "'self' 'unsafe-inline' 'unsafe-eval'"
+    : "'self' 'unsafe-inline'"
+  const connect = [
+    "'self'",
+    ...(isDev ? ["wss:"] : []),
+    "https://api.openai.com",
+    "https://api.mistral.ai",
+    "https://api.supabase.com",
+    supabase,
+    supabaseRealtime,
+    "https://api.github.com",
+  ]
+    .filter(Boolean)
+    .join(" ")
   return [
     "default-src 'self'",
     `script-src ${script}`,
@@ -130,8 +147,8 @@ function contentSecurityPolicy(isDev: boolean): string {
     "media-src 'self' blob:",
     "img-src 'self' data: https: blob:",
     `connect-src ${connect}`,
-    "frame-src 'self' https://vercel.live https://challenges.cloudflare.com",
-    "frame-ancestors 'self'",
+    "frame-src 'self'",
+    `frame-ancestors ${denyFraming ? "'none'" : "'self'"}`,
     "form-action 'self'",
     "base-uri 'none'",
     "object-src 'none'",
@@ -158,6 +175,10 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const publicPath = pathname.replace(/\/$/, "") || "/"
   const publicContent = PUBLIC_CONTENT.has(publicPath)
+  const adminFraming =
+    isAdminHost(request) ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/")
   const isRscRequest =
     request.headers.get("rsc") === "1" ||
     request.headers.has("next-router-state-tree")
@@ -173,7 +194,7 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.protocol = "https:"
     url.host = "orlon.org"
-    return NextResponse.redirect(url, 308)
+    return withSecurityHeaders(NextResponse.redirect(url, 308), secure)
   }
 
   // The Android webview opens /chat?app=<version>. Keep that entry point
@@ -181,13 +202,13 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/chat" || pathname === "/chat/") {
     const url = request.nextUrl.clone()
     url.pathname = "/"
-    return NextResponse.redirect(url, 307)
+    return withSecurityHeaders(NextResponse.redirect(url, 307), secure)
   }
 
   // The public contact page is gone. Old links, including Orlon Code's help
   // link in earlier builds, go to the Discord where people report bugs.
   if (pathname === "/contact" || pathname === "/contact/") {
-    return NextResponse.redirect(DISCORD_URL, 307)
+    return withSecurityHeaders(NextResponse.redirect(DISCORD_URL, 307), secure)
   }
 
   // Admin subdomain: rewrite admin.orlon.org/* to /admin/*
@@ -197,7 +218,12 @@ export async function proxy(request: NextRequest) {
     if (pathname === "/console" || pathname === "/console/") {
       const url = request.nextUrl.clone()
       url.pathname = "/admin"
-      return NextResponse.redirect(url, 307)
+      return withSecurityHeaders(
+        NextResponse.redirect(url, 307),
+        secure,
+        false,
+        true
+      )
     }
     if (
       !pathname.startsWith("/api/") &&
@@ -216,9 +242,9 @@ export async function proxy(request: NextRequest) {
       })
       rewriteResponse.headers.set(
         "Content-Security-Policy",
-        contentSecurityPolicy(isDev)
+        contentSecurityPolicy(isDev, true)
       )
-      return withSecurityHeaders(rewriteResponse, secure, true)
+      return withSecurityHeaders(rewriteResponse, secure, true, true)
     }
   }
 
@@ -233,14 +259,16 @@ export async function proxy(request: NextRequest) {
           )
         : NextResponse.next(),
       secure,
-      true
+      true,
+      adminFraming
     )
   }
 
   const response = withSecurityHeaders(
     await updateSession(request),
     secure,
-    privateForRobots(pathname)
+    privateForRobots(pathname),
+    adminFraming
   )
   if (
     publicContent &&
@@ -269,19 +297,28 @@ export async function proxy(request: NextRequest) {
       headerToken !== csrfCookie ||
       !validateCsrfToken(headerToken)
     ) {
-      return new NextResponse("Invalid CSRF token", { status: 403 })
+      return withSecurityHeaders(
+        new NextResponse("Invalid CSRF token", { status: 403 }),
+        secure,
+        false,
+        adminFraming
+      )
     }
   }
 
-  response.headers.set("Content-Security-Policy", contentSecurityPolicy(isDev))
+  response.headers.set(
+    "Content-Security-Policy",
+    contentSecurityPolicy(isDev, adminFraming)
+  )
 
   return response
 }
 
 export const config = {
-  // API routes are included so writes get origin enforcement; static assets
-  // and images are still skipped.
+  // API routes are included so writes get origin enforcement; known static
+  // assets are skipped by exact path. Suffix-based exclusions are avoided
+  // because they also match dynamic HTML routes such as /c/<id>.png.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|(?:favicon\\.ico|apple-icon\\.png|banner_forest\\.jpg|banner_ocean\\.jpg|downloads/orlon\\.apk|icon-192\\.png|icon-512\\.png|landing/hero-horizon\\.jpg|landing/real-orlon-chat\\.png|landing/real-orlon-code\\.png|landing/real-orlon-discover\\.png|llms\\.txt|og-orlon\\.jpg|orlon-code-icon\\.png|orlon-mark\\.svg|orlon-wordmark\\.svg)$).*)",
   ],
 }

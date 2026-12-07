@@ -1,10 +1,15 @@
 import { orlonChatStream } from "@/app/api/chat/orlon"
 import { getOrlonModels } from "@/lib/orlon/catalog"
 import { pickQuickModel as pickModel, readStreamText } from "@/lib/orlon/one-shot"
+import { readBoundedText } from "@/lib/orlon/route-utils"
+import { assertSameOrigin } from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
 
 export const maxDuration = 60
+
+// The prompt is capped at 4,000 characters; this only leaves room for JSON.
+const MAX_BODY_CHARS = 20_000
 
 // Ported from the original Orlon prompt improver (orlon-web-cf/src/routes/improve.js).
 const CATEGORIES = {
@@ -37,6 +42,10 @@ export async function POST(req: Request) {
       { status: 503 }
     )
   }
+  const origin = assertSameOrigin(req)
+  if (origin) {
+    return NextResponse.json({ error: origin }, { status: 403 })
+  }
   const rl = await checkRateLimit("RATE_CHAT", `improve:${clientNetworkKey(req)}`)
   if (!rl.success) {
     return NextResponse.json(
@@ -45,9 +54,17 @@ export async function POST(req: Request) {
     )
   }
 
+  // Stop an oversized body before the JSON parser allocates it.
+  const raw = await readBoundedText(req, MAX_BODY_CHARS)
+  if (raw === null) {
+    return NextResponse.json(
+      { error: "Keep the prompt under 4,000 characters." },
+      { status: 413 }
+    )
+  }
   let body: { prompt?: unknown; category?: unknown }
   try {
-    body = await req.json()
+    body = JSON.parse(raw) as { prompt?: unknown; category?: unknown }
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 })
   }
@@ -109,7 +126,14 @@ export async function POST(req: Request) {
     )
   }
 
-  return NextResponse.json({
-    prompt: text.slice(0, category === "assistant" ? 20000 : 4000),
-  })
+  // Keep the guest device cookie `orlonChatStream` issued. Without it, every
+  // request looks like a brand-new guest and can mint a fresh guest token,
+  // which would work around the per-device allowance.
+  const setCookie = result.response.headers.get("set-cookie")
+  const response = NextResponse.json(
+    { prompt: text.slice(0, category === "assistant" ? 20000 : 4000) },
+    { headers: { "Cache-Control": "no-store" } }
+  )
+  if (setCookie) response.headers.set("set-cookie", setCookie)
+  return response
 }

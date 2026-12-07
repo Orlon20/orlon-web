@@ -26,7 +26,11 @@ export async function GET() {
       .eq("user_id", authData.user.id)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error("Key status query failed:", error)
+      return NextResponse.json(
+        { error: "Failed to load key status" },
+        { status: 500, headers: { "Cache-Control": "private, no-store" } }
+      )
     }
 
     // Create status object for all supported providers
@@ -39,7 +43,9 @@ export async function GET() {
       {} as Record<string, boolean>
     )
 
-    return NextResponse.json(providerStatus)
+    return NextResponse.json(providerStatus, {
+      headers: { "Cache-Control": "private, no-store" },
+    })
   } catch (err) {
     console.error("Key status error:", err)
     return NextResponse.json(

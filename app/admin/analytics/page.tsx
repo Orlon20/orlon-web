@@ -295,7 +295,7 @@ function AnalyticsContent() {
         <button
           type="button"
           onClick={() => stats.refetch()}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-8 items-center rounded-full px-2 text-xs font-medium outline-none focus-visible:ring-[3px]"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-8 items-center rounded-full px-2 text-xs font-medium outline-none focus-visible:ring-[3px] max-md:min-h-11"
         >
           Refresh
         </button>
@@ -497,7 +497,7 @@ function AnalyticsContent() {
           <Panel title="Top spenders" hint="All time, from the owner API" flush>
             {data.top?.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[640px] text-left text-xs">
                   <thead className="text-muted-foreground">
                     <tr className="border-border/50 border-b">
                       <th className="px-3.5 py-1.5 font-medium">Person</th>
@@ -580,7 +580,7 @@ function AnalyticsContent() {
           >
             {causes.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[640px] text-left text-xs">
                   <thead className="text-muted-foreground">
                     <tr className="border-border/50 border-b">
                       <th className="px-3.5 py-1.5 font-medium">Cause</th>
@@ -640,7 +640,7 @@ function AnalyticsContent() {
         >
           {providers.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr className="border-border/50 border-b">
                     <th className="px-3.5 py-1.5 font-medium">Provider</th>
@@ -754,7 +754,7 @@ function AnalyticsContent() {
         >
           {filteredModels.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr className="border-border/50 border-b">
                     <th className="px-3.5 py-1.5 font-medium">Model</th>

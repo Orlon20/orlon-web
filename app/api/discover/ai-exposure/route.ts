@@ -7,9 +7,11 @@ import { fail, json } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
   deviceId,
+  getSession,
   SESSION_COOKIE,
   sessionToken,
 } from "@/lib/orlon/session"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -54,6 +56,18 @@ type Listing = {
 export async function POST(request: Request) {
   const origin = assertSameOrigin(request)
   if (origin) return fail(403, origin)
+
+  const rl = await checkRateLimit(
+    "RATE_CHAT",
+    `exposure:${clientNetworkKey(request)}`
+  )
+  if (!rl.success) return fail(429, "Too many requests. Try again shortly.")
+
+  // This is the person's own model allowance; a guest pass can be rotated
+  // indefinitely, so estimates require a real account.
+  const session = await getSession(request)
+  if (session.state !== "signedIn")
+    return fail(401, "Sign in to estimate AI exposure.")
 
   const body = await request.json().catch(() => null)
   const id = typeof body?.id === "string" ? body.id : ""
@@ -121,6 +135,13 @@ export async function POST(request: Request) {
   const exposure = parseExposure(await readStreamText(result.response))
   if (!exposure)
     return fail(502, "Orlon couldn't produce a reliable estimate. Try again.")
+  // Keep the cache bounded: a public listing id is not a reason to hold an
+  // unbounded map in a Worker isolate.
+  if (cache.size > 200) {
+    for (const [key, value] of cache) {
+      if (Date.now() - value.at >= DAY || cache.size > 200) cache.delete(key)
+    }
+  }
   cache.set(id, { at: Date.now(), value: exposure })
   return json({ exposure })
 }

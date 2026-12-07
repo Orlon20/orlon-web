@@ -181,6 +181,8 @@ export function OrlonAccountProvider({
   const settle = useCallback(
     async (next: OrlonAccountState) => {
       queryClient.setQueryData(ACCOUNT_KEY, next)
+      // The 3D library is private: never keep it for the next account.
+      queryClient.removeQueries({ queryKey: ["create3d-library"] })
       await queryClient.invalidateQueries({ queryKey: ["orlon-profile"] })
       await queryClient.invalidateQueries({ queryKey: ["orlon-usage"] })
       // The model list depends on who is asking.

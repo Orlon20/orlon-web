@@ -247,6 +247,7 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
             onChange={handleInputChange}
             className="text-sidebar-foreground max-h-full w-full bg-transparent text-sm focus:outline-none"
             onKeyDown={handleKeyDown}
+            aria-label="Project name"
             autoFocus
           />
           <div className="flex gap-0.5">
@@ -254,6 +255,7 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
               onClick={handleSaveClick}
               className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-7 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover)"
               type="button"
+              aria-label="Save name"
             >
               <Check size={16} weight="bold" />
             </button>
@@ -261,6 +263,7 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
               onClick={handleCancelClick}
               className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-7 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover)"
               type="button"
+              aria-label="Cancel rename"
             >
               <X size={16} weight="bold" />
             </button>

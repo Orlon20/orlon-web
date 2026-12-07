@@ -232,6 +232,7 @@ export default function DiagnosticsPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 onBlur={() => setSearch(query)}
                 placeholder="Search errors, versions, devices"
+                aria-label="Search issues"
                 className="h-8 w-56 text-sm"
               />
             </form>

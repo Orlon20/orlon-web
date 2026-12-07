@@ -1,7 +1,10 @@
 import { readdirSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 
-const includeLive = Boolean(process.env.TEST_BASE_URL)
+// The CSRF suite needs a running server and reads BASE_URL. Keep both scripts
+// on the same variable so `npm test` never silently skips it when a server is
+// configured, and `npm run test:security` can target one explicitly.
+const includeLive = Boolean(process.env.BASE_URL)
 const files = readdirSync("tests")
   .filter((name) => name.endsWith(".test.mjs"))
   .filter((name) => includeLive || name !== "security.test.mjs")

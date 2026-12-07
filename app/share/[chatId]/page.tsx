@@ -6,8 +6,6 @@ import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 import Article from "./article"
 
-export const dynamic = "force-static"
-
 export async function generateMetadata({
   params,
 }: {
@@ -28,6 +26,7 @@ export async function generateMetadata({
     .from("chats")
     .select("title, created_at")
     .eq("id", chatId)
+    .eq("public", true)
     .single()
 
   const title = chat?.title || "Chat"
@@ -69,10 +68,13 @@ export default async function ShareChat({
     return notFound()
   }
 
+  // The public filter is deliberate: never rely on row-level security alone to
+  // hide a private or taken-down chat.
   const { data: chatData, error: chatError } = await supabase
     .from("chats")
     .select("id, title, created_at")
     .eq("id", chatId)
+    .eq("public", true)
     .single()
 
   if (chatError || !chatData) {

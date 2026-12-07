@@ -198,6 +198,7 @@ function ControlsPanel({
             onChange={(event) => setPauseMessage(event.target.value)}
             maxLength={160}
             placeholder="Orlon is taking a short break. Try again soon."
+            aria-label="Pause message"
             className="h-9 text-[12.5px]"
             disabled={readOnly}
           />
@@ -225,6 +226,7 @@ function ControlsPanel({
             onChange={(event) => setAnnouncement(event.target.value)}
             maxLength={200}
             placeholder="New models are available"
+            aria-label="Announcement"
             className="h-9 text-[12.5px]"
             disabled={readOnly}
           />

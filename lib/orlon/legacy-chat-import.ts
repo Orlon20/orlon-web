@@ -22,12 +22,21 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const string = (value: unknown) => (typeof value === "string" ? value : "")
 
+/** A stored time as epoch ms: ISO strings, epoch seconds or milliseconds. */
+const timeOf = (value: unknown): number => {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    if (value <= 0) return Number.NaN
+    return value < 1e12 ? value * 1000 : value
+  }
+  return Date.parse(string(value))
+}
+
 function messageOf(value: unknown): LegacyChatMessage | null {
   if (!isObject(value)) return null
   const role = value.role
   const content = string(value.content).trim()
   const id = string(value.id)
-  const createdAt = Date.parse(string(value.createdAt))
+  const createdAt = timeOf(value.createdAt)
   if (
     (role !== "user" && role !== "assistant") ||
     !content ||
@@ -56,8 +65,8 @@ function chatOf(value: unknown): LegacyChat | null {
   const id = string(value.id)
   const title = string(value.title).trim()
   const model = string(value.model).trim() || "orlon/auto"
-  const createdAt = Date.parse(string(value.createdAt))
-  const updatedAt = Date.parse(string(value.updatedAt))
+  const createdAt = timeOf(value.createdAt)
+  const updatedAt = timeOf(value.updatedAt)
   if (
     !id ||
     !title ||

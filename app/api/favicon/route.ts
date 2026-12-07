@@ -34,7 +34,9 @@ function fallback(host: string) {
   return new Response(svg, {
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
-      "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+      // The tile stands in for a missing icon, so it may be replaced once the
+      // real one appears; don't hold it for a day like a real icon.
+      "Cache-Control": "public, max-age=300",
       "X-Content-Type-Options": "nosniff",
     },
   })

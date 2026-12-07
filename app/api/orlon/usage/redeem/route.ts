@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto"
 import { errorText, fail, json, orlonFetch } from "@/lib/orlon/route-utils"
 import { assertSameOrigin, getSession, throttled } from "@/lib/orlon/session"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 
 /** Forward the same operation ID when a client retries a redemption. */
 export async function POST(request: Request) {
@@ -10,6 +11,13 @@ export async function POST(request: Request) {
   const session = await getSession(request)
   if (session.state !== "signedIn")
     return fail(401, "Sign in to use a banked reset.")
+  // The in-memory brake above is per isolate; pair it with the edge limiter
+  // keyed by both account and network so retries cannot spread across isolates.
+  const rl = await checkRateLimit(
+    "RATE_AUTH",
+    `redeem:${session.user.username}:${clientNetworkKey(request)}`
+  )
+  if (!rl.success) return fail(429, "Too many tries. Wait a moment.")
 
   const requestId = request.headers.get("Idempotency-Key") ?? randomUUID()
   if (!/^[a-zA-Z0-9_-]{16,100}$/.test(requestId))

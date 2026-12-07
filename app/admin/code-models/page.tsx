@@ -284,7 +284,10 @@ export default function CodeModelsPage() {
       </div>
 
       {message && (
-        <div className="border-border/60 bg-card flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs">
+        <div
+          role="status"
+          className="border-border/60 bg-card flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
+        >
           <span className="text-foreground/90">{message}</span>
           <button
             type="button"
@@ -297,7 +300,10 @@ export default function CodeModelsPage() {
         </div>
       )}
       {action.isError && (
-        <div className="border-destructive/30 bg-destructive/10 text-destructive rounded-xl border px-3.5 py-2 text-xs">
+        <div
+          role="alert"
+          className="border-destructive/30 bg-destructive/10 text-destructive rounded-xl border px-3.5 py-2 text-xs"
+        >
           {action.error.message}
         </div>
       )}

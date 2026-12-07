@@ -5,11 +5,19 @@ import type { OrlonPlan } from "./session"
 
 const IDS: OrlonPlan[] = ["free", "go", "plus", "pro"]
 const KOFI = /^https:\/\/ko-fi\.com\/[A-Za-z0-9/_?=&.-]*$/
+const CACHE_DURATION_MS = 5 * 60 * 1000
 
 const text = (value: unknown, max: number) =>
   typeof value === "string"
     ? value.replace(/\s+/g, " ").trim().slice(0, max)
     : ""
+
+/** The Ko-fi page without a query, hash or trailing `/tiers`. */
+const kofiPage = (url: string) =>
+  url.replace(/[?#].*$/, "").replace(/\/tiers\/?$/, "").replace(/\/$/, "")
+
+let cachedPlans: { data: OrlonPlans; fetchedAt: number } | null = null
+let plansInFlight: Promise<OrlonPlans | null> | null = null
 
 /**
  * Orlon's published plans, exactly as the server describes them. Prices and
@@ -20,6 +28,17 @@ const text = (value: unknown, max: number) =>
  * placeholder on first paint) and the API route can return the same shape.
  */
 export async function fetchPlans(request: Request): Promise<OrlonPlans | null> {
+  if (cachedPlans && Date.now() - cachedPlans.fetchedAt < CACHE_DURATION_MS) {
+    return cachedPlans.data
+  }
+  if (plansInFlight) return plansInFlight
+  plansInFlight = loadPlans(request).finally(() => {
+    plansInFlight = null
+  })
+  return plansInFlight
+}
+
+async function loadPlans(request: Request): Promise<OrlonPlans | null> {
   const { reply, data } = await orlonFetch(request, "/v1/plans")
   if (!reply?.ok) return null
 
@@ -51,18 +70,25 @@ export async function fetchPlans(request: Request): Promise<OrlonPlans | null> {
           .slice(0, 10)
           .map((x) => text(x, 100))
           .filter(Boolean),
-        checkout:
-          checkout ?? (kofi && plan.id !== "free" ? `${kofi}/tiers` : null),
+        // An explicit checkout (even null) is the server's answer; only a
+        // missing field falls back to the Ko-fi tiers page.
+        checkout: Object.hasOwn(plan, "checkout")
+          ? checkout
+          : kofi && plan.id !== "free"
+            ? `${kofiPage(kofi)}/tiers`
+            : null,
       }
     })
 
   if (plans.length === 0) return null
 
-  return {
+  const result: OrlonPlans = {
     plans,
     kofi,
     manageUrl: kofi ? KOFI_ACCOUNT_URL : null,
     period:
       data.period === "month" || data.period === "year" ? data.period : "month",
   }
+  cachedPlans = { data: result, fetchedAt: Date.now() }
+  return result
 }

@@ -79,10 +79,11 @@ export async function GET(request: Request, { params }: Ctx) {
     if (!/^image\/(png|jpeg|webp)$/.test(type))
       return fail(502, "Image unavailable.")
     // Gallery images never change once published; removal returns 404.
+    // Keep the stale window short so a removed image stops showing quickly.
     return new Response(reply.body, {
       headers: {
         "Content-Type": type,
-        "Cache-Control": "public, max-age=300, stale-while-revalidate=86400",
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
         "X-Content-Type-Options": "nosniff",
       },
     })

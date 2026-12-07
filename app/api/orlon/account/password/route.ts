@@ -6,6 +6,7 @@ import {
   readBody,
 } from "@/lib/orlon/route-utils"
 import { assertSameOrigin, throttled } from "@/lib/orlon/session"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 
 const EMAIL = /^[^@\s]{1,64}@[^@\s]{1,255}$/
 
@@ -19,6 +20,11 @@ export async function POST(request: Request) {
   if (origin) return fail(403, origin)
   if (throttled(request))
     return fail(429, "Too many tries. Wait a few minutes.")
+  const rl = await checkRateLimit(
+    "RATE_AUTH",
+    `password:${clientNetworkKey(request)}`
+  )
+  if (!rl.success) return fail(429, "Too many tries. Wait a few minutes.")
 
   const body = await readBody(request, 2000)
   const email = typeof body?.email === "string" ? body.email.trim() : ""

@@ -98,7 +98,7 @@ export function AdminSidebar({
             type="button"
             onClick={() => setOpenMobile(false)}
             aria-label="Close admin menu"
-            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-8 shrink-0 place-items-center rounded-lg transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:hidden"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-8 shrink-0 place-items-center rounded-lg transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:size-11 md:hidden"
           >
             <X className="size-4" strokeWidth={1.8} />
           </button>
@@ -134,7 +134,7 @@ export function AdminSidebar({
                         asChild
                         isActive={isActive}
                         tooltip={area.title}
-                        className="relative z-10 h-9 rounded-[10px] bg-transparent transition-[color,background-color,transform] duration-(--duration-hover) hover:bg-accent/70 active:scale-[0.985] data-[active=true]:bg-transparent data-[active=true]:font-medium"
+                        className="relative z-10 h-9 rounded-[10px] bg-transparent transition-[color,background-color,transform] duration-(--duration-hover) hover:bg-accent/70 active:scale-[0.985] data-[active=true]:bg-transparent data-[active=true]:font-medium max-md:min-h-11"
                       >
                         <Link
                           href={area.tabs[0].href}

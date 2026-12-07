@@ -156,6 +156,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
             onChange={handleInputChange}
             className="text-primary flex-1 bg-transparent text-[0.9375rem] font-medium focus:outline-none"
             onKeyDown={handleKeyDown}
+            aria-label="Chat title"
             autoFocus
           />
           <div className="ml-2 flex gap-1">
@@ -163,6 +164,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
               onClick={handleSaveClick}
               className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-6 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover)"
               type="button"
+              aria-label="Save name"
             >
               <Check size={12} weight="bold" />
             </button>
@@ -170,6 +172,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
               onClick={handleCancelClick}
               className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-6 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover)"
               type="button"
+              aria-label="Cancel rename"
             >
               <X size={12} weight="bold" />
             </button>

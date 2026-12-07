@@ -16,12 +16,20 @@ import {
   throttled,
 } from "@/lib/orlon/session"
 import { termsCookie } from "@/lib/orlon/terms"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 
 /** Email verification after sign-up: `{ action: "send" }` or `{ action: "check", code }`. */
 export async function POST(request: Request) {
   const origin = assertSameOrigin(request)
   if (origin) return fail(403, origin)
   if (throttled(request)) {
+    return fail(429, "Too many tries. Wait a few minutes and try again.")
+  }
+  const rl = await checkRateLimit(
+    "RATE_AUTH",
+    `verify:${clientNetworkKey(request)}`
+  )
+  if (!rl.success) {
     return fail(429, "Too many tries. Wait a few minutes and try again.")
   }
   const token = sessionToken(request)

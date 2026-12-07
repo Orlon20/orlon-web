@@ -1,11 +1,34 @@
 import { webFetch } from "@/lib/orlon/legacy-web"
+import { readBoundedText } from "@/lib/orlon/route-utils"
 import { deviceId, SESSION_COOKIE, sessionToken } from "@/lib/orlon/session"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
 
+// Documents are capped at 9.5 MB on the client; base64 adds about a third.
+const MAX_BODY_CHARS = 13_000_000
+
 export async function POST(request: Request) {
+  const rl = await checkRateLimit(
+    "RATE_API",
+    `attachments:${clientNetworkKey(request)}`
+  )
+  if (!rl.success) {
+    return NextResponse.json(
+      { error: "Too many documents. Try again shortly." },
+      { status: 429 }
+    )
+  }
+
+  const raw = await readBoundedText(request, MAX_BODY_CHARS)
+  if (raw === null) {
+    return NextResponse.json(
+      { error: "That document is too large." },
+      { status: 413 }
+    )
+  }
   let body: { name?: unknown; data?: unknown }
   try {
-    body = (await request.json()) as { name?: unknown; data?: unknown }
+    body = JSON.parse(raw) as { name?: unknown; data?: unknown }
   } catch {
     return NextResponse.json(
       { error: "Invalid attachment payload." },
@@ -22,6 +45,12 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Attachment name and data are required." },
       { status: 422 }
+    )
+  }
+  if (body.name.length > 255 || body.data.length > MAX_BODY_CHARS) {
+    return NextResponse.json(
+      { error: "That document is too large." },
+      { status: 413 }
     )
   }
 
@@ -48,7 +77,10 @@ export async function POST(request: Request) {
         name: body.name,
         data: body.data,
       }),
-      signal: request.signal,
+      signal: AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(60_000),
+      ]),
     })
 
     const data = await upstream.json().catch(() => null)
