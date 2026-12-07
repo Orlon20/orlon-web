@@ -39,13 +39,6 @@ export async function POST(request: Request) {
       projectId,
     })
 
-    if (!chat) {
-      return new Response(
-        JSON.stringify({ error: "Supabase not available in this deployment." }),
-        { status: 200 }
-      )
-    }
-
     return new Response(JSON.stringify({ chat }), { status: 200 })
   } catch (err: unknown) {
     console.error("Error in create-chat endpoint:", err)

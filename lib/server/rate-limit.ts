@@ -59,6 +59,12 @@ export async function checkRateLimit(
   try {
     return await limiter.limit({ key: key.slice(0, 128) })
   } catch {
+    // A broken limiter must not silently remove throttling: fail closed in
+    // production, stay permissive in local runs and tests.
+    if (process.env.NODE_ENV === "production") {
+      console.error(`[rate-limit] ${bucket} failed`)
+      return { success: false }
+    }
     return { success: true }
   }
 }

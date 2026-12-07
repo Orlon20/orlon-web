@@ -112,12 +112,20 @@ export async function POST(req: Request) {
     )
   }
 
-  const text = (await readStreamText(result.response))
-    .trim()
-    .replace(/^```[a-z]*\n?|\n?```$/g, "")
-    .trim()
-    .replace(/^"+|"+$/g, "")
-    .trim()
+  let text = ""
+  try {
+    text = (await readStreamText(result.response))
+      .trim()
+      .replace(/^```[a-z]*\n?|\n?```$/g, "")
+      .trim()
+      .replace(/^"+|"+$/g, "")
+      .trim()
+  } catch {
+    return NextResponse.json(
+      { error: "Couldn't improve that. Try again." },
+      { status: 502 }
+    )
+  }
 
   if (!text) {
     return NextResponse.json(

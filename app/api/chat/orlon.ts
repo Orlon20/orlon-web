@@ -1,5 +1,5 @@
 import { ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
-import { safeUpstreamMessage } from "@/lib/orlon/error-text"
+import { redact, safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { randomBytes } from "crypto"
 import { apiFetch } from "@/lib/orlon/api-client"
 import { getSession } from "@/lib/orlon/session"
@@ -660,7 +660,12 @@ export async function orlonChatStream({
     },
     onError: (error) => {
       if (request.signal.aborted) return ""
-      console.error("Orlon stream error:", error)
+      // Never log the raw upstream text: a provider 401 can echo a key
+      // fragment. `redact` is the same filter used before anything is shown.
+      console.error(
+        "Orlon stream error:",
+        redact(error instanceof Error ? error.message : String(error))
+      )
       // A message the upstream wrote for the person is shown as written.
       // Everything else (a network failure, a parser error) becomes a plain
       // sentence: internal error text is never surfaced.

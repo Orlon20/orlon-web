@@ -75,10 +75,18 @@ export async function GET(request: Request) {
     })
 
     if (insertError && insertError.code !== "23505") {
-      console.error("Error inserting user:", insertError)
+      console.error("Error inserting user row:", insertError)
+      // Without the row, usage reads fail for this account later: say so now
+      // instead of redirecting into an app that will 500 on every chat.
+      return NextResponse.redirect(
+        `${origin}/auth/error?message=${encodeURIComponent("Couldn't finish setting up your account")}`
+      )
     }
   } catch (err) {
     console.error("Unexpected user insert error:", err)
+    return NextResponse.redirect(
+      `${origin}/auth/error?message=${encodeURIComponent("Couldn't finish setting up your account")}`
+    )
   }
 
   // Redirect on the origin this request arrived on: never a host header the

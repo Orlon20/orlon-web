@@ -53,7 +53,9 @@ export async function createChatInDb({
 
   if (error || !data) {
     console.error("Error creating chat:", error)
-    return null
+    // A real database failure, not a deployment without Supabase (handled
+    // above): the caller must not treat this as a created chat.
+    throw new Error("Failed to create chat")
   }
 
   return data

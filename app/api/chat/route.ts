@@ -669,15 +669,14 @@ export async function POST(req: Request) {
       if (!supabase) return
       // If editing, delete messages from cutoff BEFORE saving the new user message
       if (editCutoffTimestamp) {
-        try {
-          await supabase
-            .from("messages")
-            .delete()
-            .eq("chat_id", chatId)
-            .eq("user_id", userId)
-            .gte("created_at", editCutoffTimestamp)
-        } catch (err) {
-          console.error("Failed to delete messages from cutoff:", err)
+        const { error: cutoffError } = await supabase
+          .from("messages")
+          .delete()
+          .eq("chat_id", chatId)
+          .eq("user_id", userId)
+          .gte("created_at", editCutoffTimestamp)
+        if (cutoffError) {
+          console.error("Failed to delete messages from cutoff:", cutoffError)
         }
       }
 
@@ -772,6 +771,10 @@ export async function POST(req: Request) {
               messages: reply,
               message_group_id,
               model,
+            }).catch((error) => {
+              // The write failed: let the partial-save fallback try instead.
+              saved = false
+              console.error("Failed to save assistant reply:", error)
             })
           )
         }

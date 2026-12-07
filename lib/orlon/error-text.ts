@@ -57,7 +57,7 @@ export function redact(text: string): string {
 function isProductMessage(text: string): boolean {
   if (!text || text.length > 180) return false
   if (/[{}[\]<>]/.test(text)) return false
-  if (/\b(?:http|traceback|stack|error code|request id|model:|provider)\b/i.test(text)) return false
+  if (/\b(?:https?:\/\/|traceback|stack|error code|request id|model:|provider)\b/i.test(text)) return false
   if (/[:;]\s*\S/.test(text) && /\b(?:sk-|key|token|secret)\b/i.test(text)) return false
   // A sentence: starts with a capital or a number, has a few words.
   return /^[A-Z0-9£$"']/.test(text) && text.split(/\s+/).length >= 2
