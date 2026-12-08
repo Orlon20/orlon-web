@@ -1,15 +1,47 @@
 "use client"
 
+import { OrlonIcon } from "@/components/icons/orlon"
 import { Button } from "@/components/ui/button"
-import { CheckCircle2, ArrowLeft } from "lucide-react"
+import { AlertCircle, ArrowLeft, Blocks, Check } from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
+
+const TOOLKIT_LABELS: Record<string, string> = {
+  gmail: "Gmail",
+  googlecalendar: "Google Calendar",
+  googledrive: "Google Drive",
+  googlesheets: "Google Sheets",
+  github: "GitHub",
+  slack: "Slack",
+  notion: "Notion",
+  linear: "Linear",
+  discord: "Discord",
+  jira: "Jira",
+  figma: "Figma",
+  hubspot: "HubSpot",
+  asana: "Asana",
+  airtable: "Airtable",
+}
+
+function formatToolkitName(slug: string) {
+  const normalized = slug.trim().toLowerCase()
+  if (TOOLKIT_LABELS[normalized]) return TOOLKIT_LABELS[normalized]
+  return normalized
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ") || "App"
+}
 
 function CallbackContent() {
   const params = useSearchParams()
   const toolkit = params.get("toolkit") || "app"
   const status = params.get("status") || "connected"
+  const isError =
+    status.toLowerCase() === "error" ||
+    status.toLowerCase() === "failed" ||
+    status.toLowerCase() === "cancelled"
   const [closed, setClosed] = useState(false)
 
   useEffect(() => {
@@ -29,6 +61,7 @@ function CallbackContent() {
       // Ignore BroadcastChannel unavailability.
     }
 
+    if (isError) return
     const timer = window.setTimeout(() => {
       try {
         if (window.opener && !window.opener.closed) {
@@ -40,27 +73,58 @@ function CallbackContent() {
       }
     }, 900)
     return () => window.clearTimeout(timer)
-  }, [toolkit, status])
+  }, [toolkit, status, isError])
 
-  const titleCase = toolkit.charAt(0).toUpperCase() + toolkit.slice(1)
+  const appName = formatToolkitName(toolkit)
 
   return (
-    <main className="bg-background text-foreground flex min-h-dvh items-center justify-center p-6">
-      <div className="border-border bg-card w-full max-w-sm rounded-2xl border p-6 text-center shadow-sm">
-        <div className="bg-success/10 text-success mx-auto mb-3 grid size-11 place-items-center rounded-full">
-          <CheckCircle2 className="size-6" strokeWidth={1.8} />
+    <main className="bg-background text-foreground flex min-h-dvh w-full flex-1 flex-col items-center justify-center px-4 py-8 sm:p-6">
+      <div className="border-border/70 bg-card w-full max-w-[380px] rounded-2xl border p-6 text-center shadow-[0_12px_36px_-16px_rgb(0_0_0/0.45)] sm:p-7">
+        <div className="mb-4 flex items-center justify-center">
+          <div className="relative grid size-14 place-items-center rounded-2xl border border-border/60 bg-muted/40">
+            <OrlonIcon className="text-foreground size-6" />
+            <span
+              className={
+                isError
+                  ? "bg-destructive text-white border-card absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2"
+                  : "bg-emerald-500 text-white border-card absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2"
+              }
+            >
+              {isError ? (
+                <AlertCircle className="size-3.5" strokeWidth={2.2} />
+              ) : (
+                <Check className="size-3.5" strokeWidth={2.5} />
+              )}
+            </span>
+          </div>
         </div>
-        <h1 className="text-base font-semibold">{titleCase} connected</h1>
-        <p className="text-muted-foreground mt-1.5 text-sm leading-5">
-          {closed
-            ? "You can close this tab and return to Orlon."
-            : "Returning to Orlon… Your connected app is ready to use in chat."}
+
+        <h1 className="text-lg font-semibold tracking-tight">
+          {isError ? `${appName} couldn't connect` : `${appName} connected`}
+        </h1>
+        <p className="text-muted-foreground mt-1.5 text-[13.5px] leading-5">
+          {isError
+            ? "Authorization wasn't completed. Return to Orlon Apps to try again."
+            : closed
+              ? `You can close this window and continue using ${appName} in chat.`
+              : `Your ${appName} account is authorized and ready to use inside Orlon chat.`}
         </p>
-        <div className="mt-5 flex justify-center">
-          <Button asChild size="sm" className="rounded-lg">
+
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+          <Button asChild className="h-10 rounded-full px-5 font-medium sm:h-9">
             <Link href="/">
-              <ArrowLeft className="mr-1.5 size-4" />
+              <ArrowLeft className="mr-1.5 size-4" strokeWidth={1.8} />
               Back to Orlon
+            </Link>
+          </Button>
+          <Button
+            asChild
+            variant="secondary"
+            className="h-10 rounded-full px-4 font-medium sm:h-9"
+          >
+            <Link href="/apps">
+              <Blocks className="mr-1.5 size-4" strokeWidth={1.8} />
+              Manage apps
             </Link>
           </Button>
         </div>
@@ -71,7 +135,7 @@ function CallbackContent() {
 
 export default function IntegrationCallbackPage() {
   return (
-    <Suspense fallback={<main className="bg-background min-h-dvh" />}>
+    <Suspense fallback={<main className="bg-background min-h-dvh w-full flex-1" />}>
       <CallbackContent />
     </Suspense>
   )

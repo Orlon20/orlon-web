@@ -11,6 +11,7 @@ import {
   buildComposioSessionInstructions,
   buildInstalledAppsSummary,
   extractComposioCall,
+  isDeferredActionNarration,
   wantsComposioTools,
 } from "../app/api/chat/composio-stream.ts"
 
@@ -155,6 +156,16 @@ test("extractComposioCall parses tool calls with nested JSON and rejects prose",
     null
   )
   assert.equal(extractComposioCall('[COMPOSIO_CALL: {"tool": invalid}]'), null)
+
+  const longPreamble = `${"a".repeat(450)}\n[COMPOSIO_CALL: {"tool":"COMPOSIO_MULTI_EXECUTE_TOOL","arguments":{"tools":[{"tool_slug":"GMAIL_MOVE_TO_TRASH","arguments":{"message_id":"123"}}]}}]`
+  assert.equal(extractComposioCall(longPreamble)?.tool, "COMPOSIO_MULTI_EXECUTE_TOOL")
+
+  assert.equal(isDeferredActionNarration("I'm moving those messages to Trash now."), true)
+  assert.equal(
+    isDeferredActionNarration("I haven't moved them yet. I'll first retrieve the unread message IDs, then move those messages to Trash."),
+    true
+  )
+  assert.equal(isDeferredActionNarration("Moved all 8 unread emails to Trash."), false)
 })
 
 test("Apps UI lives cleanly in its own /apps tab, Sidebar, and Plus menu without clutter", () => {
