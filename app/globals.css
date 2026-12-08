@@ -5,7 +5,7 @@
 
 /* Every dark theme gets the same dark: utilities. Light themes (Porcelain
    and Paper) deliberately do not. */
-@custom-variant dark (&:is(.dark *, .amoled *, .midnight *, .nord *, .forest *, .mocha *, .aurora *, .nebula *, .tide *));
+@custom-variant dark (&:is(.dark *, .amoled *, .midnight *, .nord *, .forest *, .mocha *, .aurora *, .nebula *, .tide *, .christmas *));
 
 @theme {
   --font-mono: var(--font-geist-mono);
@@ -358,7 +358,7 @@
 }
 
 /* Preserve existing shadows and border tokens on non-Graphite dark themes. */
-:is(.amoled, .midnight, .nord, .forest, .mocha, .aurora, .nebula, .tide) {
+:is(.amoled, .midnight, .nord, .forest, .mocha, .aurora, .nebula, .tide, .christmas) {
   --text-subtle: var(--muted-foreground);
   /* The chip and hairline the components use, per theme, so a pure-black
      canvas gets a visible surface instead of the light theme's black fill. */
@@ -389,10 +389,9 @@
   background-color: var(--popover);
   fill: var(--popover);
 }
-/* 3D Creator's greeting: the words sit a little proud of the surface, with a
-   short extrusion below and a soft contact shadow. Static, so it stays quiet
-   and costs nothing while the page idles. */
-.greeting-3d {
+/* 3D Creator's greeting: the words sit a little proud of the surface on dark themes, with a
+   short extrusion below and a soft contact shadow. Scoped to .dark so light themes stay crisp. */
+.dark .greeting-3d {
   /* Two crisp steps and one soft drop: depth, not a glow. */
   text-shadow:
     0 1px 0 rgb(0 0 0 / 0.55),
@@ -401,18 +400,24 @@
 }
 
 .dark .orlon-suggestion-pill {
-  /* A pill, on the same quiet chip scale as the composer's controls. */
+  /* A pill, on the same quiet chip scale as the composer's controls, with optical edge separation. */
   background-color: var(--chip);
-  border-color: transparent;
-  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+  border-color: rgb(255 255 255 / 0.065);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  color: color-mix(in srgb, var(--foreground) 76%, transparent);
 }
 .dark .orlon-suggestion-pill:hover {
   background-color: var(--chip-hover);
-  border-color: transparent;
+  border-color: rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 6px 16px -8px rgb(0 0 0 / 0.55);
   color: var(--foreground);
+  transform: translate3d(0, -1px, 0);
 }
 .dark .orlon-suggestion-pill:active {
   background-color: var(--chip-active);
+  transform: translate3d(0, 0, 0) scale(0.975);
 }
 .dark .orlon-user-bubble {
   background-color: var(--card);
@@ -846,6 +851,57 @@
   --info-foreground: #07131d;
 }
 
+.christmas {
+  color-scheme: dark;
+  --background: #060d09;
+  --foreground: #f4f1ea;
+  --card: #0c1710;
+  --card-foreground: #f4f1ea;
+  --popover: #14241a;
+  --popover-foreground: #f4f1ea;
+  --secondary: #0f1d14;
+  --secondary-foreground: #f4f1ea;
+  --muted: #14241a;
+  --muted-foreground: #9cb2a2;
+  --muted-icon: #889e8f;
+  --accent: #192b20;
+  --accent-foreground: #f4f1ea;
+  --selected: #25382a;
+  --primary: #f4f1ea;
+  --primary-foreground: #060d09;
+  --border: rgba(235, 224, 200, 0.09);
+  --input: rgba(235, 224, 200, 0.12);
+  --border-floating: rgba(235, 224, 200, 0.14);
+  --menu-highlight: rgba(217, 75, 75, 0.11);
+  --ring: rgba(226, 98, 98, 0.48);
+  --destructive: #d95c5c;
+  --destructive-foreground: #fff3f3;
+  --chart-1: #d95c5c;
+  --chart-2: #58a674;
+  --chart-3: #dfb459;
+  --chart-4: #8fb8d6;
+  --chart-5: #c9869d;
+  --sidebar: #040906;
+  --sidebar-foreground: #f4f1ea;
+  --sidebar-primary: #f4f1ea;
+  --sidebar-primary-foreground: #060d09;
+  --sidebar-accent: rgba(235, 224, 200, 0.065);
+  --sidebar-accent-foreground: #f4f1ea;
+  --sidebar-border: rgba(235, 224, 200, 0.08);
+  --sidebar-ring: rgba(226, 98, 98, 0.48);
+  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.88);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.92);
+  --overlay: rgb(3 7 4 / 0.72);
+  --composer: #0a150f;
+  --accent-brand: #d94b4b;
+  --success: #62b882;
+  --success-foreground: #07170d;
+  --warning: #e5b75a;
+  --warning-foreground: #1b1406;
+  --info: #8bbad6;
+  --info-foreground: #07131d;
+}
+
 .paper {
   color-scheme: light;
   --background: #faf7f1;
@@ -961,7 +1017,7 @@ html[data-accent="rose"] {
   }
 }
 
-:is(.aurora, .nebula, .tide) .orlon-app-shell::before {
+:is(.aurora, .nebula, .tide, .christmas) .orlon-app-shell::before {
   content: "";
   position: absolute;
   /* Oversized so the drift can move it without showing an edge. */
@@ -980,8 +1036,8 @@ html[data-accent="rose"] {
 }
 
 /* Let the shell's gradient show through the workspace as well as its frame. */
-:is(.aurora, .nebula, .tide) .orlon-workspace {
-  background-color: color-mix(in srgb, var(--background) 25%, transparent);
+:is(.aurora, .nebula, .tide, .christmas) .orlon-workspace {
+  background-color: color-mix(in srgb, var(--background) 28%, transparent);
 }
 
 /* Aurora: a cold green-teal wash over near-black. */
@@ -1032,13 +1088,69 @@ html[data-accent="rose"] {
   animation: theme-drift 128s ease-in-out infinite;
 }
 
+/* Christmas: warm evergreen, cranberry glow & quiet snowfall. */
+.christmas .orlon-app-shell::before {
+  background-image:
+    radial-gradient(
+      48% 44% at 18% 22%,
+      rgb(22 86 48 / 0.54),
+      transparent 72%
+    ),
+    radial-gradient(
+      42% 40% at 84% 78%,
+      rgb(142 32 42 / 0.36),
+      transparent 72%
+    ),
+    radial-gradient(
+      36% 32% at 62% 14%,
+      rgb(196 146 56 / 0.16),
+      transparent 70%
+    );
+  animation: theme-drift 96s ease-in-out infinite;
+}
+
+@keyframes christmas-snow {
+  0% {
+    background-position:
+      0px 0px,
+      40px -120px;
+  }
+  100% {
+    background-position:
+      60px 260px,
+      -20px 220px;
+  }
+}
+
+.christmas .orlon-app-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  contain: strict;
+  opacity: 0.34;
+  background-image:
+    radial-gradient(1.4px 1.4px at 18px 24px, rgb(255 252 244 / 0.9) 55%, transparent),
+    radial-gradient(1.1px 1.1px at 92px 68px, rgb(255 252 244 / 0.72) 55%, transparent),
+    radial-gradient(1.5px 1.5px at 154px 118px, rgb(255 245 215 / 0.78) 55%, transparent),
+    radial-gradient(1px 1px at 210px 42px, rgb(255 252 244 / 0.65) 55%, transparent);
+  background-size:
+    260px 260px,
+    220px 220px;
+  animation: christmas-snow 26s linear infinite;
+}
+
 html[data-reduce-motion="on"] .orlon-app-shell::before,
-.orlon-app-shell[data-theme-motion="off"]::before {
+html[data-reduce-motion="on"] .orlon-app-shell::after,
+.orlon-app-shell[data-theme-motion="off"]::before,
+.orlon-app-shell[data-theme-motion="off"]::after {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.aurora, .nebula, .tide) .orlon-app-shell::before {
+  :is(.aurora, .nebula, .tide, .christmas) .orlon-app-shell::before,
+  .christmas .orlon-app-shell::after {
     animation: none;
   }
 }
@@ -2599,4 +2711,48 @@ html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
   opacity: 0.55;
   -webkit-mask-image: radial-gradient(78% 68% at 50% 34%, #000 0%, transparent 76%);
   mask-image: radial-gradient(78% 68% at 50% 34%, #000 0%, transparent 76%);
+}
+
+/* Flagship surface craft: optical workspace crown glow, active status pulse, and frosted popovers. */
+@media (min-width: 768px) {
+  .orlon-workspace {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      var(--workspace-shadow, 0 1px 0 transparent);
+  }
+}
+
+/* Studio atmospheric grid on empty welcome stage: neutral subtle depth on Graphite, zero color wash
+   on AMOLED, light themes, or animated themes (.aurora, .nebula, .tide, .christmas) that paint their own backdrop. */
+.orlon-chat-stage-backdrop {
+  background-image:
+    radial-gradient(min(68vw, 420px) min(40vh, 260px) at 50% 44%, color-mix(in srgb, var(--foreground) 2.2%, transparent), transparent 72%),
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 3.4%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 3.4%, transparent) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    56px 56px,
+    56px 56px;
+  -webkit-mask-image: radial-gradient(min(72vw, 460px) min(44vh, 290px) at 50% 45%, #000 0%, rgb(0 0 0 / 0.4) 44%, transparent 74%);
+  mask-image: radial-gradient(min(72vw, 460px) min(44vh, 290px) at 50% 45%, #000 0%, rgb(0 0 0 / 0.4) 44%, transparent 74%);
+}
+
+:is(.aurora, .nebula, .tide, .christmas) .orlon-chat-stage-backdrop {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 3%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 3%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.amoled .orlon-chat-stage-backdrop {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 2.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 2.5%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orlon-live-stage-glow::before {
+    animation: none;
+  }
 }

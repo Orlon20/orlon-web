@@ -4,4 +4,4 @@
  * pills sit quietly on the composer instead of glowing.
  */
 export const COMPOSER_CONTROL =
-  "h-9 rounded-full border border-transparent bg-(--chip) text-foreground/85 shadow-none hover:bg-(--chip-hover) hover:text-foreground active:bg-(--chip-active) active:scale-[0.97] transition-[background-color,color,scale] duration-(--duration-hover) dark:border-transparent dark:bg-(--chip) dark:hover:bg-(--chip-hover) dark:active:bg-(--chip-active)"
+  "h-9 rounded-full border border-black/[0.06] bg-(--chip) text-foreground/85 shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] hover:bg-(--chip-hover) hover:text-foreground active:bg-(--chip-active) active:scale-[0.97] transition-[background-color,color,border-color,scale,box-shadow] duration-(--duration-hover) dark:border-white/[0.09] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] dark:hover:border-white/[0.16] dark:hover:bg-white/[0.085] dark:active:bg-(--chip-active)"

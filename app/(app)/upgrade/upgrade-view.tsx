@@ -554,7 +554,7 @@ function formatPerk(perk: string): string {
               Compare access to Chat, Code, Research, and creative tools.
             </p>
           </div>
-          {comparison.length > 0 && (
+          {plans.length > 0 && comparison.length > 0 && (
             <Button variant="outline" className={cn(SETTINGS_ACTION, "max-md:min-h-11")} asChild>
               <a href="#compare-plans" onClick={() => setCompareOpen(true)}>Compare plans</a>
             </Button>
@@ -624,23 +624,23 @@ function formatPerk(perk: string): string {
             ))}
           </div>
         ) : plans.length === 0 ? (
-          <div className={cn(SETTINGS_CARD, "mt-6 flex flex-col items-start p-4")}>
-            <span className="bg-muted text-muted-foreground grid size-9 place-items-center rounded-full">
-              <CircleAlert className="size-4" strokeWidth={1.8} />
+          <div className={cn(SETTINGS_CARD, "mt-6 flex flex-col items-center justify-center rounded-2xl border border-black/[0.08] px-6 py-12 text-center shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]")}>
+            <span className="bg-muted/70 text-muted-foreground border-border/60 grid size-10 place-items-center rounded-full border">
+              <CircleAlert className="size-4.5" strokeWidth={1.8} />
             </span>
-            <p className="mt-2.5 text-[13px] font-medium">
+            <p className="mt-3 text-sm font-medium">
               {isError
                 ? "Plans couldn\u2019t be loaded."
                 : "No plans are available right now."}
             </p>
-            <p className="text-muted-foreground mt-1 text-[13px]">
+            <p className="text-muted-foreground mt-1 max-w-sm text-[13px]">
               {isError
                 ? "Check your connection and try again."
                 : "Try again in a moment."}
             </p>
             <Button
               variant="outline"
-              className={cn(SETTINGS_ACTION, "mt-3 max-md:min-h-11")}
+              className={cn(SETTINGS_ACTION, "mt-4 rounded-full px-5 max-md:min-h-11")}
               onClick={() => void refetch()}
               disabled={isFetching}
               aria-busy={isFetching || undefined}
@@ -666,20 +666,25 @@ function formatPerk(perk: string): string {
                   aria-labelledby={`plan-${plan.id}`}
                   className={cn(
                     SETTINGS_CARD,
-                    "flex min-w-0 flex-col p-4 xl:p-5",
-                    (isCurrent || recommended) && "border-foreground/25"
-
+                    "flex min-w-0 flex-col rounded-2xl border p-5 transition-[border-color,box-shadow] duration-(--duration-hover) xl:p-5",
+                    recommended && !isCurrent
+                      ? "border-black/[0.18] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/0.65),0_14px_34px_-16px_rgb(0_0_0/0.14)] dark:border-white/[0.2] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_18px_42px_-16px_rgb(0_0_0/0.72)]"
+                      : isCurrent
+                        ? "border-foreground/25 dark:border-white/[0.22]"
+                        : "border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] hover:border-black/[0.14] dark:border-white/[0.09] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.055)] dark:hover:border-white/[0.16]"
                   )}
                 >
                   <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <h2
                       id={`plan-${plan.id}`}
-                      className="min-w-0 text-base leading-5 font-semibold wrap-anywhere"
+                      className="min-w-0 text-base leading-5 font-semibold tracking-tight wrap-anywhere"
                     >
                       {plan.name}
                     </h2>
                     {recommended && !isCurrent && (
-                      <span className="text-muted-foreground text-xs font-medium">Recommended</span>
+                      <span className="border-black/[0.08] bg-black/[0.04] text-foreground dark:border-white/[0.14] dark:bg-white/[0.08] rounded-full border px-2.5 py-0.5 text-[11px] leading-4 font-medium">
+                        Recommended
+                      </span>
                     )}
                   </div>
                   <p className="mt-3 flex min-h-9 flex-wrap items-baseline gap-x-1.5">
@@ -810,12 +815,12 @@ function formatPerk(perk: string): string {
           </div>
         )}
 
-        {comparison.length > 0 && (
+        {plans.length > 0 && comparison.length > 0 && (
           <section id="compare-plans" className="scroll-mt-16 mt-8 md:mt-10">
             <h2 className="text-base font-semibold tracking-tight">
               Compare plans
             </h2>
-            <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden")}>
+            <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden rounded-2xl border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]")}>
               <button
                 type="button"
                 aria-expanded={compareOpen}
@@ -963,7 +968,7 @@ function formatPerk(perk: string): string {
           <h2 className="text-base font-semibold tracking-tight">
             Common questions
           </h2>
-          <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden")}>
+          <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden rounded-2xl border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]")}>
             {FAQ.map((item, i) => (
               <div
                 key={item.q}

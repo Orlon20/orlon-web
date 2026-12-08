@@ -195,6 +195,7 @@ function Sidebar({
         <SheetContent
           ref={swipe.ref}
           {...swipe.handlers}
+          swipeToDismiss={false}
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"

@@ -10,6 +10,7 @@ export const DEVICE_PREFS_KEYS = [
   "theme-motion",
   "attach-long-pastes",
   "oru-companion",
+  "stage-grid",
   "text-size",
   "reduce-motion",
   "instructions-enabled",

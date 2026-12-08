@@ -17,6 +17,7 @@ export function AccessibilityPreferences({ index = 4 }: { index?: number }) {
   const [size, setSize] = useDeviceValue("text-size", "default")
   const [motion, setMotion] = useDeviceValue("reduce-motion", "off")
   const [themeMotion, setThemeMotion] = useDevicePreference("theme-motion")
+  const [stageGrid, setStageGrid] = useDevicePreference("stage-grid")
 
   return (
     <Group
@@ -51,6 +52,12 @@ export function AccessibilityPreferences({ index = 4 }: { index?: number }) {
         description="Animate Aurora, Nebula, and Tide when reduced motion is off."
         checked={themeMotion}
         onChange={setThemeMotion}
+      />
+      <ToggleRow
+        title="Home grid backdrop"
+        description="Show a subtle architectural grid behind the start screen."
+        checked={stageGrid}
+        onChange={setStageGrid}
       />
     </Group>
   )

@@ -35,7 +35,27 @@ export async function webFetch(
 ): Promise<Response> {
   const target = `${ORIGIN}${path}`
   const service = await binding()
-  return service ? service.fetch(target, init) : fetch(target, init)
+  if (!service) return fetch(target, init)
+
+  const rest: RequestInit = { ...init }
+  delete rest.cache
+  try {
+    const response = await service.fetch(target, rest)
+    const contentType = response.headers.get("content-type") || ""
+    if (
+      process.env.NODE_ENV === "development" &&
+      response.status === 503 &&
+      !contentType.includes("application/json")
+    ) {
+      return fetch(target, init)
+    }
+    return response
+  } catch (error) {
+    if (process.env.NODE_ENV === "development") {
+      return fetch(target, init)
+    }
+    throw error
+  }
 }
 
 export { ORIGIN as LEGACY_WEB_ORIGIN }

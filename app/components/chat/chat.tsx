@@ -12,8 +12,11 @@ import { Suggestions } from "@/app/components/chat-input/suggestions"
 import { useModel } from "@/app/components/chat/use-model"
 import { useModel as useModelCatalog } from "@/lib/model-store/provider"
 import { EMPTY_PRIMARY, EmptyState } from "@/app/components/layout/empty-state"
+import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useKeyShortcut } from "@/app/hooks/use-key-shortcut"
 import { useChatDraft } from "@/app/hooks/use-chat-draft"
+import { useSidebar } from "@/components/ui/sidebar"
+import { useEdgeSwipeOpen } from "@/components/ui/use-drawer-swipe"
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
 import { ErrorNotice } from "@/components/errors/error-notice"
@@ -22,7 +25,8 @@ import {
   type ScrollToBottomState,
 } from "@/components/prompt-kit/scroll-button"
 import { GreetingReveal } from "@/components/ui/greeting-reveal"
-import { OrlonMascot, type MascotMood } from "@/components/icons/orlon-mascot"
+import type { MascotMood } from "@/components/icons/orlon-mascot"
+import { GreetingMascotStage } from "./greeting-mascot"
 import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
 import { AdultConfirm } from "./adult-confirm"
 import { CanvasPane } from "./canvas-pane"
@@ -47,13 +51,8 @@ import {
 } from "@/lib/orlon-ui/actions"
 import { CanvasProvider } from "@/lib/orlon-ui/canvas"
 import { useProjects } from "@/lib/projects/provider"
-import {
-  getOruGreetingSizeClasses,
-  resolveOruTintColor,
-  shouldShowOruOnSurface,
-  useOruCustomization,
-} from "@/lib/orlon/oru-preferences"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
 import { MessageSquareDashed, SquarePen } from "lucide-react"
@@ -155,13 +154,15 @@ export function Chat({
   } = useMessages()
   const { user } = useUser()
   const { preferences } = useUserPreferences()
-  const oru = useOruCustomization()
-  const showGreetingMascot = shouldShowOruOnSurface(
-    oru.enabled,
-    oru.placement,
-    "greeting"
-  )
+  const [stageGrid] = useDevicePreference("stage-grid")
   const { draftValue, clearDraft } = useChatDraft(chatId)
+  const isMobileViewport = useBreakpoint(768)
+  const { openMobile, setOpenMobile } = useSidebar()
+  const chatDrawerSwipe = useEdgeSwipeOpen({
+    onOpen: () => setOpenMobile(true),
+    enabled: isMobileViewport && !openMobile,
+    fullSurface: true,
+  })
 
   // File upload functionality
   const {
@@ -814,7 +815,14 @@ export function Chat({
   return (
     <CanvasProvider>
       <div className="flex h-full min-h-0 min-w-0 w-full">
-        <div data-orlon-surface="chat" className="@container/main relative flex h-full min-h-0 flex-1 flex-col">
+        <div
+          data-orlon-surface="chat"
+          className="@container/main relative isolate flex h-full min-h-0 flex-1 flex-col"
+          {...chatDrawerSwipe}
+        >
+          {showOnboarding && stageGrid && (
+            <div aria-hidden className="orlon-chat-stage-backdrop pointer-events-none absolute inset-0 -z-10" />
+          )}
       <DialogAuth open={hasDialogAuth} setOpen={setHasDialogAuth} />
       {(imageLibraryOpen || imageLibraryRequested) && (
         <ImageLibrary
@@ -854,29 +862,18 @@ export function Chat({
               initial={false}
               animate={{ opacity: 1 }}
             >
-              {showGreetingMascot && (
-                <OrlonMascot
-                  mood={mascotMood}
-                  placement="greeting"
-                  accessory={oru.accessory}
-                  motion={oru.motion}
-                  tintColor={resolveOruTintColor(oru.tint)}
+              <GreetingMascotStage mood={mascotMood}>
+                <GreetingReveal
+                  key={stableGreeting}
+                  as="h1"
+                  text={stableGreeting}
+                  delay={32}
                   className={cn(
-                    "text-foreground max-md:in-data-[keyboard=open]:hidden",
-                    getOruGreetingSizeClasses(oru.size)
+                    COMPOSER_WELCOME_HEADING,
+                    "max-md:mb-0 max-md:max-w-[21rem] max-md:text-[clamp(1.3125rem,5.4vw,1.5rem)]"
                   )}
                 />
-              )}
-              <GreetingReveal
-                key={stableGreeting}
-                as="h1"
-                text={stableGreeting}
-                delay={32}
-                className={cn(
-                  COMPOSER_WELCOME_HEADING,
-                  "max-md:mb-0 max-md:max-w-[21rem] max-md:text-[clamp(1.625rem,7.5vw,1.875rem)]"
-                )}
-              />
+              </GreetingMascotStage>
             </motion.div>
           ) : (
             <motion.div

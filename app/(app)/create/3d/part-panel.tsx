@@ -115,7 +115,7 @@ export function PartPanel({
       className="overflow-hidden"
       aria-label="Selected parts"
     >
-      <div className="border-border/60 bg-card mt-2 flex flex-col gap-3 rounded-2xl border p-3">
+      <div className="border-black/[0.08] bg-card mt-2 flex flex-col gap-3 rounded-2xl border p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.055),0_12px_28px_-16px_rgba(0,0,0,0.65)]">
         <div className="flex items-center justify-between gap-2">
           {parts.length === 1 ? (
             <Input

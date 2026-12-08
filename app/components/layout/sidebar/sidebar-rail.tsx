@@ -14,6 +14,7 @@ import {
 import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
+import { Blocks } from "lucide-react"
 import Link from "next/link"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible, type AccountNavItem } from "./nav-flags"
@@ -140,6 +141,21 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href="/apps"
+                aria-label="Apps"
+                aria-current={pathname === "/apps" ? "page" : undefined}
+                className={cn(RAIL_BUTTON, pathname === "/apps" && RAIL_BUTTON_ACTIVE)}
+              >
+                <Blocks {...NAV_ICON} />
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={8}>
+              Apps
+            </TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <a

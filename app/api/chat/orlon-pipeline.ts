@@ -631,7 +631,18 @@ export async function orlonPipelineStream(
             )
           }
         }
-        if (!turn.done && !turn.failed && !request.signal.aborted) throw new Error("Interrupted stream")
+        if (!turn.done && !turn.failed && !request.signal.aborted) {
+          if (!turn.text.trim()) throw new Error("Interrupted stream")
+          // Upstream dropped after streaming tokens: preserve what reached the user cleanly.
+          turn.done = {
+            type: ORLON_ANNOTATION.done,
+            conversationId: turn.conversationId,
+            messageId: "",
+            searched: turn.searched,
+            content: turn.text.slice(0, 200_000),
+          }
+          if (!holdDone) annotate(turn.done)
+        }
         return { ...turn, elapsedMs: Date.now() - startedAt }
       }
 

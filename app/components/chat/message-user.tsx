@@ -190,7 +190,7 @@ export function MessageUser({
       ) : children.trim() ? (
         <MessageContent
           className={cn(
-            "orlon-user-bubble bg-accent/75 border-(--edge) prose dark:prose-invert orlon-reply-type text-foreground [box-shadow:var(--bubble-shadow)] relative max-w-[84%] rounded-[22px] border px-4 py-2.5 leading-[1.5] motion-reduce:animate-none sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0",
+            "orlon-user-bubble bg-accent/80 border-(--edge) prose dark:prose-invert orlon-reply-type text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_2px_10px_-4px_rgb(0_0_0/0.08)] dark:border-white/[0.11] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.07),0_6px_18px_-8px_rgb(0_0_0/0.55)] relative max-w-[84%] rounded-[22px] border px-4 py-2.5 leading-[1.52] motion-reduce:animate-none sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0",
             animateIn && "orlon-msg-user-in"
           )}
           markdown={true}
@@ -213,7 +213,7 @@ export function MessageUser({
           {children}
         </MessageContent>
       ) : null}
-      <MessageActions className="flex gap-0 transition-opacity duration-150 max-md:pointer-events-none max-md:opacity-0 max-md:group-focus-within:pointer-events-auto max-md:group-focus-within:opacity-100 md:opacity-0 md:duration-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+      <MessageActions className="flex gap-0.5 transition-opacity duration-150 max-md:opacity-75 max-md:active:opacity-100 md:opacity-0 md:duration-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
         <MessageAction tooltip={copied ? "Copied!" : "Copy text"} side="bottom">
           <button
             className={MESSAGE_ACTION_BUTTON}

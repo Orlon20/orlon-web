@@ -48,5 +48,23 @@ export async function apiFetch(
   // in all runtimes; strip `cache` cleanly while preserving signal, headers, method, body.
   const rest: RequestInit = { ...init }
   delete rest.cache
-  return service.fetch(target, rest)
+  try {
+    const response = await service.fetch(target, rest)
+    const contentType = response.headers.get("content-type") || ""
+    // In Next dev (OpenNext Cloudflare shim), an unlinked Wrangler service binding
+    // responds with a plain-text 503 stub instead of JSON from the worker.
+    if (
+      process.env.NODE_ENV === "development" &&
+      response.status === 503 &&
+      !contentType.includes("application/json")
+    ) {
+      return fetch(target, init)
+    }
+    return response
+  } catch (error) {
+    if (process.env.NODE_ENV === "development") {
+      return fetch(target, init)
+    }
+    throw error
+  }
 }

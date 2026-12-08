@@ -1,6 +1,7 @@
 "use client"
 
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
+import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
 import {
   COMPOSER_WELCOME_HEADING,
   COMPOSER_WELCOME_LAYOUT,
@@ -13,8 +14,11 @@ import {
   HeaderAction,
 } from "@/app/components/layout/header-action"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
+import { GreetingMascotStage } from "@/app/components/chat/greeting-mascot"
+import { useSidebar } from "@/components/ui/sidebar"
+import { useEdgeSwipeOpen } from "@/components/ui/use-drawer-swipe"
 import { ErrorNotice } from "@/components/errors/error-notice"
-import { OrlonMascot, type MascotMood } from "@/components/icons/orlon-mascot"
+import { type MascotMood } from "@/components/icons/orlon-mascot"
 import { GreetingReveal } from "@/components/ui/greeting-reveal"
 import { Button } from "@/components/ui/button"
 import {
@@ -51,12 +55,7 @@ import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { useSaveSnapshot, useSnapshot } from "@/lib/query-snapshot"
 import { useThinkingEffort } from "@/lib/thinking-effort/store"
-import {
-  getOruGreetingSizeClasses,
-  resolveOruTintColor,
-  shouldShowOruOnSurface,
-  useOruCustomization,
-} from "@/lib/orlon/oru-preferences"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { cn, generateUUID } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -90,6 +89,7 @@ type Turn = {
 
 const AUTO = MODEL_DEFAULT
 const PANEL_KEY = "create3d-panel-width"
+const INACTIVITY_SLEEP_MS = 28_000
 
 /** A picture becomes the JPEG the worker accepts (≤1.5 MB, longest side 1024). */
 async function toJpeg(file: File): Promise<string> {
@@ -141,6 +141,7 @@ function markStudioThumb(id: string) {
 
 export function Create3DView() {
   const isMobile = useBreakpoint(768)
+  const { openMobile, setOpenMobile } = useSidebar()
   // The page's own width decides the layout, not the window's: with the
   // sidebar open on a mid-size screen there may not be room for the side
   // panel and a usable viewer, so it stacks like on a phone.
@@ -154,19 +155,19 @@ export function Create3DView() {
     return () => ro.disconnect()
   }, [])
   const stacked = isMobile || cramped
+  const [activityTick, setActivityTick] = useState(0)
+  const [sleptForKey, setSleptForKey] = useState<string | null>(null)
+  const noteComposerActivity = useCallback(() => {
+    setActivityTick((tick) => tick + 1)
+  }, [])
   const { account } = useOrlonAccount()
   const { acceptTerms } = useTermsAcceptance()
   const signedIn = account.state === "signedIn"
   const signedInUsername =
     account.state === "signedIn" ? account.user.username : null
-  const oru = useOruCustomization()
-  const showGreetingMascot = shouldShowOruOnSurface(
-    oru.enabled,
-    oru.placement,
-    "greeting"
-  )
   const queryClient = useQueryClient()
   const effort = useThinkingEffort()
+  const [stageGrid] = useDevicePreference("stage-grid")
   const { models } = useModel()
 
   const [prompt, setPrompt] = useState("")
@@ -361,9 +362,14 @@ export function Create3DView() {
       if (model.id) void saveThumbnail(model.id)
     }
     if (!views) return finish(summary, built)
-    const findings = issues.length
-      ? `\nAutomatic checks found: ${issues.join("; ")}.`
-      : ""
+    const sparseHint =
+      built.parts.length < 14
+        ? " The build feels sparse: refine blocky shapes into smooth loft/lathe/tube/dome/arch geometry, bevel hard edges, and add missing recognizable sub-assemblies, trim, or symmetry."
+        : ""
+    const findings =
+      issues.length || sparseHint
+        ? `\nAutomatic checks:${issues.length ? ` ${issues.join("; ")}.` : ""}${sparseHint}`
+        : ""
     const next: Model3D = { ...built, parts: built.parts.slice() }
     let changes = 0
     let done: Extract<BuildEvent, { kind: "done" }> | null = null
@@ -946,14 +952,40 @@ export function Create3DView() {
         ? `Edit ${selected.length} parts…`
         : "Describe a change…"
   const running = turns.find((t) => t.state === "running")
-  const homeMood: MascotMood = prompt.trim() || picture ? "typing" : "idle"
-  const mascotMood: MascotMood =
-    turns.at(-1)?.state === "error"
-      ? "error"
-      : busy
-        ? running?.activity.startsWith("Checking")
-          ? "thinking"
-          : "building"
+  const hasError = turns.at(-1)?.state === "error"
+  const activeActivityKey = `${activityTick}:${Boolean(busy)}:${hasError ? 1 : 0}:${prompt.length > 0 ? 1 : 0}:${picture ? 1 : 0}:${turns.length}:${model?.id ?? ""}:${buildMode}`
+  const isMascotSleeping =
+    !busy && !hasError && sleptForKey === activeActivityKey
+
+  useEffect(() => {
+    if (busy || hasError) return
+    const timer = window.setTimeout(() => {
+      setSleptForKey(activeActivityKey)
+    }, INACTIVITY_SLEEP_MS)
+    return () => window.clearTimeout(timer)
+  }, [activeActivityKey, busy, hasError])
+
+  const homeDrawerSwipe = useEdgeSwipeOpen({
+    onOpen: () => setOpenMobile(true),
+    enabled: !workspace && isMobile && !openMobile,
+    fullSurface: true,
+  })
+
+  const homeMood: MascotMood = hasError
+    ? "error"
+    : isMascotSleeping
+      ? "sleeping"
+      : prompt.trim() || picture
+        ? "typing"
+        : "idle"
+  const mascotMood: MascotMood = hasError
+    ? "error"
+    : busy
+      ? running?.activity.startsWith("Checking")
+        ? "thinking"
+        : "building"
+      : isMascotSleeping
+        ? "sleeping"
         : prompt.trim() || picture
           ? "typing"
           : "idle"
@@ -983,6 +1015,9 @@ export function Create3DView() {
       showQuality={!workspace && signedIn}
       highLeft={highLeft}
       mascotMood={workspace ? mascotMood : undefined}
+      mascotAccessory="hardhat"
+      allowCompact={!workspace}
+      onComposerActivity={noteComposerActivity}
     />
   )
 
@@ -1015,41 +1050,46 @@ export function Create3DView() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 0.985 }}
             transition={{ duration: 0.2, ease: EASE_STANDARD }}
-            className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center md:pt-[min(7vh,4rem)] md:pb-9"
+            className="@container/main relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto"
+            {...homeDrawerSwipe}
           >
-            <div className={cn(COMPOSER_WELCOME_LAYOUT, "flex-col")}>
-              {showGreetingMascot && (
-                <OrlonMascot
-                  mood={homeMood}
-                  placement="greeting"
-                  accessory={oru.accessory}
-                  motion={oru.motion}
-                  tintColor={resolveOruTintColor(oru.tint)}
-                  className={cn(
-                    "text-foreground max-md:in-data-[keyboard=open]:hidden",
-                    getOruGreetingSizeClasses(oru.size)
-                  )}
-                />
-              )}
-              <GreetingReveal
-                as="h1"
-                text="What would you like to build?"
-                delay={32}
-                className={cn(COMPOSER_WELCOME_HEADING, "greeting-3d")}
+            {stageGrid && (
+              <div aria-hidden className="orlon-chat-stage-backdrop pointer-events-none absolute inset-0 -z-10" />
+            )}
+            <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-end md:justify-center md:pt-[min(7vh,4rem)]">
+              <div className={cn(COMPOSER_WELCOME_LAYOUT, "flex-col")}>
+                <GreetingMascotStage mood={homeMood} accessory="hardhat">
+                  <GreetingReveal
+                    as="h1"
+                    text="What would you like to build?"
+                    delay={32}
+                    className={cn(
+                      COMPOSER_WELCOME_HEADING,
+                      "greeting-3d max-md:mb-0 max-md:max-w-[21rem] max-md:text-[clamp(1.3125rem,5.4vw,1.5rem)]"
+                    )}
+                  />
+                </GreetingMascotStage>
+              </div>
+              <ComposerDock
+                className="max-md:shrink-0 max-md:px-3 max-md:in-data-[keyboard=open]:pb-2"
+                composer={composer}
+                suggestions={
+                  <Suggestions
+                    config={CREATE3D_SUGGESTIONS}
+                    value={prompt}
+                    onValueChange={(next) => {
+                      noteComposerActivity()
+                      setPrompt(next)
+                    }}
+                    onSuggestion={(s) => {
+                      noteComposerActivity()
+                      void build(s)
+                    }}
+                  />
+                }
               />
             </div>
-            <ComposerDock
-              className="max-md:shrink-0 max-md:px-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2"
-              composer={composer}
-              suggestions={
-                <Suggestions
-                  config={CREATE3D_SUGGESTIONS}
-                  value={prompt}
-                  onValueChange={setPrompt}
-                  onSuggestion={(s) => void build(s)}
-                />
-              }
-            />
+            <ComposerFooter />
           </motion.div>
         ) : (
           <motion.div
@@ -1508,7 +1548,7 @@ function TurnList({
               transition={{ duration: 0.2, ease: EASE_STANDARD }}
               className="flex flex-col gap-1.5"
             >
-              <p className="bg-accent/75 orlon-reply-type ms-auto max-w-[85%] rounded-2xl px-4 py-2 leading-normal wrap-anywhere">
+              <p className="orlon-user-bubble bg-accent/75 orlon-reply-type ms-auto max-w-[85%] rounded-2xl border border-black/[0.06] px-4 py-2 leading-normal wrap-anywhere shadow-[inset_0_1px_0_rgb(255_255_255/0.3)] dark:border-white/[0.08] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]">
                 {turn.prompt}
               </p>
               {turn.state === "running" ? (

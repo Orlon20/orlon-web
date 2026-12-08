@@ -1,5 +1,17 @@
 import type { OruAccessory } from "@/lib/orlon/oru-preferences-config"
 
+/** Pixel-art construction hard hat used in build poses and 3D Creator. */
+export function OruHardHat({ dy = 0 }: { dy?: number }) {
+  return (
+    <g transform={dy !== 0 ? `translate(0 ${dy})` : undefined}>
+      <rect x="5" y="0" width="8" height="2" fill="#f59e0b" />
+      <rect x="6" y="0" width="6" height="1" fill="#fde68a" />
+      <rect x="3" y="2" width="12" height="1" fill="#fbbf24" />
+      <rect x="8" y="1" width="1" height="1" fill="#d97706" />
+    </g>
+  )
+}
+
 /**
  * Shared pixel-art accessories positioned on Oru's 18px-wide coordinate grid.
  * Works across both OruSprite (composer) and OrlonMascot (greeting).
@@ -75,6 +87,9 @@ export function OruAccessoryLayer({
           <rect x="8" y="2" width="2" height="1" fill="#0ea5e9" />
         </g>
       )
+
+    case "hardhat":
+      return <OruHardHat dy={dy} />
 
     default:
       return null

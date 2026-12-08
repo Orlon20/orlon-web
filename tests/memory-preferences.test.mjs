@@ -10,10 +10,14 @@ globalThis.window = {
     setItem: (k, v) => store.set(k, String(v)),
   },
 }
-const { extractAnswerPreference, updateLocalMemoriesFromTurn } = await import(
-  "../lib/orlon/client-memory.ts"
+const {
+  extractAnswerPreference,
+  extractRememberedFacts,
+  updateLocalMemoriesFromTurn,
+} = await import("../lib/orlon/client-memory.ts")
+const { mergeAndSelectMemories, selectDirectMemories } = await import(
+  "../lib/orlon/memory-server.ts"
 )
-const { selectDirectMemories } = await import("../lib/orlon/memory-server.ts")
 
 test("standing answer preferences are captured from ordinary phrasing", () => {
   for (const text of [
@@ -98,4 +102,33 @@ test("saved answer preferences are sent as rules, not background", async () => {
   const route = (await import("node:fs")).readFileSync(new URL("../app/api/chat/route.ts", import.meta.url), "utf8")
   assert.match(route, /How this person wants every answer/)
   assert.match(route, /follow these over the default length and format/)
+})
+
+test("multi-clause fact capture, slot replacement, and code-fence safety", () => {
+  store.clear()
+  const extracted = extractRememberedFacts(
+    "Hey! My name is Alex and I live in Seattle. ```js\n// call me FakeCode\n```"
+  )
+  assert.ok(extracted.some((item) => /Alex/i.test(item)))
+  assert.ok(extracted.some((item) => /Seattle/i.test(item)))
+  assert.ok(!extracted.some((item) => /FakeCode/i.test(item)))
+
+  updateLocalMemoriesFromTurn("My name is Alex. I live in Seattle.", "u2")
+  const updated = updateLocalMemoriesFromTurn("Call me John and I moved to Toronto.", "u2")
+  assert.ok(updated.some((item) => /John/i.test(item)))
+  assert.ok(!updated.some((item) => /Alex/i.test(item)), "stale name slot replaced")
+  assert.ok(updated.some((item) => /Toronto/i.test(item)))
+  assert.ok(!updated.some((item) => /Seattle/i.test(item)), "stale location slot replaced")
+})
+
+test("meta recall queries and merged memories surface core identity without stale duplicates", () => {
+  const recalled = mergeAndSelectMemories(
+    ["Call me Alex", "Lives in Seattle"],
+    ["Call me John", "I live in Toronto"],
+    "What do you know about me?"
+  )
+  assert.ok(recalled.some((m) => /John/i.test(m)))
+  assert.ok(!recalled.some((m) => /Alex/i.test(m)))
+  assert.ok(recalled.some((m) => /Toronto/i.test(m)))
+  assert.ok(!recalled.some((m) => /Seattle/i.test(m)))
 })

@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import { useDrawerSwipe } from "@/components/ui/use-drawer-swipe"
 import { dismissKeyboard, isTouchUI } from "@/lib/viewport"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
@@ -49,16 +50,25 @@ function SheetContent({
   children,
   side = "right",
   overlayClassName,
+  swipeToDismiss = true,
   onCloseAutoFocus,
   ref: externalRef,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
   overlayClassName?: string
+  swipeToDismiss?: boolean
 }) {
   // Same keyboard rules as the bottom sheets (drawer.tsx): opening closes
   // the keyboard, and closing never refocuses a text field behind.
   const ref = React.useRef<HTMLDivElement>(null)
+  const closeRef = React.useRef<HTMLButtonElement>(null)
+  const swipe = useDrawerSwipe({
+    side,
+    enabled: swipeToDismiss && side !== "top",
+    onClose: () => closeRef.current?.click(),
+  })
+
   React.useLayoutEffect(() => {
     dismissKeyboard(ref.current)
   }, [])
@@ -68,9 +78,11 @@ function SheetContent({
       <SheetPrimitive.Content
         ref={(node: HTMLDivElement | null) => {
           ref.current = node
+          swipe.setRef(node)
           if (typeof externalRef === "function") externalRef(node)
           else if (externalRef) externalRef.current = node
         }}
+        {...swipe.handlers}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event)
           if (!event.defaultPrevented && isTouchUI()) event.preventDefault()
@@ -90,8 +102,17 @@ function SheetContent({
         )}
         {...props}
       >
+        {side === "bottom" && swipeToDismiss && (
+          <div
+            aria-hidden="true"
+            className="bg-muted-foreground/30 mx-auto mt-2.5 -mb-2 h-1 w-9 shrink-0 rounded-full sm:hidden"
+          />
+        )}
         {children}
-        <SheetPrimitive.Close className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring absolute top-4 right-4 grid size-9 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
+        <SheetPrimitive.Close
+          ref={closeRef}
+          className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring absolute top-4 right-4 grid size-9 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+        >
           <XIcon className="size-4" />
           <span className="sr-only">Close</span>
         </SheetPrimitive.Close>

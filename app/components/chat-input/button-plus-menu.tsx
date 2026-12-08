@@ -1,5 +1,6 @@
 "use client"
 
+import { AppLogo } from "@/app/components/integrations/app-logo"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useMenuFocusReturn } from "@/app/hooks/use-menu-focus-return"
 import { Button } from "@/components/ui/button"
@@ -10,14 +11,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { SquishSwitch } from "@/components/ui/squish-switch"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useIntegrations } from "@/lib/integrations/use-integrations"
 import { cn } from "@/lib/utils"
 import { dismissKeyboard } from "@/lib/viewport"
 import {
+  Blocks,
   Camera,
   FileUp,
   ImagePlus,
@@ -25,6 +29,7 @@ import {
   Plus,
   Sparkles,
 } from "lucide-react"
+import Link from "next/link"
 import { useRef } from "react"
 
 type ButtonPlusMenuProps = {
@@ -41,6 +46,8 @@ type ButtonPlusMenuProps = {
   single?: boolean
   onCreateImage?: () => void
   onImageLibrary?: () => void
+  onApps?: () => void
+  isAuthenticated?: boolean
 }
 
 export function ButtonPlusMenu({
@@ -55,12 +62,19 @@ export function ButtonPlusMenu({
   single = false,
   onCreateImage,
   onImageLibrary,
+  onApps,
+  isAuthenticated = false,
 }: ButtonPlusMenuProps) {
   const isMobile = useBreakpoint(768)
   const { triggerProps, onCloseAutoFocus } = useMenuFocusReturn()
   const filesInputRef = useRef<HTMLInputElement>(null)
   const imagesInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
+  const integrations = useIntegrations("")
+  const installedApps =
+    onApps && isAuthenticated && integrations.query.data?.configured !== false
+      ? (integrations.query.data?.connected ?? [])
+      : []
 
   const pick = (input: React.RefObject<HTMLInputElement | null>) => {
     dismissKeyboard()
@@ -111,7 +125,7 @@ export function ButtonPlusMenu({
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-muted-foreground size-9 rounded-full p-0 hover:bg-(--chip-hover) hover:text-foreground md:size-10"
+                className="text-foreground/75 hover:bg-(--chip-hover) hover:text-foreground size-9 rounded-full bg-black/[0.022] p-0 md:size-10 dark:bg-white/[0.03] dark:hover:bg-white/[0.075]"
                 type="button"
                 aria-label="Add files and tools"
                 disabled={disabled}
@@ -126,7 +140,7 @@ export function ButtonPlusMenu({
             side="top"
             sideOffset={10}
             onCloseAutoFocus={onCloseAutoFocus}
-            className="w-auto min-w-44 p-1.5"
+            className="w-56 min-w-48 rounded-2xl p-1.5"
           >
             {onCreateImage && (
               <>
@@ -178,6 +192,63 @@ export function ButtonPlusMenu({
                   <Images className="size-4" strokeWidth={1.8} />
                   <span>Your images</span>
                 </DropdownMenuItem>
+              </>
+            )}
+            {onApps && (
+              <>
+                <DropdownMenuSeparator className="my-1" />
+                {installedApps.length > 0 ? (
+                  <div
+                    className="px-1 py-1"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <div className="mb-1 flex items-center justify-between px-1.5">
+                      <span className="text-muted-foreground text-[11px] font-medium">
+                        Installed apps
+                      </span>
+                      <Link
+                        href="/apps"
+                        onClick={() => onApps()}
+                        className="text-muted-foreground hover:text-foreground text-[11px] font-medium transition-colors"
+                      >
+                        Manage
+                      </Link>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      {installedApps.map((app) => (
+                        <div
+                          key={app.id}
+                          className="hover:bg-accent/60 flex items-center justify-between gap-2 rounded-xl px-1.5 py-1.5"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <AppLogo name={app.name} logo={app.logo} size="sm" />
+                            <span className="truncate text-[13px] font-medium">
+                              {app.name}
+                            </span>
+                          </div>
+                          <SquishSwitch
+                            checked={app.enabled}
+                            disabled={integrations.toggle.isPending}
+                            ariaLabel={`Enable ${app.name}`}
+                            onChange={(enabled) =>
+                              integrations.toggle.mutate({
+                                slug: app.toolkitSlug,
+                                enabled,
+                              })
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <DropdownMenuItem asChild className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]">
+                    <Link href="/apps" onClick={onApps}>
+                      <Blocks className="size-4" strokeWidth={1.8} />
+                      <span>Apps</span>
+                    </Link>
+                  </DropdownMenuItem>
+                )}
               </>
             )}
             {(canImprove || isImproving) && (

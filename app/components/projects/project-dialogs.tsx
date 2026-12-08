@@ -135,7 +135,12 @@ export function ProjectFormDialog({
             <span className="text-muted-foreground text-xs font-medium">
               Instructions <span className="font-normal">(optional)</span>
             </span>
-            <span className="text-muted-foreground text-[11px] tabular-nums">
+            <span
+              className={cn(
+                "text-[11px] tabular-nums",
+                left <= 100 ? "text-warning" : "text-muted-foreground"
+              )}
+            >
               {left.toLocaleString()} left
             </span>
           </span>
@@ -186,6 +191,7 @@ export function DeleteProjectDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
+            className="bg-destructive hover:bg-destructive/90 text-white"
             onClick={async () => {
               onOpenChange(false)
               onDeleted?.()

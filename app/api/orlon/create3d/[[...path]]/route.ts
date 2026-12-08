@@ -77,7 +77,7 @@ async function forward(request: Request, parts: string[]) {
         headers: {
           Accept: streaming ? "text/event-stream" : "application/json",
           ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-          Cookie: `orlon_device=${device}; ${SESSION_COOKIE}=${token}`,
+          Cookie: `orlon_device=${device}; ${SESSION_COOKIE}=${encodeURIComponent(token)}`,
           "X-Orlon-Client": "web",
           "User-Agent": "Orlon-Web",
         },

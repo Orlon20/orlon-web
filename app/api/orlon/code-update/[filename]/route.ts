@@ -16,36 +16,26 @@ async function handle(
   const release = await readCodeRelease()
   const baseUrl = new URL(request.url).origin
 
-  if (filename === "latest.yml") {
-    if (!release?.version || !release.windows) {
-      return NextResponse.json({ error: "No Windows release." }, { status: 404 })
+  if (filename === "latest.yml" || filename === "latest-linux.yml") {
+    const artifact =
+      filename === "latest.yml" ? release?.windows : release?.linux
+    const manifest =
+      release &&
+      artifact &&
+      buildElectronManifestYaml(release, artifact, baseUrl)
+    if (!manifest) {
+      return NextResponse.json(
+        { error: "No verified installer for this platform." },
+        { status: 404 }
+      )
     }
-    return new NextResponse(
-      headOnly ? null : buildElectronManifestYaml(release, release.windows, baseUrl),
-      {
-        status: 200,
-        headers: {
-          "Content-Type": "text/yaml; charset=utf-8",
-          "Cache-Control": "no-store",
-        },
-      }
-    )
-  }
-
-  if (filename === "latest-linux.yml") {
-    if (!release?.version || !release.linux) {
-      return NextResponse.json({ error: "No Linux release." }, { status: 404 })
-    }
-    return new NextResponse(
-      headOnly ? null : buildElectronManifestYaml(release, release.linux, baseUrl),
-      {
-        status: 200,
-        headers: {
-          "Content-Type": "text/yaml; charset=utf-8",
-          "Cache-Control": "no-store",
-        },
-      }
-    )
+    return new NextResponse(headOnly ? null : manifest, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/yaml; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    })
   }
 
   const isWin = filename === "orlon-code-win-x64.exe"
@@ -54,9 +44,19 @@ async function handle(
     return NextResponse.json({ error: "Not found." }, { status: 404 })
   }
 
-  const remoteUrl = isWin ? release?.windows?.url : release?.linux?.url
+  const artifact = isWin ? release?.windows : release?.linux
+  const digest = new URL(request.url).searchParams.get("sha512")
+  if (digest && digest !== artifact?.sha512) {
+    return NextResponse.json(
+      { error: "This installer has been superseded." },
+      { status: 404 }
+    )
+  }
+
+  const remoteUrl = artifact?.url
   return serveCodeArtifact(request, {
     filename,
+    storageKey: artifact?.storageKey,
     mime: isWin
       ? "application/vnd.microsoft.portable-executable"
       : "application/x-executable",

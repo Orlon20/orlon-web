@@ -14,25 +14,22 @@ import {
   ChevronRight,
   CircleHelp,
   CircleUserRound,
-  CreditCard,
   Database,
   Palette,
   Settings2,
-  Smile,
   UserPen,
   X,
   type LucideIcon,
 } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useRef, useState, type ComponentType } from "react"
+import { useEdgeSwipeOpen } from "@/components/ui/use-drawer-swipe"
 import { AboutSettings } from "./about-settings"
 import { AccountSettings } from "./account/account-settings"
 import { DataSettings } from "./account/data-settings"
 import { MemorySettings } from "./account/memory-settings"
-import { SubscriptionSettings } from "./account/subscription-settings"
 import { UsageSettings } from "./account/usage-settings"
 import { InteractionPreferences } from "./appearance/interaction-preferences"
-import { MascotSettings } from "./appearance/mascot-settings"
 import { PersonalizationSettings } from "./appearance/personalization-settings"
 import { ThemeSelection } from "./appearance/theme-selection"
 import { useSettingsAuth } from "./settings-auth-context"
@@ -41,11 +38,9 @@ import { ModelsSettings } from "./models/models-settings"
 export type SettingsTab =
   | "general"
   | "appearance"
-  | "mascot"
   | "memory"
   | "models"
   | "account"
-  | "subscription"
   | "usage"
   | "personalization"
   | "data"
@@ -84,17 +79,9 @@ const SECTIONS: Section[] = [
   {
     id: "appearance",
     label: "Appearance",
-    description: "Theme, accent, text size and motion on this device.",
+    description: "Theme, accent, grid backdrop, Oru companion and accessibility.",
     Icon: Palette,
     Panel: ThemeSelection,
-    group: "Preferences",
-  },
-  {
-    id: "mascot",
-    label: "Mascot",
-    description: "Customize Oru's animations, placement, size and style.",
-    Icon: Smile,
-    Panel: MascotSettings,
     group: "Preferences",
   },
   {
@@ -122,17 +109,9 @@ const SECTIONS: Section[] = [
   {
     id: "account",
     label: "Account",
-    description: "Your profile, security and this device's session.",
+    description: "Profile, plan summary, security and this device's session.",
     Icon: CircleUserRound,
     Panel: AccountSettings,
-    group: "Account",
-  },
-  {
-    id: "subscription",
-    label: "Subscription",
-    description: "Manage your plan and billing.",
-    Icon: CreditCard,
-    Panel: SubscriptionSettings,
     group: "Account",
   },
   {
@@ -178,7 +157,6 @@ const ACCOUNT_ONLY_TABS: ReadonlySet<SettingsTab> = new Set([
   "account",
   "memory",
   "models",
-  "subscription",
   "usage",
   // Custom instructions and the chat-data controls describe an account's
   // profile and history; a guest only needs how the app behaves here.
@@ -405,6 +383,11 @@ export function SettingsMobile({
     : null
   const push = (id: SettingsTab) => setRoute({ tab: id, dir: 1 })
   const pop = () => setRoute({ tab: null, dir: -1 })
+  const backSwipe = useEdgeSwipeOpen({
+    onOpen: pop,
+    enabled: Boolean(page),
+    fullSurface: true,
+  })
   const slide = reduce
     ? {}
     : {
@@ -447,8 +430,9 @@ export function SettingsMobile({
             <motion.div
               key={page.id}
               {...slide}
+              {...backSwipe}
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
-              className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
+              className="absolute inset-0 z-20 touch-pan-y overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
               <h2 className="px-1 pt-1 text-[22px] leading-7 font-medium tracking-tight">
                 {page.label}

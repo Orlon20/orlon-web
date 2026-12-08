@@ -24,7 +24,6 @@ import { RotateCcw } from "lucide-react"
 import { useReducedMotion } from "motion/react"
 import { useEffect, useState } from "react"
 import { Group } from "../account/shared"
-import { ToggleRow } from "./interaction-preferences"
 
 const PREVIEW_POSES: ReadonlyArray<{ pose: OruPose; label: string }> = [
   { pose: "idle", label: "Idle" },
@@ -164,14 +163,8 @@ export function MascotSettings() {
         </div>
       </div>
 
-      {/* Presence */}
-      <Group label="Presence" index={0}>
-        <ToggleRow
-          title="Show Oru mascot"
-          description="Show Oru on the start screen and composer edge."
-          checked={oru.enabled}
-          onChange={oru.setEnabled}
-        />
+      {/* Placement */}
+      <Group label="Placement" index={0}>
         <div
           className={cn(
             "flex flex-col gap-2.5 px-4 py-3 transition-opacity",

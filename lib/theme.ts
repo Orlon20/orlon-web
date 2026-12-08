@@ -16,6 +16,7 @@ export const THEME_IDS = [
   "aurora",
   "nebula",
   "tide",
+  "christmas",
 ] as const
 
 export type ThemeId = (typeof THEME_IDS)[number]
@@ -191,6 +192,13 @@ const PAPER: ThemePalette = {
   line: "#d8cbbb",
   composer: "#fffdf9",
 }
+const CHRISTMAS: ThemePalette = {
+  bg: "#060d09",
+  side: "#040906",
+  bubble: "#192b20",
+  line: "#2b4535",
+  composer: "#0a150f",
+}
 
 export const THEMES: readonly ThemeOption[] = [
   {
@@ -278,6 +286,14 @@ export const THEMES: readonly ThemeOption[] = [
     hint: "Deep water, gently moving",
     kind: "dark",
     palette: TIDE,
+    animated: true,
+  },
+  {
+    id: "christmas",
+    name: "Christmas",
+    hint: "Pine, crimson & snowfall",
+    kind: "dark",
+    palette: CHRISTMAS,
     animated: true,
   },
 ]

@@ -6,6 +6,7 @@ import { useMenuFocusReturn } from "@/app/hooks/use-menu-focus-return"
 import { ModelIcon } from "@/components/common/model-icon"
 import { OrlonIcon } from "@/components/icons/orlon"
 import { ThinkingEffortControl } from "@/components/common/model-selector/thinking-effort"
+import { supportsThinkingEffort } from "@/lib/thinking-effort/config"
 import { Button } from "@/components/ui/button"
 import {
   Drawer,
@@ -36,9 +37,12 @@ import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import { dismissKeyboard } from "@/lib/viewport"
 import {
+  BrainIcon,
   CaretDownIcon,
   Check,
+  ImageIcon,
   MagnifyingGlassIcon,
+  WrenchIcon,
 } from "@phosphor-icons/react"
 import {
   useEffect,
@@ -62,6 +66,17 @@ type ModelSelectorProps = {
 type ProviderGroup = {
   provider: string
   models: ModelConfig[]
+}
+
+function ModelCapabilityCues({ model }: { model: ModelConfig }) {
+  if (!model.reasoning && !model.vision && !model.tools) return null
+  return (
+    <span className="text-muted-foreground/55 inline-flex shrink-0 items-center gap-1" aria-hidden>
+      {model.reasoning && <BrainIcon className="size-3.5" />}
+      {model.vision && <ImageIcon className="size-3.5" />}
+      {model.tools && !model.reasoning && <WrenchIcon className="size-3.5" />}
+    </span>
+  )
 }
 
 function restrictedLabel(model: ModelConfig) {
@@ -187,15 +202,16 @@ export function ModelSelector({
   )
 
   const renderCatalogError = () => (
-    <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-      <p className="text-muted-foreground mb-1 text-sm">
-        Couldn&apos;t load models.
+    <div className="flex flex-col items-center justify-center gap-2.5 px-5 py-8 text-center">
+      <p className="text-muted-foreground text-[13px]">
+        Couldn&apos;t load models right now.
       </p>
       <Button
         variant="ghost"
         size="sm"
         type="button"
         onClick={() => refreshModels()}
+        className="border border-black/[0.08] bg-black/[0.04] hover:bg-black/[0.07] dark:border-white/[0.11] dark:bg-white/[0.055] dark:hover:bg-white/[0.1] h-8 rounded-full px-4 text-xs font-medium"
       >
         Try again
       </Button>
@@ -248,13 +264,16 @@ export function ModelSelector({
             )}
           </div>
         </div>
-        {isLocked ? (
-          <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
-            {restrictedLabel(model)}
-          </div>
-        ) : selectedModelId === model.id ? (
-          <Check className="size-4 shrink-0" weight="bold" />
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2">
+          <ModelCapabilityCues model={model} />
+          {isLocked ? (
+            <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
+              {restrictedLabel(model)}
+            </div>
+          ) : selectedModelId === model.id ? (
+            <Check className="size-4 shrink-0" weight="bold" />
+          ) : null}
+        </div>
       </button>
     )
   }
@@ -352,10 +371,12 @@ export function ModelSelector({
                 />
               </div>
             </div>
-            <ThinkingEffortControl
-              model={currentModel}
-              className="border-border/50 px-4 pt-2 pb-3"
-            />
+            {models.length > 0 && (supportsThinkingEffort(currentModel) || currentModel?.reasoning) && (
+              <ThinkingEffortControl
+                model={currentModel}
+                className="border-border/50 px-4 pt-2 pb-3"
+              />
+            )}
             <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-2.5 pt-1 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&::-webkit-scrollbar]:hidden">
               {isLoadingModels ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
@@ -422,22 +443,22 @@ export function ModelSelector({
           <DropdownMenuContent
             // Always opens above the composer, like chat, shrinking to the
             // room there instead of flipping underneath it.
-            className="flex h-[min(380px,calc(var(--radix-dropdown-menu-content-available-height)-8px))] w-[300px] flex-col space-y-0.5 overflow-visible p-0"
+            className="flex max-h-[min(420px,calc(var(--radix-dropdown-menu-content-available-height)-8px))] min-h-0 w-[308px] flex-col space-y-0.5 overflow-visible p-0"
             align={menuAlign}
-            sideOffset={4}
+            sideOffset={6}
             forceMount
             side="top"
             avoidCollisions={false}
             onCloseAutoFocus={onCloseAutoFocus}
           >
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(1rem-1px)]">
-              <div className="border-border/60 shrink-0 border-b px-0 pt-0 pb-0">
-                <div className="relative">
-                  <MagnifyingGlassIcon className="text-muted-icon absolute top-2.5 left-2.5 h-4 w-4" />
+              <div className="border-border/50 dark:border-white/[0.08] shrink-0 border-b px-1.5 py-1.5">
+                <div className="bg-muted/45 focus-within:bg-muted/75 relative rounded-xl transition-colors duration-(--duration-hover)">
+                  <MagnifyingGlassIcon className="text-muted-icon absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                   <Input
                     ref={searchInputRef}
                     placeholder="Search models"
-                    className="rounded-none border-0 bg-transparent pl-8 shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    className="h-8.5 rounded-xl border-0 bg-transparent pl-8 text-[13px] shadow-none focus-visible:ring-0 dark:bg-transparent"
                     value={searchQuery}
                     onChange={handleSearchChange}
                     onClick={(e) => e.stopPropagation()}
@@ -446,8 +467,10 @@ export function ModelSelector({
                   />
                 </div>
               </div>
-              <ThinkingEffortControl model={currentModel} />
-              <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-1 pt-0 pb-1.5 [&::-webkit-scrollbar]:hidden">
+              {models.length > 0 && (supportsThinkingEffort(currentModel) || currentModel?.reasoning) && (
+                <ThinkingEffortControl model={currentModel} />
+              )}
+              <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-1 pt-0.5 pb-1.5 [&::-webkit-scrollbar]:hidden">
               {isLoadingModels ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                   <p className="text-muted-foreground mb-2 text-sm">
@@ -493,19 +516,22 @@ export function ModelSelector({
                             }
                           }}
                         >
-                          <div className="flex items-center gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
                             <ModelIcon model={model} />
-                            <div className="flex flex-col gap-0">
-                              <span className="text-sm">{model.name}</span>
+                            <div className="flex min-w-0 flex-col gap-0">
+                              <span className="truncate text-sm">{model.name}</span>
                             </div>
                           </div>
-                          {isLocked ? (
-                            <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
-                              {restrictedLabel(model)}
-                            </div>
-                          ) : selectedModelId === model.id ? (
-                            <Check className="size-4 shrink-0" weight="bold" />
-                          ) : null}
+                          <div className="flex shrink-0 items-center gap-2">
+                            <ModelCapabilityCues model={model} />
+                            {isLocked ? (
+                              <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
+                                {restrictedLabel(model)}
+                              </div>
+                            ) : selectedModelId === model.id ? (
+                              <Check className="size-4 shrink-0" weight="bold" />
+                            ) : null}
+                          </div>
                         </DropdownMenuItem>
                       )
                     })}

@@ -12,6 +12,7 @@ import {
   resolveOruTintColor,
   shouldShowOruOnSurface,
   useOruCustomization,
+  type OruAccessory,
 } from "@/lib/orlon/oru-preferences"
 import { useDeviceValue } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
@@ -144,9 +145,11 @@ function usePageVisible() {
 
 export function OruCompanion({
   mood,
+  accessory: accessoryOverride,
   className,
 }: {
   mood: MascotMood
+  accessory?: OruAccessory
   className?: string
 }) {
   const {
@@ -154,9 +157,10 @@ export function OruCompanion({
     placement,
     motion,
     size,
-    accessory,
+    accessory: prefAccessory,
     tint,
   } = useOruCustomization()
+  const accessory = accessoryOverride ?? prefAccessory
   const enabled = shouldShowOruOnSurface(prefEnabled, placement, "composer")
   const [reduceSetting] = useDeviceValue("reduce-motion")
   const prefersReduced = useReducedMotion()

@@ -3,7 +3,7 @@
 import type { OruAccessory } from "@/lib/orlon/oru-preferences-config"
 import { cn } from "@/lib/utils"
 import { memo, useId, type CSSProperties, type ReactNode } from "react"
-import { OruAccessoryLayer } from "./oru-accessories"
+import { OruAccessoryLayer, OruHardHat } from "./oru-accessories"
 
 /**
  * Oru's animated sprite.
@@ -342,17 +342,6 @@ function Question({ x, y = 0 }: { x: number; y?: number }) {
 }
 
 /** The hard hat Oru wears while a model is being built. */
-function HardHat({ dy = 0 }: { dy?: number }) {
-  return (
-    <g transform={dy !== 0 ? `translate(0 ${dy})` : undefined}>
-      <rect x="5" y="0" width="8" height="2" fill="#f59e0b" />
-      <rect x="6" y="0" width="6" height="1" fill="#fde68a" />
-      <rect x="3" y="2" width="12" height="1" fill="#fbbf24" />
-      <rect x="8" y="1" width="1" height="1" fill="#d97706" />
-    </g>
-  )
-}
-
 export const OruSprite = memo(function OruSprite({
   pose,
   facing = "right",
@@ -381,7 +370,7 @@ export const OruSprite = memo(function OruSprite({
     error: `${uid}-error`,
   } satisfies Record<EyeVariant, string>
 
-  const hideHeadgear = pose === "build" || pose === "jam"
+  const hideHeadgear = pose === "build" || (pose === "jam" && accessory !== "hardhat")
   const hideGlasses = pose === "research"
 
   const body = (
@@ -396,7 +385,9 @@ export const OruSprite = memo(function OruSprite({
           transform={dy !== 0 ? `translate(0 ${dy})` : undefined}
           {...rest}
         />
-        {pose === "jam" && <OruAccessoryLayer accessory="headphones" dy={dy} />}
+        {pose === "jam" && accessory !== "hardhat" && (
+          <OruAccessoryLayer accessory="headphones" dy={dy} />
+        )}
         <OruAccessoryLayer
           accessory={accessory}
           dy={dy}
@@ -693,14 +684,14 @@ export const OruSprite = memo(function OruSprite({
           {body("down", {
             rightArm: <rect x="14" y="4" width="1" height="3" />,
           })}
-          <HardHat />
+          <OruHardHat />
           <Hammer stage="up" />
         </MoodFrame>,
         <MoodFrame key="b1">
           {body("down", {
             rightArm: <rect x="14" y="5" width="1" height="3" />,
           })}
-          <HardHat />
+          <OruHardHat />
           <Hammer stage="mid" />
         </MoodFrame>,
         <MoodFrame key="b2">
@@ -708,14 +699,14 @@ export const OruSprite = memo(function OruSprite({
             dy: 1,
             rightArm: <rect x="14" y="6" width="1" height="2" />,
           })}
-          <HardHat dy={1} />
+          <OruHardHat dy={1} />
           <Hammer stage="down" />
         </MoodFrame>,
         <MoodFrame key="b3">
           {body("center", {
             rightArm: <rect x="14" y="5" width="1" height="2" />,
           })}
-          <HardHat />
+          <OruHardHat />
           <Hammer stage="up" />
         </MoodFrame>,
       ]

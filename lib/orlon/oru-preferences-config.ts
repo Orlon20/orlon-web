@@ -1,7 +1,7 @@
 export type OruPlacement = "both" | "composer" | "greeting"
 export type OruMotion = "playful" | "calm" | "minimal"
 export type OruSize = "compact" | "default" | "large"
-export type OruAccessory = "none" | "cap" | "headphones" | "glasses" | "crown"
+export type OruAccessory = "none" | "cap" | "headphones" | "glasses" | "crown" | "hardhat"
 export type OruTint = "auto" | "sky" | "emerald" | "amber" | "violet" | "rose"
 
 export interface OruCustomization {
@@ -84,6 +84,7 @@ export const ORU_ACCESSORY_OPTIONS: ReadonlyArray<{
   { value: "headphones", label: "Headphones" },
   { value: "glasses", label: "Glasses" },
   { value: "crown", label: "Crown" },
+  { value: "hardhat", label: "Hard hat" },
 ]
 
 export const ORU_TINT_OPTIONS: ReadonlyArray<{
@@ -113,7 +114,7 @@ function sanitizeOption<T extends string>(
 const PLACEMENTS = ["both", "composer", "greeting"] as const
 const MOTIONS = ["playful", "calm", "minimal"] as const
 const SIZES = ["compact", "default", "large"] as const
-const ACCESSORIES = ["none", "cap", "headphones", "glasses", "crown"] as const
+const ACCESSORIES = ["none", "cap", "headphones", "glasses", "crown", "hardhat"] as const
 const TINTS = ["auto", "sky", "emerald", "amber", "violet", "rose"] as const
 
 export function sanitizeOruPlacement(value?: string | null): OruPlacement {

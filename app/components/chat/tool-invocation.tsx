@@ -1,5 +1,7 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
+import { openConnectWindow } from "@/lib/integrations/use-integrations"
 import { cn } from "@/lib/utils"
 import type { ToolInvocationUIPart } from "@ai-sdk/ui-utils"
 import {
@@ -10,8 +12,146 @@ import {
   Nut,
   Wrench,
 } from "@phosphor-icons/react"
+import { useQueryClient } from "@tanstack/react-query"
+import { ArrowUpRight } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useMemo, useState } from "react"
+
+export type ConnectPromptLink = {
+  toolkit: string
+  url: string
+}
+
+function titleCaseWord(word: string): string {
+  if (!word) return ""
+  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+}
+
+function formatSlugPhrase(slug: string): string {
+  const parts = slug.split("_").filter(Boolean)
+  if (parts.length === 0) return slug
+  if (parts.length === 1) return titleCaseWord(parts[0])
+  const app = titleCaseWord(parts[0])
+  const action = parts.slice(1).map((w, i) => (i === 0 ? titleCaseWord(w) : w.toLowerCase())).join(" ")
+  return `${app} · ${action}`
+}
+
+export function formatToolDisplayName(
+  toolName: string,
+  args?: Record<string, unknown>
+): string {
+  if (toolName === "COMPOSIO_SEARCH_TOOLS") return "Apps · Find tools"
+  if (toolName === "COMPOSIO_GET_TOOL_SCHEMAS") return "Apps · Inspect tool"
+  if (toolName === "COMPOSIO_MANAGE_CONNECTIONS") return "Apps · Connect account"
+  if (toolName === "COMPOSIO_MULTI_EXECUTE_TOOL") {
+    const tools = Array.isArray(args?.tools) ? args.tools : []
+    if (tools.length === 1) {
+      const first = tools[0] as Record<string, unknown> | undefined
+      const slug = typeof first?.tool_slug === "string" ? first.tool_slug : ""
+      if (slug) return formatSlugPhrase(slug)
+    }
+    if (tools.length > 1) return `Apps · Run ${tools.length} actions`
+    return "Apps · Run action"
+  }
+  if (/^[A-Z0-9]+_[A-Z0-9_]+$/.test(toolName)) {
+    return formatSlugPhrase(toolName)
+  }
+  return toolName
+}
+
+export function parseToolResult(result: unknown): {
+  parsedResult: unknown
+  parseError: string | null
+} {
+  if (!result) return { parsedResult: null, parseError: null }
+  try {
+    if (Array.isArray(result)) return { parsedResult: result, parseError: null }
+
+    if (
+      typeof result === "object" &&
+      result !== null &&
+      "content" in result &&
+      Array.isArray((result as { content?: unknown }).content)
+    ) {
+      const contentList = (result as { content: { type?: string; text?: string }[] }).content
+      const textContent = contentList.find((item) => item?.type === "text")
+      if (!textContent?.text) return { parsedResult: null, parseError: null }
+
+      try {
+        return { parsedResult: JSON.parse(textContent.text), parseError: null }
+      } catch {
+        return { parsedResult: textContent.text, parseError: null }
+      }
+    }
+
+    return { parsedResult: result, parseError: null }
+  } catch {
+    return { parsedResult: null, parseError: "Failed to parse result" }
+  }
+}
+
+export function extractConnectLinks(
+  value: unknown,
+  hintToolkit = "",
+  depth = 0,
+  seen = new Set<string>(),
+  out: ConnectPromptLink[] = []
+): ConnectPromptLink[] {
+  if (!value || depth > 5 || typeof value !== "object") return out
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      extractConnectLinks(item, hintToolkit, depth + 1, seen, out)
+    }
+    return out
+  }
+
+  const obj = value as Record<string, unknown>
+  const ownToolkit =
+    (typeof obj.toolkit === "string" && obj.toolkit) ||
+    (typeof obj.app === "string" && obj.app) ||
+    (typeof obj.slug === "string" && obj.slug) ||
+    hintToolkit
+
+  const candidateUrl =
+    (typeof obj.redirect_url === "string" && obj.redirect_url) ||
+    (typeof obj.redirectUrl === "string" && obj.redirectUrl) ||
+    (typeof obj.connect_url === "string" && obj.connect_url) ||
+    (typeof obj.connectUrl === "string" && obj.connectUrl) ||
+    ""
+
+  if (candidateUrl) {
+    try {
+      const parsed = new URL(candidateUrl)
+      if (
+        (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+        !seen.has(parsed.href)
+      ) {
+        seen.add(parsed.href)
+        out.push({
+          toolkit: ownToolkit ? titleCaseWord(ownToolkit) : "App",
+          url: parsed.href,
+        })
+      }
+    } catch {}
+  }
+
+  for (const [key, child] of Object.entries(obj)) {
+    if (child && typeof child === "object") {
+      const nextHint =
+        key === "data" || key === "results" || key === "toolkit_connection_statuses"
+          ? ownToolkit
+          : key
+      extractConnectLinks(child, nextHint, depth + 1, seen, out)
+    }
+  }
+  return out
+}
+
+export function toolInvocationHasConnectLink(part: ToolInvocationUIPart): boolean {
+  if (part.toolInvocation.state !== "result") return false
+  const { parsedResult } = parseToolResult(part.toolInvocation.result)
+  return extractConnectLinks(parsedResult).length > 0
+}
 
 interface ToolInvocationProps {
   toolInvocations: ToolInvocationUIPart[]
@@ -56,26 +196,26 @@ export function ToolInvocation({
       <SingleToolView
         toolInvocations={toolInvocationsData}
         defaultOpen={defaultOpen}
-        className="mb-10"
+        className="mb-3"
       />
     )
   }
 
   return (
-    <div className="mb-10">
-      <div className="border-border/50 flex flex-col gap-0 border-y">
+    <div className="mb-3">
+      <div className="flex flex-col gap-0 rounded-2xl border border-(--edge) bg-muted/25 px-3.5 py-1.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
         <button
           onClick={(e) => {
             e.preventDefault()
             setIsExpanded(!isExpanded)
           }}
           type="button"
-          className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-1 py-2 transition-colors"
+          className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-0.5 py-1.5 transition-colors"
         >
-          <div className="flex flex-1 flex-row items-center gap-2 text-left text-base">
+          <div className="flex flex-1 flex-row items-center gap-2 text-left text-sm">
             <Nut className="text-muted-foreground size-4" />
-            <span className="text-sm">Tools executed</span>
-            <div className="bg-secondary text-secondary-foreground rounded-full px-1.5 py-0.5 font-mono text-xs">
+            <span className="font-medium text-foreground/90">App actions</span>
+            <div className="bg-secondary text-secondary-foreground rounded-full px-1.5 py-0.5 font-mono text-[11px]">
               {uniqueToolIds.length}
             </div>
           </div>
@@ -205,46 +345,28 @@ function SingleToolCard({
   defaultOpen?: boolean
   className?: string
 }) {
+  const queryClient = useQueryClient()
   const [isExpanded, setIsExpanded] = useState(defaultOpen)
   const { toolInvocation } = toolData
   const { state, toolName, toolCallId, args } = toolInvocation
-  const isLoading = state === "call"
+  const isLoading = state === "call" || state === "partial-call"
   const isCompleted = state === "result"
   const result = isCompleted ? toolInvocation.result : undefined
+  const displayName = useMemo(
+    () => formatToolDisplayName(toolName, args as Record<string, unknown> | undefined),
+    [toolName, args]
+  )
 
   // Parse the result JSON if available
   const { parsedResult, parseError } = useMemo(() => {
     if (!isCompleted || !result) return { parsedResult: null, parseError: null }
-
-    try {
-      if (Array.isArray(result))
-        return { parsedResult: result, parseError: null }
-
-      if (
-        typeof result === "object" &&
-        result !== null &&
-        "content" in result
-      ) {
-        const textContent = result.content?.find(
-          (item: { type: string }) => item.type === "text"
-        )
-        if (!textContent?.text) return { parsedResult: null, parseError: null }
-
-        try {
-          return {
-            parsedResult: JSON.parse(textContent.text),
-            parseError: null,
-          }
-        } catch {
-          return { parsedResult: textContent.text, parseError: null }
-        }
-      }
-
-      return { parsedResult: result, parseError: null }
-    } catch {
-      return { parsedResult: null, parseError: "Failed to parse result" }
-    }
+    return parseToolResult(result)
   }, [isCompleted, result])
+
+  const connectLinks = useMemo(
+    () => (isCompleted ? extractConnectLinks(parsedResult) : []),
+    [isCompleted, parsedResult]
+  )
 
   // Format the arguments for display
   const formattedArgs = args
@@ -367,7 +489,10 @@ function SingleToolCard({
 
   return (
     <div
-      className={cn("border-border/50 flex flex-col gap-0 border-y", className)}
+      className={cn(
+        "flex flex-col gap-0 rounded-xl border border-(--edge) bg-muted/20 px-3 py-1",
+        className
+      )}
     >
       <button
         onClick={(e) => {
@@ -375,11 +500,11 @@ function SingleToolCard({
           setIsExpanded(!isExpanded)
         }}
         type="button"
-        className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-1 py-2 transition-colors"
+        className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-0.5 py-1.5 transition-colors"
       >
-        <div className="flex flex-1 flex-row items-center gap-2 text-left text-base">
-          <Wrench className="text-muted-foreground size-4" />
-          <span className="font-mono text-sm">{toolName}</span>
+        <div className="flex min-w-0 flex-1 flex-row items-center gap-2 text-left text-sm">
+          <Wrench className="text-muted-foreground size-4 shrink-0" />
+          <span className="truncate font-medium text-foreground/90">{displayName}</span>
           <AnimatePresence mode="popLayout" initial={false}>
             {isLoading ? (
               <motion.div
@@ -401,9 +526,9 @@ function SingleToolCard({
                 transition={{ duration: 0.15 }}
                 key="completed"
               >
-                <div className="border-success/25 bg-success/10 text-success inline-flex items-center rounded-full border px-1.5 py-0.5 text-xs">
+                <div className="border-success/25 bg-success/10 text-success inline-flex items-center rounded-full border px-1.5 py-0.5 text-[11px]">
                   <CheckCircle className="mr-1 h-3 w-3" />
-                  Completed
+                  Done
                 </div>
               </motion.div>
             )}
@@ -411,11 +536,39 @@ function SingleToolCard({
         </div>
         <CaretDown
           className={cn(
-            "h-4 w-4 transition-transform",
+            "h-4 w-4 shrink-0 transition-transform",
             isExpanded ? "rotate-180 transform" : ""
           )}
         />
       </button>
+
+      {connectLinks.length > 0 && (
+        <div className="border-t border-(--edge) flex flex-wrap items-center justify-between gap-2 px-0.5 py-2">
+          <span className="text-muted-foreground text-xs">
+            Authorize to continue with {connectLinks.map((c) => c.toolkit).join(", ")}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {connectLinks.map((item) => (
+              <Button
+                key={item.url}
+                type="button"
+                size="sm"
+                className="h-7 gap-1 rounded-full px-3 text-xs"
+                onClick={() => {
+                  openConnectWindow(item.url, () => {
+                    void queryClient.invalidateQueries({
+                      queryKey: ["orlon-integrations"],
+                    })
+                  })
+                }}
+              >
+                Connect {item.toolkit}
+                <ArrowUpRight className="size-3.5" />
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <AnimatePresence initial={false}>
         {isExpanded && (

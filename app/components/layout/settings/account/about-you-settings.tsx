@@ -40,6 +40,7 @@ type Profile = {
     key: keyof typeof titles
     lines: { id: string; text: string }[]
   }[]
+  localOnly?: boolean
 }
 type Change = { text: string } | { remove: string } | { reset: true }
 
@@ -92,6 +93,7 @@ export function AboutYouSettings({
   })
 
   if (profile.isPending) return <SettingsSkeleton rows={1} />
+  if (profile.data?.localOnly) return null
   if (!profile.data)
     return (
       <SettingsUnavailable

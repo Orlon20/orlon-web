@@ -25,28 +25,27 @@ export function SiteHeader({
   const reduce = useReducedMotion()
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-black/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:h-16 sm:gap-6 sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr]">
+    <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#08080a]/72 shadow-[inset_0_-1px_0_rgba(255,255,255,0.02)] backdrop-blur-xl">
+      <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:h-[60px] sm:gap-6 sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr]">
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
         <a
           href="/"
           aria-label="Orlon Technologies"
-          className="flex w-fit shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/50 sm:gap-2.5"
+          className="flex w-fit shrink-0 items-center gap-2 rounded-lg py-1 outline-none transition-opacity duration-150 hover:opacity-85 focus-visible:ring-2 focus-visible:ring-white/50 sm:gap-2.5"
         >
-          <OrlonIcon className="h-[16px] w-auto text-white sm:h-[18px]" />
-          <OrlonWordmark className="h-[10px] w-auto text-white sm:h-[11px]" />
+          <OrlonIcon className="h-[15px] w-auto text-white sm:h-[17px]" />
+          <OrlonWordmark className="h-[9.5px] w-auto text-white/95 sm:h-[10.5px]" />
         </a>
 
         <nav
           aria-label="Primary"
-          className="hidden items-center justify-center gap-6 text-[13.5px] text-white/64 md:flex"
+          className="hidden items-center justify-center gap-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] p-1 text-[13px] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:flex"
         >
-
           {anchors.map((anchor) => (
             <a
               key={anchor.href}
               href={anchor.href}
-              className="ease-standard transition-colors duration-(--duration-hover) hover:text-white"
+              className="ease-standard rounded-full px-3.5 py-1 font-medium text-white/68 transition-[background-color,color] duration-150 hover:bg-white/[0.07] hover:text-white"
             >
               {anchor.label}
             </a>
@@ -58,14 +57,14 @@ export function SiteHeader({
           <a
             href="/"
             className={cn(
-              "ease-standard group h-9 items-center gap-1 rounded-full bg-white px-3 text-xs font-medium whitespace-nowrap text-black transition-colors duration-(--duration-hover) hover:bg-white/90 sm:gap-1.5 sm:px-4 sm:text-[13.5px]",
+              "ease-standard group h-8 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.07] px-3.5 text-[13px] font-medium whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,border-color,transform] duration-150 hover:border-white/[0.24] hover:bg-white/[0.12] active:scale-[0.97]",
               hideMobileChatAction ? "hidden md:inline-flex" : "inline-flex"
             )}
           >
-            Open Orlon Chat
+            Open Orlon
             <ArrowUpRight
               aria-hidden
-              className="ease-standard size-3.5 transition-transform duration-(--duration-hover) group-hover:-translate-y-px group-hover:translate-x-px"
+              className="ease-standard size-3.5 text-white/75 transition-transform duration-150 group-hover:-translate-y-px group-hover:translate-x-px group-hover:text-white"
               strokeWidth={2}
             />
           </a>
@@ -126,7 +125,7 @@ export function SiteHeader({
 /** The corporate footer, with every path absolute so both pages can share it. */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-white/[0.07] bg-black">
+    <footer className="border-t border-white/[0.07] bg-[#08080a]">
       <div className="mx-auto w-full max-w-[1200px] px-5 pt-12 pb-8 sm:px-8 sm:pt-16 sm:pb-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:gap-y-10 lg:grid-cols-12 lg:gap-x-10">
           <div className="col-span-2 lg:col-span-6">

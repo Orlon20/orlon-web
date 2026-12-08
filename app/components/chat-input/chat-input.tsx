@@ -36,8 +36,9 @@ import {
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
-import { dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
+import { dismissKeyboard, dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
 import { CornerDownRight, ListPlus, Loader2, Mic, X } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ButtonPlusMenu } from "./button-plus-menu"
 import { ButtonSearch } from "./button-search"
@@ -131,6 +132,8 @@ export function ChatInput({
   const voiceActive = isListening || isTranscribing
   const [typedValue, setTypedValue] = useState<string | null>(null)
   const isDesktop = !useBreakpoint(768)
+  const router = useRouter()
+  const swipeDownRef = useRef<{ id: number; x: number; y: number } | null>(null)
   const hasAttachments = files.length > 0 || Boolean(imageReference)
   const compact = useCompactComposer(value, textareaRef, isDesktop && !hasAttachments)
 
@@ -435,7 +438,34 @@ export function ChatInput({
   return (
     <div
       className="@container/composer relative w-full min-w-0"
-      onPointerDown={() => onComposerActivity?.()}
+      onPointerDown={(event) => {
+        onComposerActivity?.()
+        if (event.pointerType === "touch" && event.isPrimary) {
+          swipeDownRef.current = {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+          }
+        }
+      }}
+      onPointerMove={(event) => {
+        const swipe = swipeDownRef.current
+        if (!swipe || event.pointerId !== swipe.id || event.pointerType !== "touch") return
+        const dy = event.clientY - swipe.y
+        const dx = Math.abs(event.clientX - swipe.x)
+        if (dy > 28 && dy > dx * 1.4 && (textareaRef.current?.scrollTop ?? 0) <= 2) {
+          swipeDownRef.current = null
+          if (document.documentElement.dataset.keyboard === "open") {
+            dismissKeyboard()
+          }
+        }
+      }}
+      onPointerUp={(event) => {
+        if (swipeDownRef.current?.id === event.pointerId) swipeDownRef.current = null
+      }}
+      onPointerCancel={(event) => {
+        if (swipeDownRef.current?.id === event.pointerId) swipeDownRef.current = null
+      }}
       onKeyDown={() => onComposerActivity?.()}
       onClick={(event) => {
         onComposerActivity?.()
@@ -587,6 +617,8 @@ export function ChatInput({
                 <ButtonPlusMenu
                   onFilesAdded={handleFilesAdded}
                   onImageLibrary={onImageLibrary}
+                  onApps={() => router.push("/apps")}
+                  isAuthenticated={isUserAuthenticated}
                   fileAccept={
                     isSupabaseEnabled
                       ? ".txt,.md,image/jpeg,image/png,image/gif,image/webp,image/svg,image/heic,image/heif"

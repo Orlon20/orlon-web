@@ -1107,17 +1107,17 @@ export class Viewport {
     this.envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     scene.environment = this.envMap
     pmrem.dispose()
-    scene.environmentIntensity = 0.8
-    const sun = (this.sun = new T.DirectionalLight(0xffffff, 2))
+    scene.environmentIntensity = 0.92
+    const sun = (this.sun = new T.DirectionalLight(0xffffff, 2.15))
     sun.position.set(3, 6, 4)
     sun.castShadow = true
     sun.shadow.mapSize.set(mobile() ? 1024 : 2048, mobile() ? 1024 : 2048)
     sun.shadow.bias = -0.0002
     sun.shadow.normalBias = 0.012
     sun.shadow.radius = 5
-    const rim = new T.DirectionalLight(0xdfe8ff, 1.1)
+    const rim = new T.DirectionalLight(0xdfe8ff, 1.25)
     rim.position.set(-4, 3, -5)
-    const fill = new T.DirectionalLight(0xfff6ea, 0.55)
+    const fill = new T.DirectionalLight(0xfff6ea, 0.62)
     fill.position.set(-3, 2, 4)
     scene.add(
       sun,

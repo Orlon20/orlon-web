@@ -29,6 +29,7 @@ test("theme ids keep saved light/dark choices and include the designed set", () 
       "aurora",
       "nebula",
       "tide",
+      "christmas",
     ]
   )
   assert.equal(DEFAULT_THEME, "dark")
@@ -38,13 +39,15 @@ test("theme ids keep saved light/dark choices and include the designed set", () 
   )
   assert.ok(isThemeId("light"))
   assert.ok(isThemeId("paper"))
+  assert.ok(isThemeId("christmas"))
+  assert.equal(THEMES.find((theme) => theme.id === "christmas")?.animated, true)
   assert.ok(!isThemeId("unknown"))
 })
 
 test("only Porcelain and Paper are light for canvases and widgets", () => {
   assert.equal(isLightTheme("light"), true)
   assert.equal(isLightTheme("paper"), true)
-  for (const id of ["dark", "amoled", "midnight", "nord", "forest", "mocha"]) {
+  for (const id of ["dark", "amoled", "midnight", "nord", "forest", "mocha", "christmas"]) {
     assert.equal(isLightTheme(id), false)
   }
 })

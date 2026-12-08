@@ -182,6 +182,8 @@ function activitySummary(steps: ReturnType<typeof activityHistory>, sites: numbe
   const searched = steps.some((s) => s.phase === "search" || s.phase === "recent" || s.phase === "sources")
   if (searched && sites > 0) return `Searched ${sites} ${sites === 1 ? "site" : "sites"}`
   if (searched) return "Searched the web"
+  const appStep = steps.findLast((s) => s.state === "completed" && s.phase === "apps")
+  if (appStep) return activityLabel(appStep)
   const telling = steps.find((s) => s.state === "completed" && s.phase !== "understanding")
   return telling ? activityLabel(telling) : "Worked on your request"
 }
@@ -263,7 +265,7 @@ export function SearchActivity({
       </AnimatePresence>
       {history && history.length > 0 && (
         <details className="group/activity text-muted-foreground text-[13px]">
-          <summary className="hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md px-1 py-1 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden">
+          <summary className="hover:text-foreground hover:bg-muted/50 focus-visible:ring-ring -ml-2 inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] max-md:min-h-10 [&::-webkit-details-marker]:hidden">
             <span>{activitySummary(history, sites)}</span>
             <ChevronRight
               aria-hidden
@@ -329,7 +331,7 @@ export function SourcesRow({ sources }: { sources: OrlonSource[] }) {
         <button
           type="button"
           aria-label={`${items.length} ${items.length === 1 ? "source" : "sources"}. Open sources`}
-          className="text-muted-foreground hover:text-foreground group/sources focus-visible:ring-ring -ml-1 inline-flex h-7 items-center gap-2 rounded-md px-1 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+          className="text-muted-foreground hover:text-foreground hover:bg-muted/50 group/sources focus-visible:ring-ring -ml-2 inline-flex h-8 items-center gap-2 rounded-lg px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-10"
         >
           <span aria-hidden className="flex items-center">
             {items.slice(0, 3).map(({ source }, index) => (

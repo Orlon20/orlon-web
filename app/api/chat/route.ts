@@ -19,7 +19,7 @@ import {
 } from "@/lib/orlon/answer-preference"
 import { classifyIntent, effortForTurn } from "@/lib/orlon/intent"
 import { imageSubject, polishImagePrompt } from "@/lib/create-image/polish"
-import { readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
+import { mergeAndSelectMemories, readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
 import { readBoundedText } from "@/lib/orlon/route-utils"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { getSession, sessionToken } from "@/lib/orlon/session"
@@ -50,9 +50,24 @@ import {
 } from "./api"
 import { shouldUseDirectChat } from "./direct-fallback"
 import { chatImage } from "./image"
+import {
+  buildComposioAiSdkTools,
+  buildComposioSessionInstructions,
+  buildInstalledAppsSummary,
+  orlonComposioStream,
+  wantsComposioTools,
+} from "./composio-stream"
 import { orlonChatStream } from "./orlon"
 import { orlonPipelineStream, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
+import {
+  composioUserIdFor,
+  ensureToolRouterSession,
+  isComposioConfigured,
+  isValidToolkitSlug,
+  listConnectedApps,
+  type ConnectedAppSummary,
+} from "@/lib/integrations/composio"
 
 /**
  * The title of the last picture in this conversation, if any.
@@ -99,6 +114,8 @@ type ChatRequest = {
   remixId?: string
   referenceId?: string
   localMemories: string[]
+  enableApps: boolean | null
+  selectedApps: string[]
 }
 
 // Everything a caller sends is untrusted: it is forwarded to a provider, used
@@ -218,8 +235,14 @@ function parseChatRequest(
       localMemories: Array.isArray(body.localMemories)
         ? body.localMemories
             .filter((x: unknown): x is string => typeof x === "string")
-            .map((x: string) => x.replace(/\s+/g, " ").trim().slice(0, 140))
+            .map((x: string) => x.replace(/\s+/g, " ").trim().slice(0, 180))
             .filter(Boolean)
+            .slice(0, 40)
+        : [],
+      enableApps: typeof body.enableApps === "boolean" ? body.enableApps : null,
+      selectedApps: Array.isArray(body.selectedApps)
+        ? body.selectedApps
+            .filter((x: unknown): x is string => isValidToolkitSlug(x))
             .slice(0, 25)
         : [],
     },
@@ -369,6 +392,8 @@ export async function POST(req: Request) {
       remixId,
       referenceId,
       localMemories,
+      enableApps,
+      selectedApps,
     } = parsed.value
 
     // The default persona is now part of the standing prompt; only a
@@ -495,7 +520,9 @@ export async function POST(req: Request) {
             complexity: intent.complexity,
           })
         : []
-      return [...new Set([...serverNotes, ...selectedLocalMemories])].slice(0, 6)
+      return mergeAndSelectMemories(serverNotes, localMemories, lastUserText, {
+        complexity: intent.complexity,
+      })
     }
 
     // Answer preferences ("keep your answers short") are rules for every
@@ -510,9 +537,62 @@ export async function POST(req: Request) {
     const allowWeb = intent.tools.webSearch
     finishRoute()
 
+    let signedInUsername: string | null = null
+    let allConnectedApps: ConnectedAppSummary[] = []
+    let activeConnectedApps: ConnectedAppSummary[] = []
+    const appsExplicitlyOn = enableApps === true || selectedApps.length > 0
+    if (token && enableApps !== false && (await isComposioConfigured())) {
+      const accountSession = await getSession(req)
+      if (accountSession.state === "signedIn") {
+        signedInUsername = accountSession.user.username
+        // Keep automatic app detection from stalling normal chat TTFT on cold cache misses;
+        // explicit app-enabled turns keep the full lookup timeout.
+        allConnectedApps = await listConnectedApps(signedInUsername, {
+          timeoutMs: appsExplicitlyOn ? undefined : 1200,
+        }).catch(() => [] as ConnectedAppSummary[])
+        const selectedSet = selectedApps.length > 0 ? new Set(selectedApps) : null
+        activeConnectedApps = allConnectedApps.filter(
+          (app) => app.enabled && (!selectedSet || selectedSet.has(app.toolkitSlug))
+        )
+      }
+    }
+
+    const installedAppsNote = buildInstalledAppsSummary(allConnectedApps, enableApps)
+    const contextBriefWithApps = [contextAnalysis.contextBrief, installedAppsNote]
+      .filter(Boolean)
+      .join("\n")
+
+    const useComposioForTurn = Boolean(
+      signedInUsername &&
+        activeConnectedApps.length > 0 &&
+        wantsComposioTools(lastUserText, activeConnectedApps, enableApps, messages)
+    )
+
     // Route all hosted models through the Orlon API pipeline (sources, research, Smart UI, unified billing);
     // only explicit local Ollama models use a direct local SDK adapter.
     if (modelConfig?.providerId !== "ollama" || !modelConfig.apiSdk) {
+      if (useComposioForTurn && signedInUsername) {
+        const composioResponse = await orlonComposioStream({
+          request: req,
+          username: signedInUsername,
+          model,
+          messages,
+          instructions,
+          memories: await directMemories(),
+          project,
+          contextBrief: contextAnalysis.contextBrief,
+          complexity: intent.complexity,
+          timeZone,
+          thinkingEffort: effortForTurn(thinkingEffort, intent) ?? null,
+          adultConfirmed,
+          allConnectedApps,
+          connectedApps: activeConnectedApps,
+          explicitAppsChoice: enableApps,
+        })
+        withTiming(composioResponse, timer)
+        return composioResponse
+      }
+
       const finishPipeline = timer.stage("pipeline")
       const lastAssistantMessage = messages.slice(0, Math.max(0, lastUserIndex)).findLast((m) => m.role === "assistant")
       const previousAnswer =
@@ -529,6 +609,7 @@ export async function POST(req: Request) {
         !hasFileAttachment &&
         !standingPreferences.length &&
         !savedFacts.length &&
+        allConnectedApps.length === 0 &&
         !allowWeb
       const result = await orlonPipelineStream({
         request: req,
@@ -543,7 +624,7 @@ export async function POST(req: Request) {
               project,
               adaptive: adaptiveDecision(lastUserText).offered,
               contextBrief: [
-                contextAnalysis.contextBrief,
+                contextBriefWithApps,
                 isStandingAnswerPreference(lastUserText)
                   ? "The person just set a lasting preference for how you answer. Confirm in one short sentence that you will, then follow it in every later reply. Do not search, explain how, or add anything else."
                   : "",
@@ -584,7 +665,7 @@ export async function POST(req: Request) {
             instructions,
             memories: await directMemories(),
             project,
-            contextBrief: contextAnalysis.contextBrief,
+            contextBrief: contextBriefWithApps,
             complexity: intent.complexity,
             timeZone,
             thinkingEffort: effortForTurn(thinkingEffort, intent) ?? null,
@@ -741,12 +822,24 @@ export async function POST(req: Request) {
       instructions,
       memories,
       project,
-      contextBrief: contextAnalysis.contextBrief,
+      contextBrief: contextBriefWithApps,
       search: searching,
       timeZone,
       complexity: intent.complexity,
     })
     const provider = modelConfig.apiSdk(apiKey, { enableSearch: searching })
+    let localTools: ToolSet = {}
+    let localComposioNote = ""
+    if (useComposioForTurn && signedInUsername && activeConnectedApps.length > 0) {
+      const enabledSlugs = activeConnectedApps.map((a) => a.toolkitSlug)
+      const sessionId = await ensureToolRouterSession(composioUserIdFor(signedInUsername), {
+        enableToolkits: enabledSlugs,
+      }).catch(() => null)
+      if (sessionId) {
+        localTools = buildComposioAiSdkTools(sessionId)
+        localComposioNote = buildComposioSessionInstructions(allConnectedApps, enableApps)
+      }
+    }
     finishPrepare()
     const finishStream = timer.stage("stream")
     const streamResponse = createDataStreamResponse({
@@ -817,9 +910,9 @@ export async function POST(req: Request) {
         let preparing = true
         const result = streamText({
           model: provider,
-          system: `${prompt.standing}\n\n${prompt.turn}`,
+          system: [prompt.standing, prompt.turn, localComposioNote].filter(Boolean).join("\n\n"),
           messages: preparedMessages,
-          tools: {} as ToolSet,
+          tools: localTools,
           maxSteps: 10,
           // The Anthropic SDK defaults to 4096 output tokens while Orlon's own
           // pipeline allows 8192, so a long answer was silently cut in half on

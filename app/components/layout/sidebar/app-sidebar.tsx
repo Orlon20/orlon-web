@@ -36,6 +36,7 @@ import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
+  Blocks,
   ChevronRight,
   ArrowUpRight,
   RefreshCw,
@@ -67,8 +68,8 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // and selected surfaces match the composer's quiet controls: a flat fill, a
 // small radius, no outline. Rows are 36px with 14px labels on desktop, the
 // density people know from other assistants, and stay 44px on touch.
-const SIDEBAR_ROW = `group/row text-foreground/80 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-9 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.875rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-[42px] max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-5 ${NAV_TRANSITION}`
-const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ring-1 ring-foreground/12 ring-inset ${NAV_ICON_ACTIVE}`
+const SIDEBAR_ROW = `group/row text-foreground/80 hover:bg-accent hover:text-foreground active:bg-selected active:scale-[0.985] focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-9 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.875rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-[42px] max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-5 ${NAV_TRANSITION}`
+const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] ring-1 ring-foreground/12 ring-inset ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
   "text-text-subtle px-3 pt-4 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3.5 max-md:text-[0.75rem]"
 
@@ -154,6 +155,13 @@ function PrimaryNav({
           onNavigate={onNavigate}
         />
       ))}
+      <NavLink
+        href="/apps"
+        icon={<Blocks {...ICON} />}
+        label="Apps"
+        active={pathname === "/apps"}
+        onNavigate={onNavigate}
+      />
       {/* Orlon Code's downloads live on /landing. A new tab keeps the chat
           open, and the arrow says so before the click. */}
       <a
@@ -358,6 +366,20 @@ export function AppSidebar() {
     )
   }, [searchParams])
 
+  useEffect(() => {
+    const onOpenSettings = (event: Event) => {
+      const detail = (event as CustomEvent<{ tab?: string }>).detail
+      if (detail?.tab === "mascot") {
+        setSettingsTab("appearance")
+      } else if (detail?.tab && detail.tab !== "subscription" && detail.tab !== "apps") {
+        setSettingsTab(detail.tab as SettingsTab)
+      }
+      setSettingsOpen(true)
+    }
+    window.addEventListener("orlon:open-settings", onOpenSettings)
+    return () => window.removeEventListener("orlon:open-settings", onOpenSettings)
+  }, [])
+
   const openFromSidebar = (show: () => void) => {
     if (!isMobile) return show()
     setOpenMobile(false)
@@ -391,12 +413,10 @@ export function AppSidebar() {
   return (
     <>
       {isMobile && !openMobile && (
-        // Narrow strip on the left edge; a rightward swipe opens the drawer.
-        // It must stay narrow: it sits above the content, so any tap inside it
-        // is swallowed (the composer's attach button starts ~14px in).
+        // Left-edge swipe zone for opening the mobile drawer from the bezel.
         <div
           aria-hidden
-          className="fixed inset-y-0 left-0 z-(--z-nav) w-5 touch-pan-y"
+          className="fixed inset-y-0 left-0 z-(--z-nav) w-7 touch-pan-y"
           {...edgeSwipe}
         />
       )}
@@ -518,12 +538,12 @@ export function AppSidebar() {
           </ScrollArea>
         </SidebarContent>
 
-        <SidebarFooter className="gap-0 px-2 pt-1 pb-2.5 max-md:px-3 max-md:pb-3">
+        <SidebarFooter className="gap-1.5 px-2 pt-2 pb-2.5 max-md:px-3 max-md:pb-3">
           {showFooterAction && (
             <Link
               href="/upgrade"
               onClick={() => closeMobile()}
-              className="text-foreground bg-foreground/[0.07] hover:bg-foreground/[0.12] focus-visible:ring-ring ease-standard mb-2 flex h-9 items-center gap-3 rounded-[10px] px-3 text-[0.875rem] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-[42px] max-md:rounded-xl max-md:text-[0.9375rem]"
+              className="text-foreground/90 hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-9 items-center gap-3 rounded-[10px] border border-black/[0.07] bg-black/[0.02] px-3 text-[0.875rem] font-medium transition-[background-color,border-color,color] duration-(--duration-hover) hover:border-black/[0.12] hover:bg-black/[0.045] outline-none focus-visible:ring-[3px] max-md:h-[42px] max-md:rounded-xl max-md:text-[0.9375rem] dark:border-white/[0.09] dark:bg-white/[0.025] dark:hover:border-white/[0.16] dark:hover:bg-white/[0.06]"
             >
               <ArrowCircleUpIcon
                 className="text-muted-icon size-[18px] shrink-0"
@@ -533,10 +553,6 @@ export function AppSidebar() {
               <span className="truncate">{footerActionLabel}</span>
             </Link>
           )}
-          <div
-            aria-hidden="true"
-            className="bg-border/35 mx-3 mb-1.5 h-px max-md:mx-2"
-          />
           <SidebarAccount surfaces={surfaces} />
         </SidebarFooter>
       </Sidebar>

@@ -253,8 +253,8 @@ export function CodeBlockView({
   }
 
   return (
-    <div className="not-prose border-(--edge) bg-card/90 my-4 min-w-0 max-w-full overflow-hidden rounded-xl border [box-shadow:var(--bubble-shadow)]">
-      <div className="border-(--edge) bg-foreground/[0.03] flex min-h-10 items-center justify-between border-b pr-1.5 pl-3.5 sm:min-h-9 sm:pl-4">
+    <div className="not-prose border-(--edge) bg-card/95 my-4 min-w-0 max-w-full overflow-hidden rounded-2xl border shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_4px_16px_-6px_rgb(0_0_0/0.08)] dark:border-white/[0.09] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.055),0_12px_30px_-16px_rgb(0_0_0/0.65)]">
+      <div className="border-(--edge) bg-foreground/[0.035] flex min-h-10 items-center justify-between border-b pr-1.5 pl-3.5 sm:min-h-9 sm:pl-4">
         <div className="flex min-w-0 items-center gap-2">
           <span className="text-muted-foreground min-w-0 truncate font-mono text-[11.5px] font-medium tracking-wide">
             {label}

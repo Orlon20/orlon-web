@@ -19,6 +19,7 @@ import { browserSpeechAvailable, speechChunks, speechText } from "@/lib/speech"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import type { Message as MessageAISDK } from "@ai-sdk/react"
+import type { ToolInvocationUIPart } from "@ai-sdk/ui-utils"
 import {
   Check,
   Copy,
@@ -38,6 +39,7 @@ import {
 import { MESSAGE_ACTION_BUTTON } from "./action-styles"
 import { SearchImages } from "./search-images"
 import { SourcesList } from "./sources-list"
+import { ToolInvocation, toolInvocationHasConnectLink } from "./tool-invocation"
 
 const ACTION_BUTTON = MESSAGE_ACTION_BUTTON
 
@@ -99,7 +101,14 @@ export function MessageAssistant({
     [messageId, reply, isLast, status]
   )
   const toolInvocationParts = parts?.filter(
-    (part) => part.type === "tool-invocation"
+    (part): part is ToolInvocationUIPart =>
+      part.type === "tool-invocation" &&
+      part.toolInvocation?.toolName !== "imageSearch"
+  )
+  const shouldRenderToolInvocations = Boolean(
+    toolInvocationParts &&
+      toolInvocationParts.length > 0 &&
+      toolInvocationParts.some(toolInvocationHasConnectLink)
   )
   const contentNullOrEmpty = children === null || children === ""
   const isLastStreaming = status === "streaming" && isLast
@@ -346,6 +355,10 @@ export function MessageAssistant({
 
         {searchImageResults.length > 0 && (
           <SearchImages results={searchImageResults} />
+        )}
+
+        {shouldRenderToolInvocations && toolInvocationParts && (
+          <ToolInvocation toolInvocations={toolInvocationParts} />
         )}
 
         {contentNullOrEmpty &&

@@ -19,8 +19,9 @@ import { hasActiveKoFiMembership } from "@/lib/orlon/billing"
 import { READ_ONLY_STAGING } from "@/lib/orlon/read-only"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
-import { BadgeCheck, Camera, Loader2, LogOut, UserRound } from "lucide-react"
+import { BadgeCheck, Camera, ChevronRight, Loader2, LogOut, UserRound } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
+import Link from "next/link"
 import { useId, useRef, useState } from "react"
 import { useSettingsAuth } from "../settings-auth-context"
 import { DeleteAccount } from "./delete-account"
@@ -84,7 +85,7 @@ async function saveProfile(update: { name?: string; image?: string }) {
 }
 
 /** Orlon profile and session. Only real account data is shown. */
-export function AccountSettings() {
+export function AccountSettings({ onNavigate }: { onNavigate?: () => void } = {}) {
   const { account, isInitializing, profile, refresh, signOut } =
     useOrlonAccount()
   const showSkeleton = useDelayedLoading(isInitializing)
@@ -433,6 +434,19 @@ export function AccountSettings() {
         index={2}
         footer="Your username and email are set when you create your account."
       >
+        {plan && (
+          <Row label="Plan">
+            <span className="truncate">{plan}</span>
+            <Link
+              href="/upgrade"
+              onClick={onNavigate}
+              className="text-muted-foreground hover:text-foreground ease-standard inline-flex shrink-0 items-center gap-1 rounded-full text-xs font-medium transition-colors duration-(--duration-hover)"
+            >
+              {user.plan && user.plan !== "free" ? "Manage" : "Upgrade"}
+              <ChevronRight className="size-3.5" strokeWidth={1.8} />
+            </Link>
+          </Row>
+        )}
         <Row label="Username">
           <span className="truncate">@{user.username}</span>
         </Row>

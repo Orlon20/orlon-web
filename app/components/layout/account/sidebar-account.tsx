@@ -59,7 +59,7 @@ export type AccountSurfaces = {
 const ROW = `text-foreground/90 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-6 ${NAV_TRANSITION}`
 // The avatar's 30px box + 6px inset puts the account name on the same 50px
 // column as every nav label.
-const ACCOUNT_ROW = `text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset flex h-11 w-full items-center gap-2.5 rounded-[10px] pr-2.5 pl-2 text-left outline-none focus-visible:ring-[3px] max-md:h-11 max-md:rounded-xl ${NAV_TRANSITION}`
+const ACCOUNT_ROW = `text-foreground/85 hover:bg-foreground/[0.055] hover:text-foreground active:bg-selected focus-visible:bg-foreground/[0.055] focus-visible:ring-ring focus-visible:ring-inset data-[state=open]:bg-foreground/[0.06] flex h-11 w-full items-center gap-2.5 rounded-xl pr-2.5 pl-2 text-left outline-none focus-visible:ring-[3px] max-md:h-11 ${NAV_TRANSITION}`
 const ICON = NAV_ICON.className
 const STROKE = NAV_ICON.strokeWidth
 
@@ -193,14 +193,14 @@ function AccountMenu({
         )}
         <DropdownMenuContent
           className={cn(
-            "rounded-xl p-1.5 [&_[role=menuitem]]:gap-2.5 [&_[role=menuitem]]:rounded-lg [&_[role=menuitem]]:px-2.5 [&_[role=menuitem]]:py-2 [&_[role=menuitem]]:text-[13px] [&_[role=menuitem]>svg]:text-muted-foreground",
+            "rounded-2xl p-1.5 [&_[role=menuitem]]:gap-2.5 [&_[role=menuitem]]:rounded-[10px] [&_[role=menuitem]]:px-2.5 [&_[role=menuitem]]:py-2 [&_[role=menuitem]]:text-[13.5px] [&_[role=menuitem]>svg]:text-muted-foreground",
             variant === "sidebar"
-              ? "w-(--radix-dropdown-menu-trigger-width) min-w-56 max-md:rounded-2xl max-md:p-1.5 max-md:[&_[role=menuitem]]:h-11 max-md:[&_[role=menuitem]]:rounded-xl max-md:[&_[role=menuitem]]:text-[15px]"
+              ? "w-(--radix-dropdown-menu-trigger-width) min-w-56 max-md:[&_[role=menuitem]]:h-11 max-md:[&_[role=menuitem]]:rounded-xl max-md:[&_[role=menuitem]]:text-[15px]"
               : "w-60"
           )}
           side={variant === "sidebar" ? "top" : "right"}
           align={variant === "sidebar" ? "start" : "end"}
-          sideOffset={8}
+          sideOffset={10}
           collisionPadding={8}
         >
           <DropdownMenuLabel className="flex items-center gap-2.5 px-2 py-2 font-normal">
@@ -238,22 +238,22 @@ function AccountMenu({
             <GearSixIcon className="size-4" />
             <span>Settings</span>
           </DropdownMenuItem>
-          {!isPro && (isPaid ? (
-            <DropdownMenuItem
-              onSelect={() => surfaces.openSettings("subscription")}
-              data-icon-motion="credit-card"
-            >
-              <CreditCardIcon className="size-4" />
-              <span>Manage subscription</span>
-            </DropdownMenuItem>
-          ) : (
+          {!isPro && (
             <DropdownMenuItem asChild>
-              <Link href="/upgrade" onNavigate={surfaces.onNavigate} data-icon-motion="upgrade">
-                <ArrowCircleUpIcon className="size-4" />
-                <span>Upgrade plan</span>
+              <Link
+                href="/upgrade"
+                onNavigate={surfaces.onNavigate}
+                data-icon-motion={isPaid ? "credit-card" : "upgrade"}
+              >
+                {isPaid ? (
+                  <CreditCardIcon className="size-4" />
+                ) : (
+                  <ArrowCircleUpIcon className="size-4" />
+                )}
+                <span>{isPaid ? "Manage subscription" : "Upgrade plan"}</span>
               </Link>
             </DropdownMenuItem>
-          ))}
+          )}
           <DropdownMenuItem asChild>
             <a href="/landing" target="_blank" rel="noopener noreferrer">
               <DownloadSimpleIcon className="size-4" />
@@ -400,7 +400,7 @@ function GuestMenu({
             type="button"
             className={cn(
               ACCOUNT_ROW,
-              "group/account data-[state=open]:bg-accent"
+              "group/account"
             )}
             aria-label="Guest account menu"
           >
@@ -437,48 +437,48 @@ function GuestMenu({
       )}
       <DropdownMenuContent
         className={cn(
-          "rounded-xl p-1.5 [&_[role=menuitem]]:gap-2.5 [&_[role=menuitem]]:rounded-lg [&_[role=menuitem]]:px-2.5 [&_[role=menuitem]]:py-2 [&_[role=menuitem]]:text-[13px] [&_[role=menuitem]>svg]:text-muted-foreground max-md:rounded-2xl max-md:[&_[role=menuitem]]:h-11 max-md:[&_[role=menuitem]]:rounded-xl max-md:[&_[role=menuitem]]:text-[15px]",
+          "rounded-2xl p-1.5 [&_[role=menuitem]]:gap-2.5 [&_[role=menuitem]]:rounded-[10px] [&_[role=menuitem]]:px-2.5 [&_[role=menuitem]]:py-2 [&_[role=menuitem]]:text-[13.5px] [&_[role=menuitem]>svg]:text-muted-foreground max-md:[&_[role=menuitem]]:h-11 max-md:[&_[role=menuitem]]:rounded-xl max-md:[&_[role=menuitem]]:text-[15px]",
           variant === "sidebar"
             ? "w-(--radix-dropdown-menu-trigger-width) min-w-56"
             : "w-56"
         )}
         side={variant === "sidebar" ? "top" : "right"}
         align={variant === "sidebar" ? "start" : "end"}
-        sideOffset={8}
+        sideOffset={10}
         collisionPadding={8}
       >
         <DropdownMenuItem onSelect={onSettings} data-icon-motion="gear-ph">
           <GearSixIcon className="size-4" />
           <span>Settings</span>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild className="group/item">
           <a href="/landing" target="_blank" rel="noopener noreferrer">
             <DownloadSimpleIcon className="size-4" />
             <span className="flex-1">Download apps</span>
-            <ArrowUpRight className="size-3 opacity-50" aria-hidden="true" />
+            <ArrowUpRight className="size-3.5 opacity-35 transition-opacity group-hover/item:opacity-70" aria-hidden="true" />
           </a>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild className="group/item">
           <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">
             <FileText className="size-4" />
             <span className="flex-1">Terms</span>
-            <ArrowUpRight className="size-3 opacity-50" aria-hidden="true" />
+            <ArrowUpRight className="size-3.5 opacity-35 transition-opacity group-hover/item:opacity-70" aria-hidden="true" />
           </a>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild className="group/item">
           <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
             <ShieldCheck className="size-4" />
             <span className="flex-1">Privacy Policy</span>
-            <ArrowUpRight className="size-3 opacity-50" aria-hidden="true" />
+            <ArrowUpRight className="size-3.5 opacity-35 transition-opacity group-hover/item:opacity-70" aria-hidden="true" />
           </a>
         </DropdownMenuItem>
-        <DropdownMenuSeparator className="my-1" />
+        <DropdownMenuSeparator className="my-1.5 opacity-60" />
         <DropdownMenuItem
           onSelect={onSignIn}
           data-icon-motion="log-in"
-          className="font-medium text-foreground"
+          className="text-foreground bg-foreground/[0.045] focus:bg-foreground/[0.09] font-medium"
         >
-          <SignInIcon className="size-4" />
+          <SignInIcon className="text-foreground/85 size-4" />
           <span>Sign in</span>
         </DropdownMenuItem>
       </DropdownMenuContent>

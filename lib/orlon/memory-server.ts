@@ -2,6 +2,12 @@ import { webFetch } from "./legacy-web"
 import type { AccountMemory } from "./memory"
 import { deviceId, SESSION_COOKIE } from "./session"
 
+const inFlightMemory = new WeakMap<Request, Promise<AccountMemory | null>>()
+
+export function invalidateMemoryCache(_token?: string | null) {
+  // No cross-request cache is retained so toggling memory off takes effect immediately.
+}
+
 /** Memory lives alongside the account's chats in the private web worker. */
 export function requestMemory(
   request: Request,
@@ -19,7 +25,7 @@ export function requestMemory(
     headers: {
       Accept: "application/json",
       ...(body ? { "Content-Type": "application/json" } : {}),
-      Cookie: `orlon_device=${device}; ${SESSION_COOKIE}=${token}`,
+      Cookie: `orlon_device=${device}; ${SESSION_COOKIE}=${encodeURIComponent(token)}`,
       "X-Orlon-Client": "web",
       "User-Agent": "Orlon-Web",
     },
@@ -27,6 +33,24 @@ export function requestMemory(
     cache: "no-store",
     signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]),
   })
+}
+
+async function fetchRequestMemory(request: Request, token: string): Promise<AccountMemory | null> {
+  const inflight = inFlightMemory.get(request)
+  if (inflight) return inflight
+
+  const run = (async () => {
+    try {
+      const reply = await requestMemory(request, token, { timeout: 1500 })
+      if (!reply.ok) return null
+      return (await reply.json()) as AccountMemory
+    } catch {
+      return null
+    }
+  })()
+
+  inFlightMemory.set(request, run)
+  return run
 }
 
 /** The main pipeline reads memory itself. Direct providers get a short set of
@@ -45,18 +69,12 @@ export async function readDirectMemories(
   // A greeting or a sum cannot be improved by a saved preference, so the
   // request never leaves the server for one.
   if (!wantsMemories(latest)) return []
-  try {
-    const reply = await requestMemory(request, token, { timeout: 1800 })
-    if (!reply.ok) return []
-    const memory = (await reply.json()) as AccountMemory
-    return memory.enabled === true
-      ? selectDirectMemories(memory, latest, options?.projectId, {
-          complexity: options?.complexity,
-        })
-      : []
-  } catch {
-    return []
-  }
+  const memory = await fetchRequestMemory(request, token)
+  return memory && memory.enabled === true
+    ? selectDirectMemories(memory, latest, options?.projectId, {
+        complexity: options?.complexity,
+      })
+    : []
 }
 
 const MEMORY_STOPWORDS = new Set([
@@ -65,7 +83,7 @@ const MEMORY_STOPWORDS = new Set([
   "have", "has", "was", "were", "will", "would", "could", "should",
 ])
 const STANDING_PREFERENCE =
-  /\b(name|prefer|always|never|timezone|metric|imperial|language|stack|work|role|live|located|pronouns?|currency)\b/i
+  /\b(name|prefer|always|never|timezone|time zone|metric|imperial|language|stack|work|role|live|located|pronouns?|currency|allergic|allergy)\b|^(?:call me|i live|i'?m from|i'?m based|i work|my name)\b/i
 /**
  * How the person wants answers written. A style preference applies to every
  * reply, so it is kept even when the turn shares no words with it; a factual
@@ -73,6 +91,8 @@ const STANDING_PREFERENCE =
  */
 const RESPONSE_PREFERENCE =
   /^answer preference:|\b(?:concise|brief|short(?:er)?|detailed|verbose|long[- ]form|formal|informal|casual|tone|style|bullets?|tables?|markdown|emoji|step[- ]by[- ]step|plain english|no jargon|explain(?:ations?)?|examples?)\b/i
+const META_MEMORY_QUERY =
+  /\b(?:what do you (?:know|remember) about me|what have i told you|who am i|what'?s my name|what is my name|what should you call me|do you remember|about me|my (?:profile|preferences?|background|stack|timezone|location|constraints?)|tailor(?:ed)? (?:to|for) me|personalize)\b/i
 const TRIVIAL_NO_MEMORY =
   /^(?:hi|hello|hey|thanks(?:\s+(?:so\s+much|a\s+lot|for\s+that))?|thank\s+you(?:\s+(?:so\s+much|very\s+much))?|ok|okay|yo|sup|got\s+it|cool|nice|great|good\s+(?:morning|afternoon|evening))[\s!.]*$/i
 const PURE_MATH_NO_MEMORY =
@@ -89,7 +109,6 @@ export function wantsMemories(latest: string): boolean {
   return !TRIVIAL_NO_MEMORY.test(text) && !PURE_MATH_NO_MEMORY.test(text)
 }
 
-
 const CONTRADICTION_GROUPS: RegExp[][] = [
   [/\bmetric\b/i, /\bimperial\b/i],
   [/\bdark mode\b/i, /\blight mode\b/i],
@@ -97,6 +116,15 @@ const CONTRADICTION_GROUPS: RegExp[][] = [
   [/\bbritish english\b|\buk english\b/i, /\bamerican english\b|\bus english\b/i],
   [/\btypescript\b/i, /\bjavascript\b/i],
   [/\btabs\b/i, /\bspaces\b/i],
+]
+
+const EXCLUSIVE_SLOT_PATTERNS: RegExp[] = [
+  /^(?:my\s+name\s+is|call\s+me|you\s+can\s+call\s+me)\b/i,
+  /\bmy\s+pronouns\s+are\b/i,
+  /\b(?:i\s+live\s+in|lives?\s+in|i'?m\s+from|i\s+am\s+from|i'?m\s+based\s+in|based\s+in|i'?m\s+located\s+in|located\s+in|i\s+moved\s+to)\b/i,
+  /\b(?:my\s+time\s?zone\s+is|i'?m\s+on\s+(?:utc|gmt|est|edt|pst|pdt|cst|cdt|mst|mdt|ist|cet|bst))\b/i,
+  /\b(?:i\s+work\s+as|works?\s+as|i'?m\s+a|i\s+am\s+a)\s+(?:software|frontend|backend|full[- ]?stack|systems?|ml|ai|data|devops|security|product|ui\/?ux)?\s*(?:engineer|developer|designer|founder|architect|scientist|researcher|student|doctor|teacher|manager|writer|freelancer|creator|maker|consultant|analyst)\b/i,
+  /\bmy\s+(?:tech\s+)?stack\s+is\b/i,
 ]
 
 const SEMANTIC_CLUSTERS: string[][] = [
@@ -109,6 +137,9 @@ const SEMANTIC_CLUSTERS: string[][] = [
   ["timezone", "utc", "est", "pst", "gmt", "schedule", "morning", "evening", "calendar", "time", "date"],
   ["currency", "usd", "eur", "gbp", "cad", "aud", "price", "cost", "budget", "salary", "tax"],
   ["test", "testing", "lint", "typecheck", "vitest", "jest", "playwright", "debug", "error", "bug"],
+  ["live", "located", "based", "city", "country", "state", "weather", "local", "nearby", "commute"],
+  ["allergy", "allergic", "vegan", "vegetarian", "gluten", "peanut", "diet", "ingredient", "dinner", "meal"],
+  ["work", "job", "role", "career", "company", "team", "startup", "founder", "resume", "interview"],
 ]
 
 const TOKEN_TO_CONCEPTS = new Map<string, number[]>()
@@ -166,6 +197,11 @@ function contradicts(newer: string, older: string): boolean {
       return true
     }
   }
+  for (const slotRe of EXCLUSIVE_SLOT_PATTERNS) {
+    if (slotRe.test(newer) && slotRe.test(older)) {
+      return true
+    }
+  }
   return false
 }
 
@@ -175,13 +211,15 @@ export function selectDirectMemories(
   projectId?: string | null,
   options?: { complexity?: "low" | "medium" | "high" }
 ) {
+  const trimmed = latest.trim()
   if (
-    TRIVIAL_NO_MEMORY.test(latest.trim()) ||
-    PURE_MATH_NO_MEMORY.test(latest.trim())
+    TRIVIAL_NO_MEMORY.test(trimmed) ||
+    PURE_MATH_NO_MEMORY.test(trimmed)
   ) {
     return []
   }
 
+  const isMetaQuery = META_MEMORY_QUERY.test(trimmed)
   const query = tokenizeMemory(latest.slice(0, 4000))
   const queryConcepts = conceptsOf(query)
   const rawItems = (Array.isArray(memory.items) ? memory.items : [])
@@ -227,21 +265,29 @@ export function selectDirectMemories(
     const standingBoost = STANDING_PREFERENCE.test(item.text) ? 0.5 : 0
     const preferenceBoost = RESPONSE_PREFERENCE.test(item.text) ? 1.5 : 0
     const projectBoost = item.isProject ? 2 : 0
+    const metaBoost = isMetaQuery ? 1 : 0
     kept.push({
       text: item.text,
       tokens,
-      score: overlap + semanticMatches * 0.65 + standingBoost + preferenceBoost + projectBoost,
+      score:
+        overlap +
+        semanticMatches * 0.65 +
+        standingBoost +
+        preferenceBoost +
+        projectBoost +
+        metaBoost,
       order: item.order,
     })
   }
 
-  // Dynamic memory budget: expand on complex or project-scoped turns, stay compact on simple turns.
+  // Dynamic memory budget: expand on complex, meta recall, or project-scoped turns.
   const isComplex =
+    isMetaQuery ||
     options?.complexity === "high" ||
     Boolean(projectId) ||
     latest.length > 180 ||
     queryConcepts.size >= 2
-  const budget = isComplex ? 6 : 4
+  const budget = isMetaQuery ? 8 : isComplex ? 6 : 4
 
   return kept
     // A memory with no lexical overlap, no shared concept, no standing
@@ -251,6 +297,34 @@ export function selectDirectMemories(
     .sort((a, b) => b.score - a.score || b.order - a.order)
     .slice(0, budget)
     .map(({ text }) => text)
+}
+
+/** Merge server and local memories into a single deduplicated, contradiction-resolved list. */
+export function mergeAndSelectMemories(
+  serverNotes: string[],
+  localNotes: string[],
+  latest: string,
+  options?: {
+    projectId?: string | null
+    complexity?: "low" | "medium" | "high"
+  }
+): string[] {
+  const combined = [...serverNotes, ...localNotes].filter(Boolean)
+  if (combined.length === 0) return []
+  return selectDirectMemories(
+    {
+      enabled: true,
+      history_enabled: true,
+      items: combined.map((text, idx) => ({
+        id: `merged-${idx}`,
+        text,
+        project_id: options?.projectId ?? null,
+      })),
+    },
+    latest,
+    options?.projectId,
+    { complexity: options?.complexity }
+  )
 }
 
 /** The adaptive profile lives beside memory in the private web worker. */
@@ -271,7 +345,7 @@ export function requestProfile(
     headers: {
       Accept: "application/json",
       ...(body ? { "Content-Type": "application/json" } : {}),
-      Cookie: `orlon_device=${device}; ${SESSION_COOKIE}=${token}`,
+      Cookie: `orlon_device=${device}; ${SESSION_COOKIE}=${encodeURIComponent(token)}`,
       "X-Orlon-Client": "web",
       "User-Agent": "Orlon-Web",
     },

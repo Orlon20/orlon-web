@@ -11,6 +11,7 @@ export type SavedMemory = {
 
 export type AccountMemory = MemoryPreferences & {
   items: SavedMemory[]
+  localOnly?: boolean
 }
 
 /** A line in the adaptive "how to answer you" profile. */

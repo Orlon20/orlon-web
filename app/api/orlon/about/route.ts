@@ -1,6 +1,6 @@
 import { requestProfile } from "@/lib/orlon/memory-server"
 import { fail, json, readBody } from "@/lib/orlon/route-utils"
-import { assertSameOrigin, sessionToken, throttled } from "@/lib/orlon/session"
+import { assertSameOrigin, getSession, sessionToken, throttled } from "@/lib/orlon/session"
 
 const LINE_ID =
   /^(?:yours|who|work|projects|life|interests|answers):[a-z0-9]{4,16}$/
@@ -39,8 +39,14 @@ async function forward(request: Request, method: "GET" | "POST" | "DELETE") {
       path,
       body,
     })
-    if (response.status === 401)
-      return fail(401, "Sign in to manage your profile.")
+    if (response.ok) return json(await response.json())
+    if (response.status === 401) {
+      const session = await getSession(request)
+      if (session.state === "signedOut") {
+        return fail(401, "Sign in to manage your profile.")
+      }
+      if (method === "GET") return json({ sections: [], localOnly: true })
+    }
     // Older workers keep saved memories but have no About you profile.
     if (response.status === 404)
       return fail(501, "About you isn’t available here yet.")
@@ -54,9 +60,11 @@ async function forward(request: Request, method: "GET" | "POST" | "DELETE") {
           : "Orlon couldn't save that change."
       )
     }
-    if (response.ok) return json(await response.json())
   } catch {
-    // A timeout or unreadable worker response can be retried.
+    const session = await getSession(request)
+    if (session.state === "signedIn" && method === "GET") {
+      return json({ sections: [], localOnly: true })
+    }
   }
   return fail(503, "Your profile is unavailable right now.")
 }

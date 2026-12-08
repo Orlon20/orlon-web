@@ -117,6 +117,7 @@ export async function POST(req: Request) {
     text = (await readStreamText(result.response))
       .trim()
       .replace(/^```[a-z]*\n?|\n?```$/g, "")
+      .replace(/^["']([\s\S]*)["']$/, "$1")
       .trim()
       .replace(/^"+|"+$/g, "")
       .trim()

@@ -16,12 +16,15 @@ import {
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { cn } from "@/lib/utils"
-import { Check } from "lucide-react"
+import { Check, ChevronDown } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useTheme } from "next-themes"
 import { startTransition, useState, useSyncExternalStore } from "react"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { Group } from "../account/shared"
 import { AccessibilityPreferences } from "./accessibility-preferences"
+import { ToggleRow } from "./interaction-preferences"
+import { MascotSettings } from "./mascot-settings"
 
 const noop = () => () => {}
 
@@ -40,12 +43,22 @@ const PORCELAIN = THEMES.find((theme) => theme.id === "light")!.palette
 const GRAPHITE = THEMES.find((theme) => theme.id === "dark")!.palette
 
 /** A tiny Orlon desktop window: sidebar, a message pair and the composer. */
-function Mini({ p }: { p: ThemeOption["palette"] }) {
+function Mini({ p, holiday }: { p: ThemeOption["palette"]; holiday?: boolean }) {
   return (
     <svg viewBox="0 0 120 76" className="block size-full" aria-hidden>
       <rect width="120" height="76" fill={p.bg} />
       <rect width="30" height="76" fill={p.side} />
-      <rect x="6" y="8" width="16" height="3" rx="1.5" fill={p.line} />
+      {holiday && (
+        <>
+          <circle cx="96" cy="14" r="14" fill="#d94b4b" opacity="0.22" />
+          <circle cx="46" cy="48" r="16" fill="#3a8c57" opacity="0.2" />
+          <circle cx="52" cy="12" r="1.1" fill="#f4f1ea" opacity="0.7" />
+          <circle cx="72" cy="22" r="0.9" fill="#f4f1ea" opacity="0.55" />
+          <circle cx="108" cy="36" r="1.2" fill="#e5b75a" opacity="0.65" />
+          <circle cx="42" cy="34" r="0.8" fill="#f4f1ea" opacity="0.5" />
+        </>
+      )}
+      <rect x="6" y="8" width="16" height="3" rx="1.5" fill={holiday ? "#d94b4b" : p.line} />
       <rect
         x="6"
         y="16"
@@ -86,16 +99,26 @@ function Mini({ p }: { p: ThemeOption["palette"] }) {
         stroke={p.line}
         strokeWidth="0.75"
       />
+      {holiday && <circle cx="105.5" cy="62.5" r="2.8" fill="#d94b4b" />}
     </svg>
   )
 }
 
 /** A tiny Orlon mobile screen: header bar, chat bubbles and bottom composer. */
-function MiniMobile({ p }: { p: ThemeOption["palette"] }) {
+function MiniMobile({ p, holiday }: { p: ThemeOption["palette"]; holiday?: boolean }) {
   return (
     <svg viewBox="0 0 80 116" className="block size-full" aria-hidden>
       <rect width="80" height="116" fill={p.bg} />
       <rect width="80" height="18" fill={p.side} />
+      {holiday && (
+        <>
+          <circle cx="62" cy="30" r="14" fill="#d94b4b" opacity="0.2" />
+          <circle cx="22" cy="70" r="16" fill="#3a8c57" opacity="0.2" />
+          <circle cx="18" cy="34" r="1" fill="#f4f1ea" opacity="0.65" />
+          <circle cx="48" cy="40" r="0.9" fill="#e5b75a" opacity="0.6" />
+          <circle cx="64" cy="58" r="1.1" fill="#f4f1ea" opacity="0.55" />
+        </>
+      )}
       <rect y="18" width="80" height="0.75" fill={p.line} opacity="0.45" />
       <circle
         cx="10.5"
@@ -205,7 +228,7 @@ function ThemeCard({
               </span>
             </>
           ) : (
-            <MiniMobile p={theme.palette} />
+            <MiniMobile p={theme.palette} holiday={theme.id === "christmas"} />
           )}
         </span>
         <span className="relative hidden size-full md:block">
@@ -217,7 +240,7 @@ function ThemeCard({
               </span>
             </>
           ) : (
-            <Mini p={theme.palette} />
+            <Mini p={theme.palette} holiday={theme.id === "christmas"} />
           )}
         </span>
         {active && (
@@ -330,6 +353,8 @@ export function ThemeSelection() {
     if (signedIn) saveAccountAppearance({ accent: id })
   }
 
+  const [oruEnabled, setOruEnabled] = useDevicePreference("oru-companion")
+  const [customizeOru, setCustomizeOru] = useState(false)
   const currentAccent = accent ?? savedAccent
   const systemAndLight = THEMES.filter((item) => item.kind !== "dark")
   const darkThemes = THEMES.filter((item) => item.kind === "dark" && !item.animated)
@@ -411,6 +436,45 @@ export function ThemeSelection() {
       </Group>
 
       <AccessibilityPreferences />
+
+      <Group label="Oru companion" index={5}>
+        <ToggleRow
+          title="Show Oru companion"
+          description="Show Oru on the start screen and composer edge."
+          checked={oruEnabled}
+          onChange={setOruEnabled}
+        />
+        {oruEnabled && (
+          <button
+            type="button"
+            onClick={() => setCustomizeOru((v) => !v)}
+            aria-expanded={customizeOru}
+            className="hover:bg-accent active:bg-selected flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 px-4 py-2 text-left transition-colors duration-(--duration-hover)"
+          >
+            <span className="min-w-0">
+              <span className="block text-[13.5px] font-medium">
+                Customize Oru
+              </span>
+              <span className="text-muted-foreground mt-0.5 block text-[12.5px]">
+                Placement, liveliness, size, accessories, and color.
+              </span>
+            </span>
+            <ChevronDown
+              className={cn(
+                "text-muted-icon size-4 shrink-0 transition-transform duration-200",
+                customizeOru && "rotate-180"
+              )}
+              strokeWidth={1.8}
+            />
+          </button>
+        )}
+      </Group>
+
+      {oruEnabled && customizeOru && (
+        <div className="pt-1">
+          <MascotSettings />
+        </div>
+      )}
     </div>
   )
 }

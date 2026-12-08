@@ -10,6 +10,7 @@ type ServiceBinding = {
 }
 
 async function catalogFetch(path: string, init: RequestInit): Promise<Response> {
+  const target = `${ORLON_API_BASE_URL}${path}`
   if (
     !process.env.ORLON_API_BASE_URL ||
     process.env.ORLON_API_BASE_URL.replace(/\/$/, "") === DEFAULT_API_ORIGIN
@@ -23,13 +24,29 @@ async function catalogFetch(path: string, init: RequestInit): Promise<Response> 
       if (service && typeof service.fetch === "function") {
         const rest: RequestInit = { ...init }
         delete rest.cache
-        return await service.fetch(`${ORLON_API_BASE_URL}${path}`, rest)
+        try {
+          const response = await service.fetch(target, rest)
+          const contentType = response.headers.get("content-type") || ""
+          if (
+            process.env.NODE_ENV === "development" &&
+            response.status === 503 &&
+            !contentType.includes("application/json")
+          ) {
+            return await fetch(target, init)
+          }
+          return response
+        } catch (error) {
+          if (process.env.NODE_ENV === "development") {
+            return await fetch(target, init)
+          }
+          throw error
+        }
       }
     } catch {
       // Outside Cloudflare Workers runtime; fall back to standard fetch.
     }
   }
-  return fetch(`${ORLON_API_BASE_URL}${path}`, init)
+  return fetch(target, init)
 }
 
 const CACHE_DURATION_MS = 5 * 60 * 1000
