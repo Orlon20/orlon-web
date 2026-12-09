@@ -103,7 +103,14 @@ export const metadata: Metadata = {
     title: "Orlon | AI for Chat, Research, Code & Creativity",
     description:
       "Research with sources, write, code, generate images, build in 3D, and find opportunities in one app.",
-    images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630, alt: "Orlon" }],
+    images: [
+      {
+        url: SOCIAL_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: "Think above and beyond. AI for chat, research, code and creativity.",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",

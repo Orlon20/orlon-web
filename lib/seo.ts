@@ -4,7 +4,7 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://orlon.org"
 ).replace(/\/$/, "")
 export const SITE_NAME = "Orlon"
-export const SOCIAL_IMAGE = "/og-orlon.jpg?v=orbit-1"
+export const SOCIAL_IMAGE = "/og-orlon.jpg?v=earth-1"
 export const IS_STAGING = SITE_URL.includes("staging.")
 export const SUPPORT_EMAIL = "support@orlon.org"
 /** Where people report bugs and get help. */
@@ -139,7 +139,14 @@ export function pageMetadata({
       title,
       description,
       url,
-      images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630, alt: SITE_NAME }],
+      images: [
+        {
+          url: SOCIAL_IMAGE,
+          width: 1200,
+          height: 630,
+          alt: "Think above and beyond. AI for chat, research, code and creativity.",
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
