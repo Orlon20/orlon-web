@@ -32,6 +32,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { GeneratedImage } from "./generated-image"
+import { ReplyByline } from "./reply-byline"
 
 const LazyInlineModel3D = dynamic(
   () => import("./inline-model3d").then((m) => m.InlineModel3D),
@@ -355,6 +356,7 @@ export function MessageAssistant({
           animateIn && "orlon-msg-assistant-in"
         )}
       >
+        <ReplyByline model={turn?.model} className="mb-1" />
         <SearchActivity
           turn={turn}
           live={Boolean(isLast && (status === "streaming" || status === "submitted"))}

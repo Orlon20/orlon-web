@@ -2189,8 +2189,10 @@ html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
 .orlon-user-bubble.orlon-reply-type {
   line-height: 1.5;
 }
+/* Long replies read easier a step below full white; headings, bold and
+   links keep full strength so the structure still pops. */
 .orlon-answer {
-  color: var(--foreground);
+  color: color-mix(in oklch, var(--foreground) 90%, transparent);
 }
 .orlon-answer > :first-child {
   margin-top: 0 !important;
@@ -2205,14 +2207,16 @@ html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
   font-weight: 600;
 }
 .orlon-answer h1:not(:where(.not-prose *)) {
-  font-size: 1.5rem;
+  font-size: 1.625rem;
   line-height: 1.25;
-  margin: 1.75rem 0 0.65rem;
+  letter-spacing: -0.02em;
+  margin: 2rem 0 0.75rem;
 }
 .orlon-answer h2:not(:where(.not-prose *)) {
-  font-size: 1.25rem;
+  font-size: 1.3125rem;
   line-height: 1.35;
-  margin: 1.5rem 0 0.55rem;
+  letter-spacing: -0.015em;
+  margin: 1.875rem 0 0.6rem;
 }
 .orlon-answer h3:not(:where(.not-prose *)) {
   font-size: 1.0625rem;

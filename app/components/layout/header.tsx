@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils"
 import { usePathname } from "next/navigation"
 import { Suspense, useState } from "react"
 import { DialogPublish } from "./dialog-publish"
+import { ChatTitleMenu } from "./chat-title-menu"
 import { HolidayLights } from "./holiday-lights"
 
 export function Header() {
@@ -55,12 +56,14 @@ export function Header() {
         <div className="flex flex-1 items-center gap-1">
           <HeaderSidebarTrigger />
         </div>
-        <div className="flex min-w-0 flex-1 justify-center">
+        <div className="flex min-w-0 flex-[2] justify-center">
           {isLoggedIn && (
             <Suspense fallback={null}>
               <ProjectPill className="max-w-[calc(100vw-11rem)] sm:max-w-none" />
             </Suspense>
           )}
+          {/* The open chat's title; project chats show the project pill. */}
+          <ChatTitleMenu className="max-w-[calc(100vw-11rem)] md:max-w-[28rem]" />
         </div>
         {/* Balances the left group so the project pill stays centred. */}
         <div className="hidden flex-1 md:block" aria-hidden />

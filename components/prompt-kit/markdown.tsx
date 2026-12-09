@@ -427,7 +427,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
         <table
           {...props}
           style={{ display: "table" }}
-          className="[&_thead]:bg-muted/45 [&_thead]:border-border [&_tbody_tr+tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/25 [&_td]:text-foreground/85 [&_td:first-child]:text-foreground w-full border-collapse text-left text-[0.84375rem] leading-5 tabular-nums [&_td]:px-3.5 [&_td]:py-2.5 [&_td]:align-top [&_td:first-child]:font-medium [&_th]:text-foreground/75 [&_th]:px-3.5 [&_th]:py-2.5 [&_th]:align-bottom [&_th]:text-[0.8125rem] [&_th]:font-medium [&_th]:whitespace-nowrap [&_thead]:border-b [&_tbody_tr+tr]:border-t"
+          className="[&_thead]:bg-foreground/[0.045] [&_thead]:border-border [&_tbody_tr+tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-foreground/[0.025] [&_td]:text-foreground/85 [&_td:first-child]:text-foreground w-full border-collapse text-left text-[0.875rem] leading-[1.45] tabular-nums [&_td]:px-4 [&_td]:py-3 [&_td]:align-top [&_td:first-child]:font-medium [&_th]:text-foreground/70 [&_th]:px-4 [&_th]:py-2.5 [&_th]:align-bottom [&_th]:text-[0.8125rem] [&_th]:font-medium [&_th]:whitespace-nowrap [&_thead]:border-b [&_tbody_tr+tr]:border-t"
         >
           {children}
         </table>
