@@ -16,6 +16,8 @@ const SHORTCUTS: Array<{ label: string; keys: string[] }> = [
   { label: "Toggle sidebar", keys: ["mod", "B"] },
   { label: "Copy last response", keys: ["mod", "shift", "C"] },
   { label: "Focus composer", keys: ["shift", "Esc"] },
+  { label: "Edit your last message (empty composer)", keys: ["↑"] },
+  { label: "Stop the reply", keys: ["Esc"] },
   { label: "Keyboard shortcuts", keys: ["mod", "/"] },
 ]
 

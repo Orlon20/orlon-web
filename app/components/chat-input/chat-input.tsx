@@ -51,6 +51,7 @@ import { VoiceWave } from "./voice-wave"
 import { type MascotMood } from "@/components/icons/orlon-mascot"
 import { OruCompanion } from "./oru-companion"
 import { PageDropZone } from "./page-drop-zone"
+import { shouldRedirectToComposer } from "@/lib/chat/type-anywhere"
 
 type ChatInputProps = {
   value: string
@@ -115,6 +116,22 @@ export function ChatInput({
     isSubmitting || status === "submitted" || status === "streaming"
   const canSend = !isOnlyWhitespace(value) || files.length > 0
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  // Type anywhere: a printable key pressed while nothing editable has focus
+  // (after clicking into a reply, say) goes to the composer instead of
+  // being lost. Mouse and trackpad only; phones tie typing to a field.
+  useEffect(() => {
+    if (!window.matchMedia("(pointer: fine)").matches) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!shouldRedirectToComposer(event)) return
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"]')) return
+      const field = textareaRef.current
+      if (!field || field.disabled || document.activeElement === field) return
+      field.focus({ preventScroll: true })
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [])
   const [enterToSend] = useDevicePreference("enter-to-send")
   const [attachPastes] = useDevicePreference("attach-long-pastes")
   const [isDragging, setIsDragging] = useState(false)
@@ -250,6 +267,23 @@ export function ChatInput({
           }
         }
       }
+      // Up in an empty composer edits your last message, the way chat apps
+      // do: it opens that message's own editor, so nothing else changes.
+      if (
+        e.key === "ArrowUp" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey &&
+        !e.nativeEvent.isComposing && value.length === 0 && files.length === 0 &&
+        !isGenerating && !isSubmitting
+      ) {
+        const edits = document.querySelectorAll<HTMLButtonElement>(
+          'button[aria-label="Edit message"]:not(:disabled)'
+        )
+        const last = edits[edits.length - 1]
+        if (last) {
+          e.preventDefault()
+          last.click()
+          return
+        }
+      }
       if (
         e.key !== "Enter" || e.shiftKey || e.altKey ||
         e.nativeEvent.isComposing ||
@@ -264,7 +298,7 @@ export function ChatInput({
       e.preventDefault()
       handleSend()
     },
-    [acceptPrediction, canQueue, canSend, enterToSend, handleSend, isGenerating, isSubmitting, onQueueMessage, suggestion, value.length]
+    [acceptPrediction, canQueue, canSend, enterToSend, files.length, handleSend, isGenerating, isSubmitting, onQueueMessage, suggestion, value.length]
   )
 
   const handleFilesAdded = useCallback(
