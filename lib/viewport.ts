@@ -148,8 +148,10 @@ export function installViewport() {
     )
   }
   const schedule = () => {
-    if (frame) cancelAnimationFrame(frame)
-    measure()
+    // Coalesce resize/scroll storms (keyboard animation, pinch zoom) into one
+    // measure per frame instead of a synchronous layout read per event.
+    if (frame) return
+    frame = requestAnimationFrame(measure)
   }
 
   const onFocusIn = (e: FocusEvent) =>

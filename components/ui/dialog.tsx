@@ -49,6 +49,7 @@ function DialogContent({
   className,
   children,
   hasCloseButton = true,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   hasCloseButton?: boolean
@@ -59,12 +60,15 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-popover border-border-floating [box-shadow:var(--dialog-shadow)] max-md:bg-card max-md:border-input data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-(--z-dialog) grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border p-6 duration-(--duration-dialog) data-[state=closed]:pointer-events-none sm:max-w-lg",
+          "bg-popover border-border-floating [box-shadow:var(--dialog-shadow)] max-md:bg-card max-md:border-input data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fill-mode-forwards data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-(--z-dialog) grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-2xl border p-6 duration-(--duration-dialog) data-[state=closed]:pointer-events-none sm:max-w-lg",
           className
         )}
         onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          document.body.style.pointerEvents = ""
+          onCloseAutoFocus?.(event)
+          if (!event.defaultPrevented) {
+            event.preventDefault()
+            document.body.style.pointerEvents = ""
+          }
         }}
         {...props}
       >

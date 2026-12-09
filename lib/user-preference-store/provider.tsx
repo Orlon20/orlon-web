@@ -235,7 +235,13 @@ export function UserPreferencesProvider({
   // Mutation for updating preferences
   const mutation = useMutation({
     mutationFn: async (update: Partial<UserPreferences>) => {
-      const updated = { ...preferences, ...update }
+      // onMutate has already applied this update optimistically, so the
+      // cache is the current value — reading the `preferences` closure here
+      // would lose updates from rapid successive toggles.
+      const base =
+        queryClient.getQueryData<UserPreferences>(["user-preferences", userId]) ??
+        preferences
+      const updated = { ...base, ...update }
 
       if (!isAuthenticated) {
         saveToLocalStorage(updated)
@@ -321,7 +327,13 @@ export function UserPreferencesProvider({
   }
 
   const toggleModelVisibility = (modelId: string) => {
-    const currentHidden = preferences.hiddenModels || []
+    // Read the cache at call time: rapid double-toggles must each see the
+    // previous toggle's effect, not the render-time `preferences` snapshot.
+    const currentHidden =
+      queryClient.getQueryData<UserPreferences>(["user-preferences", userId])
+        ?.hiddenModels ||
+      preferences.hiddenModels ||
+      []
     const isHidden = currentHidden.includes(modelId)
     const newHidden = isHidden
       ? currentHidden.filter((id) => id !== modelId)

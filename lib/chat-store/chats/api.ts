@@ -17,7 +17,7 @@ import {
 
 export async function getChatsForUserInDb(userId: string): Promise<Chats[]> {
   const supabase = createClient()
-  if (!supabase) return []
+  if (!supabase) throw new Error("Supabase client unavailable")
 
   const { data, error } = await supabase
     .from("chats")
@@ -27,10 +27,13 @@ export async function getChatsForUserInDb(userId: string): Promise<Chats[]> {
     .order("pinned_at", { ascending: false, nullsFirst: false })
     .order("updated_at", { ascending: false })
 
-  if (!data || error) {
+  // A failed fetch must not look like "no chats": callers replace the sidebar
+  // (and the cache behind it) with whatever this returns.
+  if (error) {
     console.error("Failed to fetch chats:", error)
-    return []
+    throw error
   }
+  if (!data) throw new Error("Failed to fetch chats")
 
   return data
 }
@@ -56,7 +59,7 @@ export async function deleteChatInDb(id: string) {
 
 export async function getAllUserChatsInDb(userId: string): Promise<Chats[]> {
   const supabase = createClient()
-  if (!supabase) return []
+  if (!supabase) throw new Error("Supabase client unavailable")
 
   const { data, error } = await supabase
     .from("chats")
@@ -64,7 +67,8 @@ export async function getAllUserChatsInDb(userId: string): Promise<Chats[]> {
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
 
-  if (!data || error) return []
+  if (error) throw error
+  if (!data) throw new Error("Failed to fetch chats")
   return data
 }
 
@@ -92,11 +96,29 @@ export async function fetchAndCacheChats(userId: string): Promise<Chats[]> {
     return await getCachedChats()
   }
 
-  const data = await getChatsForUserInDb(userId)
-
-  if (data.length > 0) {
-    await writeToIndexedDB("chats", data)
+  let data: Chats[]
+  try {
+    data = await getChatsForUserInDb(userId)
+  } catch (error) {
+    // A failed fetch keeps the last cached sidebar instead of blanking it.
+    console.error("Falling back to cached chats:", error)
+    return await getCachedChats()
   }
+
+  await writeToIndexedDB("chats", data)
+
+  // Prune cached chats the server no longer has, so a chat deleted in another
+  // tab/device (or never confirmed by the server) does not resurrect forever.
+  const cached = await getCachedChats()
+  const fresh = new Set(data.map((c) => String(c.id)))
+  await Promise.all(
+    cached
+      .filter((c) => !fresh.has(String(c.id)))
+      .map(async (c) => {
+        await deleteFromIndexedDB("chats", String(c.id))
+        await deleteFromIndexedDB("messages", String(c.id)).catch(() => {})
+      })
+  )
 
   return data
 }
@@ -139,8 +161,13 @@ export async function getChat(chatId: string): Promise<Chat | null> {
 }
 
 export async function getUserChats(userId: string): Promise<Chat[]> {
-  const data = await getAllUserChatsInDb(userId)
-  if (!data) return []
+  let data: Chats[]
+  try {
+    data = await getAllUserChatsInDb(userId)
+  } catch (error) {
+    console.error("Falling back to cached chats:", error)
+    return (await getCachedChats()) as Chat[]
+  }
   await writeToIndexedDB("chats", data)
   return data
 }

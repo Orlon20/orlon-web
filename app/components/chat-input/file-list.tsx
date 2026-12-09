@@ -9,8 +9,18 @@ type FileListProps = {
 
 const TRANSITION = { duration: 0.22, ease: EASE_STANDARD }
 
-// Same file picked twice still gets its own card.
-const fileKey = (f: File) => `${f.name}-${f.size}-${f.lastModified}`
+// Same file picked twice still gets its own card: identity comes from the
+// File object itself, not its metadata (which is identical for duplicates).
+const fileIds = new WeakMap<File, number>()
+let nextFileId = 0
+function fileKey(f: File) {
+  let id = fileIds.get(f)
+  if (id === undefined) {
+    id = ++nextFileId
+    fileIds.set(f, id)
+  }
+  return String(id)
+}
 
 export function FileList({ files, onFileRemove }: FileListProps) {
   return (

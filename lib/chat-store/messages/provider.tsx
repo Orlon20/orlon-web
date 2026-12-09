@@ -103,7 +103,8 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
       const ids = (event as CustomEvent<{ ids?: unknown }>).detail?.ids
       if (Array.isArray(ids) && ids.length > 0 && !ids.includes(chatId)) return
       void getCachedMessages(chatId).then((cached) => {
-        if (alive && cached.length > 0) setMessages(uniqueIds(cached))
+        if (alive && cached.length > 0)
+          setMessages((current) => uniqueIds([...current, ...cached]))
       })
     }
     window.addEventListener("orlon:legacy-chats-imported", restored)
@@ -121,34 +122,44 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
     let alive = true
 
     const load = async () => {
-      setIsLoading(true)
-      // Moving between saved chats never leaves the previous conversation
-      // behind for a frame.
-      if (previous !== null && previous !== chatId) setMessages([])
-      const cached = uniqueIds(await getCachedMessages(chatId))
-      if (!alive) return
-
-      setMessages((current) => {
-        // A first send changes `/` into `/c/<id>` before its IndexedDB copy
-        // exists. The message is already on screen; an empty cache must not
-        // blink it away.
-        if (previous === null && current.length > 0 && cached.length === 0)
-          return current
-        return cached
-      })
-
       try {
+        setIsLoading(true)
+        // Moving between saved chats never leaves the previous conversation
+        // behind for a frame.
+        if (previous !== null && previous !== chatId) setMessages([])
+        const cached = uniqueIds(await getCachedMessages(chatId))
+        if (!alive) return
+
+        setMessages((current) => {
+          // A first send changes `/` into `/c/<id>` before its IndexedDB copy
+          // exists. The message is already on screen; an empty cache must not
+          // blink it away.
+          if (previous === null && current.length > 0 && cached.length === 0)
+            return current
+          return cached
+        })
+
         // Without a server the cache is the only copy: never overwrite it
         // with what was just read from it (or with an empty list while a
         // new chat is still being saved).
         if (isSupabaseEnabled) {
           const fresh = await getMessagesFromDb(chatId)
           if (!alive) return
-          setMessages(fresh)
-          cacheMessages(chatId, fresh)
+          // Merge instead of replacing: a send that landed while this fetch
+          // was in flight is not in the server copy yet, and replacing would
+          // drop it from view (and then from the cache).
+          setMessages((current) => {
+            const byId = new Map(current.map((m) => [m.id, m]))
+            for (const m of fresh) byId.set(m.id, m)
+            const merged = uniqueIds([...current, ...fresh])
+            return merged.length > 0 || current.length === 0 ? merged : current
+          })
+          if (fresh.length > 0) cacheMessages(chatId, fresh)
         }
       } catch (error) {
-        console.error("Failed to fetch messages:", error)
+        // Keep whatever is already on screen (the cache copy is the last
+        // good one); a failed fetch must not blank the conversation.
+        console.error("Failed to load messages:", error)
       } finally {
         if (alive) setIsLoading(false)
       }

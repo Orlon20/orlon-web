@@ -91,10 +91,18 @@ export function ChatsProvider({
   const channelRef = useRef<BroadcastChannel | null>(null)
   const signalKey = userId ? `orlon:chats:${owner ?? userId}` : null
 
+  const refreshGenerationRef = useRef(0)
+
   const refresh = useCallback(async () => {
     if (!userId) return
-    const fresh = await fetchAndCacheChats(userId)
-    setChats(fresh)
+    const generation = ++refreshGenerationRef.current
+    try {
+      const fresh = await fetchAndCacheChats(userId)
+      // A newer refresh (or an account switch) started meanwhile: let it win.
+      if (refreshGenerationRef.current === generation) setChats(fresh)
+    } catch (error) {
+      console.error("Failed to refresh chats:", error)
+    }
   }, [userId])
 
   /**
@@ -217,7 +225,8 @@ export function ChatsProvider({
       if (cached.length > 0) setIsLoading(false)
 
       try {
-        let fresh = await fetchAndCacheChats(userId)
+        const freshChats = await fetchAndCacheChats(userId)
+        let fresh = freshChats
 
         // The old website kept its own copy. Bring those conversations across
         // before a first-time account is called empty, then let the normal
@@ -232,7 +241,13 @@ export function ChatsProvider({
           }
         }
 
+        // fetchAndCacheChats already falls back to the cache on failure, so
+        // `fresh` is never an error-shaped empty list; a genuinely empty
+        // server list only replaces the cache-copied rows after a successful
+        // fetch, which the initial `setChats(cached)` above already covers.
         if (alive) setChats(fresh)
+      } catch (error) {
+        console.error("Failed to load chats:", error)
       } finally {
         if (alive) setIsLoading(false)
       }
@@ -269,15 +284,21 @@ export function ChatsProvider({
     currentChatId?: string,
     redirect?: () => void
   ) => {
-    const prev = [...chats]
-    setChats((prev) => prev.filter((c) => c.id !== id))
+    let removed: Chats | undefined
+    setChats((prev) => {
+      removed = prev.find((c) => c.id === id)
+      return prev.filter((c) => c.id !== id)
+    })
 
     try {
       await deleteChatFromDb(id)
       notifyChanged()
       if (id === currentChatId && redirect) redirect()
     } catch {
-      setChats(prev)
+      if (removed) {
+        const chat = removed
+        setChats((prev) => (prev.some((c) => c.id === id) ? prev : [chat, ...prev]))
+      }
       toast({ title: "Failed to delete chat", status: "error" })
     }
   }
@@ -291,7 +312,6 @@ export function ChatsProvider({
     projectId?: string
   ) => {
     if (!userId) return
-    const prev = [...chats]
 
     const optimisticId = `optimistic-${Date.now().toString()}`
     const optimisticChat = {
@@ -326,7 +346,9 @@ export function ChatsProvider({
 
       return newChat
     } catch (error) {
-      setChats(prev)
+      // Remove only the optimistic row: resetting to the pre-call list would
+      // drop chats created (or restored) while the request was in flight.
+      setChats((prev) => prev.filter((c) => c.id !== optimisticId))
       // The chat composer shows the real reason in the conversation and
       // keeps the draft, so the failure stays recoverable.
       throw error
@@ -343,13 +365,21 @@ export function ChatsProvider({
   }
 
   const updateChatModel = async (id: string, model: string) => {
-    const prev = [...chats]
-    setChats((prev) => prev.map((c) => (c.id === id ? { ...c, model } : c)))
+    let previousModel: string | null | undefined
+    setChats((prev) => {
+      previousModel = prev.find((c) => c.id === id)?.model
+      return prev.map((c) => (c.id === id ? { ...c, model } : c))
+    })
     try {
       await updateChatModelFromDb(id, model)
       notifyChanged()
     } catch {
-      setChats(prev)
+      if (previousModel !== undefined) {
+        const rollback = previousModel
+        setChats((prev) =>
+          prev.map((c) => (c.id === id ? { ...c, model: rollback } : c))
+        )
+      }
       toast({ title: "Failed to update model", status: "error" })
     }
   }
@@ -366,27 +396,38 @@ export function ChatsProvider({
   }
 
   const togglePinned = async (id: string, pinned: boolean) => {
-    const prevChats = [...chats]
     const now = new Date().toISOString()
-
-    const updatedChats = prevChats.map((chat) =>
-      chat.id === id
-        ? { ...chat, pinned, pinned_at: pinned ? now : null }
-        : chat
-    )
-    // Sort to maintain proper order of chats
-    const sortedChats = updatedChats.sort((a, b) => {
-      const aTime = new Date(a.updated_at || a.created_at || 0).getTime()
-      const bTime = new Date(b.updated_at || b.created_at || 0).getTime()
-      return bTime - aTime
+    let previousPin: { pinned: boolean; pinned_at: string | null } | undefined
+    setChats((prev) => {
+      const target = prev.find((c) => c.id === id)
+      if (target)
+        previousPin = { pinned: target.pinned, pinned_at: target.pinned_at }
+      const updated = prev.map((chat) =>
+        chat.id === id
+          ? { ...chat, pinned, pinned_at: pinned ? now : null }
+          : chat
+      )
+      return updated.sort((a, b) => {
+        const aTime = new Date(a.updated_at || a.created_at || 0).getTime()
+        const bTime = new Date(b.updated_at || b.created_at || 0).getTime()
+        return bTime - aTime
+      })
     })
-    setChats(sortedChats)
     try {
       const { toggleChatPin } = await import("./api")
       await toggleChatPin(id, pinned)
       notifyChanged()
     } catch {
-      setChats(prevChats)
+      const restore = previousPin
+      if (restore) {
+        setChats((prev) =>
+          prev.map((c) =>
+            c.id === id
+              ? { ...c, pinned: restore.pinned, pinned_at: restore.pinned_at }
+              : c
+          )
+        )
+      }
       toast({
         title: "Failed to update pin",
         status: "error",
@@ -395,30 +436,45 @@ export function ChatsProvider({
   }
 
   const setChatProject = async (id: string, projectId: string | null) => {
-    const prevChats = chats
-    setChats((all) =>
-      all.map((c) => (c.id === id ? { ...c, project_id: projectId } : c))
-    )
+    let previousProject: string | null | undefined
+    setChats((all) => {
+      previousProject = all.find((c) => c.id === id)?.project_id ?? null
+      return all.map((c) => (c.id === id ? { ...c, project_id: projectId } : c))
+    })
     try {
       const { updateChatProject } = await import("./api")
       await updateChatProject(id, projectId)
       notifyChanged()
     } catch {
-      setChats(prevChats)
+      const rollback = previousProject ?? null
+      setChats((all) =>
+        all.map((c) => (c.id === id ? { ...c, project_id: rollback } : c))
+      )
       toast({ title: "Couldn't move that chat", status: "error" })
       throw new Error("move failed")
     }
   }
 
   const releaseProject = async (projectId: string) => {
+    const released = new Set<string>()
     setChats((all) =>
-      all.map((c) =>
-        c.project_id === projectId ? { ...c, project_id: null } : c
-      )
+      all.map((c) => {
+        if (c.project_id === projectId) released.add(c.id)
+        return c.project_id === projectId ? { ...c, project_id: null } : c
+      })
     )
-    const { clearProjectFromChats } = await import("./api")
-    await clearProjectFromChats(projectId)
-    notifyChanged()
+    try {
+      const { clearProjectFromChats } = await import("./api")
+      await clearProjectFromChats(projectId)
+      notifyChanged()
+    } catch (error) {
+      console.error("Failed to release project chats:", error)
+      setChats((all) =>
+        all.map((c) => (released.has(c.id) ? { ...c, project_id: projectId } : c))
+      )
+      toast({ title: "Couldn't release those chats", status: "error" })
+      throw error
+    }
   }
 
   const pinnedChats = useMemo(

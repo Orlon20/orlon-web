@@ -33,7 +33,7 @@ export async function getMessagesFromDb(
   }
 
   const supabase = createClient()
-  if (!supabase) return []
+  if (!supabase) throw new Error("Supabase client unavailable")
 
   const { data, error } = await supabase
     .from("messages")
@@ -43,10 +43,13 @@ export async function getMessagesFromDb(
     .eq("chat_id", chatId)
     .order("created_at", { ascending: true })
 
-  if (!data || error) {
+  // A failed fetch must not look like an empty conversation: callers replace
+  // the visible history (and cache it) with what this returns.
+  if (error) {
     console.error("Failed to fetch messages:", error)
-    return []
+    throw error
   }
+  if (!data) throw new Error("Failed to fetch messages")
 
   return data.map((message) => ({
     ...message,
@@ -69,7 +72,7 @@ export async function getLastMessagesFromDb(
   }
 
   const supabase = createClient()
-  if (!supabase) return []
+  if (!supabase) throw new Error("Supabase client unavailable")
 
   const { data, error } = await supabase
     .from("messages")
@@ -80,10 +83,11 @@ export async function getLastMessagesFromDb(
     .order("created_at", { ascending: false })
     .limit(limit)
 
-  if (!data || error) {
+  if (error) {
     console.error("Failed to fetch last messages: ", error)
-    return []
+    throw error
   }
+  if (!data) throw new Error("Failed to fetch last messages")
 
   const ascendingData = [...data].reverse()
   return ascendingData.map((message) => ({
@@ -104,7 +108,7 @@ async function insertMessageToDb(
   const supabase = createClient()
   if (!supabase) return
 
-  await supabase.from("messages").insert({
+  const { error } = await supabase.from("messages").insert({
     chat_id: chatId,
     role: message.role,
     content: message.content,
@@ -113,6 +117,7 @@ async function insertMessageToDb(
     message_group_id: message.message_group_id || null,
     model: message.model || null,
   })
+  if (error) throw error
 }
 
 async function insertMessagesToDb(
@@ -132,7 +137,8 @@ async function insertMessagesToDb(
     model: message.model || null,
   }))
 
-  await supabase.from("messages").insert(payload)
+  const { error } = await supabase.from("messages").insert(payload)
+  if (error) throw error
 }
 
 async function deleteMessagesFromDb(chatId: string) {
@@ -146,6 +152,7 @@ async function deleteMessagesFromDb(chatId: string) {
 
   if (error) {
     console.error("Failed to clear messages from database:", error)
+    throw error
   }
 }
 

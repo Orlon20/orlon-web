@@ -38,21 +38,25 @@ export function useChatPreview(): UseChatPreviewReturn {
       clearTimeout(debounceTimeoutRef.current)
     }
 
+    // Abort the previous request and mark this one current synchronously, so
+    // a stale in-flight fetch can never overwrite this preview while the
+    // debounce window runs.
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort()
+      abortControllerRef.current = null
+    }
+    currentRequestRef.current = chatId
+    setError(null)
+    setIsLoading(true)
+
     // Debounce the request to prevent rapid-fire calls
     debounceTimeoutRef.current = setTimeout(async () => {
-      // Cancel previous request if it exists
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort()
-      }
-
       // Set this as the current request
       currentRequestRef.current = chatId
 
       // Create new abort controller
       const controller = new AbortController()
       abortControllerRef.current = controller
-
-      setError(null)
 
       try {
         // Check cache first
@@ -77,8 +81,6 @@ export function useChatPreview(): UseChatPreviewReturn {
           }
         } else {
           // No cache, fetch from database
-          setIsLoading(true)
-
           const fresh = await getMessagesFromDb(chatId)
           if (
             fresh &&

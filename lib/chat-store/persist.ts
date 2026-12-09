@@ -17,10 +17,22 @@ const DB_NAME = "zola-db"
 const DB_VERSION = 3
 
 let storesReady = false
+let storesFailed = false
 let storesReadyResolve: () => void = () => {}
-const storesReadyPromise = new Promise<void>((resolve) => {
+let storesReadyReject: (error: unknown) => void = () => {}
+const storesReadyPromise = new Promise<void>((resolve, reject) => {
   storesReadyResolve = resolve
+  storesReadyReject = reject
 })
+// Failures are surfaced by ensureDbReady(); this keeps an unhandled-rejection
+// warning out of the console when nobody is awaiting readiness yet.
+storesReadyPromise.catch(() => {})
+
+function markStoresFailed(error: unknown) {
+  if (storesFailed || storesReady) return
+  storesFailed = true
+  storesReadyReject(error)
+}
 
 function initDatabase() {
   if (!isClient) return Promise.resolve()
@@ -118,8 +130,7 @@ function initDatabaseAndStores(): void {
                   "Failed to reopen database after recreation:",
                   event
                 )
-                storesReady = true
-                storesReadyResolve()
+                markStoresFailed(event)
               }
             })
           }
@@ -144,14 +155,12 @@ function initDatabaseAndStores(): void {
 
       openRequest.onerror = (event) => {
         console.error("Failed to open database for store creation:", event)
-        storesReady = true
-        storesReadyResolve()
+        markStoresFailed(event)
       }
     })
     .catch((error) => {
       console.error("Database initialization failed:", error)
-      storesReady = true
-      storesReadyResolve()
+      markStoresFailed(error)
     })
 }
 
@@ -161,6 +170,8 @@ export async function ensureDbReady() {
     return
   }
   if (dbInitPromise) await dbInitPromise
+  if (storesFailed)
+    throw new Error("Local chat storage failed to initialise.")
   if (!storesReady) await storesReadyPromise
 }
 

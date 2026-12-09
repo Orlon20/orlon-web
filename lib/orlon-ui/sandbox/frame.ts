@@ -88,6 +88,8 @@ export function buildFrameDocument({
   // Generated markup may try to close its own head or body early. The document
   // is rebuilt around its body content, so those tags cannot break the shell.
   const body = extractBody(html)
+  const safeCss = escapeRawText(css ?? "", "style")
+  const safeJs = escapeRawText(js ?? "", "script")
 
   return `<!doctype html>
 <html>
@@ -235,7 +237,7 @@ html[data-clamped="true"]::-webkit-scrollbar-thumb:hover{background:var(--muted-
 :where(img,svg,canvas){max-width:100%;height:auto;display:block}
 :where(svg){overflow:visible}
 
-${css ?? ""}
+${safeCss}
 
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{
@@ -349,7 +351,7 @@ ${css ?? ""}
   setTimeout(measure,400);
 
   try{
-${js ?? ""}
+${safeJs}
   }catch(e){
     // A generated script that throws must not leave a blank frame: the error
     // is shown in place, inside the sandbox, and the conversation carries on.
@@ -369,6 +371,19 @@ ${js ?? ""}
 </script>
 </body>
 </html>`
+}
+
+/**
+ * Escapes sequences that would terminate the raw-text element the generated
+ * CSS/JS is interpolated into: `</style>` in a stylesheet or `</script>` in a
+ * script shears the document and leaves the rest of the bootstrap as text.
+ * The backslash form is identical inside CSS strings and JS strings
+ * (`<\/script>` parses as `</script>`), so generated code keeps working.
+ */
+function escapeRawText(value: string, tag: "style" | "script"): string {
+  return value
+    .replace(new RegExp(`</${tag}`, "gi"), `<\\/${tag}`)
+    .replace(/<!--/g, "<\\!--")
 }
 
 /** The body of generated markup, without any head or body tags of its own. */

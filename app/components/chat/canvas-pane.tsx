@@ -539,6 +539,16 @@ export function CanvasPane() {
     if (!artifact) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return
+      // Escape inside an editor field means "stop editing", not "discard the
+      // session": only close when focus is outside an editable element.
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === "TEXTAREA" ||
+          target.tagName === "INPUT" ||
+          target.isContentEditable)
+      )
+        return
       e.preventDefault()
       closeCanvas()
     }
@@ -546,12 +556,21 @@ export function CanvasPane() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [artifact, closeCanvas])
 
+  // Full-content hash: two artifacts that share a title and a 48-char prefix
+  // must not reuse one session (and its stale edits) for the other.
+  const hashContent = (value: string) => {
+    let hash = 0
+    for (let i = 0; i < value.length; i++) {
+      hash = (hash * 31 + value.charCodeAt(i)) | 0
+    }
+    return `${value.length}:${(hash >>> 0).toString(36)}`
+  }
   const sessionKey = artifact
     ? artifact.kind === "draft"
-      ? `draft:${artifact.title}:${artifact.body.slice(0, 48)}`
+      ? `draft:${artifact.title}:${hashContent(artifact.body)}`
       : artifact.kind === "adaptive"
-        ? `adaptive:${artifact.title}:${artifact.html.slice(0, 48)}`
-        : `code:${artifact.title}:${artifact.language ?? ""}:${artifact.code.slice(0, 48)}`
+        ? `adaptive:${artifact.title}:${hashContent(artifact.html)}:${hashContent(artifact.css ?? "")}:${hashContent(artifact.js ?? "")}`
+        : `code:${artifact.title}:${artifact.language ?? ""}:${hashContent(artifact.code)}`
     : "empty"
 
   return (
