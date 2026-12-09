@@ -2179,7 +2179,7 @@ export function OrlonUiBlock({
     )
   }
   if (!complete) {
-    const type = /"type"\s*:\s*"(\w+)"/.exec(source)?.[1] as
+    const type = /"?type"?\s*:\s*"?(\w+)/.exec(source)?.[1] as
       | UiSpec["type"]
       | undefined
     if (type === "followups") return null

@@ -114,6 +114,11 @@ function messageOf(
   if (!content) return null
 
   const metadata = isObject(value.metadata) ? value.metadata : {}
+  const model3d = isObject(metadata.model3d) ? metadata.model3d : null
+  const model3dId =
+    model3d && typeof model3d.id === "string" && /^[a-z0-9_-]{4,64}$/i.test(model3d.id.trim())
+      ? model3d.id.trim()
+      : null
   const messageId =
     idOf(value.id) || `legacy-${conversationId.slice(0, 80)}-${index}`
   const createdAt =
@@ -142,6 +147,21 @@ function messageOf(
             // The reply's citations point at these; without them a restored
             // answer shows numbers that lead nowhere.
             ...sourcesOf(metadata.sources),
+            ...(model3dId
+              ? [
+                  {
+                    type: "orlon-generated-model3d",
+                    id: model3dId,
+                    name:
+                      typeof model3d?.name === "string" && model3d.name.trim()
+                        ? model3d.name.trim().slice(0, 80)
+                        : "3D Model",
+                    ...(typeof model3d?.parts === "number" && Number.isFinite(model3d.parts)
+                      ? { partCount: Math.round(model3d.parts) }
+                      : {}),
+                  },
+                ]
+              : []),
           ],
         }
       : {}),

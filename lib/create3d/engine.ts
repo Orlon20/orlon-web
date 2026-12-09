@@ -1056,6 +1056,7 @@ export class Viewport {
   private stand = null
   private wire = false
   private lowPoly = false
+  private explodeAmount = 0
   // Set once the person turns or zooms the camera themselves; until then a
   // resized viewer re-frames the model so it always fits.
   private userMoved = false
@@ -1389,6 +1390,7 @@ export class Viewport {
     if (!mesh) return
     mesh.userData.index = index
     mesh.userData.part = part
+    mesh.userData.basePosition = mesh.position.clone()
     this.model.add(mesh)
     if (animate && !reducedMotion()) {
       mesh.userData.full = mesh.scale.clone()
@@ -1413,6 +1415,7 @@ export class Viewport {
   clear() {
     this.clearSelection(false)
     this.popping = []
+    this.explodeAmount = 0
     for (const m of [...this.model.children]) {
       m.material.dispose()
       this.model.remove(m)
@@ -1434,16 +1437,20 @@ export class Viewport {
    */
   setPart(index: number, part: Part, reframe = true) {
     const wasSelected = this.selected.has(index)
+    const prevExplode = this.explodeAmount
     this.erase(index)
     this.draw(part, index, false)
     if (wasSelected && this.meshes[index]) {
       this.selected.add(index)
       this.paint(this.meshes[index], true)
     }
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
     this.refit(reframe)
   }
   removePart(index: number) {
+    const prevExplode = this.explodeAmount
     this.erase(index)
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
     this.refit()
   }
   showParts(parts: Part[], animate = false) {
@@ -1462,11 +1469,53 @@ export class Viewport {
     DETAIL = low ? 0.3 : 1
     if (low === this.lowPoly) return
     this.lowPoly = low
+    const prevExplode = this.explodeAmount
     const parts = this.meshes.map((m) => m?.userData.part ?? null)
     this.clear()
     this.freeShapes()
     parts.forEach((p, i) => p && this.draw(p, i, false))
+    if (prevExplode > 0.001) this.setExplode(prevExplode)
     this.refit(false)
+  }
+  private applyExplode(amount: number) {
+    const active = this.meshes.filter(Boolean)
+    if (!active.length) return
+    // Always base offsets from un-exploded positions so repeated updates stay clean.
+    for (const m of active) {
+      if (m.userData.basePosition) m.position.copy(m.userData.basePosition)
+    }
+    if (amount <= 0.001) return
+    const box = new T.Box3()
+    for (const m of active) box.expandByObject(m)
+    const center = box.getCenter(new T.Vector3())
+    const span = Math.max(box.getSize(new T.Vector3()).length(), 0.25)
+    active.forEach((m, idx) => {
+      const mBox = new T.Box3().setFromObject(m)
+      const partCenter = mBox.getCenter(new T.Vector3())
+      const dir = partCenter.clone().sub(center)
+      if (dir.lengthSq() < 1e-4) {
+        const yStep = idx - (active.length - 1) / 2
+        dir.set((idx % 2 === 0 ? 1 : -1) * 0.25, Math.abs(yStep) * 0.5 + 0.15, 0)
+      }
+      const distRatio = Math.min(1.6, Math.max(0.28, dir.length() / (span * 0.45)))
+      dir.normalize()
+      // Never push parts below their seated Y plane so bases don't sink through the floor grid.
+      dir.y = Math.max(dir.y * 1.08, 0.02)
+      dir.normalize()
+      const base = m.userData.basePosition || m.position.clone()
+      m.position.copy(base).addScaledVector(dir, amount * span * 0.42 * distRatio)
+    })
+  }
+  setExplode(amount: number, refit = false) {
+    const clamped = Math.min(1, Math.max(0, Number.isFinite(amount) ? amount : 0))
+    this.explodeAmount = clamped
+    this.applyExplode(clamped)
+    this.dirty = true
+    this.wake()
+    if (refit) this.refit(true)
+  }
+  getExplode(): number {
+    return this.explodeAmount
   }
   get partCount() {
     return this.meshes.filter(Boolean).length
@@ -1910,6 +1959,8 @@ export class Viewport {
    * the self-review can fix them. Costs no requests.
    */
   inspect(): { issues: string[]; hidden: number } {
+    const prevExplode = this.explodeAmount
+    if (prevExplode > 0.001) this.applyExplode(0)
     const issues: string[] = []
     let hidden = 0
     const spin = this.model.rotation.y
@@ -1965,6 +2016,7 @@ export class Viewport {
         issues.push("the whole model is extremely thin in one direction")
     }
     this.model.rotation.y = spin
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
     this.model.updateMatrixWorld(true)
     if (hidden) {
       this.dirty = true
@@ -2036,8 +2088,53 @@ export class Viewport {
     return out.toDataURL("image/jpeg", 0.8)
   }
 
+  getMetrics(): {
+    width: number
+    height: number
+    depth: number
+    triangles: number
+    partCount: number
+    issues: string[]
+  } {
+    const prevExplode = this.explodeAmount
+    if (prevExplode > 0.001) this.applyExplode(0)
+    const spin = this.model.rotation.y
+    this.model.rotation.y = 0
+    this.model.updateMatrixWorld(true)
+
+    const all = new T.Box3()
+    let triangles = 0
+    let count = 0
+    for (const m of this.meshes) {
+      if (!m) continue
+      count++
+      all.expandByObject(m)
+      const g = m.geometry
+      if (g) {
+        triangles += g.index ? Math.round(g.index.count / 3) : Math.round((g.attributes?.position?.count ?? 0) / 3)
+      }
+    }
+    const size = all.isEmpty() ? new T.Vector3() : all.getSize(new T.Vector3())
+    const { issues } = this.inspect()
+    this.model.rotation.y = spin
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
+    this.model.updateMatrixWorld(true)
+
+    return {
+      width: size.x,
+      height: size.y,
+      depth: size.z,
+      triangles,
+      partCount: count,
+      issues,
+    }
+  }
+
   async export(kind: ExportKind): Promise<Blob> {
+    const prevExplode = this.explodeAmount
+    if (prevExplode > 0.001) this.applyExplode(0)
     const scene = this.model.clone(true)
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
     scene.rotation.y = 0
     scene.updateMatrixWorld(true)
     if (kind === "obj")

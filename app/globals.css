@@ -409,15 +409,12 @@
 .dark .orlon-suggestion-pill:hover {
   background-color: var(--chip-hover);
   border-color: rgb(255 255 255 / 0.14);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.08),
-    0 6px 16px -8px rgb(0 0 0 / 0.55);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
   color: var(--foreground);
-  transform: translate3d(0, -1px, 0);
 }
 .dark .orlon-suggestion-pill:active {
   background-color: var(--chip-active);
-  transform: translate3d(0, 0, 0) scale(0.975);
+  transform: scale(0.975);
 }
 .dark .orlon-user-bubble {
   background-color: var(--card);
@@ -866,9 +863,10 @@
   --muted-icon: #889e8f;
   --accent: #192b20;
   --accent-foreground: #f4f1ea;
-  --selected: #25382a;
-  --primary: #f4f1ea;
-  --primary-foreground: #060d09;
+  --selected: #2a3f2f;
+  /* Cranberry for the one action on a screen: send, sign in, save. */
+  --primary: #c9373e;
+  --primary-foreground: #fff7f3;
   --border: rgba(235, 224, 200, 0.09);
   --input: rgba(235, 224, 200, 0.12);
   --border-floating: rgba(235, 224, 200, 0.14);
@@ -1109,50 +1107,63 @@ html[data-accent="rose"] {
   animation: theme-drift 96s ease-in-out infinite;
 }
 
-@keyframes christmas-snow {
-  0% {
-    background-position:
-      0px 0px,
-      40px -120px;
-  }
+/* Snow is drawn by HolidaySnow (a canvas), so flakes fall at random
+   rather than in a repeating CSS tile. */
+
+/* The light string, only in this theme. Each bulb breathes on its own beat. */
+.orlon-holiday-lights {
+  display: none;
+}
+.christmas .orlon-holiday-lights {
+  display: block;
+}
+@keyframes holiday-twinkle {
+  0%,
   100% {
-    background-position:
-      60px 260px,
-      -20px 220px;
+    opacity: 1;
+    filter: drop-shadow(0 0 3px currentColor);
+  }
+  50% {
+    opacity: 0.45;
+    filter: none;
   }
 }
+.christmas .orlon-holiday-bulb {
+  animation: holiday-twinkle 3.6s ease-in-out infinite;
+}
 
-.christmas .orlon-app-shell::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  contain: strict;
-  opacity: 0.34;
-  background-image:
-    radial-gradient(1.4px 1.4px at 18px 24px, rgb(255 252 244 / 0.9) 55%, transparent),
-    radial-gradient(1.1px 1.1px at 92px 68px, rgb(255 252 244 / 0.72) 55%, transparent),
-    radial-gradient(1.5px 1.5px at 154px 118px, rgb(255 245 215 / 0.78) 55%, transparent),
-    radial-gradient(1px 1px at 210px 42px, rgb(255 252 244 / 0.65) 55%, transparent);
-  background-size:
-    260px 260px,
-    220px 220px;
-  animation: christmas-snow 26s linear infinite;
+/* The greeting picks up a touch of warmth. */
+.christmas .orlon-suggestion-pill:hover {
+  border-color: rgb(201 55 62 / 0.35);
 }
 
 html[data-reduce-motion="on"] .orlon-app-shell::before,
 html[data-reduce-motion="on"] .orlon-app-shell::after,
+html[data-reduce-motion="on"] .orlon-holiday-bulb,
 .orlon-app-shell[data-theme-motion="off"]::before,
-.orlon-app-shell[data-theme-motion="off"]::after {
+.orlon-app-shell[data-theme-motion="off"]::after,
+.orlon-app-shell[data-theme-motion="off"] .orlon-holiday-bulb {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :is(.aurora, .nebula, .tide, .christmas) .orlon-app-shell::before,
-  .christmas .orlon-app-shell::after {
+  .christmas .orlon-holiday-bulb {
     animation: none;
   }
+}
+
+/* While a swipe is opening the mobile drawer, the finger moves it: no open
+   animation, and it waits off-screen until the first move places it. */
+html[data-drawer-drag] [data-slot="sidebar"][data-mobile="true"],
+html[data-drawer-drag] [data-slot="sheet-overlay"] {
+  animation: none !important;
+}
+html[data-drawer-drag] [data-slot="sidebar"][data-mobile="true"] {
+  translate: -100% 0;
+}
+html[data-drawer-drag] [data-slot="sheet-overlay"] {
+  opacity: 0;
 }
 
 /* Only while a theme or accent is changing, and only on the large surfaces
@@ -1614,6 +1625,30 @@ code {
   will-change: transform, opacity;
 }
 
+/* Streaming: each newly arrived word settles in from a soft blur. Words
+   already on screen keep their spans, so only fresh ones play this. */
+@keyframes orlon-word-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.orlon-word {
+  animation: orlon-word-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-reduce-motion="on"] .orlon-word {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orlon-word {
+    animation: none;
+  }
+}
+
 /* Live activity: one quiet sweep across the label. No spinner, dot or icon:
    the words themselves carry the change of state. */
 .shimmer-text {
@@ -1649,123 +1684,8 @@ code {
   }
 }
 
-/* Image generation: layered darkroom studio canvas + crisp resolve reveal. */
-@keyframes orlon-develop-aurora {
-  0%,
-  100% {
-    transform: translate3d(-4%, -3%, 0) rotate(0deg) scale(1);
-    opacity: 0.72;
-  }
-  33% {
-    transform: translate3d(5%, -2%, 0) rotate(12deg) scale(1.06);
-    opacity: 0.9;
-  }
-  66% {
-    transform: translate3d(-3%, 5%, 0) rotate(-9deg) scale(1.03);
-    opacity: 0.8;
-  }
-}
-@keyframes orlon-develop-grid {
-  0%,
-  100% {
-    mask-position: 18% 22%;
-    -webkit-mask-position: 18% 22%;
-    opacity: 0.45;
-  }
-  50% {
-    mask-position: 82% 78%;
-    -webkit-mask-position: 82% 78%;
-    opacity: 0.85;
-  }
-}
-@keyframes orlon-develop-sweep {
-  0%,
-  100% {
-    background-position: -90% 0%;
-    opacity: 0.55;
-  }
-  50% {
-    background-position: 190% 0%;
-    opacity: 0.85;
-  }
-}
-@keyframes orlon-develop-halo {
-  0%,
-  100% {
-    opacity: 0.3;
-    transform: scale(0.86);
-  }
-  50% {
-    opacity: 0.75;
-    transform: scale(1.12);
-  }
-}
-@keyframes orlon-develop-orbit {
-  from {
-    transform: rotate(0deg) scale(0.98);
-  }
-  50% {
-    transform: rotate(180deg) scale(1.03);
-  }
-  to {
-    transform: rotate(360deg) scale(0.98);
-  }
-}
-@keyframes orlon-develop-ring {
-  0%,
-  100% {
-    transform: scale(0.92);
-    opacity: 0.25;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 0.55;
-  }
-}
-@keyframes orlon-develop-corners {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.42;
-  }
-  50% {
-    transform: scale(0.96);
-    opacity: 0.75;
-  }
-}
-@keyframes orlon-develop-mote {
-  0%,
-  100% {
-    transform: translate3d(0, 4px, 0) scale(0.75);
-    opacity: 0.15;
-  }
-  50% {
-    transform: translate3d(0, -10px, 0) scale(1.15);
-    opacity: 0.65;
-  }
-}
-@keyframes orlon-develop-breathe {
-  0%,
-  100% {
-    opacity: 0.6;
-    transform: scale(0.95);
-  }
-  50% {
-    opacity: 0.96;
-    transform: scale(1.04);
-  }
-}
-@keyframes orlon-develop-spark {
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: rotate(-10deg) scale(0.84);
-  }
-  50% {
-    opacity: 1;
-    transform: rotate(14deg) scale(1.12);
-  }
-}
+/* Image generation: the finished picture resolves from blur into focus.
+   The wait itself is drawn by ImageDeveloping (a refining pixel field). */
 @keyframes orlon-image-reveal {
   from {
     opacity: 0;
@@ -1788,106 +1708,12 @@ code {
     transform: translateY(0) scale(1);
   }
 }
-.orlon-develop-aurora {
-  background:
-    radial-gradient(46% 42% at 24% 26%, color-mix(in oklab, var(--primary) 16%, oklch(0.68 0.17 288) 14%, transparent), transparent 72%),
-    radial-gradient(50% 46% at 78% 28%, color-mix(in oklab, oklch(0.72 0.14 215) 14%, transparent), transparent 74%),
-    radial-gradient(52% 48% at 56% 78%, color-mix(in oklab, oklch(0.76 0.13 42) 11%, transparent), transparent 74%);
-  filter: blur(18px);
-  animation: orlon-develop-aurora 9s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-.orlon-develop-grid {
-  background-image: radial-gradient(
-    circle at 1px 1px,
-    color-mix(in oklab, var(--foreground) 15%, transparent) 1px,
-    transparent 0
-  );
-  background-size: 18px 18px;
-  mask-image: radial-gradient(circle 52% at 50% 50%, black 0%, rgba(0, 0, 0, 0.35) 55%, transparent 86%);
-  -webkit-mask-image: radial-gradient(circle 52% at 50% 50%, black 0%, rgba(0, 0, 0, 0.35) 55%, transparent 86%);
-  mask-size: 170% 170%;
-  -webkit-mask-size: 170% 170%;
-  mask-repeat: no-repeat;
-  -webkit-mask-repeat: no-repeat;
-  animation: orlon-develop-grid 6.4s ease-in-out infinite;
-}
-.orlon-develop {
-  background-image: linear-gradient(
-    115deg,
-    transparent 28%,
-    color-mix(in oklab, var(--foreground) 9%, transparent) 48%,
-    color-mix(in oklab, var(--foreground) 13%, transparent) 51%,
-    transparent 70%
-  );
-  background-size: 210% 100%;
-  background-repeat: no-repeat;
-  animation: orlon-develop-sweep 4.8s ease-in-out infinite;
-}
-.orlon-develop-corners {
-  animation: orlon-develop-corners 4.2s ease-in-out infinite;
-}
-.orlon-develop-halo {
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--primary) 22%, var(--foreground) 12%, transparent),
-    transparent 74%
-  );
-  animation: orlon-develop-halo 4.2s ease-in-out infinite;
-}
-.orlon-develop-ring {
-  animation: orlon-develop-ring 4.2s ease-in-out infinite;
-}
-.orlon-develop-orbit {
-  animation: orlon-develop-orbit 12s linear infinite;
-}
-.orlon-develop-icon {
-  animation: orlon-develop-breathe 3.6s ease-in-out infinite;
-}
-.orlon-develop-spark {
-  animation: orlon-develop-spark 2.8s ease-in-out infinite;
-}
-.orlon-develop-mote {
-  border-radius: 9999px;
-  background: color-mix(in oklab, var(--foreground) 32%, transparent);
-  animation: orlon-develop-mote 4.8s ease-in-out infinite;
-}
-.orlon-develop-mote-1 {
-  top: 24%;
-  left: 26%;
-  width: 5px;
-  height: 5px;
-}
-.orlon-develop-mote-2 {
-  top: 30%;
-  right: 22%;
-  width: 4px;
-  height: 4px;
-  animation-delay: -1.6s;
-}
-.orlon-develop-mote-3 {
-  bottom: 24%;
-  left: 34%;
-  width: 4px;
-  height: 4px;
-  animation-delay: -3.1s;
-}
 .orlon-image-reveal {
   animation: orlon-image-reveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .orlon-image-actions {
   animation: orlon-image-actions 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
 }
-html[data-reduce-motion="on"] .orlon-develop-aurora,
-html[data-reduce-motion="on"] .orlon-develop-grid,
-html[data-reduce-motion="on"] .orlon-develop,
-html[data-reduce-motion="on"] .orlon-develop-corners,
-html[data-reduce-motion="on"] .orlon-develop-halo,
-html[data-reduce-motion="on"] .orlon-develop-ring,
-html[data-reduce-motion="on"] .orlon-develop-orbit,
-html[data-reduce-motion="on"] .orlon-develop-icon,
-html[data-reduce-motion="on"] .orlon-develop-spark,
-html[data-reduce-motion="on"] .orlon-develop-mote,
 html[data-reduce-motion="on"] .orlon-image-reveal,
 html[data-reduce-motion="on"] .orlon-image-actions {
   animation: none !important;
@@ -1898,28 +1724,9 @@ html[data-oru-pending="1"] [data-oru-mascot] {
   opacity: 0 !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  .orlon-develop-aurora,
-  .orlon-develop-grid,
-  .orlon-develop,
-  .orlon-develop-corners,
-  .orlon-develop-halo,
-  .orlon-develop-ring,
-  .orlon-develop-orbit,
-  .orlon-develop-icon,
-  .orlon-develop-spark,
-  .orlon-develop-mote,
   .orlon-image-reveal,
   .orlon-image-actions {
     animation: none;
-  }
-  .orlon-develop {
-    background-image: none;
-  }
-  .orlon-develop-halo {
-    opacity: 0.55;
-  }
-  .orlon-develop-icon {
-    opacity: 0.7;
   }
 }
 

@@ -2,14 +2,6 @@
 
 import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import {
-  MorphingDialog,
-  MorphingDialogClose,
-  MorphingDialogContainer,
-  MorphingDialogContent,
-  MorphingDialogImage,
-  MorphingDialogTrigger,
-} from "@/components/motion-primitives/morphing-dialog"
-import {
   MessageAction,
   MessageActions,
   Message as MessageContainer,
@@ -22,9 +14,9 @@ import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { cn } from "@/lib/utils"
 import { Message as MessageType } from "@ai-sdk/react"
 import { Copy, Pencil, PencilOff } from "lucide-react"
-import Image from "next/image"
 import React, { useEffect, useRef, useState } from "react"
 import { MESSAGE_ACTION_BUTTON } from "./action-styles"
+import { AttachmentImages } from "./attachment-images"
 import { SuccessCheck } from "./success-check"
 
 const getTextFromDataUrl = (dataUrl: string) => textFromAttachmentUrl(dataUrl)
@@ -109,48 +101,21 @@ export function MessageUser({
         className
       )}
     >
-      {attachments?.map((attachment, index) => (
-        <div
-          className="flex flex-row gap-2"
-          key={`${attachment.name}-${index}`}
-        >
-          {attachment.contentType?.startsWith("image") ? (
-            <MorphingDialog
-              transition={{
-                type: "spring",
-                stiffness: 280,
-                damping: 18,
-                mass: 0.3,
-              }}
-            >
-              <MorphingDialogTrigger className="z-10">
-                <Image
-                  className="mb-1 w-40 rounded-md"
-                  key={attachment.name}
-                  src={attachment.url}
-                  alt={attachment.name || "Attachment"}
-                  width={160}
-                  height={120}
-                />
-              </MorphingDialogTrigger>
-              <MorphingDialogContainer>
-                <MorphingDialogContent className="relative rounded-lg">
-                  <MorphingDialogImage
-                    src={attachment.url}
-                    alt={attachment.name || ""}
-                    className="max-h-[90vh] max-w-[90vw] object-contain"
-                  />
-                </MorphingDialogContent>
-                <MorphingDialogClose className="text-primary" />
-              </MorphingDialogContainer>
-            </MorphingDialog>
-          ) : attachment.contentType?.startsWith("text") ? (
-            <div className="text-primary mb-3 h-24 w-40 overflow-hidden rounded-md border p-2 text-xs">
-              {getTextFromDataUrl(attachment.url)}
-            </div>
-          ) : null}
-        </div>
-      ))}
+      <AttachmentImages
+        pictures={(attachments ?? [])
+          .filter((a) => a.contentType?.startsWith("image"))
+          .map((a) => ({ url: a.url, name: a.name }))}
+      />
+      {attachments
+        ?.filter((a) => a.contentType?.startsWith("text"))
+        .map((attachment, index) => (
+          <div
+            key={`${attachment.name}-${index}`}
+            className="bg-muted/40 border-border/60 text-foreground/80 mb-1 h-24 w-48 overflow-hidden rounded-2xl border p-3 font-mono text-[11px] leading-4"
+          >
+            {getTextFromDataUrl(attachment.url)}
+          </div>
+        ))}
       {isEditing ? (
         <div
           className="bg-accent relative flex w-full max-w-xl min-w-[180px] flex-col gap-2 rounded-3xl px-5 py-2.5"

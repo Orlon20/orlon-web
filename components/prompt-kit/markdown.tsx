@@ -12,9 +12,11 @@ import remarkBreaks from "remark-breaks"
 import remarkGfm from "remark-gfm"
 import remarkMath from "remark-math"
 import { remarkBr } from "@/lib/markdown/remark-br"
+import { rehypeStreamWords } from "@/lib/markdown/rehype-stream-words"
 import "katex/dist/katex.min.css"
 import { AdaptiveBlock } from "@/app/components/orlon-ui/adaptive-block"
 import { OrlonUiBlock } from "@/app/components/orlon-ui/orlon-ui-block"
+import { isInlineModelBlock, parseInlineModel3D } from "@/lib/create3d/inspect"
 import { submitToChat } from "@/lib/orlon-ui/actions"
 import { isAdaptiveBlock } from "@/lib/orlon-ui/adaptive"
 import { isUiBlock } from "@/lib/orlon-ui/schema"
@@ -22,9 +24,15 @@ import { useSmartUiScope } from "@/lib/orlon-ui/scope"
 import { copyText } from "@/lib/clipboard"
 import { toast } from "@/components/ui/toast"
 import { useCanvas } from "@/lib/orlon-ui/canvas"
-import { Check, Copy, Images, Loader2, Maximize2 } from "lucide-react"
+import { Box, Check, Copy, Images, Loader2, Maximize2 } from "lucide-react"
+import dynamic from "next/dynamic"
 import { createContext, useContext, useEffect, useState } from "react"
 import { CodeBlockView, codeText } from "../prompt-kit/code-block"
+
+const LazyInlineModel3D = dynamic(
+  () => import("@/app/components/chat/inline-model3d").then((m) => m.InlineModel3D),
+  { ssr: false }
+)
 
 const BlockComplete = createContext(true)
 function OrlonUiFromContext({ source }: { source: string }) {
@@ -32,6 +40,38 @@ function OrlonUiFromContext({ source }: { source: string }) {
 }
 function AdaptiveFromContext({ source }: { source: string }) {
   return <AdaptiveBlock source={source} complete={useContext(BlockComplete)} />
+}
+function OrlonModel3DFromContext({
+  source,
+  language,
+}: {
+  source: string
+  language?: string
+}) {
+  const complete = useContext(BlockComplete)
+  const parsed = useMemo(() => parseInlineModel3D(source), [source])
+  if (!complete) {
+    return (
+      <div className="bg-card/60 border-border/70 my-2.5 flex items-center gap-2 rounded-2xl border px-3.5 py-3 text-xs">
+        <Box className="text-primary size-4 shrink-0" strokeWidth={1.8} />
+        <Loader2 className="size-3.5 animate-spin" strokeWidth={2} />
+        <span className="shimmer-text">Assembling 3D model…</span>
+      </div>
+    )
+  }
+  if (!parsed) {
+    return <FencedCode code={source} language={language} />
+  }
+  return (
+    <LazyInlineModel3D
+      model={{
+        id: parsed.id ?? null,
+        name: parsed.name,
+        partCount: parsed.parts.length,
+        parts: parsed.parts,
+      }}
+    />
+  )
 }
 function OrlonImagesFromContext({ source }: { source: string }) {
   const complete = useContext(BlockComplete)
@@ -170,6 +210,8 @@ const remarkPlugins = [remarkGfm, remarkBreaks, remarkMath, remarkBr]
 const rehypePlugins: NonNullable<
   ComponentProps<typeof ReactMarkdown>["rehypePlugins"]
 > = [[rehypeKatex, { throwOnError: false, strict: "ignore" }]]
+// The streaming block also wraps words so new ones can fade in.
+const streamingRehypePlugins: typeof rehypePlugins = [...rehypePlugins, rehypeStreamWords]
 
 function parseMarkdownIntoBlocks(markdown: string) {
   let offset = 0
@@ -288,6 +330,14 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     if (langLower === "orlon-images" || langLower === "orlon_images") {
       return <OrlonImagesFromContext source={codeText(children)} />
     }
+    if (isInlineModelBlock(language)) {
+      return (
+        <OrlonModel3DFromContext
+          source={codeText(children)}
+          language={language}
+        />
+      )
+    }
     // Adaptive UI: generated markup, styles and script, sealed in a sandbox.
     // Checked before the native pieces because it is a different contract.
     if (isAdaptiveBlock(language)) {
@@ -397,7 +447,7 @@ const MemoizedMarkdownBlock = memo(
       <BlockComplete.Provider value={complete}>
         <ReactMarkdown
           remarkPlugins={remarkPlugins}
-          rehypePlugins={rehypePlugins}
+          rehypePlugins={streaming ? streamingRehypePlugins : rehypePlugins}
           components={components}
         >
           {content}

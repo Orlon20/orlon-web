@@ -12,6 +12,7 @@
  * message so a reload shows the same thing.
  */
 import { clientIdOf } from "@/lib/chat-error"
+import { CHAT_MODEL3D, extractChatModel3d } from "@/lib/create3d/chat"
 import { CHAT_IMAGE, extractChatImage } from "@/lib/create-image/chat"
 import {
   ORLON_ANNOTATION,
@@ -578,6 +579,16 @@ export async function orlonPipelineStream(
               .map(sourceOf)
               .filter(Boolean)
               .slice(0, 20)
+            const model3d = extractChatModel3d(data.model3d)
+            if (model3d) {
+              annotate({
+                type: CHAT_MODEL3D,
+                id: model3d.id,
+                name: model3d.name,
+                ...(model3d.partCount !== null ? { partCount: model3d.partCount } : {}),
+                ...(model3d.parts ? { parts: model3d.parts } : {}),
+              })
+            }
             const meter = data.meter as { in?: unknown; out?: unknown } | undefined
             const timings: Record<string, number> = {}
             if (data.timings && typeof data.timings === "object") {

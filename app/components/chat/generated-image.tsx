@@ -13,6 +13,7 @@ import { copyImage } from "@/lib/clipboard"
 import type { chatImageOf } from "@/lib/create-image/chat"
 import { Check, Copy, Download, RotateCcw, Share2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { ImageDeveloping } from "./image-developing"
 
 type ImageResult = NonNullable<ReturnType<typeof chatImageOf>>
 
@@ -124,11 +125,7 @@ function GeneratedImageInner({
         ) : (
           <>
             {!loaded && (
-              <div aria-hidden className="pointer-events-none absolute inset-0">
-                <div className="orlon-develop-aurora absolute -inset-10" />
-                <div className="orlon-develop-grid absolute inset-0" />
-                <div className="orlon-develop absolute inset-0" />
-              </div>
+              <ImageDeveloping showTimer={false} />
             )}
             {/* eslint-disable-next-line @next/next/no-img-element -- private, authenticated image or inline result */}
             <img

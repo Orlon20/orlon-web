@@ -16,6 +16,7 @@ import { onePerId } from "@/lib/chat-store/messages/dedupe"
 import { withFinishedReply } from "@/lib/chat-store/messages/settle"
 import { MESSAGE_MAX_LENGTH, SYSTEM_PROMPT_DEFAULT } from "@/lib/config"
 import { imageApi } from "@/lib/create-image/api"
+import { CHAT_MODEL3D } from "@/lib/create3d/chat"
 import { CHAT_IMAGE, chatImageOf } from "@/lib/create-image/chat"
 import { imageIntent } from "@/lib/create-image/intent"
 import { csrfToken } from "@/lib/fetch"
@@ -222,15 +223,18 @@ export function useChatCore({
     const token = csrfToken()
     if (token) headers.set("x-csrf-token", token)
 
-    // A generated picture is not context for the next turn: its annotation
+    // A generated picture or 3D scene is not context for the next turn: its annotation
     // would be replayed to the model as if it were part of the conversation.
     let body = raw
-    if (raw.includes(CHAT_IMAGE)) {
+    if (raw.includes(CHAT_IMAGE) || raw.includes(CHAT_MODEL3D)) {
       const parsed = JSON.parse(raw) as { messages?: Message[] }
       for (const message of parsed.messages ?? []) {
         message.annotations = message.annotations?.filter(
           (annotation) =>
-            !annotation || typeof annotation !== "object" || !("type" in annotation) || annotation.type !== CHAT_IMAGE
+            !annotation ||
+            typeof annotation !== "object" ||
+            !("type" in annotation) ||
+            (annotation.type !== CHAT_IMAGE && annotation.type !== CHAT_MODEL3D)
         )
       }
       body = JSON.stringify(parsed)

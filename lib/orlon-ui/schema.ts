@@ -783,13 +783,42 @@ export function validateSpec(raw: unknown): UiSpec | null {
   }
 }
 
+/**
+ * Some models write a spec loosely on one line, keys and words unquoted and
+ * sometimes without braces: `v: 1, type: followups, options: ["…"]`. Quote
+ * the bare keys and words outside string literals so it parses as JSON.
+ */
+const LOOSE_HEAD = /^\{?\s*v\s*:\s*1\s*,\s*type\s*:\s*"?[a-z]+/
+function repairLooseSpec(source: string): string | null {
+  const text = source.trim()
+  if (!LOOSE_HEAD.test(text)) return null
+  const body = text.startsWith("{") ? text : `{${text}}`
+  return body
+    .split(/("(?:[^"\\]|\\.)*")/)
+    .map((part, i) => {
+      if (i % 2) return part
+      return part
+        .replace(/([{,]\s*)([A-Za-z_][\w-]*)\s*:/g, '$1"$2":')
+        .replace(/:\s*([A-Za-z_][\w-]*)\s*(?=[,}])/g, (match, word: string) =>
+          ["true", "false", "null"].includes(word) ? match : `:"${word}"`
+        )
+    })
+    .join("")
+}
+
 /** Parses a block's text: null while incomplete or invalid. */
 export function parseSpec(source: string): UiSpec | null {
   if (source.length > 16000) return null
   try {
     return validateSpec(JSON.parse(source))
   } catch {
-    return null
+    const repaired = repairLooseSpec(source)
+    if (!repaired) return null
+    try {
+      return validateSpec(JSON.parse(repaired))
+    } catch {
+      return null
+    }
   }
 }
 
@@ -822,6 +851,8 @@ export function isUiBlock(language: string | undefined, text: string) {
   if (UI_LANGUAGES.has(lang)) return true
   if (lang && lang !== "json" && lang !== "jsonc" && lang !== "json5") return false
   const head = text.trimStart().slice(0, 120)
+  const loose = new RegExp(`^\\{?\\s*v\\s*:\\s*1\\s*,\\s*type\\s*:\\s*"?(?:${UI_TYPES})\\b`)
+  if (loose.test(head)) return true
   if (!head.startsWith("{")) return false
   const v = /^\{\s*(?:"type"\s*:\s*"[a-z]+"\s*,\s*)?"v"\s*:\s*1\b/
   const type = new RegExp(

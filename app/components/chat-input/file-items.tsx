@@ -14,7 +14,7 @@ import {
   FileSpreadsheet,
   FileText,
 } from "lucide-react"
-import Image from "next/image"
+import { FadeImage } from "@/app/components/chat/attachment-images"
 import { useEffect, useState } from "react"
 
 type FileItemProps = {
@@ -85,16 +85,13 @@ export function FileItem({ file, onRemove }: FileItemProps) {
         <button
           type="button"
           onClick={() => setIsPreviewOpen(true)}
-          className="border-border/60 bg-muted focus-visible:ring-ring block size-14 cursor-zoom-in overflow-hidden rounded-xl border outline-none focus-visible:ring-[3px]"
+          className="border-border/60 bg-muted/50 focus-visible:ring-ring block size-14 cursor-zoom-in overflow-hidden rounded-xl border outline-none focus-visible:ring-[3px]"
           aria-label={`Preview ${file.name}`}
         >
-          <Image
+          <FadeImage
             src={imageUrl}
             alt=""
-            width={56}
-            height={56}
-            unoptimized
-            className="ease-standard size-full object-cover transition-transform duration-(--duration-select) group-hover/file:scale-105 motion-reduce:group-hover/file:scale-100"
+            className="size-full object-cover"
           />
         </button>
         {remove}

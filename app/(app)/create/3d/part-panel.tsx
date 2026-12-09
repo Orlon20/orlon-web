@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { FINISHES } from "@/lib/create3d/engine"
+import { STUDIO_FINISH_PRESETS } from "@/lib/create3d/inspect"
 import type { Part } from "@/lib/create3d/types"
 import { EASE_STANDARD } from "@/lib/motion"
 import { cn } from "@/lib/utils"
@@ -215,6 +216,36 @@ export function PartPanel({
               ))}
             </SelectContent>
           </Select>
+          <span className="text-muted-foreground text-xs">Presets</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {STUDIO_FINISH_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                title={preset.label}
+                aria-label={`Apply ${preset.label} finish`}
+                onClick={() =>
+                  onChange({
+                    color: preset.color,
+                    material: preset.material,
+                    metalness: preset.metalness,
+                    roughness: preset.roughness,
+                    opacity: preset.opacity,
+                  })
+                }
+                className="border-border/80 hover:border-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors outline-none focus-visible:ring-[2px]"
+              >
+                <span
+                  className="size-2.5 shrink-0 rounded-full border border-black/15 dark:border-white/20"
+                  style={{
+                    backgroundColor: preset.color,
+                    opacity: preset.opacity < 1 ? 0.55 : 1,
+                  }}
+                />
+                <span>{preset.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
         {parts.length === 1 && (
           <div className="border-border/50 flex flex-col gap-2 border-t pt-2">

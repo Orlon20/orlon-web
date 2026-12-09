@@ -39,6 +39,8 @@ import {
   type BuildEvent,
 } from "@/lib/create3d/api"
 import type { ExportKind, Viewport } from "@/lib/create3d/engine"
+import { ART_TO_3D_STORAGE_KEY } from "@/lib/create-art/presets"
+import { INLINE_CREATOR_STORAGE_KEY, parseInlineModel3D } from "@/lib/create3d/inspect"
 import { createShapePreset, SHAPE_PRESETS, type ShapeCategory } from "@/lib/create3d/shapes"
 import { CREATE3D_SUGGESTIONS } from "@/lib/create3d/suggestions"
 import {
@@ -716,6 +718,66 @@ export function Create3DView() {
     }
   }
 
+  const deepLinked = useRef(false)
+  useEffect(() => {
+    if (deepLinked.current) return
+    deepLinked.current = true
+    const params = new URLSearchParams(window.location.search)
+    const idParam = params.get("id")?.trim()
+    const inlineParam = params.get("inline")
+    const fromParam = params.get("from")
+    if (fromParam === "art") {
+      try {
+        const raw = window.sessionStorage.getItem(ART_TO_3D_STORAGE_KEY)
+        if (raw) {
+          window.sessionStorage.removeItem(ART_TO_3D_STORAGE_KEY)
+          const parsed = JSON.parse(raw) as { image?: string; prompt?: string }
+          if (typeof parsed.image === "string" && parsed.image.startsWith("data:image/")) {
+            setPicture(parsed.image)
+            if (typeof parsed.prompt === "string" && parsed.prompt.trim()) {
+              setPrompt(parsed.prompt.trim())
+            } else {
+              setPrompt("Turn this drawing into a 3D model")
+            }
+          }
+        }
+      } catch {
+        // Ignore malformed handoff payload.
+      }
+      return
+    }
+    if (idParam && /^[a-z0-9_-]{4,64}$/i.test(idParam)) {
+      void openSaved(idParam)
+      return
+    }
+    if (inlineParam === "1") {
+      try {
+        const raw = window.sessionStorage.getItem(INLINE_CREATOR_STORAGE_KEY)
+        if (!raw) return
+        window.sessionStorage.removeItem(INLINE_CREATOR_STORAGE_KEY)
+        const parsed = parseInlineModel3D(raw)
+        if (!parsed) return
+        const loaded: Model3D = {
+          id: null,
+          name: parsed.name,
+          prompt: parsed.prompt || parsed.name,
+          quality: "draft",
+          parts: parsed.parts,
+        }
+        setModel(loaded)
+        setVersions([loaded])
+        setTurns([])
+        setSelected([])
+        withViewport((v) => {
+          v.showParts(loaded.parts, true)
+          v.present(3000)
+        })
+      } catch {
+        // Ignore malformed deep-link payload.
+      }
+    }
+  }, [])
+
   const persist = async (next: Model3D) => {
     if (!next.id) return
     try {
@@ -1012,7 +1074,7 @@ export function Create3DView() {
       onPicture={choosePicture}
       mode={buildMode}
       onMode={chooseMode}
-      showQuality={!workspace && signedIn}
+      showQuality={signedIn}
       highLeft={highLeft}
       mascotMood={workspace ? mascotMood : undefined}
       mascotAccessory="hardhat"
@@ -1207,6 +1269,7 @@ export function Create3DView() {
               expanded={expanded}
               onExpand={setExpanded}
               hasModel={Boolean(model?.parts.length)}
+              parts={model?.parts}
               placeholder={busy !== null && !model?.parts.length}
               overlay={
                 <>

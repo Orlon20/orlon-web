@@ -714,7 +714,7 @@ export function GalleryView() {
       <div className="flex flex-wrap items-center justify-between gap-3.5">
         <div>
           <h1 className="text-[22px] leading-7 font-semibold tracking-tight sm:text-2xl">
-            Community images
+            Gallery
           </h1>
           <p className="text-muted-foreground mt-0.5 text-[13px] leading-5 sm:text-sm">
             Images people made with Orlon and chose to share.

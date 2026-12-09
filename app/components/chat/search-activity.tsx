@@ -30,10 +30,9 @@ import {
   ArrowUpRight,
   Check,
   ChevronRight,
-  ImageIcon,
-  Sparkles,
 } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { ImageDeveloping } from "./image-developing"
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 
 /* ---------- shared bits ---------- */
@@ -233,33 +232,9 @@ export function SearchActivity({
             exit={{ opacity: 0, scale: 0.985 }}
             transition={{ duration: reduce ? 0 : 0.24, ease: EASE_STANDARD }}
             aria-hidden="true"
-            className="bg-card/60 border-border/60 relative my-1.5 aspect-square w-full max-w-[min(34rem,68dvh)] overflow-hidden rounded-2xl border shadow-xs md:rounded-[22px]"
+            className="bg-card border-border/70 relative my-1.5 aspect-square w-full max-w-[min(34rem,68dvh)] overflow-hidden rounded-2xl border md:rounded-[22px]"
           >
-            <div aria-hidden className="orlon-develop-aurora pointer-events-none absolute -inset-10" />
-            <div aria-hidden className="orlon-develop-grid pointer-events-none absolute inset-0" />
-            <div aria-hidden className="orlon-develop pointer-events-none absolute inset-0" />
-            {/* Corner crop / registration brackets */}
-            <div aria-hidden className="orlon-develop-corners pointer-events-none absolute inset-4">
-              <span className="border-foreground/20 absolute top-0 left-0 size-3.5 rounded-tl-[4px] border-t-[1.5px] border-l-[1.5px]" />
-              <span className="border-foreground/20 absolute top-0 right-0 size-3.5 rounded-tr-[4px] border-t-[1.5px] border-r-[1.5px]" />
-              <span className="border-foreground/20 absolute bottom-0 left-0 size-3.5 rounded-bl-[4px] border-b-[1.5px] border-l-[1.5px]" />
-              <span className="border-foreground/20 absolute right-0 bottom-0 size-3.5 rounded-br-[4px] border-r-[1.5px] border-b-[1.5px]" />
-            </div>
-            {/* Latent bokeh particles */}
-            <span aria-hidden className="orlon-develop-mote orlon-develop-mote-1 pointer-events-none absolute" />
-            <span aria-hidden className="orlon-develop-mote orlon-develop-mote-2 pointer-events-none absolute" />
-            <span aria-hidden className="orlon-develop-mote orlon-develop-mote-3 pointer-events-none absolute" />
-            <div className="text-muted-foreground/65 relative flex size-full items-center justify-center">
-              <span aria-hidden className="relative grid size-24 place-items-center">
-                <span className="orlon-develop-halo absolute inset-0 rounded-full" />
-                <span className="orlon-develop-ring border-foreground/12 absolute inset-2 rounded-full border" />
-                <span className="orlon-develop-orbit border-foreground/20 absolute inset-3.5 rounded-full border border-dashed" />
-                <span className="bg-background/55 border-border/60 relative grid size-12 place-items-center rounded-2xl border shadow-xs backdrop-blur-sm">
-                  <ImageIcon className="orlon-develop-icon size-5.5 stroke-[1.6]" />
-                  <Sparkles className="orlon-develop-spark text-foreground/75 absolute -top-1.5 -right-1.5 size-3.5 stroke-[1.8]" />
-                </span>
-              </span>
-            </div>
+            <ImageDeveloping />
           </motion.div>
         )}
       </AnimatePresence>

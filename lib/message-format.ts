@@ -10,7 +10,7 @@ export const WRITING_FENCE_LANGS = new Set(["text", "txt", "markdown", "md", "wr
 
 /** Fence languages Orlon renders as native UI pieces instead of code. */
 const UI_FENCE_LANGS =
-  "orlon-ui|orlon_ui|orlonui|orlon-images|orlon_images|adaptive-ui|adaptive_ui|intelligent-ui|intelligent_ui|smart-ui|smart_ui|interactive-ui|interactive_ui|adaptive"
+  "orlon-ui|orlon_ui|orlonui|orlon-images|orlon_images|orlon-3d|orlon_3d|adaptive-ui|adaptive_ui|intelligent-ui|intelligent_ui|smart-ui|smart_ui|interactive-ui|interactive_ui|adaptive"
 
 const fenceMarkers = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)/gm
 const closesFence = (marker: RegExpMatchArray, fence: RegExpMatchArray) =>

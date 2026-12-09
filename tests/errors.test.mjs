@@ -160,3 +160,17 @@ test("a 3D build that comes back empty says what to try", () => {
   assert.match(error.message, /switch the model to Auto/)
   assert.equal(normalizeError({ surface: "chat", requestId: "c", code: "empty_response" }).title, "The model didn't return a response")
 })
+
+test("Auto with no model that fits the request says to pick one, not 'something went wrong'", () => {
+  const error = normalizeError({
+    surface: "chat",
+    requestId: "chat-auto-1",
+    raw: "No compatible low-cost model is available for Auto. Choose a model manually.",
+    code: "model_not_allowed",
+    status: 400,
+  })
+  assert.equal(error.category, "model")
+  assert.notEqual(error.title, "Something went wrong")
+  assert.match(error.message, /choose|pick/i)
+  assert.equal(error.retry, false)
+})

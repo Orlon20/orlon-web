@@ -12,11 +12,8 @@ import { Suggestions } from "@/app/components/chat-input/suggestions"
 import { useModel } from "@/app/components/chat/use-model"
 import { useModel as useModelCatalog } from "@/lib/model-store/provider"
 import { EMPTY_PRIMARY, EmptyState } from "@/app/components/layout/empty-state"
-import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useKeyShortcut } from "@/app/hooks/use-key-shortcut"
 import { useChatDraft } from "@/app/hooks/use-chat-draft"
-import { useSidebar } from "@/components/ui/sidebar"
-import { useEdgeSwipeOpen } from "@/components/ui/use-drawer-swipe"
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
 import { ErrorNotice } from "@/components/errors/error-notice"
@@ -156,13 +153,6 @@ export function Chat({
   const { preferences } = useUserPreferences()
   const [stageGrid] = useDevicePreference("stage-grid")
   const { draftValue, clearDraft } = useChatDraft(chatId)
-  const isMobileViewport = useBreakpoint(768)
-  const { openMobile, setOpenMobile } = useSidebar()
-  const chatDrawerSwipe = useEdgeSwipeOpen({
-    onOpen: () => setOpenMobile(true),
-    enabled: isMobileViewport && !openMobile,
-    fullSurface: true,
-  })
 
   // File upload functionality
   const {
@@ -818,7 +808,6 @@ export function Chat({
         <div
           data-orlon-surface="chat"
           className="@container/main relative isolate flex h-full min-h-0 flex-1 flex-col"
-          {...chatDrawerSwipe}
         >
           {showOnboarding && stageGrid && (
             <div aria-hidden className="orlon-chat-stage-backdrop pointer-events-none absolute inset-0 -z-10" />

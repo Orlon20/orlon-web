@@ -67,13 +67,13 @@ function ProjectCard({
 }) {
   return (
     <li className="group/card relative">
-      <div className="bg-card border-border/60 hover:bg-accent/45 hover:border-border ease-standard flex h-full flex-col rounded-2xl border transition-colors duration-(--duration-hover)">
+      <div className="bg-card/80 hover:bg-accent/55 ease-standard flex h-full flex-col rounded-3xl transition-colors duration-(--duration-hover)">
         <Link
           href={`/p/${project.id}`}
-          className="focus-visible:ring-ring flex flex-1 flex-col gap-3 rounded-2xl p-4 outline-none focus-visible:ring-[3px] sm:p-4.5"
+          className="focus-visible:ring-ring flex flex-1 flex-col gap-3 rounded-3xl p-4.5 outline-none focus-visible:ring-[3px] sm:p-5"
         >
           <span className="flex items-center gap-3 pr-9">
-            <span className="bg-muted/80 text-foreground/80 border-border/50 grid size-9 shrink-0 place-items-center rounded-xl border">
+            <span className="bg-(--chip) text-foreground/80 grid size-10 shrink-0 place-items-center rounded-2xl">
               <FolderOpen {...ICON} data-icon-motion="folder-open" />
             </span>
             <span className="min-w-0">

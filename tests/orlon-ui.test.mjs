@@ -255,3 +255,23 @@ test("intelligent-ui and smart-ui fence aliases are recognised", async () => {
   assert.equal(isUiBlock("smart-ui", "{}"), true)
   assert.equal(isUiBlock("orlon_ui", "{}"), true)
 })
+
+test("a loose one-line spec the model fenced as json still renders", async () => {
+  const { isUiBlock } = await import("../lib/orlon-ui/schema.ts")
+  const loose =
+    'v: 1, type: followups, options: ["Convert this to Tailwind", "Show the config"]'
+  assert.equal(isUiBlock("json", loose), true, "never shown as raw code")
+  assert.equal(isUiBlock(undefined, `{ ${loose} }`), true)
+  assert.deepEqual(parseSpec(loose), {
+    type: "followups",
+    options: ["Convert this to Tailwind", "Show the config"],
+  })
+  // Commas and colons inside the strings stay as written.
+  assert.deepEqual(parseSpec('v: 1, type: followups, options: ["a: b, c", "d"]'), {
+    type: "followups",
+    options: ["a: b, c", "d"],
+  })
+  // An ordinary loose example without the marker is still code.
+  assert.equal(isUiBlock("json", "name: chart, type: bar"), false)
+  assert.equal(isUiBlock("yaml", loose), false)
+})

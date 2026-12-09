@@ -48,11 +48,11 @@ const PILL_TINT: Record<string, string> = {
   Code: "group-hover/pill:text-emerald-400/90",
   Research: "group-hover/pill:text-teal-300/90",
   "Create image": "group-hover/pill:text-violet-400/90",
-  "3D Creator": "group-hover/pill:text-blue-400/90",
+  "3D Studio": "group-hover/pill:text-blue-400/90",
 }
 
 const MotionPromptSuggestion = motion.create(PromptSuggestion)
-const pillStyle = "orlon-suggestion-pill border border-black/[0.06] dark:border-white/[0.09] bg-(--chip) dark:bg-white/[0.03] text-foreground/78 hover:text-foreground hover:bg-(--chip-hover) dark:hover:border-white/[0.18] dark:hover:bg-white/[0.07] active:bg-(--chip-active) active:scale-[0.975] h-10 shrink-0 gap-1.5 rounded-full px-3.5 text-sm font-medium shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.055)] transition-[background-color,border-color,color,transform,box-shadow] duration-(--duration-hover) motion-reduce:transition-none md:h-8.5 md:text-[13px]"
+const pillStyle = "orlon-suggestion-pill border-0 bg-(--chip) text-foreground/82 hover:text-foreground hover:bg-(--chip-hover) active:bg-(--chip-active) active:scale-[0.975] h-10 shrink-0 gap-1.5 rounded-full px-4 text-sm font-medium transition-[background-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none md:h-9 md:text-[13px]"
 
 export const Suggestions = memo(function Suggestions({
   onValueChange,
@@ -168,10 +168,10 @@ export const Suggestions = memo(function Suggestions({
                 aria-hidden
                 className={cn(
                   "text-muted-icon ease-standard size-3.5 transition-colors duration-(--duration-hover)",
-                  PILL_TINT["3D Creator"]
+                  PILL_TINT["3D Studio"]
                 )}
               />
-              3D Creator
+              3D Studio
             </Link>
           </Button>
         )}

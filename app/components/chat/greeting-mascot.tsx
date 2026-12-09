@@ -163,7 +163,7 @@ export function GreetingMascotStage({
     placement,
     motion,
     size,
-    accessory: prefAccessory,
+    worn: prefAccessory,
     tint,
   } = useOruCustomization()
   const accessory = accessoryOverride ?? prefAccessory
@@ -480,7 +480,7 @@ export function GreetingMascotStage({
             height: `${dims.height + 14}px`,
             clipPath: "inset(-24px -24px 0px -24px)",
           }}
-          className="pointer-events-none relative mb-1.5 w-[min(22rem,84vw)] max-md:in-data-[keyboard=open]:hidden"
+          className="pointer-events-none relative mb-3 w-[min(22rem,84vw)] max-md:in-data-[keyboard=open]:hidden"
         >
           <button
             ref={topActorRef}

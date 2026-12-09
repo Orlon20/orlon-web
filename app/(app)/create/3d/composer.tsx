@@ -15,7 +15,6 @@ import {
   COMPOSER_TEXTAREA,
   COMPOSER_VOICE_BUTTON,
 } from "@/app/components/chat-input/composer-styles"
-import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { OruCompanion } from "@/app/components/chat-input/oru-companion"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useCompactComposer } from "@/app/components/chat-input/use-compact-composer"
@@ -34,17 +33,11 @@ import {
   PromptInputTextarea,
 } from "@/components/prompt-kit/prompt-input"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import RubberSegment from "@/components/ui/rubber-segment"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { cn } from "@/lib/utils"
 import { dismissKeyboard } from "@/lib/viewport"
-import { ChevronDown, Loader2, Mic, SlidersHorizontal, X } from "lucide-react"
+import { Loader2, Mic, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react"
 import type { BuildMode } from "./create3d-view"
@@ -53,16 +46,70 @@ import type { BuildMode } from "./create3d-view"
  * The chat composer, set up for 3D: same surface, controls and send button,
  * with a reference picture and a quality choice instead of files and search.
  */
-const MODES: Record<BuildMode, { label: string; body: string }> = {
-  fast: { label: "Fast", body: "One quick pass. Good for trying ideas." },
+const MODES: Record<BuildMode, { label: string; short: string; body: string }> = {
+  fast: { label: "Fast", short: "Fast", body: "One quick pass" },
   balanced: {
     label: "Balanced",
-    body: "Builds, then checks renders of the result and fixes what's off.",
+    short: "Balanced",
+    body: "Build + visual check",
   },
   high: {
     label: "High quality",
-    body: "More parts and finer detail, then checked. Uses your daily allowance.",
+    short: "High",
+    body: "Finer detail + check",
   },
+}
+
+export function BuildQualityControl({
+  mode,
+  onMode,
+  highLeft,
+  disabled,
+}: {
+  mode: BuildMode
+  onMode: (mode: BuildMode) => void
+  highLeft: number | null
+  disabled?: boolean
+}) {
+  const noHigh = highLeft === 0
+  const items = (Object.keys(MODES) as BuildMode[])
+    .filter((key) => !(key === "high" && noHigh))
+    .map((key) => ({
+      value: key,
+      label:
+        key === "high" && highLeft !== null && highLeft > 0
+          ? `High · ${highLeft}`
+          : MODES[key].short,
+    }))
+
+  return (
+    <div className="flex shrink-0 flex-col gap-1.5">
+      <div className="flex min-w-0 items-baseline justify-between gap-2 text-xs">
+        <span className="text-muted-foreground shrink-0 font-medium">
+          Build quality
+        </span>
+        <span className="text-muted-foreground truncate text-[11px]">
+          {noHigh ? "Balanced · High used today" : MODES[mode].body}
+        </span>
+      </div>
+      <RubberSegment
+        items={items}
+        value={noHigh && mode === "high" ? "balanced" : mode}
+        disabled={disabled}
+        onChange={(next) => {
+          if (next === "fast" || next === "balanced" || next === "high") {
+            onMode(next)
+          }
+        }}
+        aria-label="3D build quality"
+        className="w-full min-w-0"
+        trackColor="var(--muted)"
+        size="sm"
+        radius={9}
+        inset={2}
+      />
+    </div>
+  )
 }
 
 export function Create3DComposer({
@@ -99,7 +146,6 @@ export function Create3DComposer({
   mode: BuildMode
   onMode: (mode: BuildMode) => void
   showQuality: boolean
-  /** High-quality builds left today, when Orlon reports it. */
   highLeft: number | null
   /** Oru's pose while a build is on screen. */
   mascotMood?: MascotMood
@@ -130,7 +176,6 @@ export function Create3DComposer({
   const { isListening, isTranscribing, toggle: toggleDictation } = dictation
   const voiceActive = isListening || isTranscribing
   const canSend = (value.trim().length > 0 || Boolean(picture)) && !disabled
-  const noHigh = highLeft === 0
   const effectiveMascotMood =
     voiceActive && (mascotMood === "idle" || mascotMood === "sleeping")
       ? "typing"
@@ -350,6 +395,16 @@ export function Create3DComposer({
                   selectedModelId={modelId}
                   setSelectedModelId={onModelChange}
                   menuAlign={compact && isDesktop ? "end" : "start"}
+                  extraControl={
+                    showQuality ? (
+                      <BuildQualityControl
+                        mode={mode}
+                        onMode={onMode}
+                        highLeft={highLeft}
+                        disabled={busy}
+                      />
+                    ) : undefined
+                  }
                   className={cn(
                     "h-9 rounded-full transition-[background-color,color,scale] duration-(--duration-hover) active:scale-[0.97]",
                     COMPOSER_MODEL,
@@ -358,57 +413,6 @@ export function Create3DComposer({
                   )}
                 />
               </div>
-              {showQuality && (
-                <div className={cn("col-start-4 shrink-0", compact && "md:ms-1")}>
-                  <DropdownMenu>
-                    <PromptInputAction tooltip="Build mode">
-                      <DropdownMenuTrigger asChild disabled={busy}>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Build mode: ${MODES[mode].label}`}
-                          className={cn(
-                            COMPOSER_CONTROL,
-                            "gap-1.5 px-3 max-sm:w-10 max-sm:px-0",
-                            mode !== "balanced" &&
-                              "border-ring/40 bg-accent dark:bg-accent"
-                          )}
-                        >
-                          <SlidersHorizontal className="size-4" strokeWidth={1.8} />
-                          <span className="max-sm:hidden">{MODES[mode].label}</span>
-                          <ChevronDown
-                            className="text-muted-foreground size-3.5 max-sm:hidden"
-                            strokeWidth={1.8}
-                          />
-                        </Button>
-                      </DropdownMenuTrigger>
-                    </PromptInputAction>
-                    <DropdownMenuContent side="top" align="start" className="w-72 max-w-[calc(100vw-1.5rem)]">
-                      <DropdownMenuRadioGroup
-                        value={mode}
-                        onValueChange={(v) => onMode(v as BuildMode)}
-                      >
-                        {(Object.keys(MODES) as BuildMode[]).map((key) => (
-                          <DropdownMenuRadioItem
-                            key={key}
-                            value={key}
-                            disabled={key === "high" && noHigh}
-                            className="flex-col items-start gap-0 py-2"
-                          >
-                            <span className="text-sm">{MODES[key].label}</span>
-                            <span className="text-muted-foreground text-xs leading-snug">
-                              {key === "high" && noHigh
-                                ? "No high quality builds left today"
-                                : MODES[key].body}
-                            </span>
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              )}
             </div>
           )}
           <div

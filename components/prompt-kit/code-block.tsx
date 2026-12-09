@@ -10,6 +10,7 @@ import {
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
 import { useCanvas } from "@/lib/orlon-ui/canvas"
+import { previewKindFor } from "@/lib/orlon-ui/canvas-preview"
 import { openInOrlonCode } from "@/lib/orlon-code-handoff"
 import { cn } from "@/lib/utils"
 import {
@@ -219,17 +220,19 @@ export function CodeBlockView({
   const collapsible = complete && lineCount > COLLAPSE_AFTER + 6
   const { openCanvas } = useCanvas()
   const collapsed = collapsible && !expanded
-  // HTML and SVG can run as-is in the sandboxed frame (no network, opaque
-  // origin), so they get a one-click live preview once the fence closes.
-  const previewable =
-    complete &&
-    (language === "html" || language === "svg" || (language === "xml" && /^\s*<svg[\s>]/i.test(text)))
+  const previewKind = complete ? previewKindFor(language, text) : null
   const preview = () =>
     openCanvas({
-      kind: "adaptive",
-      title: language === "html" ? "Preview" : "SVG preview",
-      html: text,
-      source: { code: text, language },
+      kind: "code",
+      title:
+        previewKind === "svg"
+          ? "SVG preview"
+          : previewKind === "markdown"
+            ? "Markdown preview"
+            : "HTML preview",
+      language,
+      code: text,
+      initialView: "preview",
     })
 
   const copy = async () => {
@@ -266,12 +269,12 @@ export function CodeBlockView({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          {previewable && (
+          {previewKind && (
             <button
               type="button"
               onClick={preview}
               aria-label="Preview"
-              title="Preview"
+              title="Preview in Canvas"
               className={cn(HEADER_BTN, "gap-1.5 px-2 text-xs active:scale-[0.96]")}
             >
               <Play className="size-3.5" strokeWidth={1.8} />

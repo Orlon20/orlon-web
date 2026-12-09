@@ -366,3 +366,175 @@ export function useEdgeSwipeOpen({
       }
     : {}
 }
+
+// ---------------------------------------------------------------------------
+// Follow-the-finger opening, from anywhere on the page (phones).
+//
+// A horizontal swipe to the right opens the left drawer the way native apps
+// do: the drawer mounts with its open animation suppressed (see
+// `html[data-drawer-drag]` in globals.css), then tracks the finger 1:1 while
+// the backdrop fades in step. On release it settles open past a third of its
+// width or on a flick, and slides back closed otherwise.
+
+const OPEN_RATIO = 0.33
+const OPEN_SETTLE_MS = 240
+const NO_SWIPE =
+  "input, textarea, select, [contenteditable='true'], pre, code, table, canvas, [role='slider'], [role='dialog'], [data-no-swipe], [data-radix-popper-content-wrapper]"
+
+const drawerEl = () =>
+  document.querySelector<HTMLElement>('[data-slot="sidebar"][data-mobile="true"]')
+const overlayEl = () => document.querySelector<HTMLElement>('[data-slot="sheet-overlay"]')
+
+export function useFollowSwipeOpen({
+  enabled,
+  onOpen,
+  onClose,
+}: {
+  enabled: boolean
+  onOpen: () => void
+  onClose: () => void
+}) {
+  const handlers = React.useRef({ onOpen, onClose })
+  React.useEffect(() => {
+    handlers.current = { onOpen, onClose }
+  }, [onOpen, onClose])
+
+  React.useEffect(() => {
+    if (!enabled) return
+    const root = document.documentElement
+    let g: {
+      id: number
+      x: number
+      y: number
+      locked: boolean
+      lastX: number
+      lastT: number
+      velocity: number
+      offset: number
+      width: number
+      target: HTMLElement | null
+    } | null = null
+    let timer: number | null = null
+
+    const place = (dx: number) => {
+      if (!g) return
+      const el = drawerEl()
+      if (!el) return
+      g.width = el.offsetWidth || g.width
+      g.offset = Math.min(0, Math.max(-g.width, dx - g.width))
+      el.style.transition = "none"
+      el.style.translate = `${g.offset}px 0`
+      const overlay = overlayEl()
+      if (overlay) {
+        overlay.style.transition = "none"
+        overlay.style.opacity = String(1 + g.offset / g.width)
+      }
+    }
+
+    const finish = (open: boolean) => {
+      const el = drawerEl()
+      const overlay = overlayEl()
+      const duration = prefersReducedMotion() ? 0 : OPEN_SETTLE_MS
+      const ease = open ? "cubic-bezier(0.2, 0, 0, 1)" : "cubic-bezier(0.4, 0, 1, 1)"
+      if (el) {
+        el.style.transition = `translate ${duration}ms ${ease}`
+        el.style.translate = open ? "0px 0" : "-100% 0"
+      }
+      if (overlay) {
+        overlay.style.transition = `opacity ${duration}ms ${ease}`
+        overlay.style.opacity = open ? "1" : "0"
+      }
+      timer = window.setTimeout(() => {
+        timer = null
+        if (!open) handlers.current.onClose()
+        // Let the closed drawer unmount before animations come back.
+        requestAnimationFrame(() => {
+          delete root.dataset.drawerDrag
+          for (const node of [drawerEl(), overlayEl()]) {
+            if (!node) continue
+            node.style.transition = ""
+            node.style.translate = ""
+            node.style.opacity = ""
+          }
+        })
+      }, duration + 20)
+    }
+
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" || !e.isPrimary || timer !== null) return
+      // An open drawer handles its own swipe-to-close.
+      if (drawerEl() && !root.dataset.drawerDrag) return
+      const target = e.target as HTMLElement | null
+      if (
+        target?.closest(NO_SWIPE) ||
+        hasHorizontalScrollableParent(target) ||
+        Boolean(window.getSelection()?.toString())
+      )
+        return
+      g = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        locked: false,
+        lastX: e.clientX,
+        lastT: e.timeStamp,
+        velocity: 0,
+        offset: 0,
+        width: Math.min(window.innerWidth - 52, 320),
+        target,
+      }
+    }
+
+    const move = (e: PointerEvent) => {
+      if (!g || e.pointerId !== g.id) return
+      const dx = e.clientX - g.x
+      const dy = e.clientY - g.y
+      if (!g.locked) {
+        if (Math.abs(dx) < DRAG_START_PX && Math.abs(dy) < DRAG_START_PX) return
+        if (dx <= 0 || Math.abs(dy) > Math.abs(dx) * 0.6) {
+          g = null
+          return
+        }
+        g.locked = true
+        g.offset = -g.width
+        try {
+          g.target?.setPointerCapture(e.pointerId)
+        } catch {
+          // Optional: the document listeners still see the moves.
+        }
+        root.dataset.drawerDrag = "open"
+        handlers.current.onOpen()
+      }
+      const dt = e.timeStamp - g.lastT
+      if (dt > 0) g.velocity = (e.clientX - g.lastX) / dt
+      g.lastX = e.clientX
+      g.lastT = e.timeStamp
+      place(dx)
+    }
+
+    const up = (e: PointerEvent) => {
+      if (!g || e.pointerId !== g.id) return
+      const { locked, offset, width, velocity } = g
+      g = null
+      if (!locked) return
+      const progress = 1 + offset / width
+      const open =
+        e.type !== "pointercancel" || progress > 0.5
+          ? progress > OPEN_RATIO || velocity > FLING_PX_PER_MS
+          : false
+      finish(velocity < -FLING_PX_PER_MS ? false : open)
+    }
+
+    document.addEventListener("pointerdown", down, { passive: true })
+    document.addEventListener("pointermove", move, { passive: true })
+    document.addEventListener("pointerup", up, { passive: true })
+    document.addEventListener("pointercancel", up, { passive: true })
+    return () => {
+      document.removeEventListener("pointerdown", down)
+      document.removeEventListener("pointermove", move)
+      document.removeEventListener("pointerup", up)
+      document.removeEventListener("pointercancel", up)
+      if (timer !== null) window.clearTimeout(timer)
+    }
+  }, [enabled])
+}

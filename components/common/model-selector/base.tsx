@@ -61,6 +61,8 @@ type ModelSelectorProps = {
   /** Which edge of the button the menu lines up with. "end" when the button
       sits at the right of the composer, so the menu stays on screen. */
   menuAlign?: "start" | "end"
+  /** Optional extra control section shown right alongside Thinking effort. */
+  extraControl?: React.ReactNode
 }
 
 type ProviderGroup = {
@@ -131,6 +133,7 @@ export function ModelSelector({
   setSelectedModelId,
   className,
   menuAlign = "start",
+  extraControl,
 }: ModelSelectorProps) {
   const {
     models,
@@ -377,6 +380,11 @@ export function ModelSelector({
                 className="border-border/50 px-4 pt-2 pb-3"
               />
             )}
+            {extraControl && (
+              <div className="border-border/50 border-b px-4 pt-2 pb-3">
+                {extraControl}
+              </div>
+            )}
             <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-2.5 pt-1 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&::-webkit-scrollbar]:hidden">
               {isLoadingModels ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
@@ -469,6 +477,11 @@ export function ModelSelector({
               </div>
               {models.length > 0 && (supportsThinkingEffort(currentModel) || currentModel?.reasoning) && (
                 <ThinkingEffortControl model={currentModel} />
+              )}
+              {extraControl && (
+                <div className="border-border/60 border-b px-3 py-2">
+                  {extraControl}
+                </div>
               )}
               <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-1 pt-0.5 pb-1.5 [&::-webkit-scrollbar]:hidden">
               {isLoadingModels ? (

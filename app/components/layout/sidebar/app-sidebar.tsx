@@ -25,7 +25,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { useEdgeSwipeOpen } from "@/components/ui/use-drawer-swipe"
+import { useFollowSwipeOpen } from "@/components/ui/use-drawer-swipe"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { useChatSession } from "@/lib/chat-store/session/provider"
@@ -306,9 +306,14 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
 const SHEET_EXIT_MS = 300
 
 export function AppSidebar() {
-  const { open, isMobile, openMobile, setOpenMobile, setSidebarOpen } =
+  const { open, isMobile, setOpenMobile, setSidebarOpen } =
     useSidebarToggle()
-  const edgeSwipe = useEdgeSwipeOpen({ onOpen: () => setOpenMobile(true) })
+  // Swipe right anywhere on a phone and the drawer follows the finger.
+  useFollowSwipeOpen({
+    enabled: isMobile,
+    onOpen: () => setOpenMobile(true),
+    onClose: () => setOpenMobile(false),
+  })
   // Seeded on the server, so account-only entries never flash on load and
   // update the moment someone signs in or out.
   const { account } = useOrlonAccount()
@@ -412,14 +417,6 @@ export function AppSidebar() {
 
   return (
     <>
-      {isMobile && !openMobile && (
-        // Left-edge swipe zone for opening the mobile drawer from the bezel.
-        <div
-          aria-hidden
-          className="fixed inset-y-0 left-0 z-(--z-nav) w-7 touch-pan-y"
-          {...edgeSwipe}
-        />
-      )}
       <SidebarRail
         open={open}
         pathname={pathname}

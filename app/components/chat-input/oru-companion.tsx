@@ -157,7 +157,7 @@ export function OruCompanion({
     placement,
     motion,
     size,
-    accessory: prefAccessory,
+    worn: prefAccessory,
     tint,
   } = useOruCustomization()
   const accessory = accessoryOverride ?? prefAccessory

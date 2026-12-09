@@ -97,6 +97,7 @@ const MODEL = new Set([
   "model_removed",
   "invalid_model",
   "unknown_model",
+  "model_not_allowed",
 ])
 
 const PROVIDER = new Set([
@@ -237,11 +238,15 @@ export function normalizeError({
       title:
         normalizedCode === "model_limit"
           ? "This model is at its limit"
-          : "That model isn't available",
+          : normalizedCode === "model_not_allowed"
+            ? "Auto couldn't find a model for this"
+            : "That model isn't available",
       message:
         normalizedCode === "model_limit"
           ? "You've used this model's messages for now. Pick another model, or wait for its limit to reset."
-          : "It isn't included in your plan right now. Choose another model and try again.",
+          : normalizedCode === "model_not_allowed"
+            ? "None of the models Auto can use here handle this request, such as reading pictures. Choose a model from the menu, or sign in for more."
+            : "It isn't included in your plan right now. Choose another model and try again.",
       retry: false,
       retryAfterMs: 0,
     }
@@ -541,6 +546,7 @@ export function normalizeError({
   }
 
   if (
+    surface !== "image" &&
     has(
       lower,
       /attach|attachment|\bfiles?\b|image|vision|no_vision|jpeg|png|webp|pdf|unsupported file|file type/

@@ -88,7 +88,7 @@ export function SidebarRail({
           </TooltipContent>
         </Tooltip>
 
-        <nav aria-label="Quick navigation" className="flex flex-col gap-px">
+        <nav aria-label="Quick navigation" className="mt-1 flex flex-col gap-1">
           {ITEMS.filter(
             (item) =>
               !("account" in item) || isNavVisible(item.account, signedIn)
@@ -121,6 +121,7 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
+          <span aria-hidden className="bg-sidebar-border mx-auto my-1.5 h-px w-5 rounded-full" />
           {CREATE_NAV.map(({ href, label, Icon }) => {
             const active = pathname === href
             return (
@@ -141,6 +142,7 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
+          <span aria-hidden className="bg-sidebar-border mx-auto my-1.5 h-px w-5 rounded-full" />
           <Tooltip>
             <TooltipTrigger asChild>
               <Link

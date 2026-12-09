@@ -1,6 +1,7 @@
 "use client"
 
-import { useCallback } from "react"
+import { useTheme } from "next-themes"
+import { useCallback, useSyncExternalStore } from "react"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { useDeviceValue } from "@/lib/user-preference-store/device-values"
 import {
@@ -10,6 +11,7 @@ import {
   sanitizeOruPlacement,
   sanitizeOruSize,
   sanitizeOruTint,
+  wornOruAccessory,
   type OruAccessory,
   type OruCustomization,
   type OruMotion,
@@ -20,7 +22,11 @@ import {
 
 export * from "./oru-preferences-config"
 
+const noop = () => () => {}
+
 export function useOruCustomization(): OruCustomization & {
+  /** The accessory to draw: the choice, or a seasonal one on the default. */
+  worn: OruAccessory
   setEnabled: (enabled: boolean) => void
   setPlacement: (placement: OruPlacement) => void
   setMotion: (motion: OruMotion) => void
@@ -29,6 +35,14 @@ export function useOruCustomization(): OruCustomization & {
   setTint: (tint: OruTint) => void
   resetAll: () => void
 } {
+  const { resolvedTheme } = useTheme()
+  // The server can't know the theme, so the seasonal accessory waits for
+  // hydration; otherwise the first client render would not match the HTML.
+  const hydrated = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false
+  )
   const [enabled, setEnabled] = useDevicePreference("oru-companion")
   const [rawPlacement, setRawPlacement] = useDeviceValue(
     "oru-placement",
@@ -87,6 +101,10 @@ export function useOruCustomization(): OruCustomization & {
     motion: sanitizeOruMotion(rawMotion),
     size: sanitizeOruSize(rawSize),
     accessory: sanitizeOruAccessory(rawAccessory),
+    worn: wornOruAccessory(
+      sanitizeOruAccessory(rawAccessory),
+      hydrated ? resolvedTheme : null
+    ),
     tint: sanitizeOruTint(rawTint),
     setEnabled,
     setPlacement,

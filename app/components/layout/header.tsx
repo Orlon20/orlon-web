@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils"
 import { usePathname } from "next/navigation"
 import { Suspense, useState } from "react"
 import { DialogPublish } from "./dialog-publish"
+import { HolidayLights } from "./holiday-lights"
 
 export function Header() {
   const { user } = useUser()
@@ -49,6 +50,7 @@ export function Header() {
       }
       className="pointer-events-none fixed top-0 right-0 left-0 z-(--z-nav) h-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] select-none max-md:left-0 max-md:bg-gradient-to-b max-md:from-background max-md:via-background/85 max-md:to-transparent md:top-2 md:right-2 md:left-(--header-left) md:transition-[left] md:duration-(--duration-sidebar) md:ease-(--ease-layout)"
     >
+      <HolidayLights />
       <div className="relative mx-auto flex h-full w-full max-w-[760px] items-center px-3 sm:px-6">
         <div className="flex flex-1 items-center gap-1">
           <HeaderSidebarTrigger />

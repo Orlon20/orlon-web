@@ -104,6 +104,9 @@ export function ColorPicker({
   suggestions = [],
   label = "Colour",
   className,
+  compact = false,
+  side,
+  suggestionsLabel = "In this model",
 }: {
   value: string
   onChange: (hex: string) => void
@@ -111,6 +114,11 @@ export function ColorPicker({
   suggestions?: string[]
   label?: string
   className?: string
+  /** Swatch-only trigger, for toolbars. */
+  compact?: boolean
+  side?: "top" | "bottom" | "left" | "right"
+  /** Heading over the extra swatches. */
+  suggestionsLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   const [hsv, setHsv] = useState<HSV>(
@@ -200,11 +208,12 @@ export function ColorPicker({
             style={{ background: value }}
             aria-hidden
           />
-          <span className="text-xs uppercase tabular-nums">{value}</span>
+          {!compact && <span className="text-xs uppercase tabular-nums">{value}</span>}
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="start"
+        side={side}
+        align={compact ? "center" : "start"}
         sideOffset={6}
         collisionPadding={12}
         className="w-[244px] rounded-2xl p-3"
@@ -310,7 +319,7 @@ export function ColorPicker({
           {extra.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <span className="text-muted-foreground text-[11px]">
-                In this model
+                {suggestionsLabel}
               </span>
               <div className="flex flex-wrap gap-1.5">{extra.map(swatch)}</div>
             </div>

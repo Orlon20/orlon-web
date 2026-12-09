@@ -1,6 +1,7 @@
 "use client"
 
 import { Header } from "@/app/components/layout/header"
+import { HolidaySnow } from "@/app/components/layout/holiday-snow"
 import { ShortcutsDialog } from "@/app/components/layout/shortcuts-dialog"
 import { AppSidebar } from "@/app/components/layout/sidebar/app-sidebar"
 import { toast } from "@/components/ui/toast"
@@ -68,6 +69,7 @@ export function LayoutApp({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
+      <HolidaySnow />
       <AppSidebar />
       <main
         ref={main}

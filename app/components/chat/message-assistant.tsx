@@ -8,6 +8,7 @@ import {
 } from "@/components/prompt-kit/message"
 import { toast } from "@/components/ui/toast"
 import { errorReference } from "@/lib/errors"
+import { chatModel3dOf } from "@/lib/create3d/chat"
 import { chatImageOf } from "@/lib/create-image/chat"
 import { fetchClient } from "@/lib/fetch"
 import { EASE_STANDARD } from "@/lib/motion"
@@ -28,8 +29,14 @@ import {
   Volume2,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
+import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { GeneratedImage } from "./generated-image"
+
+const LazyInlineModel3D = dynamic(
+  () => import("./inline-model3d").then((m) => m.InlineModel3D),
+  { ssr: false }
+)
 import { getSources } from "./get-sources"
 import {
   CitationSourcesProvider,
@@ -74,6 +81,7 @@ export function MessageAssistant({
 }: MessageAssistantProps) {
   const { preferences } = useUserPreferences()
   const image = useMemo(() => chatImageOf(annotations), [annotations])
+  const model3d = useMemo(() => chatModel3dOf(annotations), [annotations])
   // What Orlon's pipeline said about this reply: search steps, sources, and
   // its corrected final text when that differs from what streamed.
   const turn = useMemo(() => orlonTurnOf(annotations), [annotations])
@@ -349,7 +357,7 @@ export function MessageAssistant({
         <SearchActivity
           turn={turn}
           live={Boolean(isLast && (status === "streaming" || status === "submitted"))}
-          waiting={contentNullOrEmpty && !image}
+          waiting={contentNullOrEmpty && !image && !model3d}
           showHistory={preferences.showToolInvocations}
         />
 
@@ -363,6 +371,7 @@ export function MessageAssistant({
 
         {contentNullOrEmpty &&
           !image &&
+          !model3d &&
           !(isLast && (status === "streaming" || status === "submitted")) &&
           !(toolInvocationParts && toolInvocationParts.length > 0) &&
           searchImageResults.length === 0 &&
@@ -422,6 +431,8 @@ export function MessageAssistant({
             </SmartUiScopeProvider>
           </CitationSourcesProvider>
         )}
+
+        {model3d && !image && <LazyInlineModel3D model={model3d} />}
 
         {turn?.noSearch && !isLastStreaming && !image && (
           <p className="text-muted-foreground text-xs">
