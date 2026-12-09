@@ -121,9 +121,12 @@ function contentSecurityPolicy(isDev: boolean, denyFraming = false): string {
   // The browser client subscribes to Supabase Realtime, which opens a
   // WebSocket to the project host. Allow that exact host rather than `wss:`.
   const supabaseRealtime = supabase ? supabase.replace(/^https:/, "wss:") : ""
+  // Cloudflare Web Analytics injects its beacon from static.cloudflareinsights.com
+  // and reports to cloudflareinsights.com; without both, the CSP blocked it and
+  // analytics recorded nothing.
   const script = isDev
-    ? "'self' 'unsafe-inline' 'unsafe-eval'"
-    : "'self' 'unsafe-inline'"
+    ? "'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com"
+    : "'self' 'unsafe-inline' https://static.cloudflareinsights.com"
   const connect = [
     "'self'",
     ...(isDev ? ["wss:"] : []),
@@ -133,6 +136,7 @@ function contentSecurityPolicy(isDev: boolean, denyFraming = false): string {
     supabase,
     supabaseRealtime,
     "https://api.github.com",
+    "https://cloudflareinsights.com",
   ]
     .filter(Boolean)
     .join(" ")
