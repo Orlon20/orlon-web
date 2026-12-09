@@ -591,11 +591,27 @@ export function ArtCanvasView() {
     reader.readAsDataURL(file)
   }
 
-  const downloadDataUrl = (src: string, filename: string) => {
+  const downloadDataUrl = async (src: string, filename: string) => {
+    // Private result URLs need the session cookie; a plain <a download> does
+    // not send one, so fetch it as a blob first. Data URLs keep the simple path.
+    let href = src
+    let revoke: string | null = null
+    if (!src.startsWith("data:")) {
+      try {
+        const res = await fetch(src, { credentials: "same-origin" })
+        if (!res.ok) throw new Error(String(res.status))
+        revoke = URL.createObjectURL(await res.blob())
+        href = revoke
+      } catch {
+        toast({ title: "Couldn't download that image.", status: "error" })
+        return
+      }
+    }
     const a = document.createElement("a")
-    a.href = src
+    a.href = href
     a.download = filename
     a.click()
+    if (revoke) window.setTimeout(() => URL.revokeObjectURL(revoke!), 1000)
   }
 
   const sendTo3DCreator = (imageSrc: string) => {
@@ -762,9 +778,9 @@ export function ArtCanvasView() {
   )
 
   const TOOL_BUTTON =
-    "ease-standard focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-full outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-35 md:size-8"
+    "ease-standard focus-visible:ring-ring relative grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-35 md:size-8"
   const HEADER_BUTTON =
-    "text-muted-foreground hover:text-foreground hover:bg-accent h-8 gap-1.5 rounded-full px-3 text-[13px] font-normal"
+    "text-muted-foreground hover:text-foreground hover:bg-accent h-11 gap-1.5 rounded-full px-3 text-[13px] font-normal md:h-8"
 
   const startCompareDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     if (compareMode !== "split") return
@@ -792,7 +808,7 @@ export function ArtCanvasView() {
             the page's own actions sit beside its title. */}
         <header className="flex h-14 shrink-0 items-center gap-2 px-4 max-md:mt-[calc(var(--spacing-app-header)+env(safe-area-inset-top)-0.5rem)] max-md:h-11 md:px-6">
           <h1 className="text-foreground pr-1 text-[15px] font-medium">Sketch</h1>
-          <span className="bg-border h-4 w-px" aria-hidden />
+          <span className="bg-border h-4 w-px max-md:hidden" aria-hidden />
           <div className="flex items-center gap-0.5">
             <input
               ref={fileInputRef}
@@ -833,7 +849,7 @@ export function ArtCanvasView() {
               disabled={!hasDrawn}
               onClick={() => {
                 const url = canvasRef.current?.toDataURL("image/png")
-                if (url) downloadDataUrl(url, "orlon-sketch.png")
+                if (url) void downloadDataUrl(url, "orlon-sketch.png")
               }}
               className={HEADER_BUTTON}
             >
@@ -843,10 +859,11 @@ export function ArtCanvasView() {
           </div>
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto px-4 pb-4 lg:flex-row lg:items-stretch lg:gap-6 lg:overflow-hidden lg:px-6 lg:pb-6">
-          <div className="relative flex min-h-0 w-full flex-1 flex-col items-center gap-3 lg:h-full">
+        <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-4 lg:flex-row lg:items-stretch lg:gap-6 lg:overflow-hidden lg:px-6 lg:pb-6">
+          <div className="relative flex min-h-0 w-full flex-1 flex-col items-center gap-3 max-lg:max-h-full lg:h-full">
             {/* Tools: one floating bar, grouped by what they change. */}
-            <div className="bg-popover border-border/70 flex max-w-full items-center gap-0.5 rounded-full border p-1 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.35)] max-md:max-w-[22rem] max-md:flex-wrap max-md:justify-center max-md:rounded-[22px]">
+            <div className="bg-popover border-border/70 flex max-w-full flex-col items-center gap-1 rounded-[28px] border p-1.5 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.35)] md:flex-row md:items-center md:gap-0.5 md:rounded-full md:p-1">
+              <div className="flex max-w-full items-center justify-start gap-0.5 overflow-x-auto px-0.5 [scrollbar-width:none] md:justify-center md:overflow-visible [&::-webkit-scrollbar]:hidden">
               {TOOLS.map(({ id, label, key, Icon }) => {
                 const active = tool === id
                 return (
@@ -872,7 +889,9 @@ export function ArtCanvasView() {
                 )
               })}
 
-              <span className="bg-border mx-1 h-5 w-px shrink-0" aria-hidden />
+              </div>
+              <span className="bg-border h-px w-full shrink-0 md:h-5 md:w-px md:mx-1" aria-hidden />
+              <div className="flex max-w-full items-center gap-0.5 px-0.5">
 
               <ColorPicker
                 compact
@@ -885,7 +904,7 @@ export function ArtCanvasView() {
                   setColor(hex)
                   if (tool === "eraser" || tool === "eyedropper") setTool("brush")
                 }}
-                className="hover:bg-accent size-9 w-9 shrink-0 justify-center rounded-full border-0 p-0 md:size-8 md:w-8 [&>span]:size-[18px]"
+                className="hover:bg-accent size-11 w-11 shrink-0 justify-center rounded-full border-0 p-0 md:size-8 md:w-8 [&>span]:size-[18px] [&>span]:ring-1 [&>span]:ring-black/15 dark:[&>span]:ring-white/25"
               />
 
               <Popover>
@@ -912,7 +931,7 @@ export function ArtCanvasView() {
                   {tip("Size and opacity", "[ ]")}
                 </Tooltip>
                 <PopoverContent className="w-60 space-y-4 rounded-2xl p-4" side="bottom">
-                  <label className="flex flex-col gap-2 text-[13px]">
+                  <label className="flex min-h-11 flex-col justify-center gap-1 text-[13px]">
                     <span className="flex justify-between">
                       <span className="text-muted-foreground">Size</span>
                       <span className="font-mono text-[12px] tabular-nums">{brushSize}px</span>
@@ -922,11 +941,12 @@ export function ArtCanvasView() {
                       min={2}
                       max={48}
                       value={brushSize}
+                      style={{ ["--fill" as never]: `${((brushSize - 2) / 46) * 100}%` }}
                       onChange={(e) => setBrushSize(Number(e.target.value))}
                       className="orlon-range w-full"
                     />
                   </label>
-                  <label className="flex flex-col gap-2 text-[13px]">
+                  <label className="flex min-h-11 flex-col justify-center gap-1 text-[13px]">
                     <span className="flex justify-between">
                       <span className="text-muted-foreground">Opacity</span>
                       <span className="font-mono text-[12px] tabular-nums">
@@ -939,6 +959,7 @@ export function ArtCanvasView() {
                       max={1}
                       step={0.05}
                       value={opacity}
+                      style={{ ["--fill" as never]: `${opacity * 100}%` }}
                       onChange={(e) => setOpacity(Number(e.target.value))}
                       className="orlon-range w-full"
                     />
@@ -946,7 +967,7 @@ export function ArtCanvasView() {
                 </PopoverContent>
               </Popover>
 
-              <span className="bg-border mx-1 h-5 w-px shrink-0" aria-hidden />
+              <span className="bg-border mx-1 h-5 w-px shrink-0 max-md:hidden" aria-hidden />
 
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -1038,12 +1059,13 @@ export function ArtCanvasView() {
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
+              </div>
             </div>
 
             {/* The paper. */}
-            <div className="relative flex min-h-0 w-full flex-1 items-center justify-center py-1">
+            <div className="relative flex min-h-0 w-full flex-1 items-center justify-center max-lg:overflow-hidden">
               <div
-                className="relative aspect-square max-h-full w-full max-w-[min(100%,600px)] overflow-hidden rounded-[20px] shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_18px_48px_-24px_rgb(0_0_0/0.55)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_24px_60px_-28px_rgb(0_0_0/0.9)]"
+                className="relative mx-auto aspect-square h-full max-h-full w-auto max-w-[min(100%,600px)] overflow-hidden rounded-[20px] shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_18px_48px_-24px_rgb(0_0_0/0.55)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_24px_60px_-28px_rgb(0_0_0/0.9)] lg:h-auto lg:w-full"
                 style={{ backgroundColor: paper.hex }}
               >
                 <canvas
@@ -1069,25 +1091,25 @@ export function ArtCanvasView() {
                   >
                     <Brush className="mb-1 size-5" strokeWidth={1.6} />
                     <p className="text-[15px] font-medium">Draw anything</p>
-                    <p className="text-[13px]">A rough sketch is enough. Orlon finishes it</p>
+                    <p className="px-6 text-[13px]">A rough sketch is enough. Orlon finishes it</p>
                   </div>
                 )}
               </div>
             </div>
 
             {/* Prompt: style, an optional note, and the one action. */}
-            <div className="bg-composer border-border/70 flex w-full max-w-[600px] items-center gap-1.5 rounded-full border p-1.5 transition-[border-color] duration-(--duration-hover) focus-within:border-foreground/20 max-md:flex-wrap max-md:rounded-[24px] max-md:p-2">
+            <div className="bg-composer border-border/70 flex w-full max-w-[600px] shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1.5 rounded-[28px] border p-1.5 transition-[border-color] duration-(--duration-hover) focus-within:border-foreground/20 max-md:p-2 md:flex-nowrap md:rounded-full">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="bg-(--chip) hover:bg-(--chip-hover) text-foreground/90 data-[state=open]:bg-(--chip-hover) inline-flex h-9 shrink-0 items-center gap-1 rounded-full pr-2.5 pl-3.5 text-[13px] transition-colors"
+                    className="bg-(--chip) hover:bg-(--chip-hover) text-foreground/90 data-[state=open]:bg-(--chip-hover) inline-flex h-11 shrink-0 items-center gap-1 rounded-full pr-2.5 pl-3.5 text-[13px] transition-colors md:h-9"
                   >
-                    <span className="max-w-[9rem] truncate">{activeStyle.label}</span>
+                    <span className="max-w-[8.5rem] truncate md:max-w-[9rem]">{activeStyle.label}</span>
                     <ChevronDown className="text-muted-foreground size-3.5" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start" className="w-64">
+                <DropdownMenuContent side="top" align="start" className="max-w-[calc(100vw-2rem)] w-64">
                   {ART_STYLES.map((s) => (
                     <DropdownMenuItem
                       key={s.id}
@@ -1116,14 +1138,14 @@ export function ArtCanvasView() {
                 }}
                 placeholder="What should it become? (optional)"
                 aria-label="What the sketch should become"
-                className="text-foreground placeholder:text-muted-foreground h-9 min-w-0 flex-1 bg-transparent px-2 text-base outline-none max-md:order-first max-md:h-10 max-md:basis-full md:text-sm"
+                className="text-foreground placeholder:text-muted-foreground h-11 min-w-0 flex-1 bg-transparent px-2 text-base outline-none max-md:order-first max-md:basis-full md:h-9 md:text-sm"
               />
 
               <Button
                 type="button"
                 onClick={() => void handleImproveWithAI()}
                 disabled={!hasDrawn && !improving}
-                className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-medium max-md:ml-auto max-md:h-10 max-md:px-5"
+                className="h-11 shrink-0 gap-1.5 rounded-full px-5 text-[13px] font-medium max-md:ml-auto md:h-9 md:px-4"
               >
                 {improving ? (
                   <>
@@ -1139,7 +1161,7 @@ export function ArtCanvasView() {
 
           {/* Result: appears once there is something to show. */}
           {showSideResult && (
-            <aside className="bg-card border-border/70 flex w-full max-w-[600px] shrink-0 flex-col gap-3 rounded-[20px] border p-3 lg:h-full lg:max-h-[720px] lg:w-[400px] lg:self-center">
+            <aside className="bg-card border-border/70 flex w-full max-w-[600px] shrink-0 flex-col gap-3 rounded-[20px] border p-3 max-lg:mt-1 lg:h-full lg:max-h-[720px] lg:w-[400px] lg:self-center">
               <div className="flex h-8 items-center justify-between gap-2 pl-1">
                 <span className="text-[13px] font-medium">
                   {improving ? `Improving · ${activeStyle.label}` : "Result"}
@@ -1160,7 +1182,7 @@ export function ArtCanvasView() {
                           aria-pressed={compareMode === id}
                           onClick={() => setCompareMode(id)}
                           className={cn(
-                            "rounded-full px-2.5 py-0.5 transition-colors duration-(--duration-hover)",
+                            "rounded-full px-2.5 py-1.5 transition-colors duration-(--duration-hover)",
                             compareMode === id
                               ? "bg-background text-foreground shadow-xs"
                               : "text-muted-foreground hover:text-foreground"
@@ -1175,7 +1197,7 @@ export function ArtCanvasView() {
                     type="button"
                     onClick={() => setResultDismissed(true)}
                     aria-label="Close result"
-                    className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-8 place-items-center rounded-full transition-colors"
+                    className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-11 place-items-center rounded-full transition-colors md:size-8"
                   >
                     <X className="size-4" strokeWidth={1.8} />
                   </button>
@@ -1280,9 +1302,9 @@ export function ArtCanvasView() {
                           <Button
                             type="button"
                             variant="ghost"
-                            onClick={() => downloadDataUrl(activeResult.src, "orlon-improved-art.png")}
+                            onClick={() => void downloadDataUrl(activeResult.src, "orlon-improved-art.png")}
                             aria-label="Save image"
-                            className={cn(HEADER_BUTTON, "ml-auto w-9 px-0")}
+                            className={cn(HEADER_BUTTON, "ml-auto w-11 px-0 md:w-9")}
                           >
                             <Download className="size-4" strokeWidth={1.8} />
                           </Button>
