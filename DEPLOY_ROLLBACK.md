@@ -1,3 +1,23 @@
+# Latest app deploy — 2026-12-09
+
+`orlon-v3-prod` (orlon.org app) is now version `dda6bf79-dccb-4d37-9ba4-a488ecd41b8a`,
+built from `chat-polish` @ `b7c3ee2` (PR #9, not yet merged) in a clean copy
+outside the dev folder. The site-wide CSS fix, the first-words hedge, chat
+polish and the mobile swipe/motion fixes went live with it.
+
+The version live immediately before was `100fca5f-2741-4e6e-9e3c-4f6d731ab1f4`:
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 100fca5f-2741-4e6e-9e3c-4f6d731ab1f4 --name orlon-v3-prod
+```
+
+After deploy: `node scripts/smoke-prod.mjs` passed 14/14. Live first words over
+32 guest turns: median ~1.5s, 31/32 under 5s (one at 7.0s when the backup also
+stalled; both routes share quark-proxy).
+
+---
+
 # Rollback state — Phase 1–3 intelligence deploy
 
 Deployed: 2026-12-01. Production only (staging was not used, per instruction).
