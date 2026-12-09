@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useState } from "react"
 
+export type CanvasViewMode = "preview" | "split" | "edit"
+
 export type CanvasArtifact =
   | {
       kind: "adaptive"
@@ -9,12 +11,16 @@ export type CanvasArtifact =
       html: string
       css?: string
       js?: string
+      initialView?: CanvasViewMode
+      /** Set when the preview was opened from a code block, so the pane can flip back to the source. */
+      source?: { code: string; language?: string }
     }
   | {
       kind: "code"
       title: string
       language?: string
       code: string
+      initialView?: CanvasViewMode
     }
   | {
       kind: "draft"

@@ -2,10 +2,7 @@
 
 import { MenuTwoLineIcon } from "@/app/components/layout/sidebar/sidebar-toggle-icon"
 import { useSidebarToggle } from "@/app/components/layout/sidebar/use-sidebar-toggle"
-import { cn } from "@/lib/utils"
-
-const HEADER_ICON_BUTTON =
-  "text-foreground/90 hover:text-foreground hover:bg-muted active:bg-muted/70 bg-card border-input pointer-events-auto rounded-full border p-2.5 shadow-xs transition-colors focus-visible:ring-ring outline-none focus-visible:ring-[3px]"
+import { useEdgeSwipeOpen } from "@/components/ui/use-drawer-swipe"
 
 /**
  * Mobile drawer trigger. On desktop the sidebar rail owns the toggle; this
@@ -13,22 +10,18 @@ const HEADER_ICON_BUTTON =
  */
 export function HeaderSidebarTrigger() {
   const { openMobile, setOpenMobile } = useSidebarToggle()
+  const swipe = useEdgeSwipeOpen({ onOpen: () => setOpenMobile(true) })
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpenMobile(true)}
-        className={cn(
-          HEADER_ICON_BUTTON,
-          "group/menu size-10 items-center justify-center p-0 active:scale-[0.96] md:hidden",
-          "inline-flex transition-[color,background-color,transform]"
-        )}
-        aria-label="Open navigation"
-        aria-expanded={openMobile}
-      >
-        <MenuTwoLineIcon size={20} strokeWidth={2} />
-      </button>
-    </>
+    <button
+      type="button"
+      {...swipe}
+      onClick={() => setOpenMobile(true)}
+      className="pointer-events-auto grid size-11 touch-pan-y place-items-center rounded-full transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring md:hidden"
+      aria-label="Open navigation"
+      aria-expanded={openMobile}
+    >
+      <MenuTwoLineIcon size={20} strokeWidth={1.8} />
+    </button>
   )
 }

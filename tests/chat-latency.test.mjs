@@ -93,3 +93,23 @@ test("a stage timer renders each mark and the total", () => {
 test("a timer with no marks still reports a total", () => {
   assert.match(serverTimingHeader(createTimer()), /^total;dur=\d+\.\d$/)
 })
+
+test("evergreen explanations and word tasks skip search while current requests keep it", () => {
+  for (const prompt of ["What causes tides?", "What is HTTP 404?", "Give me a synonym for calm.", "Name three indoor hobbies."]) {
+    assert.equal(classifyIntent(prompt).tools.webSearch, false, prompt)
+  }
+  for (const prompt of ["What causes tides? Cite sources.", "What are today's tides in Boston?", "What is the latest release of Python?"]) {
+    assert.equal(classifyIntent(prompt).tools.webSearch, true, prompt)
+  }
+})
+
+test("an evergreen question also gets the light reasoning that keeps its first token quick", () => {
+  for (const prompt of ["What causes tides?", "What is HTTP 404?"]) {
+    const intent = classifyIntent(prompt)
+    assert.equal(intent.complexity, "low", prompt)
+    assert.equal(effortForTurn("medium", intent), "low", prompt)
+  }
+  const failing = classifyIntent("I'm getting a 404 on my server")
+  assert.ok(failing.intents.includes("troubleshooting"))
+  assert.notEqual(failing.complexity, "low")
+})

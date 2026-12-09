@@ -8,10 +8,10 @@ import {
 } from "@/components/prompt-kit/message"
 import { toast } from "@/components/ui/toast"
 import { errorReference } from "@/lib/errors"
+import { chatModel3dOf } from "@/lib/create3d/chat"
 import { chatImageOf } from "@/lib/create-image/chat"
 import { fetchClient } from "@/lib/fetch"
 import { EASE_STANDARD } from "@/lib/motion"
-import { openInOrlonCode } from "@/lib/orlon-code-handoff"
 import { SmartUiScopeProvider } from "@/lib/orlon-ui/scope"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
@@ -20,33 +20,40 @@ import { browserSpeechAvailable, speechChunks, speechText } from "@/lib/speech"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import type { Message as MessageAISDK } from "@ai-sdk/react"
+import type { ToolInvocationUIPart } from "@ai-sdk/ui-utils"
 import {
   Check,
   Copy,
   RotateCcw,
   Square,
-  SquareTerminal,
   Volume2,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
+import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { GeneratedImage } from "./generated-image"
+
+const LazyInlineModel3D = dynamic(
+  () => import("./inline-model3d").then((m) => m.InlineModel3D),
+  { ssr: false }
+)
 import { getSources } from "./get-sources"
 import {
   CitationSourcesProvider,
   SearchActivity,
   SourcesRow,
 } from "./search-activity"
+import { MESSAGE_ACTION_BUTTON } from "./action-styles"
 import { SearchImages } from "./search-images"
 import { SourcesList } from "./sources-list"
+import { ToolInvocation, toolInvocationHasConnectLink } from "./tool-invocation"
 
-// One shape for every response action: 32px, no border, a quiet hover wash.
-const ACTION_BUTTON =
-  "ease-standard text-muted-icon hover:text-foreground hover:bg-accent active:bg-accent focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg bg-transparent outline-none transition-[color,background-color,scale] duration-(--duration-hover) focus-visible:ring-[3px] active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 max-sm:size-9"
+const ACTION_BUTTON = MESSAGE_ACTION_BUTTON
 
 type MessageAssistantProps = {
   children: string
   isLast?: boolean
+  animateIn?: boolean
   reply?: string | null
   copied?: boolean
   copyToClipboard?: () => void
@@ -61,6 +68,7 @@ type MessageAssistantProps = {
 export function MessageAssistant({
   children: streamedText,
   isLast,
+  animateIn = true,
   reply = null,
   copied,
   copyToClipboard,
@@ -73,6 +81,7 @@ export function MessageAssistant({
 }: MessageAssistantProps) {
   const { preferences } = useUserPreferences()
   const image = useMemo(() => chatImageOf(annotations), [annotations])
+  const model3d = useMemo(() => chatModel3dOf(annotations), [annotations])
   // What Orlon's pipeline said about this reply: search steps, sources, and
   // its corrected final text when that differs from what streamed.
   const turn = useMemo(() => orlonTurnOf(annotations), [annotations])
@@ -100,7 +109,14 @@ export function MessageAssistant({
     [messageId, reply, isLast, status]
   )
   const toolInvocationParts = parts?.filter(
-    (part) => part.type === "tool-invocation"
+    (part): part is ToolInvocationUIPart =>
+      part.type === "tool-invocation" &&
+      part.toolInvocation?.toolName !== "imageSearch"
+  )
+  const shouldRenderToolInvocations = Boolean(
+    toolInvocationParts &&
+      toolInvocationParts.length > 0 &&
+      toolInvocationParts.some(toolInvocationHasConnectLink)
   )
   const contentNullOrEmpty = children === null || children === ""
   const isLastStreaming = status === "streaming" && isLast
@@ -326,19 +342,22 @@ export function MessageAssistant({
   return (
     <Message
       className={cn(
-        "group flex w-full flex-1 items-start gap-4 px-3 pb-1.5 md:px-6 md:pb-2",
+        "group flex w-full flex-1 items-start gap-4 px-4 pb-4 md:px-6 md:pb-5",
         COMPOSER_MAX_WIDTH,
         className
       )}
     >
       <div
         ref={messageRef}
-        className="animate-in fade-in-0 relative flex min-w-full flex-col gap-1.5 duration-200 motion-reduce:animate-none"
+        className={cn(
+          "relative flex min-w-full flex-col gap-1.5 motion-reduce:animate-none",
+          animateIn && "orlon-msg-assistant-in"
+        )}
       >
         <SearchActivity
           turn={turn}
           live={Boolean(isLast && (status === "streaming" || status === "submitted"))}
-          waiting={contentNullOrEmpty && !image}
+          waiting={contentNullOrEmpty && !image && !model3d}
           showHistory={preferences.showToolInvocations}
         />
 
@@ -346,29 +365,52 @@ export function MessageAssistant({
           <SearchImages results={searchImageResults} />
         )}
 
+        {shouldRenderToolInvocations && toolInvocationParts && (
+          <ToolInvocation toolInvocations={toolInvocationParts} />
+        )}
+
         {contentNullOrEmpty &&
           !image &&
+          !model3d &&
           !(isLast && (status === "streaming" || status === "submitted")) &&
           !(toolInvocationParts && toolInvocationParts.length > 0) &&
-          searchImageResults.length === 0 && (
+          searchImageResults.length === 0 &&
+          (turn?.stopped ? (
+            <div
+              role="status"
+              className="text-muted-foreground flex items-center gap-2.5 py-0.5 text-[13.5px]"
+            >
+              <span>You stopped this response.</span>
+              {isLast && onReload && (
+                <button
+                  type="button"
+                  onClick={onReload}
+                  className="text-foreground/85 hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
+                >
+                  <RotateCcw className="size-3" strokeWidth={1.8} />
+                  <span>Try again</span>
+                </button>
+              )}
+            </div>
+          ) : (
             <ErrorNotice
               error={{
                 requestId: messageId,
                 category: "empty",
-                title: "The model didn't return a response",
+                title: "No answer came back",
                 message:
-                  "Try again. If it keeps happening, choose another model.",
+                  "This model stopped before writing anything. Try again, or pick another model for this question.",
                 reference: errorReference(messageId),
                 retryAfterMs: 0,
                 retry: true,
               }}
               onRetry={isLast && onReload ? onReload : undefined}
             />
-          )}
+          ))}
 
         {image ? (
           <GeneratedImage
-            key={image.id ?? image.title}
+            key={image.id ?? image.src}
             image={image}
             onRedo={isLast && onReload ? onReload : undefined}
             redoDisabled={status === "streaming" || status === "submitted"}
@@ -390,6 +432,28 @@ export function MessageAssistant({
           </CitationSourcesProvider>
         )}
 
+        {model3d && !image && <LazyInlineModel3D model={model3d} />}
+
+        {turn?.noSearch && !isLastStreaming && !image && (
+          <p className="text-muted-foreground text-xs">
+            This model can&apos;t search the web, so this answer comes from its
+            training data and may be out of date.
+          </p>
+        )}
+
+        {turn?.truncated && !isLastStreaming && !image && !turn?.stopped && (
+          <p className="text-muted-foreground text-xs">
+            This answer reached the model&apos;s length limit and stopped
+            there. Ask it to continue if you need the rest.
+          </p>
+        )}
+
+        {turn?.stopped && !contentNullOrEmpty && !isLastStreaming && !image && (
+          <p className="text-muted-foreground text-xs">
+            You stopped this response.
+          </p>
+        )}
+
         {orlonSources.length > 0
           ? // Sources are reference material for a finished answer. Showing
             // them while "Writing the answer" competes with the reply.
@@ -400,7 +464,20 @@ export function MessageAssistant({
           <MessageActions
             role="group"
             aria-label="Response actions"
-            className="-ml-1.5 flex items-center gap-0.5"
+            // Hidden while the reply is still being written, but kept in the
+            // layout: showing the row mid-stream made it ride down the screen
+            // with every line, and adding it at the end made the reply jump.
+            aria-hidden={isLastStreaming || undefined}
+            inert={isLastStreaming || undefined}
+            className={cn(
+              "-ml-1.5 flex items-center gap-0.5 transition-opacity duration-(--duration-hover)",
+              isLastStreaming && "invisible opacity-0",
+              // Like ChatGPT: the latest answer keeps its actions in view; earlier
+              // ones show them on hover or keyboard focus, so a long chat isn't
+              // a column of repeated icons. Touch screens always show them.
+              !isLast &&
+                "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100"
+            )}
           >
             {!image && (
               <MessageAction tooltip={copied ? "Copied" : "Copy"} side="bottom">
@@ -479,19 +556,6 @@ export function MessageAssistant({
                   type="button"
                 >
                   <RotateCcw className="size-4" strokeWidth={1.8} />
-                </button>
-              </MessageAction>
-            ) : null}
-
-            {!image && children.trim() ? (
-              <MessageAction tooltip="Open in Orlon Code" side="bottom">
-                <button
-                  className={ACTION_BUTTON}
-                  aria-label="Open in Orlon Code"
-                  onClick={() => openInOrlonCode({ prompt: children })}
-                  type="button"
-                >
-                  <SquareTerminal className="size-4" strokeWidth={1.8} />
                 </button>
               </MessageAction>
             ) : null}

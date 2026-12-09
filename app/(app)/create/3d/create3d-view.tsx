@@ -2,14 +2,23 @@
 
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
 import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
+import {
+  COMPOSER_WELCOME_HEADING,
+  COMPOSER_WELCOME_LAYOUT,
+} from "@/app/components/chat-input/composer-styles"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
+import { AdultConfirm } from "@/app/components/chat/adult-confirm"
 import { OrlonAuthDialog } from "@/app/components/layout/account/orlon-auth-dialog"
 import {
   HEADER_ACTIONS_POSITION,
   HeaderAction,
 } from "@/app/components/layout/header-action"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
+import { GreetingMascotStage } from "@/app/components/chat/greeting-mascot"
+import { useSidebar } from "@/components/ui/sidebar"
+import { useEdgeSwipeOpen } from "@/components/ui/use-drawer-swipe"
 import { ErrorNotice } from "@/components/errors/error-notice"
+import { type MascotMood } from "@/components/icons/orlon-mascot"
 import { GreetingReveal } from "@/components/ui/greeting-reveal"
 import { Button } from "@/components/ui/button"
 import {
@@ -30,15 +39,25 @@ import {
   type BuildEvent,
 } from "@/lib/create3d/api"
 import type { ExportKind, Viewport } from "@/lib/create3d/engine"
+import { ART_TO_3D_STORAGE_KEY } from "@/lib/create-art/presets"
+import { INLINE_CREATOR_STORAGE_KEY, parseInlineModel3D } from "@/lib/create3d/inspect"
+import { createShapePreset, SHAPE_PRESETS, type ShapeCategory } from "@/lib/create3d/shapes"
 import { CREATE3D_SUGGESTIONS } from "@/lib/create3d/suggestions"
-import type { Library, Model3D, Part } from "@/lib/create3d/types"
+import {
+  libraryQueryKey,
+  type Library,
+  type Model3D,
+  type Part,
+} from "@/lib/create3d/types"
 import { normalizeError, type NormalizedError } from "@/lib/errors"
 import { useModel } from "@/lib/model-store/provider"
 import { EASE_STANDARD } from "@/lib/motion"
+import { isAdultConfirmed } from "@/lib/orlon/adult"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { useSaveSnapshot, useSnapshot } from "@/lib/query-snapshot"
 import { useThinkingEffort } from "@/lib/thinking-effort/store"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { cn, generateUUID } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -48,6 +67,7 @@ import {
   LibraryBig,
   Loader2,
   Plus,
+  Shapes,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -71,6 +91,7 @@ type Turn = {
 
 const AUTO = MODEL_DEFAULT
 const PANEL_KEY = "create3d-panel-width"
+const INACTIVITY_SLEEP_MS = 28_000
 
 /** A picture becomes the JPEG the worker accepts (≤1.5 MB, longest side 1024). */
 async function toJpeg(file: File): Promise<string> {
@@ -122,6 +143,7 @@ function markStudioThumb(id: string) {
 
 export function Create3DView() {
   const isMobile = useBreakpoint(768)
+  const { openMobile, setOpenMobile } = useSidebar()
   // The page's own width decides the layout, not the window's: with the
   // sidebar open on a mid-size screen there may not be room for the side
   // panel and a usable viewer, so it stacks like on a phone.
@@ -135,16 +157,29 @@ export function Create3DView() {
     return () => ro.disconnect()
   }, [])
   const stacked = isMobile || cramped
+  const [activityTick, setActivityTick] = useState(0)
+  const [sleptForKey, setSleptForKey] = useState<string | null>(null)
+  const noteComposerActivity = useCallback(() => {
+    setActivityTick((tick) => tick + 1)
+  }, [])
   const { account } = useOrlonAccount()
   const { acceptTerms } = useTermsAcceptance()
   const signedIn = account.state === "signedIn"
+  const signedInUsername =
+    account.state === "signedIn" ? account.user.username : null
   const queryClient = useQueryClient()
   const effort = useThinkingEffort()
+  const [stageGrid] = useDevicePreference("stage-grid")
   const { models } = useModel()
 
   const [prompt, setPrompt] = useState("")
   const [picture, setPicture] = useState<string | null>(null)
   const [modelId, setModelId] = useState(AUTO)
+  // Uncensored models are adult-only, here as in chat: the 18+ confirmation is
+  // asked the moment one is chosen, and the server needs it with every build.
+  const chosenModel = models.find((m) => m.id === modelId)
+  const adultFlag = () =>
+    chosenModel?.uncensored && isAdultConfirmed() ? { adult: true } : {}
   // Fast: one pass. Balanced (default): one pass, then the AI checks renders
   // of its own build and fixes what's off. High: a high quality build, then
   // the same check. Remembered on this device.
@@ -223,9 +258,12 @@ export function Create3DView() {
 
   // Last visit's models show at once (allowance left out: only Orlon's
   // fresh answer says how many builds remain).
-  const librarySnapshot = useSnapshot<Library>("create3d-library", signedIn)
+  const librarySnapshot = useSnapshot<Library>(
+    `create3d-library:${signedInUsername}`,
+    signedIn
+  )
   const library = useQuery<Library, Create3DError>({
-    queryKey: ["create3d-library"],
+    queryKey: libraryQueryKey(signedInUsername),
     queryFn: create3dApi.library,
     enabled: signedIn,
     staleTime: 30_000,
@@ -252,7 +290,7 @@ export function Create3DView() {
     [library.data]
   )
   useSaveSnapshot(
-    "create3d-library",
+    `create3d-library:${signedInUsername}`,
     librarySave,
     library.isSuccess && !library.isPlaceholderData
   )
@@ -326,9 +364,14 @@ export function Create3DView() {
       if (model.id) void saveThumbnail(model.id)
     }
     if (!views) return finish(summary, built)
-    const findings = issues.length
-      ? `\nAutomatic checks found: ${issues.join("; ")}.`
-      : ""
+    const sparseHint =
+      built.parts.length < 14
+        ? " The build feels sparse: refine blocky shapes into smooth loft/lathe/tube/dome/arch geometry, bevel hard edges, and add missing recognizable sub-assemblies, trim, or symmetry."
+        : ""
+    const findings =
+      issues.length || sparseHint
+        ? `\nAutomatic checks:${issues.length ? ` ${issues.join("; ")}.` : ""}${sparseHint}`
+        : ""
     const next: Model3D = { ...built, parts: built.parts.slice() }
     let changes = 0
     let done: Extract<BuildEvent, { kind: "done" }> | null = null
@@ -341,6 +384,7 @@ export function Create3DView() {
           // Reasoning shares the reply budget: kept low so corrections get written.
           thinking: "low",
           mode: "review",
+          ...adultFlag(),
           id: built.id ?? undefined,
           base: { name: built.name, parts: built.parts },
           sceneQuality: built.quality,
@@ -508,6 +552,7 @@ export function Create3DView() {
           quality: editing ? undefined : quality,
           model: useModelId,
           thinking: buildThinking,
+          ...adultFlag(),
           ...(picture ? { image: picture } : {}),
           ...(editing
             ? {
@@ -585,8 +630,9 @@ export function Create3DView() {
       })
       setPicture(null)
       if (typeof done.left === "number") {
-        queryClient.setQueryData<Library>(["create3d-library"], (old) =>
-          old ? { ...old, left: done.left as number } : old
+        queryClient.setQueryData<Library>(
+          libraryQueryKey(signedInUsername),
+          (old) => (old ? { ...old, left: done.left as number } : old)
         )
       }
       const canSee = useModelId === AUTO || Boolean(chosen?.vision)
@@ -672,6 +718,66 @@ export function Create3DView() {
     }
   }
 
+  const deepLinked = useRef(false)
+  useEffect(() => {
+    if (deepLinked.current) return
+    deepLinked.current = true
+    const params = new URLSearchParams(window.location.search)
+    const idParam = params.get("id")?.trim()
+    const inlineParam = params.get("inline")
+    const fromParam = params.get("from")
+    if (fromParam === "art") {
+      try {
+        const raw = window.sessionStorage.getItem(ART_TO_3D_STORAGE_KEY)
+        if (raw) {
+          window.sessionStorage.removeItem(ART_TO_3D_STORAGE_KEY)
+          const parsed = JSON.parse(raw) as { image?: string; prompt?: string }
+          if (typeof parsed.image === "string" && parsed.image.startsWith("data:image/")) {
+            setPicture(parsed.image)
+            if (typeof parsed.prompt === "string" && parsed.prompt.trim()) {
+              setPrompt(parsed.prompt.trim())
+            } else {
+              setPrompt("Turn this drawing into a 3D model")
+            }
+          }
+        }
+      } catch {
+        // Ignore malformed handoff payload.
+      }
+      return
+    }
+    if (idParam && /^[a-z0-9_-]{4,64}$/i.test(idParam)) {
+      void openSaved(idParam)
+      return
+    }
+    if (inlineParam === "1") {
+      try {
+        const raw = window.sessionStorage.getItem(INLINE_CREATOR_STORAGE_KEY)
+        if (!raw) return
+        window.sessionStorage.removeItem(INLINE_CREATOR_STORAGE_KEY)
+        const parsed = parseInlineModel3D(raw)
+        if (!parsed) return
+        const loaded: Model3D = {
+          id: null,
+          name: parsed.name,
+          prompt: parsed.prompt || parsed.name,
+          quality: "draft",
+          parts: parsed.parts,
+        }
+        setModel(loaded)
+        setVersions([loaded])
+        setTurns([])
+        setSelected([])
+        withViewport((v) => {
+          v.showParts(loaded.parts, true)
+          v.present(3000)
+        })
+      } catch {
+        // Ignore malformed deep-link payload.
+      }
+    }
+  }, [])
+
   const persist = async (next: Model3D) => {
     if (!next.id) return
     try {
@@ -745,6 +851,95 @@ export function Create3DView() {
     }, 700)
   }
 
+  const commitModelParts = (next: Model3D) => {
+    setModel(next)
+    setVersions((all) => [...all, next])
+    withViewport((v) => v.showParts(next.parts))
+    void persist(next)
+  }
+
+  const addShapePart = (presetId: string) => {
+    if (busy) return
+    const part = createShapePreset(presetId)
+    const base: Model3D = model ?? {
+      id: null,
+      name: part.name || "Custom 3D model",
+      prompt: "",
+      quality: "draft",
+      parts: [],
+    }
+    const existingNames = new Set(base.parts.map((p) => p?.name).filter(Boolean))
+    let candidate = part.name
+    let n = 2
+    while (existingNames.has(candidate)) candidate = `${part.name} ${n++}`
+    part.name = candidate
+    const parts = [...base.parts, part]
+    const next = { ...base, parts }
+    setModel(next)
+    setVersions((all) => [...all, next])
+    withViewport((v) => {
+      v.addPart(part, true)
+      v.select([parts.length - 1])
+    })
+    void persist(next)
+  }
+
+  const duplicateSelected = () => {
+    if (busy || !model || !selected.length) return
+    const clones = selected
+      .map((i) => model.parts[i])
+      .filter(Boolean)
+      .map((p) => {
+        const copy = JSON.parse(JSON.stringify(p)) as Part
+        copy.position = [
+          copy.position[0] + 0.35,
+          copy.position[1],
+          copy.position[2],
+        ]
+        copy.name = `${copy.name || "Part"} copy`
+        return copy
+      })
+    if (!clones.length) return
+    const nextParts = [...model.parts, ...clones]
+    const next = { ...model, parts: nextParts }
+    const startIdx = model.parts.length
+    commitModelParts(next)
+    withViewport((v) =>
+      v.select(clones.map((_, offset) => startIdx + offset))
+    )
+  }
+
+  const mirrorSelected = () => {
+    if (busy || !model || !selected.length) return
+    const mirrored = selected
+      .map((i) => model.parts[i])
+      .filter(Boolean)
+      .map((p) => {
+        const copy = JSON.parse(JSON.stringify(p)) as Part
+        copy.position = [-copy.position[0], copy.position[1], copy.position[2]]
+        copy.rotation = [copy.rotation[0], -copy.rotation[1], -copy.rotation[2]]
+        copy.name = `${copy.name || "Part"} (mirrored)`
+        return copy
+      })
+    if (!mirrored.length) return
+    const nextParts = [...model.parts, ...mirrored]
+    const next = { ...model, parts: nextParts }
+    const startIdx = model.parts.length
+    commitModelParts(next)
+    withViewport((v) =>
+      v.select(mirrored.map((_, offset) => startIdx + offset))
+    )
+  }
+
+  const deleteSelected = () => {
+    if (busy || !model || !selected.length) return
+    const removeSet = new Set(selected)
+    const remaining = model.parts.filter((_, i) => !removeSet.has(i))
+    const next = { ...model, parts: remaining }
+    setSelected([])
+    commitModelParts(next)
+  }
+
   const commitRename = async () => {
     if (renaming === null || !model) return
     const name = renaming.trim().slice(0, 60)
@@ -812,13 +1007,50 @@ export function Create3DView() {
     [selected, model]
   )
   const placeholder = !workspace
-    ? "Describe a 3D model..."
+    ? "Describe a model or scene…"
     : selected.length === 1
-      ? `Change ${selectedNames[0]?.toLowerCase() || "this part"}`
+      ? `Edit ${selectedNames[0]?.toLowerCase() || "this part"}…`
       : selected.length > 1
-        ? `Change these ${selected.length} parts`
-        : "Describe a change"
+        ? `Edit ${selected.length} parts…`
+        : "Describe a change…"
   const running = turns.find((t) => t.state === "running")
+  const hasError = turns.at(-1)?.state === "error"
+  const activeActivityKey = `${activityTick}:${Boolean(busy)}:${hasError ? 1 : 0}:${prompt.length > 0 ? 1 : 0}:${picture ? 1 : 0}:${turns.length}:${model?.id ?? ""}:${buildMode}`
+  const isMascotSleeping =
+    !busy && !hasError && sleptForKey === activeActivityKey
+
+  useEffect(() => {
+    if (busy || hasError) return
+    const timer = window.setTimeout(() => {
+      setSleptForKey(activeActivityKey)
+    }, INACTIVITY_SLEEP_MS)
+    return () => window.clearTimeout(timer)
+  }, [activeActivityKey, busy, hasError])
+
+  const homeDrawerSwipe = useEdgeSwipeOpen({
+    onOpen: () => setOpenMobile(true),
+    enabled: !workspace && isMobile && !openMobile,
+    fullSurface: true,
+  })
+
+  const homeMood: MascotMood = hasError
+    ? "error"
+    : isMascotSleeping
+      ? "sleeping"
+      : prompt.trim() || picture
+        ? "typing"
+        : "idle"
+  const mascotMood: MascotMood = hasError
+    ? "error"
+    : busy
+      ? running?.activity.startsWith("Checking")
+        ? "thinking"
+        : "building"
+      : isMascotSleeping
+        ? "sleeping"
+        : prompt.trim() || picture
+          ? "typing"
+          : "idle"
   const versionIndex = model ? versions.indexOf(model) : -1
 
   const retryTurn = (turn: Turn) => {
@@ -842,8 +1074,12 @@ export function Create3DView() {
       onPicture={choosePicture}
       mode={buildMode}
       onMode={chooseMode}
-      showQuality={!workspace && signedIn}
+      showQuality={signedIn}
       highLeft={highLeft}
+      mascotMood={workspace ? mascotMood : undefined}
+      mascotAccessory="hardhat"
+      allowCompact={!workspace}
+      onComposerActivity={noteComposerActivity}
     />
   )
 
@@ -852,6 +1088,13 @@ export function Create3DView() {
       ref={roomRef}
       className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
     >
+      {chosenModel?.uncensored && (
+        <AdultConfirm
+          key={chosenModel.id}
+          model={chosenModel}
+          onDecline={() => setModelId(AUTO)}
+        />
+      )}
       {!workspace && signedIn && (
         <div className={HEADER_ACTIONS_POSITION}>
           <HeaderAction
@@ -869,27 +1112,46 @@ export function Create3DView() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 0.985 }}
             transition={{ duration: 0.2, ease: EASE_STANDARD }}
-            className="@container/main flex min-h-0 flex-1 flex-col items-center justify-end overflow-y-auto md:justify-center"
+            className="@container/main relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto"
+            {...homeDrawerSwipe}
           >
-            <div className="pt-app-header flex min-h-0 w-full flex-1 items-center justify-center px-6 pb-[min(8vh,4rem)] md:flex-none md:px-0 md:pt-0 md:pb-0">
-              <GreetingReveal
-                as="h1"
-                text="What would you like to build?"
-                delay={28}
-                className="max-w-[22rem] text-center text-[24px] leading-[1.25] font-medium tracking-[-0.02em] max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-6 md:max-w-none"
+            {stageGrid && (
+              <div aria-hidden className="orlon-chat-stage-backdrop pointer-events-none absolute inset-0 -z-10" />
+            )}
+            <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-end md:justify-center md:pt-[min(7vh,4rem)]">
+              <div className={cn(COMPOSER_WELCOME_LAYOUT, "flex-col")}>
+                <GreetingMascotStage mood={homeMood} accessory="hardhat">
+                  <GreetingReveal
+                    as="h1"
+                    text="What would you like to build?"
+                    delay={32}
+                    className={cn(
+                      COMPOSER_WELCOME_HEADING,
+                      "greeting-3d max-md:mb-0 max-md:max-w-[21rem] max-md:text-[clamp(1.3125rem,5.4vw,1.5rem)]"
+                    )}
+                  />
+                </GreetingMascotStage>
+              </div>
+              <ComposerDock
+                className="max-md:shrink-0 max-md:px-3 max-md:in-data-[keyboard=open]:pb-2"
+                composer={composer}
+                suggestions={
+                  <Suggestions
+                    config={CREATE3D_SUGGESTIONS}
+                    value={prompt}
+                    onValueChange={(next) => {
+                      noteComposerActivity()
+                      setPrompt(next)
+                    }}
+                    onSuggestion={(s) => {
+                      noteComposerActivity()
+                      void build(s)
+                    }}
+                  />
+                }
               />
             </div>
-            <ComposerDock
-              composer={composer}
-              suggestions={
-                <Suggestions
-                  config={CREATE3D_SUGGESTIONS}
-                  value={prompt}
-                  onValueChange={setPrompt}
-                  onSuggestion={(s) => void build(s)}
-                />
-              }
-            />
+            <ComposerFooter />
           </motion.div>
         ) : (
           <motion.div
@@ -948,6 +1210,7 @@ export function Create3DView() {
                   {/* Icon buttons with tooltips: the panel can be narrow,
                       and the model's name should get the room. */}
                   <div className="ml-auto flex shrink-0 items-center">
+                    <AddShapeMenu disabled={busy !== null} onAdd={addShapePart} />
                     {signedIn && (
                       <HeaderAction
                         compact
@@ -984,17 +1247,20 @@ export function Create3DView() {
                         .filter(Boolean)}
                       palette={model.parts.map((p) => p.color)}
                       onChange={applyPartChange}
+                      onDuplicate={duplicateSelected}
+                      onMirror={mirrorSelected}
+                      onDelete={deleteSelected}
                       onClear={() => viewport.current?.clearSelection()}
                     />
                   )}
                 </AnimatePresence>
-                <div className="pt-2">{composer}</div>
+                <div className="pt-8">{composer}</div>
                 <ResizeHandle width={panel} onWidth={setPanel} />
               </aside>
             )}
 
             <Stage
-              className={cn("min-h-0 flex-1", stacked && "mx-2.5 mb-2.5")}
+              className={cn("min-h-0 flex-1", stacked && "mx-4 mb-3")}
               onReady={onReady}
               onSelect={setSelected}
               onExport={exportModel}
@@ -1003,6 +1269,7 @@ export function Create3DView() {
               expanded={expanded}
               onExpand={setExpanded}
               hasModel={Boolean(model?.parts.length)}
+              parts={model?.parts}
               placeholder={busy !== null && !model?.parts.length}
               overlay={
                 <>
@@ -1015,14 +1282,14 @@ export function Create3DView() {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.18 }}
-                        className="bg-popover/85 border-border/60 shadow-elevated absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1.5 text-xs backdrop-blur-xl"
+                        className="bg-popover/85 border-border/60 absolute top-3 start-3 flex max-w-[calc(100%-7rem)] items-center gap-2 rounded-full border px-3 py-1.5 text-xs backdrop-blur-xl"
                         aria-live="polite"
                       >
                         <Loader2
-                          className="size-3.5 animate-spin"
+                          className="size-3.5 shrink-0 animate-spin"
                           strokeWidth={2}
                         />
-                        <span className="tabular-nums">{running.activity}</span>
+                        <span className="truncate">{running.activity}</span>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -1046,6 +1313,11 @@ export function Create3DView() {
                         </div>
                       )}
                       <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                        <AddShapeMenu
+                          disabled={busy !== null}
+                          onAdd={addShapePart}
+                          className={GLASS_BUTTON}
+                        />
                         {signedIn && (
                           <button
                             type="button"
@@ -1076,7 +1348,7 @@ export function Create3DView() {
 
             {/* Phones: the composer stays anchored under the model. */}
             {stacked && (
-              <div className="shrink-0 px-3">
+              <div className="shrink-0 px-3 pt-6 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:in-data-[keyboard=open]:pb-2">
                 {turns.at(-1)?.state === "error" && turns.at(-1)?.error && (
                   <div className="mb-2">
                     <ErrorNotice
@@ -1086,21 +1358,34 @@ export function Create3DView() {
                     />
                   </div>
                 )}
+                <AnimatePresence>
+                  {selected.length > 0 && model && (
+                    <div className="mb-2 max-h-60 overflow-y-auto">
+                      <PartPanel
+                        parts={selected
+                          .map((i) => model.parts[i])
+                          .filter(Boolean)}
+                        palette={model.parts.map((p) => p.color)}
+                        onChange={applyPartChange}
+                        onDuplicate={duplicateSelected}
+                        onMirror={mirrorSelected}
+                        onDelete={deleteSelected}
+                        onClear={() => viewport.current?.clearSelection()}
+                      />
+                    </div>
+                  )}
+                </AnimatePresence>
                 {composer}
               </div>
             )}
           </motion.div>
         )}
       </AnimatePresence>
-      {/* `legalOnly`: this is a build workspace, so the AI accuracy reminder
-          that sits under a chat does not belong here. The terms line still
-          appears for a guest who has not accepted them yet. */}
-      <ComposerFooter className="shrink-0" legalOnly />
-
       <LibraryDialog
         open={libraryOpen}
         onOpenChange={setLibraryOpen}
         library={library}
+        libraryKey={libraryQueryKey(signedInUsername)}
         onOpen={openSaved}
         currentId={model?.id ?? null}
         onNew={() => {
@@ -1138,9 +1423,10 @@ function VersionMenu({
         <Button
           variant="ghost"
           size="sm"
+          aria-label="Model versions"
           className="text-muted-foreground hover:text-foreground data-[state=open]:bg-accent h-8 shrink-0 gap-1 rounded-full px-2.5 text-xs tabular-nums"
         >
-          <History className="size-3.5" strokeWidth={1.8} />v
+          <History className="size-3.5" strokeWidth={1.8} />
           {index >= 0 ? index + 1 : count}
           <ChevronDown className="size-3" strokeWidth={2} />
         </Button>
@@ -1157,6 +1443,62 @@ function VersionMenu({
             </span>
             {i === index && <Check className="size-4" strokeWidth={2} />}
           </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+const SHAPE_CATEGORIES: readonly ShapeCategory[] = [
+  "Basic",
+  "Architectural",
+  "Sculpted & Mechanical",
+]
+
+function AddShapeMenu({
+  onAdd,
+  disabled,
+  className,
+}: {
+  onAdd: (presetId: string) => void
+  disabled?: boolean
+  className?: string
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <button
+          type="button"
+          aria-label="Add 3D shape"
+          title="Add shape"
+          className={
+            className ??
+            "text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:opacity-50"
+          }
+        >
+          <Shapes className="size-4" strokeWidth={1.8} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="max-h-80 w-52 overflow-y-auto"
+      >
+        {SHAPE_CATEGORIES.map((category) => (
+          <div key={category} className="py-0.5">
+            <DropdownMenuLabel className="text-muted-foreground px-2 py-1 text-[11px] font-medium">
+              {category}
+            </DropdownMenuLabel>
+            {SHAPE_PRESETS.filter((s) => s.category === category).map(
+              (preset) => (
+                <DropdownMenuItem
+                  key={preset.id}
+                  onSelect={() => onAdd(preset.id)}
+                >
+                  {preset.label}
+                </DropdownMenuItem>
+              )
+            )}
+          </div>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -1198,15 +1540,15 @@ function PartChips({
               aria-pressed={on}
               onClick={() => onPick(i)}
               className={cn(
-                "ease-standard focus-visible:ring-ring inline-flex h-7 max-w-[11rem] items-center gap-1.5 rounded-full border pr-2.5 pl-1.5 text-xs transition-[background-color,border-color,color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97]",
+                "ease-standard focus-visible:ring-ring inline-flex h-7 max-w-[12.5rem] items-center gap-1.5 rounded-full border pr-2.5 pl-1.5 text-xs transition-[background-color,border-color,color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97]",
                 on
                   ? "bg-selected border-foreground/20 text-foreground"
-                  : "border-border/70 text-foreground/80 hover:bg-accent hover:text-foreground"
+                  : "border-(--edge) bg-(--chip) text-foreground/85 hover:bg-(--chip-hover) hover:text-foreground"
               )}
             >
               <span
                 aria-hidden
-                className="size-4 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)]"
+                className="size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.16)]"
                 style={{
                   background: /^#[0-9a-f]{3,8}$/i.test(part.color)
                     ? part.color
@@ -1252,8 +1594,8 @@ function TurnList({
     <div className="min-h-0 flex-1 overflow-y-auto px-1 py-2">
       {turns.length === 0 ? (
         <div className="flex flex-col gap-1 px-2 pt-2">
-          <p className="text-muted-foreground text-sm">
-            Describe a change, or pick a part to change just that part.
+          <p className="text-muted-foreground text-sm text-pretty">
+            Describe a change, or pick a part to edit just that part.
           </p>
           {parts.length > 1 && onPickPart && (
             <PartChips parts={parts} selected={selected} onPick={onPickPart} />
@@ -1269,7 +1611,7 @@ function TurnList({
               transition={{ duration: 0.2, ease: EASE_STANDARD }}
               className="flex flex-col gap-1.5"
             >
-              <p className="bg-accent ml-auto max-w-[85%] rounded-3xl px-4 py-2 text-sm break-words">
+              <p className="orlon-user-bubble bg-accent/75 orlon-reply-type ms-auto max-w-[85%] rounded-2xl border border-black/[0.06] px-4 py-2 leading-normal wrap-anywhere shadow-[inset_0_1px_0_rgb(255_255_255/0.3)] dark:border-white/[0.08] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]">
                 {turn.prompt}
               </p>
               {turn.state === "running" ? (

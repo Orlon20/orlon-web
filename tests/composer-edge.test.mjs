@@ -41,7 +41,8 @@ test("the scroll viewport fades its own edges with a mask", () => {
   // The fade must clear the app header at the top and the composer at the
   // bottom, using the same token the header is sized from.
   assert.match(rule.slice(0, 900), /var\(--spacing-app-header\)/)
-  assert.match(rule.slice(0, 900), /100% - 2rem/)
+  // An eased fade into the composer: solid until a few rem from the bottom.
+  assert.match(rule.slice(0, 900), /#000 calc\(100% - \d+(\.\d+)?rem\)/)
 })
 
 test("the mask works without the webkit prefix", () => {

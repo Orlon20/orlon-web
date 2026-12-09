@@ -116,10 +116,9 @@ export function buildComparison(plans: OrlonPlanInfo[]): CompareGroup[] {
       rows: [images, models3d].filter(Boolean) as CompareRow[],
     },
     {
-      title: "Discover & Research",
+      title: "Research",
       rows: [
         { label: "Live web search & Deep Research", values: plans.map(() => true) },
-        { label: "Opportunity discovery", values: plans.map(() => true) },
         { label: "Projects & document analysis", values: plans.map(() => true) },
       ],
     },

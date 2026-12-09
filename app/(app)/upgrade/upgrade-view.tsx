@@ -20,7 +20,7 @@ import {
   planIsUpgrade,
   type PlanAction,
 } from "@/lib/orlon/plan-actions"
-import { KOFI_ACCOUNT_URL, koFiBillingOf } from "@/lib/orlon/billing"
+import { hasActiveKoFiMembership, KOFI_ACCOUNT_URL, koFiBillingOf } from "@/lib/orlon/billing"
 import { buildComparison, type CompareCell } from "@/lib/orlon/plan-compare"
 import { cn } from "@/lib/utils"
 import {
@@ -127,7 +127,7 @@ function CellValue({
   return <span className={className}>{value}</span>
 }
 
-const BUTTON_BASE = cn(SETTINGS_ACTION, "w-full whitespace-normal")
+const BUTTON_BASE = cn(SETTINGS_ACTION, "w-full whitespace-normal max-md:min-h-11")
 const PLAN_GRID = "mt-6 grid gap-3 @min-[28rem]/upgrade:grid-cols-2 @min-[55rem]/upgrade:grid-cols-4"
 
 function planPrice(plan: OrlonPlanInfo) {
@@ -294,7 +294,9 @@ export function UpgradeView({
   const signedIn = account.state === "signedIn"
   const user = signedIn ? account.user : null
   const billing = user ? koFiBillingOf(user) : null
-  const paidMembership = billing?.status === "active"
+  // Status alone is not enough: an "active" record whose `until` has passed
+  // is an expired membership.
+  const paidMembership = user ? hasActiveKoFiMembership(user) : false
   const expiredMembership = billing?.status === "expired"
   const manageUrl = data?.manageUrl ?? (billing ? KOFI_ACCOUNT_URL : null)
   const checkoutOwner = user ? ownerOf(user) : null
@@ -383,7 +385,11 @@ export function UpgradeView({
       const billing = next.state === "signedIn" && ownerOf(next.user) === current.owner
         ? koFiBillingOf(next.user)
         : null
-      if (billing?.status === "active" && PLAN_RANK[billing.plan] >= PLAN_RANK[current.plan]) {
+      if (
+        billing &&
+        hasActiveKoFiMembership(next.state === "signedIn" ? next.user : null) &&
+        PLAN_RANK[billing.plan] >= PLAN_RANK[current.plan]
+      ) {
         setCheckoutState({ state: "active", plan: billing.plan, owner: current.owner })
       }
     } catch {
@@ -419,14 +425,23 @@ export function UpgradeView({
   /* eslint-disable react-hooks/purity -- checked in the click handler, never during render */
   const startCheckout = (plan: OrlonPlan) => {
     // Only an upgrade can be bought here. Lower tiers are managed on Ko-fi.
-    if (!checkoutOwner || !planIsUpgrade(plan, currentPlan)) return false
-    // Reopening the same waiting checkout should not restart its patience.
+    // A null current plan means Orlon could not confirm it: never risk a
+    // duplicate purchase for someone who may already be on a paid plan.
+    if (!checkoutOwner || currentPlan === null || !planIsUpgrade(plan, currentPlan))
+      return false
     const current = checkoutRef.current
-    if (current.state === "waiting" && current.plan === plan && current.owner === checkoutOwner) return false
+    // Reopening the same waiting checkout is allowed, but must not restart
+    // its patience timer.
+    const reopening =
+      current.state === "waiting" &&
+      current.plan === plan &&
+      current.owner === checkoutOwner
     // Guard against double clicks opening several Ko-fi tabs.
     if (Date.now() - lastOpen.current < 2000) return false
     lastOpen.current = Date.now()
-    setCheckoutState({ state: "waiting", plan, owner: checkoutOwner, since: Date.now() })
+    if (!reopening) {
+      setCheckoutState({ state: "waiting", plan, owner: checkoutOwner, since: Date.now() })
+    }
     return true
   }
   /* eslint-enable react-hooks/purity */
@@ -451,6 +466,8 @@ export function UpgradeView({
     manageUrl,
     primaryPlanId,
     pendingPlan,
+    planSource: user?.planSource ?? null,
+    billing,
   }
 
   const banner =
@@ -537,8 +554,8 @@ function formatPerk(perk: string): string {
               Compare access to Chat, Code, Research, and creative tools.
             </p>
           </div>
-          {comparison.length > 0 && (
-            <Button variant="outline" className={SETTINGS_ACTION} asChild>
+          {plans.length > 0 && comparison.length > 0 && (
+            <Button variant="outline" className={cn(SETTINGS_ACTION, "max-md:min-h-11")} asChild>
               <a href="#compare-plans" onClick={() => setCompareOpen(true)}>Compare plans</a>
             </Button>
           )}
@@ -607,23 +624,23 @@ function formatPerk(perk: string): string {
             ))}
           </div>
         ) : plans.length === 0 ? (
-          <div className={cn(SETTINGS_CARD, "mt-6 flex flex-col items-start p-4")}>
-            <span className="bg-muted text-muted-foreground grid size-9 place-items-center rounded-full">
-              <CircleAlert className="size-4" strokeWidth={1.8} />
+          <div className={cn(SETTINGS_CARD, "mt-6 flex flex-col items-center justify-center rounded-2xl border border-black/[0.08] px-6 py-12 text-center shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]")}>
+            <span className="bg-muted/70 text-muted-foreground border-border/60 grid size-10 place-items-center rounded-full border">
+              <CircleAlert className="size-4.5" strokeWidth={1.8} />
             </span>
-            <p className="mt-2.5 text-[13px] font-medium">
+            <p className="mt-3 text-sm font-medium">
               {isError
                 ? "Plans couldn\u2019t be loaded."
                 : "No plans are available right now."}
             </p>
-            <p className="text-muted-foreground mt-1 text-[13px]">
+            <p className="text-muted-foreground mt-1 max-w-sm text-[13px]">
               {isError
                 ? "Check your connection and try again."
                 : "Try again in a moment."}
             </p>
             <Button
               variant="outline"
-              className={cn(SETTINGS_ACTION, "mt-3")}
+              className={cn(SETTINGS_ACTION, "mt-4 rounded-full px-5 max-md:min-h-11")}
               onClick={() => void refetch()}
               disabled={isFetching}
               aria-busy={isFetching || undefined}
@@ -649,20 +666,25 @@ function formatPerk(perk: string): string {
                   aria-labelledby={`plan-${plan.id}`}
                   className={cn(
                     SETTINGS_CARD,
-                    "flex min-w-0 flex-col p-4 xl:p-5",
-                    (isCurrent || recommended) && "border-foreground/25"
-
+                    "flex min-w-0 flex-col rounded-2xl border p-5 transition-[border-color,box-shadow] duration-(--duration-hover) xl:p-5",
+                    recommended && !isCurrent
+                      ? "border-black/[0.18] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/0.65),0_14px_34px_-16px_rgb(0_0_0/0.14)] dark:border-white/[0.2] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_18px_42px_-16px_rgb(0_0_0/0.72)]"
+                      : isCurrent
+                        ? "border-foreground/25 dark:border-white/[0.22]"
+                        : "border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] hover:border-black/[0.14] dark:border-white/[0.09] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.055)] dark:hover:border-white/[0.16]"
                   )}
                 >
                   <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <h2
                       id={`plan-${plan.id}`}
-                      className="min-w-0 text-base leading-5 font-semibold wrap-anywhere"
+                      className="min-w-0 text-base leading-5 font-semibold tracking-tight wrap-anywhere"
                     >
                       {plan.name}
                     </h2>
                     {recommended && !isCurrent && (
-                      <span className="text-muted-foreground text-xs font-medium">Recommended</span>
+                      <span className="border-black/[0.08] bg-black/[0.04] text-foreground dark:border-white/[0.14] dark:bg-white/[0.08] rounded-full border px-2.5 py-0.5 text-[11px] leading-4 font-medium">
+                        Recommended
+                      </span>
                     )}
                   </div>
                   <p className="mt-3 flex min-h-9 flex-wrap items-baseline gap-x-1.5">
@@ -751,7 +773,7 @@ function formatPerk(perk: string): string {
                 <button
                   type="button"
                   onClick={copyEmail}
-                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
                 >
                   {copied ? (
                     <Check className="size-3.5" strokeWidth={2} />
@@ -765,7 +787,7 @@ function formatPerk(perk: string): string {
                 <button
                   type="button"
                   onClick={() => setBillingOpen(true)}
-                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
                 >
                   {user.membershipEmailVerified
                     ? "Change linked email"
@@ -777,7 +799,7 @@ function formatPerk(perk: string): string {
                   href={manageUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
                 >
                   Manage membership
                   <ArrowUpRight className="size-3.5" strokeWidth={1.8} />
@@ -793,12 +815,12 @@ function formatPerk(perk: string): string {
           </div>
         )}
 
-        {comparison.length > 0 && (
+        {plans.length > 0 && comparison.length > 0 && (
           <section id="compare-plans" className="scroll-mt-16 mt-8 md:mt-10">
             <h2 className="text-base font-semibold tracking-tight">
               Compare plans
             </h2>
-            <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden")}>
+            <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden rounded-2xl border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]")}>
               <button
                 type="button"
                 aria-expanded={compareOpen}
@@ -840,7 +862,7 @@ function formatPerk(perk: string): string {
                             aria-pressed={selected}
                             onClick={() => setComparePlan(p.id)}
                             className={cn(
-                              "ease-standard focus-visible:ring-ring h-9 rounded-md text-[13px] font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
+                              "ease-standard focus-visible:ring-ring h-9 rounded-md text-[13px] font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px] max-md:min-h-11",
                               selected
                                 ? "bg-background text-foreground dark:bg-selected shadow-xs dark:shadow-none"
                                 : "text-muted-foreground hover:text-foreground"
@@ -946,7 +968,7 @@ function formatPerk(perk: string): string {
           <h2 className="text-base font-semibold tracking-tight">
             Common questions
           </h2>
-          <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden")}>
+          <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden rounded-2xl border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]")}>
             {FAQ.map((item, i) => (
               <div
                 key={item.q}

@@ -2,14 +2,6 @@
 
 import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import {
-  MorphingDialog,
-  MorphingDialogClose,
-  MorphingDialogContainer,
-  MorphingDialogContent,
-  MorphingDialogImage,
-  MorphingDialogTrigger,
-} from "@/components/motion-primitives/morphing-dialog"
-import {
   MessageAction,
   MessageActions,
   Message as MessageContainer,
@@ -21,13 +13,10 @@ import { textFromAttachmentUrl } from "@/lib/orlon/attachments"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { cn } from "@/lib/utils"
 import { Message as MessageType } from "@ai-sdk/react"
-import {
-  Copy,
-  PencilSimpleIcon,
-  PencilSimpleSlashIcon,
-} from "@phosphor-icons/react"
-import Image from "next/image"
+import { Copy, Pencil, PencilOff } from "lucide-react"
 import React, { useEffect, useRef, useState } from "react"
+import { MESSAGE_ACTION_BUTTON } from "./action-styles"
+import { AttachmentImages } from "./attachment-images"
 import { SuccessCheck } from "./success-check"
 
 const getTextFromDataUrl = (dataUrl: string) => textFromAttachmentUrl(dataUrl)
@@ -43,6 +32,7 @@ export type MessageUserProps = {
   onEdit?: (id: string, newText: string) => void
   messageGroupId?: string | null
   isUserAuthenticated?: boolean
+  animateIn?: boolean
 }
 
 export function MessageUser({
@@ -54,6 +44,7 @@ export function MessageUser({
   className,
   onEdit,
   messageGroupId,
+  animateIn = true,
 }: MessageUserProps) {
   const [editInput, setEditInput] = useState(children)
   const [isEditing, setIsEditing] = useState(false)
@@ -105,53 +96,26 @@ export function MessageUser({
       // Focusable by tap, so phones reveal this message's actions on demand.
       tabIndex={-1}
       className={cn(
-        "group flex w-full flex-col items-end gap-0.5 px-3 pb-1.5 outline-none md:px-6 md:pb-2",
+        "group flex w-full flex-col items-end gap-0.5 px-4 pb-1.5 outline-none md:px-6 md:pb-2",
         COMPOSER_MAX_WIDTH,
         className
       )}
     >
-      {attachments?.map((attachment, index) => (
-        <div
-          className="flex flex-row gap-2"
-          key={`${attachment.name}-${index}`}
-        >
-          {attachment.contentType?.startsWith("image") ? (
-            <MorphingDialog
-              transition={{
-                type: "spring",
-                stiffness: 280,
-                damping: 18,
-                mass: 0.3,
-              }}
-            >
-              <MorphingDialogTrigger className="z-10">
-                <Image
-                  className="mb-1 w-40 rounded-md"
-                  key={attachment.name}
-                  src={attachment.url}
-                  alt={attachment.name || "Attachment"}
-                  width={160}
-                  height={120}
-                />
-              </MorphingDialogTrigger>
-              <MorphingDialogContainer>
-                <MorphingDialogContent className="relative rounded-lg">
-                  <MorphingDialogImage
-                    src={attachment.url}
-                    alt={attachment.name || ""}
-                    className="max-h-[90vh] max-w-[90vw] object-contain"
-                  />
-                </MorphingDialogContent>
-                <MorphingDialogClose className="text-primary" />
-              </MorphingDialogContainer>
-            </MorphingDialog>
-          ) : attachment.contentType?.startsWith("text") ? (
-            <div className="text-primary mb-3 h-24 w-40 overflow-hidden rounded-md border p-2 text-xs">
-              {getTextFromDataUrl(attachment.url)}
-            </div>
-          ) : null}
-        </div>
-      ))}
+      <AttachmentImages
+        pictures={(attachments ?? [])
+          .filter((a) => a.contentType?.startsWith("image"))
+          .map((a) => ({ url: a.url, name: a.name }))}
+      />
+      {attachments
+        ?.filter((a) => a.contentType?.startsWith("text"))
+        .map((attachment, index) => (
+          <div
+            key={`${attachment.name}-${index}`}
+            className="bg-muted/40 border-border/60 text-foreground/80 mb-1 h-24 w-48 overflow-hidden rounded-2xl border p-3 font-mono text-[11px] leading-4"
+          >
+            {getTextFromDataUrl(attachment.url)}
+          </div>
+        ))}
       {isEditing ? (
         <div
           className="bg-accent relative flex w-full max-w-xl min-w-[180px] flex-col gap-2 rounded-3xl px-5 py-2.5"
@@ -190,7 +154,10 @@ export function MessageUser({
         </div>
       ) : children.trim() ? (
         <MessageContent
-          className="bg-accent/90 border-border/55 prose dark:prose-invert orlon-reply-type text-foreground animate-in fade-in-0 slide-in-from-bottom-1 relative max-w-[84%] rounded-2xl border px-3.5 py-2 leading-[1.5] shadow-xs duration-(--duration-dialog) motion-reduce:animate-none sm:max-w-[70%] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_16px_-6px_rgba(0,0,0,0.4)] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0"
+          className={cn(
+            "orlon-user-bubble bg-accent/80 border-(--edge) prose dark:prose-invert orlon-reply-type text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_2px_10px_-4px_rgb(0_0_0/0.08)] dark:border-white/[0.11] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.07),0_6px_18px_-8px_rgb(0_0_0/0.55)] relative max-w-[84%] rounded-[22px] border px-4 py-2.5 leading-[1.52] motion-reduce:animate-none sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0",
+            animateIn && "orlon-msg-user-in"
+          )}
           markdown={true}
           ref={contentRef}
           components={{
@@ -211,16 +178,16 @@ export function MessageUser({
           {children}
         </MessageContent>
       ) : null}
-      <MessageActions className="flex gap-0 transition-opacity duration-150 max-md:pointer-events-none max-md:opacity-0 max-md:group-focus-within:pointer-events-auto max-md:group-focus-within:opacity-100 md:opacity-0 md:duration-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+      <MessageActions className="flex gap-0.5 transition-opacity duration-150 max-md:opacity-75 max-md:active:opacity-100 md:opacity-0 md:duration-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
         <MessageAction tooltip={copied ? "Copied!" : "Copy text"} side="bottom">
           <button
-            className="hover:bg-accent text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
+            className={MESSAGE_ACTION_BUTTON}
             aria-label="Copy text"
             data-icon-motion="ph-copy"
             onClick={copyToClipboard}
             type="button"
           >
-            {copied ? <SuccessCheck /> : <Copy className="size-4" />}
+            {copied ? <SuccessCheck /> : <Copy className="size-4" strokeWidth={1.8} />}
           </button>
         </MessageAction>
         {messageGroupId === null && (
@@ -230,16 +197,16 @@ export function MessageUser({
             delayDuration={0}
           >
             <button
-              className="hover:bg-accent text-muted-icon hover:text-foreground focus-visible:ring-ring active:bg-accent flex size-8 items-center justify-center rounded-lg bg-transparent transition outline-none focus-visible:ring-[3px]"
+              className={MESSAGE_ACTION_BUTTON}
               aria-label={isEditing ? "Cancel edit" : "Edit message"}
               data-icon-motion="pencil"
               onClick={isEditing ? handleEditCancel : handleEditStart}
               type="button"
             >
               {isEditing ? (
-                <PencilSimpleSlashIcon className="size-4" />
+                <PencilOff className="size-4" strokeWidth={1.8} />
               ) : (
-                <PencilSimpleIcon className="size-4" />
+                <Pencil className="size-4" strokeWidth={1.8} />
               )}
             </button>
           </MessageAction>

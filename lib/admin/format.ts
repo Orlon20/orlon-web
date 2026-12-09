@@ -26,23 +26,37 @@ export function formatPercent(value: number | null | undefined, of?: number) {
   return `${Math.round((value / of) * 100)}%`
 }
 
+/**
+ * Admin payloads are mixed: some times arrive in epoch seconds and others in
+ * milliseconds (the account UI already normalizes the same way). Treat values
+ * below 1e12 as seconds so 1970 dates and "Just now" cannot appear.
+ */
+export function toMs(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return null
+  }
+  return value < 1e12 ? value * 1000 : value
+}
+
 export function formatDate(value: number | null | undefined) {
-  if (!value) return "—"
+  const ms = toMs(value)
+  if (!ms) return "—"
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
-  }).format(new Date(value))
+  }).format(new Date(ms))
 }
 
 export function formatDateTime(value: number | null | undefined) {
-  if (!value) return "—"
+  const ms = toMs(value)
+  if (!ms) return "—"
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  }).format(new Date(value))
+  }).format(new Date(ms))
 }
 
 export function formatMs(value: number | null | undefined) {
@@ -53,8 +67,9 @@ export function formatMs(value: number | null | undefined) {
 }
 
 export function formatAgo(value: number | null | undefined) {
-  if (!value) return "Never"
-  const seconds = Math.max(0, Math.round((Date.now() - value) / 1000))
+  const ms = toMs(value)
+  if (!ms) return "Never"
+  const seconds = Math.max(0, Math.round((Date.now() - ms) / 1000))
   if (seconds < 60) return "Just now"
   const minutes = Math.round(seconds / 60)
   if (minutes < 60) return `${minutes}m ago`
@@ -62,7 +77,7 @@ export function formatAgo(value: number | null | undefined) {
   if (hours < 24) return `${hours}h ago`
   const days = Math.round(hours / 24)
   if (days < 30) return `${days}d ago`
-  return formatDate(value)
+  return formatDate(ms)
 }
 
 export function requestsIn(day: AdminDay | undefined) {
@@ -74,14 +89,14 @@ export function planOf(user: AdminUser): AdminPlan {
   const active =
     user.plan === "go" || user.plan === "plus" || user.plan === "pro"
   if (!active) return "free"
-  if (user.planUntil && user.planUntil <= Date.now()) return "free"
+  const until = toMs(user.planUntil)
+  if (until && until <= Date.now()) return "free"
   return user.plan as AdminPlan
 }
 
 export function isSuspended(user: AdminUser) {
-  return Boolean(
-    user.suspended && (!user.suspendedUntil || user.suspendedUntil > Date.now())
-  )
+  const until = toMs(user.suspendedUntil)
+  return Boolean(user.suspended && (!until || until > Date.now()))
 }
 
 /** How they sign in, in the order the account linked them. */

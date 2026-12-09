@@ -8,6 +8,7 @@ import type { Chats } from "@/lib/chat-store/types"
 import { fetchClient } from "@/lib/fetch"
 import { conversationOf } from "@/lib/orlon/chat-annotations"
 import { PROJECTS_STORAGE_KEY, readProjects } from "@/lib/projects/store"
+import { repairedReplies } from "@/lib/orlon/reply-repair"
 import { API_ROUTE_CSRF } from "@/lib/routes"
 import type { Message } from "ai"
 import type {
@@ -21,12 +22,29 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const string = (value: unknown) => (typeof value === "string" ? value : "")
 
+/** A stored time as epoch ms: ISO strings, epoch seconds or milliseconds. */
+const timeOf = (value: unknown): number => {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    if (value <= 0) return Number.NaN
+    return value < 1e12 ? value * 1000 : value
+  }
+  const text = string(value)
+  // A numeric string is an epoch value, not a date: Date.parse("1765...")
+  // is NaN and Date.parse("0") is the year 2000.
+  if (/^\d+(?:\.\d+)?$/.test(text)) {
+    const n = Number(text)
+    if (!Number.isFinite(n) || n <= 0) return Number.NaN
+    return n < 1e12 ? n * 1000 : n
+  }
+  return Date.parse(text)
+}
+
 function messageOf(value: unknown): LegacyChatMessage | null {
   if (!isObject(value)) return null
   const role = value.role
   const content = string(value.content).trim()
   const id = string(value.id)
-  const createdAt = Date.parse(string(value.createdAt))
+  const createdAt = timeOf(value.createdAt)
   if (
     (role !== "user" && role !== "assistant") ||
     !content ||
@@ -55,8 +73,8 @@ function chatOf(value: unknown): LegacyChat | null {
   const id = string(value.id)
   const title = string(value.title).trim()
   const model = string(value.model).trim() || "orlon/auto"
-  const createdAt = Date.parse(string(value.createdAt))
-  const updatedAt = Date.parse(string(value.updatedAt))
+  const createdAt = timeOf(value.createdAt)
+  const updatedAt = timeOf(value.updatedAt)
   if (
     !id ||
     !title ||
@@ -120,6 +138,7 @@ export async function importLegacyChats(
   let chats = 0
   let messages = 0
   const importedIds: string[] = []
+  const repairedIds: string[] = []
   const projects = new Map<string, LegacyProject>()
 
   for (const source of incoming) {
@@ -128,7 +147,15 @@ export async function importLegacyChats(
     const here = existing.get(localId) || (await getChat(localId))
     if (here) {
       const cached = await getCachedMessages(here.id)
-      if (cached.length > 0) continue
+      if (cached.length > 0) {
+        // Already here: only mend replies saved shorter than they finished.
+        const mended = repairedReplies(cached, source.messages)
+        if (mended) {
+          await cacheMessages(here.id, mended)
+          repairedIds.push(here.id)
+        }
+        continue
+      }
     }
 
     if (source.project) projects.set(source.project.id, source.project)
@@ -185,10 +212,11 @@ export async function importLegacyChats(
     })
   }
 
-  if (importedIds.length > 0 && typeof window !== "undefined") {
+  const changedIds = [...importedIds, ...repairedIds]
+  if (changedIds.length > 0 && typeof window !== "undefined") {
     window.dispatchEvent(
       new CustomEvent("orlon:legacy-chats-imported", {
-        detail: { ids: importedIds },
+        detail: { ids: changedIds },
       })
     )
   }

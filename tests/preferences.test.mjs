@@ -6,12 +6,12 @@ import {
   defaultPreferences,
 } from "../lib/user-preference-store/utils.ts"
 
-test("the keyboard preference is off by default and survives older storage", () => {
-  assert.equal(defaultPreferences.dismissKeyboardAfterSend, false)
+test("the keyboard dismisses by default and respects an explicit opt-out", () => {
+  assert.equal(defaultPreferences.dismissKeyboardAfterSend, true)
   assert.equal(
     convertFromApiFormat({}).dismissKeyboardAfterSend,
-    false,
-    "an older row keeps the keyboard open"
+    true,
+    "an older row without a choice uses the default"
   )
   assert.equal(
     convertFromApiFormat({ dismiss_keyboard_after_send: false })

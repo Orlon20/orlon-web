@@ -16,7 +16,7 @@ import { finishMaterial, surfaceMapsFrom } from "./materials"
 import type { Part } from "./types"
 
 /**
- * The Create 3D viewport. A model is a list of checked parts (known shapes,
+ * The 3D Creator viewport. A model is a list of checked parts (known shapes,
  * numbers and colours from Orlon's worker); this draws them. Nothing here
  * evaluates generated code. Renders on demand, pauses when hidden, and frees
  * every geometry, material and texture it made.
@@ -630,6 +630,163 @@ function hullGeometry(p) {
   g.userData.world = true
   return g
 }
+function wedgeGeometry(p) {
+  const [w, h, d] = p.size || [1, 1, 1]
+  const hw = w / 2,
+    hh = h / 2
+  const shape = new T.Shape([
+    new T.Vector2(-hw, -hh),
+    new T.Vector2(hw, -hh),
+    new T.Vector2(-hw, hh),
+  ])
+  return extrudeGeometry(shape, d, p.bevel || 0)
+}
+function prismGeometry(p) {
+  const sides = Math.max(3, Math.min(24, Math.round(p.sides || 6)))
+  const r = p.radius || 0.5
+  const shape = new T.Shape()
+  for (let i = 0; i < sides; i++) {
+    const a = (i / sides) * Math.PI * 2 + Math.PI / sides
+    const x = Math.cos(a) * r,
+      y = Math.sin(a) * r
+    if (i === 0) shape.moveTo(x, y)
+    else shape.lineTo(x, y)
+  }
+  shape.closePath()
+  const g = extrudeGeometry(shape, p.height || 1, p.bevel || 0)
+  g.rotateX(-Math.PI / 2)
+  return g
+}
+function pyramidGeometry(p) {
+  const sides = Math.max(3, Math.min(12, Math.round(p.sides || 4)))
+  const g = new T.CylinderGeometry(
+    p.topRadius || 0,
+    p.radius || 0.5,
+    p.height || 1,
+    sides
+  )
+  if (sides === 4) g.rotateY(Math.PI / 4)
+  return g
+}
+function ringGeometry(p) {
+  const outer = p.outerRadius || 0.5,
+    inner = Math.min(outer * 0.96, Math.max(0.001, p.innerRadius || outer * 0.55)),
+    arcDeg = p.arc ?? 360,
+    shape = new T.Shape()
+  if (arcDeg >= 359.5) {
+    shape.absarc(0, 0, outer, 0, Math.PI * 2, false)
+    const hole = new T.Path()
+    hole.absarc(0, 0, inner, 0, Math.PI * 2, true)
+    shape.holes.push(hole)
+  } else {
+    const rad = T.MathUtils.degToRad(Math.max(1, arcDeg))
+    shape.absarc(0, 0, outer, 0, rad, false)
+    shape.absarc(0, 0, inner, rad, 0, true)
+    shape.closePath()
+  }
+  const g = extrudeGeometry(shape, p.height || 0.15, p.bevel || 0)
+  g.rotateX(-Math.PI / 2)
+  return g
+}
+function domeGeometry(p) {
+  const r = p.radius || 0.5,
+    h = p.height ?? r,
+    n = segments(r, 16, 64),
+    arc = T.MathUtils.degToRad(p.arc ?? 360),
+    theta = T.MathUtils.degToRad(p.thetaLength ?? 90)
+  const g = new T.SphereGeometry(r, n, Math.max(8, Math.round(n * 0.45)), 0, arc, 0, theta)
+  if (r > 0 && Math.abs(h - r) > 0.0005) g.scale(1, h / r, 1)
+  return g
+}
+function archGeometry(p) {
+  const w = p.width || 1,
+    h = p.height || 1,
+    d = p.depth || 0.25,
+    hw = w / 2,
+    t = Math.min(hw * 0.9, Math.max(0.005, p.thickness || Math.min(w, h) * 0.2)),
+    rx = hw,
+    springY = Math.max(0, h - rx),
+    innerRx = Math.max(0.002, rx - t)
+  const shape = new T.Shape()
+  shape.moveTo(-hw, 0)
+  shape.lineTo(-hw, springY)
+  shape.absarc(0, springY, rx, Math.PI, 0, true)
+  shape.lineTo(hw, 0)
+  shape.lineTo(innerRx, 0)
+  shape.lineTo(innerRx, springY)
+  shape.absarc(0, springY, innerRx, 0, Math.PI, false)
+  shape.lineTo(-innerRx, 0)
+  shape.closePath()
+  const g = extrudeGeometry(shape, d, p.bevel || 0)
+  g.translate(0, -h / 2, 0)
+  return g
+}
+function helixGeometry(p) {
+  const r0 = p.radius || 0.35,
+    r1 = p.topRadius ?? r0,
+    h = p.height || 1,
+    turns = Math.max(0.25, Math.min(16, p.turns || 3)),
+    tube = p.tube || 0.05,
+    samples = Math.min(280, Math.max(24, Math.round(turns * 28))),
+    pts = []
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples,
+      ang = t * turns * Math.PI * 2,
+      rad = r0 + (r1 - r0) * t
+    pts.push(new T.Vector3(Math.cos(ang) * rad, (t - 0.5) * h, Math.sin(ang) * rad))
+  }
+  const curve = new T.CatmullRomCurve3(pts, false, "centripetal", 0.5)
+  return new T.TubeGeometry(curve, samples, tube, Math.max(8, segments(tube, 8, 18)))
+}
+function starGeometry(p) {
+  const count = Math.max(3, Math.min(16, Math.round(p.points || 5))),
+    outer = p.outerRadius || 0.5,
+    inner = Math.min(outer * 0.95, Math.max(0.001, p.innerRadius || outer * 0.44)),
+    shape = new T.Shape()
+  for (let i = 0; i < count * 2; i++) {
+    const a = (i / (count * 2)) * Math.PI * 2 - Math.PI / 2,
+      r = i % 2 === 0 ? outer : inner,
+      x = Math.cos(a) * r,
+      y = Math.sin(a) * r
+    if (i === 0) shape.moveTo(x, y)
+    else shape.lineTo(x, y)
+  }
+  shape.closePath()
+  return extrudeGeometry(shape, p.depth || 0.15, p.bevel ?? 0.015)
+}
+function polyhedronGeometry(p) {
+  const r = p.radius || 0.5,
+    detail = Math.max(0, Math.min(3, Math.round(p.detail || 0))),
+    kind = p.kind || p.shape || "icosahedron"
+  let g
+  if (kind === "octahedron") g = new T.OctahedronGeometry(r, detail)
+  else if (kind === "dodecahedron") g = new T.DodecahedronGeometry(r, detail)
+  else if (kind === "tetrahedron") g = new T.TetrahedronGeometry(r, detail)
+  else g = new T.IcosahedronGeometry(r, detail)
+  g.setAttribute("uv", worldUV(g.attributes.position.array, g.attributes.normal.array))
+  g.userData.world = true
+  return g
+}
+function customMeshGeometry(p) {
+  const verts = Array.isArray(p.vertices) ? p.vertices : [],
+    faces = Array.isArray(p.faces) ? p.faces : []
+  if (verts.length < 3 || !faces.length) return null
+  const pos = new Float32Array(verts.length * 3)
+  for (let i = 0; i < verts.length; i++) {
+    pos[i * 3] = verts[i][0]
+    pos[i * 3 + 1] = verts[i][1]
+    pos[i * 3 + 2] = verts[i][2]
+  }
+  const idx = []
+  for (const f of faces) idx.push(f[0], f[1], f[2])
+  const g = new T.BufferGeometry()
+  g.setAttribute("position", new T.BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  g.setAttribute("uv", worldUV(pos, g.attributes.normal.array))
+  g.userData.world = true
+  return g
+}
 function buildGeometry(p) {
   switch (p.type) {
     case "hull":
@@ -638,6 +795,26 @@ function buildGeometry(p) {
       return blobGeometry(p)
     case "loft":
       return loftGeometry(p)
+    case "wedge":
+      return wedgeGeometry(p)
+    case "prism":
+      return prismGeometry(p)
+    case "pyramid":
+      return pyramidGeometry(p)
+    case "ring":
+      return ringGeometry(p)
+    case "dome":
+      return domeGeometry(p)
+    case "arch":
+      return archGeometry(p)
+    case "helix":
+      return helixGeometry(p)
+    case "star":
+      return starGeometry(p)
+    case "polyhedron":
+      return polyhedronGeometry(p)
+    case "mesh":
+      return customMeshGeometry(p)
     case "box": {
       const smallest = Math.min(...p.size),
         round = Math.min(
@@ -655,6 +832,14 @@ function buildGeometry(p) {
       return new T.SphereGeometry(p.radius, n, Math.round(n * 0.7))
     }
     case "cylinder": {
+      if (p.radialSegments != null && p.radialSegments < 16) {
+        return new T.CylinderGeometry(
+          p.radiusTop,
+          p.radiusBottom,
+          p.height,
+          Math.max(3, Math.min(64, Math.round(p.radialSegments)))
+        )
+      }
       const { radiusTop: t, radiusBottom: b, height: h } = p,
         biggest = Math.max(t, b),
         r = Math.min(
@@ -684,7 +869,9 @@ function buildGeometry(p) {
         0,
         p.radius,
         p.height,
-        segments(p.radius, 16, 64)
+        p.radialSegments != null
+          ? Math.max(3, Math.min(64, Math.round(p.radialSegments)))
+          : segments(p.radius, 16, 64)
       )
     case "torus":
       return new T.TorusGeometry(
@@ -869,6 +1056,7 @@ export class Viewport {
   private stand = null
   private wire = false
   private lowPoly = false
+  private explodeAmount = 0
   // Set once the person turns or zooms the camera themselves; until then a
   // resized viewer re-frames the model so it always fits.
   private userMoved = false
@@ -920,17 +1108,17 @@ export class Viewport {
     this.envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
     scene.environment = this.envMap
     pmrem.dispose()
-    scene.environmentIntensity = 0.8
-    const sun = (this.sun = new T.DirectionalLight(0xffffff, 2))
+    scene.environmentIntensity = 0.92
+    const sun = (this.sun = new T.DirectionalLight(0xffffff, 2.15))
     sun.position.set(3, 6, 4)
     sun.castShadow = true
     sun.shadow.mapSize.set(mobile() ? 1024 : 2048, mobile() ? 1024 : 2048)
     sun.shadow.bias = -0.0002
     sun.shadow.normalBias = 0.012
     sun.shadow.radius = 5
-    const rim = new T.DirectionalLight(0xdfe8ff, 1.1)
+    const rim = new T.DirectionalLight(0xdfe8ff, 1.25)
     rim.position.set(-4, 3, -5)
-    const fill = new T.DirectionalLight(0xfff6ea, 0.55)
+    const fill = new T.DirectionalLight(0xfff6ea, 0.62)
     fill.position.set(-3, 2, 4)
     scene.add(
       sun,
@@ -1150,7 +1338,9 @@ export class Viewport {
       p.type === "lathe" ||
       p.type === "extrude" ||
       p.type === "vessel" ||
-      p.type === "hull"
+      p.type === "hull" ||
+      p.type === "dome" ||
+      p.type === "mesh"
     const look = {
       color: painted ? 0xffffff : tone,
       vertexColors: painted,
@@ -1200,6 +1390,7 @@ export class Viewport {
     if (!mesh) return
     mesh.userData.index = index
     mesh.userData.part = part
+    mesh.userData.basePosition = mesh.position.clone()
     this.model.add(mesh)
     if (animate && !reducedMotion()) {
       mesh.userData.full = mesh.scale.clone()
@@ -1224,6 +1415,7 @@ export class Viewport {
   clear() {
     this.clearSelection(false)
     this.popping = []
+    this.explodeAmount = 0
     for (const m of [...this.model.children]) {
       m.material.dispose()
       this.model.remove(m)
@@ -1245,16 +1437,20 @@ export class Viewport {
    */
   setPart(index: number, part: Part, reframe = true) {
     const wasSelected = this.selected.has(index)
+    const prevExplode = this.explodeAmount
     this.erase(index)
     this.draw(part, index, false)
     if (wasSelected && this.meshes[index]) {
       this.selected.add(index)
       this.paint(this.meshes[index], true)
     }
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
     this.refit(reframe)
   }
   removePart(index: number) {
+    const prevExplode = this.explodeAmount
     this.erase(index)
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
     this.refit()
   }
   showParts(parts: Part[], animate = false) {
@@ -1273,11 +1469,53 @@ export class Viewport {
     DETAIL = low ? 0.3 : 1
     if (low === this.lowPoly) return
     this.lowPoly = low
+    const prevExplode = this.explodeAmount
     const parts = this.meshes.map((m) => m?.userData.part ?? null)
     this.clear()
     this.freeShapes()
     parts.forEach((p, i) => p && this.draw(p, i, false))
+    if (prevExplode > 0.001) this.setExplode(prevExplode)
     this.refit(false)
+  }
+  private applyExplode(amount: number) {
+    const active = this.meshes.filter(Boolean)
+    if (!active.length) return
+    // Always base offsets from un-exploded positions so repeated updates stay clean.
+    for (const m of active) {
+      if (m.userData.basePosition) m.position.copy(m.userData.basePosition)
+    }
+    if (amount <= 0.001) return
+    const box = new T.Box3()
+    for (const m of active) box.expandByObject(m)
+    const center = box.getCenter(new T.Vector3())
+    const span = Math.max(box.getSize(new T.Vector3()).length(), 0.25)
+    active.forEach((m, idx) => {
+      const mBox = new T.Box3().setFromObject(m)
+      const partCenter = mBox.getCenter(new T.Vector3())
+      const dir = partCenter.clone().sub(center)
+      if (dir.lengthSq() < 1e-4) {
+        const yStep = idx - (active.length - 1) / 2
+        dir.set((idx % 2 === 0 ? 1 : -1) * 0.25, Math.abs(yStep) * 0.5 + 0.15, 0)
+      }
+      const distRatio = Math.min(1.6, Math.max(0.28, dir.length() / (span * 0.45)))
+      dir.normalize()
+      // Never push parts below their seated Y plane so bases don't sink through the floor grid.
+      dir.y = Math.max(dir.y * 1.08, 0.02)
+      dir.normalize()
+      const base = m.userData.basePosition || m.position.clone()
+      m.position.copy(base).addScaledVector(dir, amount * span * 0.42 * distRatio)
+    })
+  }
+  setExplode(amount: number, refit = false) {
+    const clamped = Math.min(1, Math.max(0, Number.isFinite(amount) ? amount : 0))
+    this.explodeAmount = clamped
+    this.applyExplode(clamped)
+    this.dirty = true
+    this.wake()
+    if (refit) this.refit(true)
+  }
+  getExplode(): number {
+    return this.explodeAmount
   }
   get partCount() {
     return this.meshes.filter(Boolean).length
@@ -1721,6 +1959,8 @@ export class Viewport {
    * the self-review can fix them. Costs no requests.
    */
   inspect(): { issues: string[]; hidden: number } {
+    const prevExplode = this.explodeAmount
+    if (prevExplode > 0.001) this.applyExplode(0)
     const issues: string[] = []
     let hidden = 0
     const spin = this.model.rotation.y
@@ -1776,6 +2016,7 @@ export class Viewport {
         issues.push("the whole model is extremely thin in one direction")
     }
     this.model.rotation.y = spin
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
     this.model.updateMatrixWorld(true)
     if (hidden) {
       this.dirty = true
@@ -1847,8 +2088,53 @@ export class Viewport {
     return out.toDataURL("image/jpeg", 0.8)
   }
 
+  getMetrics(): {
+    width: number
+    height: number
+    depth: number
+    triangles: number
+    partCount: number
+    issues: string[]
+  } {
+    const prevExplode = this.explodeAmount
+    if (prevExplode > 0.001) this.applyExplode(0)
+    const spin = this.model.rotation.y
+    this.model.rotation.y = 0
+    this.model.updateMatrixWorld(true)
+
+    const all = new T.Box3()
+    let triangles = 0
+    let count = 0
+    for (const m of this.meshes) {
+      if (!m) continue
+      count++
+      all.expandByObject(m)
+      const g = m.geometry
+      if (g) {
+        triangles += g.index ? Math.round(g.index.count / 3) : Math.round((g.attributes?.position?.count ?? 0) / 3)
+      }
+    }
+    const size = all.isEmpty() ? new T.Vector3() : all.getSize(new T.Vector3())
+    const { issues } = this.inspect()
+    this.model.rotation.y = spin
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
+    this.model.updateMatrixWorld(true)
+
+    return {
+      width: size.x,
+      height: size.y,
+      depth: size.z,
+      triangles,
+      partCount: count,
+      issues,
+    }
+  }
+
   async export(kind: ExportKind): Promise<Blob> {
+    const prevExplode = this.explodeAmount
+    if (prevExplode > 0.001) this.applyExplode(0)
     const scene = this.model.clone(true)
+    if (prevExplode > 0.001) this.applyExplode(prevExplode)
     scene.rotation.y = 0
     scene.updateMatrixWorld(true)
     if (kind === "obj")

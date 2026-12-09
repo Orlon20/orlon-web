@@ -15,11 +15,14 @@ import { COMPOSER_MAX_WIDTH } from "./composer-styles"
 export function ComposerDock({
   composer,
   suggestions,
+  release,
   mobileExtra,
   className,
 }: {
   composer: React.ReactNode
   suggestions?: React.ReactNode
+  /** A desktop-only card under the pills (the Orlon Code introduction). */
+  release?: React.ReactNode
   /** Community images or saved models shown above the pills on phones. */
   mobileExtra?: React.ReactNode
   className?: string
@@ -27,7 +30,7 @@ export function ComposerDock({
   return (
     <div
       className={cn(
-        "relative mx-auto flex w-full min-w-0 flex-col px-3 md:px-6",
+        "relative mx-auto flex w-full min-w-0 flex-col px-4 md:px-6",
         COMPOSER_MAX_WIDTH,
         className
       )}
@@ -36,8 +39,8 @@ export function ComposerDock({
         <div className="order-0 mb-1 md:hidden">{mobileExtra}</div>
       )}
       {suggestions && (
-        <div className="order-1 mb-2 max-md:in-data-[keyboard=open]:hidden md:order-2 md:mt-3 md:mb-0">
-          <div className="relative h-8 w-full md:h-9">
+        <div className="order-1 mb-2 max-md:in-data-[keyboard=open]:hidden md:order-2 md:mt-4 md:mb-0">
+          <div className="relative h-10 w-full md:h-9">
             <div className="absolute inset-x-0 bottom-0 md:top-0 md:bottom-auto">
               {suggestions}
             </div>
@@ -45,6 +48,9 @@ export function ComposerDock({
         </div>
       )}
       <div className="order-2 min-w-0 md:order-1">{composer}</div>
+      {release && (
+        <div className="order-3 hidden md:mt-8 md:block">{release}</div>
+      )}
     </div>
   )
 }

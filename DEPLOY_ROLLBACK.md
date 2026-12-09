@@ -1,0 +1,350 @@
+# Rollback state — Phase 1–3 intelligence deploy
+
+Deployed: 2026-12-01. Production only (staging was not used, per instruction).
+
+## Deployed versions
+
+| Worker | Deployed version | Git |
+|---|---|---|
+| `quark-proxy` (api.orlon.org, routing) | `794cc71e-640c-4f4e-be0c-e70b0b86148d` | `gpu` @ `e8ba790` |
+| `orlon-web` (WEB worker, search/verification) | `b7e1ce1` deploy (static build `adcfd173e9d37f2e`) | `master` @ `b7e1ce1` |
+| `orlon-v3-prod` (orlon.org app) | `74c56faa-312c-4786-86da-3dc29486971d` | `backend-optimization` @ `e67c290` |
+
+## Rollback (each worker is independent)
+
+```bash
+# Routing only (e.g. if a model choice misbehaves)
+# previous: 4b16776a-b395-46a8-a8f8-84493752128a
+cd ~/orlon-proxy-gpu/proxy
+npx wrangler rollback 4b16776a-b395-46a8-a8f8-84493752128a --name quark-proxy
+
+# Search / verification only
+# previous: 4a9f730e-a7a6-4b0c-b33a-60af310a6ce9
+cd ~/orlon-web-cf
+npx wrangler rollback 4a9f730e-a7a6-4b0c-b33a-60af310a6ce9 --name orlon-web
+
+# The app only
+# previous: 31f5b8ee-ac98-4619-96aa-5f5bd5a75249
+cd /home/john/orlon-new
+npx wrangler rollback 31f5b8ee-ac98-4619-96aa-5f5bd5a75249 --name orlon-v3-prod
+```
+
+Those three ids are the versions that were live immediately before this deploy (design pass, GPU Router settings, legal themes, community image cache).
+
+## Latency investigation (post-deploy)
+
+Reported: "hello took five seconds". Measured, not guessed. Every `/v1/chat`
+response now carries `Server-Timing`, so the proxy's own stages are visible.
+
+Proxy alone, "hello" (3 runs): `validate` 64-94ms, `reserve` 56-66ms,
+`upstream` 333-493ms (provider response headers), `firsttoken` 293-404ms (waiting
+for the first content token). Total ~0.75-1.05s, of which ~0.6-0.9s is the
+model's own time to first token on the free route.
+
+App path, "hello" (7 runs): response headers at 1.0-3.3s, first text at
+2.0-4.3s. Warm runs land at ~2.0s; the 3.2-4.3s runs are a cold isolate in one
+of the three workers.
+
+So the split is: ~1.0s proxy (mostly the model), ~1.0s WEB worker bookkeeping
+before the model is even called (Durable Object create/begin/addMessage, plus a
+cold-start catalog fetch), and the rest is app translation and cold start. The
+5s report is the cold-start case on the first message after idle.
+
+No regression was found: the proxy's timing matches what it measured before the
+Phase 3 deploy.
+
+## Settings deliberately unchanged
+
+- `AUTO_PRICE_LIMIT` = `$0.50/1M input, $1/1M output` (unchanged; verified in the
+  deployed source before building).
+- All plan allowances, `requestMax`, daily/weekly/monthly limits, and the global
+  ceiling are untouched.
+- Routing policy is `balanced`.
+- No subscription pricing or allowance was modified.
+
+## What was excluded
+
+Each layer was built from a clean worktree at a commit containing only the
+completed work. Unrelated uncommitted changes were left out: 21 files in the
+app, 46 in the WEB worker, 32 in quark-proxy (including one other session's edit
+inside `accounts.test.js` and `index.js`, staged hunk by hunk).
+
+
+## App deploy — 2026-12-02
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `d0114d6e-dfe7-4364-81f9-34966f828fd6` | `backend-optimization` @ `e81461e` | `06242023-e094-4d93-ab70-4d9900729e34` |
+
+Only the app was deployed; `quark-proxy` and `orlon-web` are unchanged.
+
+```bash
+# Roll the app back to the version that was live before this deploy
+cd /home/john/orlon-new
+npx wrangler rollback 06242023-e094-4d93-ab70-4d9900729e34 --name orlon-v3-prod
+```
+
+The replaced version had been deployed from the working folder with 20
+uncommitted files from the frontend session. Those were committed first
+(`e81461e`) so this deploy kept them; the live CSS was checked for markers of
+both that work and the new work after deploying.
+
+Built from a clean worktree at `e81461e` (own reflinked `node_modules`; a
+symlinked one fails Turbopack's root check). Checks before deploy: 450/450
+tests, deploy isolation, tsc, eval 118/118.
+
+Smoke test after deploy: `/`, `/home`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf` all 200;
+`/api/orlon/item-image` returns a verified picture; `/api/orlon/web-image`
+refuses a non-https internal address (422); the landing page has no
+Discover section and no `chat.orlon.ai` link; a live guest turn stating an
+answer preference was acknowledged without a web search (first text 6.3s).
+
+## App deploy — 2026-12-03
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `fc1d5760-a791-4c75-8719-30f8f96e5212` | `backend-optimization` @ `e61b66b` | `74c56faa-312c-4786-86da-3dc29486971d` |
+
+Only the app was deployed; `quark-proxy` and `orlon-web` are unchanged. The
+replaced version was built from `e67c290`, which `e61b66b` contains, so nothing
+live was dropped. The 29 uncommitted files in the working folder (another
+session's work in progress) were not part of this build.
+
+```bash
+# Roll the app back to the version that was live before this deploy
+cd /home/john/orlon-new
+npx wrangler rollback 74c56faa-312c-4786-86da-3dc29486971d --name orlon-v3-prod
+```
+
+Built from a clean worktree at `e61b66b`. Checks before deploy: 452/452 tests,
+deploy isolation, tsc.
+
+Smoke test after deploy: `/`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf` all 200; `/home`
+redirects to `/` by design (`054eca6`). The live CSS carries the new composer
+fade and user-bubble rule.
+
+## App deploy — 2026-12-03 (composer pills, one surface scale)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `51bd7778-c50c-4f07-b8bc-42ac09c3527b` | `backend-optimization` @ `c7ef094` | `fc1d5760-a791-4c75-8719-30f8f96e5212` |
+
+The replaced version was this session's previous deploy (`e61b66b`), contained
+in `c7ef094`. Built from a clean worktree; uncommitted files in the working
+folder were not included. Checks: 452/452 tests, deploy isolation, tsc.
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback fc1d5760-a791-4c75-8719-30f8f96e5212 --name orlon-v3-prod
+```
+
+Smoke test: `/`, `/upgrade`, `/privacy`, `/terms`, `/create/community`,
+`/admin`, `/api/health`, `/api/csrf`, `/downloads/orlon.apk` all 200; the live
+CSS carries the new `--chip` tokens.
+
+## App deploy — 2026-12-03 (downloads page and the design session's UI pass)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `35501f2d-7939-4c97-a9e1-209ef840d500` | `backend-optimization` @ `4e8df22` | `51bd7778-c50c-4f07-b8bc-42ac09c3527b` |
+
+Includes the new `/download` page and about 30 UI commits from the design
+session (composer, sidebar, settings, themes, dialogs). Built from a clean
+worktree with a clean working folder. Checks: 456/456 tests, deploy
+isolation, tsc.
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 51bd7778-c50c-4f07-b8bc-42ac09c3527b --name orlon-v3-prod
+```
+
+**Startup limit warning.** The first upload was rejected by Cloudflare with
+"Script startup exceeded CPU time limit" (code 10021). The local startup
+profile showed ~341 ms, almost all of it evaluating the 26.6 MB server bundle
+(`handler.mjs`), not one slow function. The identical upload passed on retry,
+so the app is at the edge of the limit: further bundle growth will start
+failing deploys consistently. Reducing what the server bundle loads at
+startup (large libraries imported at module scope) is the fix.
+
+Smoke test: `/`, `/download`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf`,
+`/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200;
+`/download` is in the sitemap and has no `/home` links.
+
+## App deploy — 2026-12-03 (smaller server bundle, downloads redesign, admin console areas)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `145dc992-2be4-4275-9865-cc7d7e3df627` | `console-refresh` @ `6fa0710` | `35501f2d-7939-4c97-a9e1-209ef840d500` |
+
+`console-refresh` was branched from `backend-optimization` by the design
+session and contains the replaced version's commit (`4e8df22`). Includes the
+server bundle shrink (26.6 MB -> 12.7 MB: Shiki loads in the browser only,
+jsdom removed), the redesigned `/download`, and the design session's admin
+console regrouping and Releases page. Built from a clean worktree; checks:
+459/459 tests, deploy isolation, tsc. Accepted by Cloudflare on the first
+upload.
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 35501f2d-7939-4c97-a9e1-209ef840d500 --name orlon-v3-prod
+```
+
+Smoke test: `/`, `/download`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/admin/releases`, `/api/health`, `/api/csrf`,
+`/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200.
+
+## App deploy — 2026-12-03 (/landing)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `62979aef-54ef-4d21-9700-5c4e60b13977` | `console-refresh` @ `d3577c0` | `145dc992-2be4-4275-9865-cc7d7e3df627` |
+
+The downloads page moved to `/landing` (unslopped redesign); `/download`
+permanently redirects there. Built from a clean worktree; checks: 460/460
+tests, deploy isolation, tsc. Accepted on the first upload (bundle 12.7 MB).
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 145dc992-2be4-4275-9865-cc7d7e3df627 --name orlon-v3-prod
+```
+
+Smoke test: `/`, `/landing`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf`,
+`/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200;
+`/download` returns 308 to `/landing`; the sitemap lists `/landing`.
+
+## App deploy — 2026-12-03 (Orlon Code links to /landing)
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `95fa66a6-edcc-4d62-89bd-8b20870c5a7d` | `console-refresh` @ `ca5e2ba` | `62979aef-54ef-4d21-9700-5c4e60b13977` |
+
+The sidebar row and the collapsed rail's Orlon Code button now open
+`/landing#orlon-code` in a new tab instead of a download menu. Built from a
+clean worktree; checks: 460/460 tests, deploy isolation, tsc. Accepted on
+the first upload (bundle 12.7 MB).
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 62979aef-54ef-4d21-9700-5c4e60b13977 --name orlon-v3-prod
+```
+
+Smoke test: `/`, `/landing`, `/upgrade`, `/privacy`, `/terms`,
+`/create/community`, `/admin`, `/api/health`, `/api/csrf`,
+`/downloads/orlon.apk`, `/api/orlon/code-release`, `/sitemap.xml` all 200;
+`/download` returns 308 to `/landing`; the live home page carries both
+`/landing#orlon-code` links.
+
+## About you (ChatGPT-style memory) — 2026-12-04
+
+Two of these deploys were made by another session and were not recorded at
+the time; they are recorded here so every live version can be rolled back.
+
+| Worker | Deployed version | Git | Replaced | Deployed by |
+|---|---|---|---|---|
+| `orlon-web` (WEB worker: memory, About you) | `9d6a60e6-55bf-4ea3-8208-81ff0f54e721` | `master` @ `a9939d3` plus uncommitted performance edits in `src/chats.js`, `src/routes/chat.js`, `wrangler.toml` | `8f9d3147-3d96-4f87-9704-e7cef911d979` | another session, 2026-12-04 05:00 UTC |
+| `orlon-v3-prod` (orlon.org app) | `9256ed93-a2cd-42ae-a1e3-a56fd1309eef` | `console-refresh` near `1d20009` | `95fa66a6-edcc-4d62-89bd-8b20870c5a7d` | another session, 2026-12-04 05:45 UTC |
+| `orlon-v3-prod` (orlon.org app) | `94725416-a251-4e34-95f2-91c35827f249` | `console-refresh` @ `2473346` | `9256ed93-a2cd-42ae-a1e3-a56fd1309eef` | this session |
+
+The worker deploy carries the evolving About you profile (`46485d8`,
+`a9939d3`): a background rewrite every few messages, sent with every reply,
+everyday life kept and secrets never stored. The app deploy adds its
+Settings panel (`2f301f0`) and this session's finish (`2473346`: empty state,
+501 for workers without `/api/about`, corrected adaptive-replies wording).
+The worker was not redeployed by this session; it already ran this code.
+
+The app was built from a clean worktree under `~/.cache` because `/tmp` was
+full. Checks: 462/462 tests, deploy isolation, tsc. Accepted on the first
+upload (bundle 12.7 MB).
+
+```bash
+# App only: back to the version before this session's deploy
+cd /home/john/orlon-new
+npx wrangler rollback 9256ed93-a2cd-42ae-a1e3-a56fd1309eef --name orlon-v3-prod
+
+# Worker: back to the version before About you went live
+cd ~/orlon-web-cf
+npx wrangler rollback 8f9d3147-3d96-4f87-9704-e7cef911d979 --name orlon-web
+```
+
+Smoke test after the app deploy: `/`, `/landing`, `/api/health` 200;
+`/api/orlon/about` and `/api/orlon/profile` 401 signed out; `/contact` 307.
+
+## 3D Creator 18+, honest limits, usage, chat-start speedups — 2026-12-04
+
+| Worker | Deployed version | Git | Replaced |
+|---|---|---|---|
+| `orlon-v3-prod` (orlon.org app) | `92fae90a-7a5d-42c7-9f11-7e8f74ebbfd3` | `console-refresh` @ `4a046e5` | `94725416-a251-4e34-95f2-91c35827f249` |
+| `orlon-web` (WEB worker) | `1a0279c2-ba4a-46c9-8f5a-9ceafb0a2af0` | `master` @ `3626e4a` (clean working tree) | `9d6a60e6-55bf-4ea3-8208-81ff0f54e721` |
+
+App: 3D Creator asks for 18+ and sends it; limit messages name the limit
+that was hit; Settings > Usage shows daily 3D builds. Built from a clean
+worktree under `~/.cache`; 467/467 tests, deploy isolation, tsc.
+
+Worker: passes the 18+ confirmation to 3D builds (`832f48d`), the chat-start
+speedups that were live but uncommitted are now committed (`a72b60e`), and
+pasted data or code no longer prompts an offer to draw (`3626e4a`). Deployed
+from `~/orlon-web-cf` with nothing uncommitted; 345/345 tests on that code.
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 94725416-a251-4e34-95f2-91c35827f249 --name orlon-v3-prod
+
+cd ~/orlon-web-cf
+npx wrangler rollback 9d6a60e6-55bf-4ea3-8208-81ff0f54e721 --name orlon-web
+```
+
+Smoke test: `/`, `/landing`, `/api/health`, `/api/orlon/usage` (signed out),
+`/create/3d` 200; `/api/orlon/about` and `/api/orlon/profile` 401 signed out;
+`/contact` 307.
+
+## Gemini native tools, sidebar menus, and queue tray (2026-12-04)
+
+| Worker | Active version | Source | Previous version |
+|---|---|---|---|
+| `orlon-web` | `135bc0b7-3dcb-4a2f-b849-ceb6860109e0` | `4cb26d5` plus the already-live changes in `src/chats.js`, `src/routes/catalog.js`, and `src/session.js` | `c283e87b-7d61-4728-898c-3e18fbe67672` |
+| `orlon-v3-prod` | `9b89f52a-18ec-40e8-b141-7706e885d178` | `console-refresh` at `eaf4671`, including sidebar menus (`55101cf`) and the queue tray (`d4d88f0`) | `ca2c570b-62b1-4e11-999a-a3a9739ad898` |
+
+The Worker now sends a single set of instructions to models that receive native
+tools. The candidate bundle adds only this fix to the previous live bundle.
+Cloudflare found no asset updates. The web app already served both UI changes,
+and its sidebar and composer chunks matched the local production build.
+
+All 348 Worker unit tests and all 469 app tests passed. The Worker integration
+suite passed its native-tool test and had the same 10 failures as the previous
+live source. Production smoke passed 13 of 15 checks before and after the
+deploy. `/contact` returns the intended Discord redirect, and the upstream
+public model catalog did not list `orlon/auto`. The native-tool check used a
+fixture provider.
+
+```bash
+# Roll back the Gemini prompt change while keeping the prior Worker changes.
+cd ~/orlon-web-cf
+npx wrangler rollback c283e87b-7d61-4728-898c-3e18fbe67672 --name orlon-web
+```
+
+## Orlon feedback release (December 4, 2026)
+
+| Worker | Active version | Verified source | Previous version |
+|---|---|---|---|
+| `quark-proxy` | `7850b914-2f22-40a0-aab7-00e69e034c8f` | `7cc6b6d` | `c38c4666-83f3-4e20-b566-de968286869f` |
+| `orlon-web` | `20a1f75e-5184-4b0e-bb9d-a1c9e220b27e` | `54684b1` | `3a284952-266a-4a3b-901e-4b3ba4c18ffe` |
+| `orlon-v3-prod` | `ae982da1-f6da-40d3-a163-b6fe3ec9917b` | `79efc6e` | `1f822178-5d82-4f0f-9292-c71032154424` |
+
+The prior app version includes the mobile drawer gestures, horizontal
+suggestions, theme animation fix, and model and account feedback improvements.
+The prior private web version includes the smaller prompt guides and Auto guest
+routing. Roll back each Worker separately if needed.
+
+The live site passed all 15 smoke checks. A single signed-out device received
+three model replies, then received the sign-in prompt. The direct German memory
+command passed its signed-in Worker integration test. Six failures in the full
+Worker integration suite also occurred before this release.
+
+Orlon Code 2.5.6 uses Code source `f2374ac9ec`. Both production installers and
+update manifests were verified against the packaged SHA-512 digests. The older
+public installer objects were removed after the update endpoints returned 2.5.6.
+The desktop download state is independent of the Worker versions in this table.

@@ -165,14 +165,17 @@ test("a citation straight after a word is linked too", async () => {
     { url: "https://a.example/x" },
     { url: "https://b.example/y" },
   ])
-  assert.ok(out.includes("grew[1](https://a.example/x)"))
+  // Spacing is normalised before the link is added, so a marker glued to a
+  // word still renders with a space in front of the chip.
+  assert.ok(out.includes("grew [1](https://a.example/x)"))
   assert.ok(out.includes(" [2](https://b.example/y)"))
-  // Adjacent citations are both links, so the group stays readable.
+  // Adjacent citations are both links and stay adjacent, with one space in
+  // front of the group.
   assert.ok(
     linkCitations("Both[1][2]", [
       { url: "https://a.example/x" },
       { url: "https://b.example/y" },
-    ]).includes("Both[1](https://a.example/x)[2](https://b.example/y)")
+    ]).includes("Both [1](https://a.example/x)[2](https://b.example/y)")
   )
   // Markdown links and references are left alone.
   assert.equal(
@@ -251,4 +254,24 @@ test("intelligent-ui and smart-ui fence aliases are recognised", async () => {
   assert.equal(isUiBlock("intelligent-ui", "{}"), true)
   assert.equal(isUiBlock("smart-ui", "{}"), true)
   assert.equal(isUiBlock("orlon_ui", "{}"), true)
+})
+
+test("a loose one-line spec the model fenced as json still renders", async () => {
+  const { isUiBlock } = await import("../lib/orlon-ui/schema.ts")
+  const loose =
+    'v: 1, type: followups, options: ["Convert this to Tailwind", "Show the config"]'
+  assert.equal(isUiBlock("json", loose), true, "never shown as raw code")
+  assert.equal(isUiBlock(undefined, `{ ${loose} }`), true)
+  assert.deepEqual(parseSpec(loose), {
+    type: "followups",
+    options: ["Convert this to Tailwind", "Show the config"],
+  })
+  // Commas and colons inside the strings stay as written.
+  assert.deepEqual(parseSpec('v: 1, type: followups, options: ["a: b, c", "d"]'), {
+    type: "followups",
+    options: ["a: b, c", "d"],
+  })
+  // An ordinary loose example without the marker is still code.
+  assert.equal(isUiBlock("json", "name: chart, type: bar"), false)
+  assert.equal(isUiBlock("yaml", loose), false)
 })

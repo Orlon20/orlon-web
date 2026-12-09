@@ -31,7 +31,7 @@ import { create3dApi, type Create3DError } from "@/lib/create3d/api"
 import type { Library, SavedModel } from "@/lib/create3d/types"
 import { EASE_STANDARD } from "@/lib/motion"
 import { cn } from "@/lib/utils"
-import { useQueryClient, type UseQueryResult } from "@tanstack/react-query"
+import { useQueryClient, type QueryKey, type UseQueryResult } from "@tanstack/react-query"
 import { Box, Loader2, Plus, Trash2 } from "lucide-react"
 import { motion } from "motion/react"
 import { useState } from "react"
@@ -136,6 +136,7 @@ export function LibraryDialog({
   open,
   onOpenChange,
   library,
+  libraryKey,
   onOpen,
   currentId,
   onDeleted,
@@ -145,6 +146,8 @@ export function LibraryDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   library: UseQueryResult<Library, Create3DError>
+  /** The account-scoped cache key of `library`, for optimistic updates. */
+  libraryKey: QueryKey
   onOpen: (id: string) => Promise<void>
   currentId: string | null
   onDeleted: (id: string) => void
@@ -162,15 +165,15 @@ export function LibraryDialog({
     const item = deleting
     setDeleting(null)
     if (!item) return
-    const previous = queryClient.getQueryData<Library>(["create3d-library"])
-    queryClient.setQueryData<Library>(["create3d-library"], (old) =>
+    const previous = queryClient.getQueryData<Library>(libraryKey)
+    queryClient.setQueryData<Library>(libraryKey, (old) =>
       old ? { ...old, models: old.models.filter((m) => m.id !== item.id) } : old
     )
     try {
       await create3dApi.remove(item.id)
       onDeleted(item.id)
     } catch (error) {
-      queryClient.setQueryData(["create3d-library"], previous)
+      queryClient.setQueryData(libraryKey, previous)
       toast({
         title: error instanceof Error ? error.message : "Couldn't delete that.",
         status: "error",
@@ -246,7 +249,7 @@ export function LibraryDialog({
   const subtitle =
     typeof left === "number"
       ? `${left} high quality build${left === 1 ? "" : "s"} left today`
-      : "Everything you've built in Create 3D."
+      : "Everything you've built in 3D Creator."
 
   return (
     <>

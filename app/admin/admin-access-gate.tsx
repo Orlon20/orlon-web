@@ -71,12 +71,12 @@ function Shell({
   wide?: boolean
 }) {
   return (
-    <main className="orlon-app-shell bg-background text-foreground relative flex min-h-svh w-full flex-col">
+    <main className="orlon-app-shell bg-background text-foreground fixed inset-0 flex flex-col overflow-hidden">
       <TopLeftBrand />
-      <div className="flex w-full flex-1 items-center justify-center px-5 pb-16">
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-y-auto px-5 py-8">
         <div
           className={cn(
-            "bg-card border-border/60 mx-auto w-full rounded-2xl border p-5 shadow-xs sm:p-6 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.045),0_4px_20px_-6px_rgba(0,0,0,0.45)]",
+            "bg-card border-border/60 [box-shadow:var(--dialog-shadow)] mx-auto w-full rounded-2xl border p-5 sm:p-6",
             wide ? "max-w-[440px]" : "max-w-[380px]"
           )}
         >
@@ -393,9 +393,9 @@ function Denied({ gate }: { gate: AdminGateView }) {
 
   if (gate.reason !== "owner_not_configured") {
     return (
-      <main className="orlon-app-shell bg-background text-foreground relative flex min-h-svh w-full flex-col">
+      <main className="orlon-app-shell bg-background text-foreground fixed inset-0 flex flex-col overflow-hidden">
         <TopLeftBrand />
-        <div className="flex w-full flex-1 items-center justify-center px-5 pb-16">
+        <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-y-auto px-5 py-8">
           <div className="text-center">
             <p className="text-sm font-medium text-foreground">
               You do not have access to console.

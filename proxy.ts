@@ -1,6 +1,7 @@
 import { updateSession } from "@/utils/supabase/middleware"
 import { NextRequest, NextResponse } from "next/server"
 import { validateCsrfToken } from "./lib/csrf"
+import { DISCORD_URL } from "./lib/seo"
 
 const ADMIN_HOSTNAME = "admin.orlon.org"
 
@@ -43,17 +44,22 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "SAMEORIGIN",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
+  "Permissions-Policy":
+    "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), display-capture=(), browsing-topics=(), interest-cohort=()",
   "Cross-Origin-Opener-Policy": "same-origin",
 }
 
 function withSecurityHeaders(
   response: NextResponse,
   secure: boolean,
-  noindex = false
+  noindex = false,
+  denyFraming = false
 ) {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     response.headers.set(name, value)
+  }
+  if (denyFraming) {
+    response.headers.set("X-Frame-Options", "DENY")
   }
   if (noindex) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow")
@@ -61,14 +67,10 @@ function withSecurityHeaders(
   if (secure) {
     response.headers.set(
       "Strict-Transport-Security",
-      "max-age=31536000; includeSubDomains"
+      "max-age=63072000; includeSubDomains"
     )
   }
   return response
-}
-
-function isStagingHost(request: NextRequest): boolean {
-  return getHostname(request) === "staging.orlon.org"
 }
 
 /** Routes that must never appear in a search or AI index. */
@@ -90,9 +92,7 @@ function privateForRobots(pathname: string): boolean {
     pathname.startsWith("/create/") ||
     pathname === "/share" ||
     pathname.startsWith("/share/") ||
-    pathname === "/chat" ||
-    pathname === "/discover" ||
-    pathname.startsWith("/discover/")
+    pathname === "/chat"
   )
 }
 
@@ -116,14 +116,26 @@ function supabaseOrigin(): string {
  * `frame-ancestors`/`form-action` stop the page being framed or silently
  * posting elsewhere.
  */
-function contentSecurityPolicy(isDev: boolean): string {
+function contentSecurityPolicy(isDev: boolean, denyFraming = false): string {
   const supabase = supabaseOrigin()
+  // The browser client subscribes to Supabase Realtime, which opens a
+  // WebSocket to the project host. Allow that exact host rather than `wss:`.
+  const supabaseRealtime = supabase ? supabase.replace(/^https:/, "wss:") : ""
   const script = isDev
-    ? "'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://assets.onedollarstats.com https://static.cloudflareinsights.com"
-    : "'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://analytics.umami.is https://vercel.live https://assets.onedollarstats.com https://static.cloudflareinsights.com"
-  const connect = isDev
-    ? `'self' wss: https://api.openai.com https://api.mistral.ai https://api.supabase.com ${supabase} https://api.github.com https://collector.onedollarstats.com https://cloudflareinsights.com`
-    : `'self' wss: https://api.openai.com https://api.mistral.ai https://api.supabase.com ${supabase} https://api-gateway.umami.dev https://api.github.com https://collector.onedollarstats.com https://cloudflareinsights.com`
+    ? "'self' 'unsafe-inline' 'unsafe-eval'"
+    : "'self' 'unsafe-inline'"
+  const connect = [
+    "'self'",
+    ...(isDev ? ["wss:"] : []),
+    "https://api.openai.com",
+    "https://api.mistral.ai",
+    "https://api.supabase.com",
+    supabase,
+    supabaseRealtime,
+    "https://api.github.com",
+  ]
+    .filter(Boolean)
+    .join(" ")
   return [
     "default-src 'self'",
     `script-src ${script}`,
@@ -133,8 +145,8 @@ function contentSecurityPolicy(isDev: boolean): string {
     "media-src 'self' blob:",
     "img-src 'self' data: https: blob:",
     `connect-src ${connect}`,
-    "frame-src 'self' https://vercel.live",
-    "frame-ancestors 'self'",
+    "frame-src 'self'",
+    `frame-ancestors ${denyFraming ? "'none'" : "'self'"}`,
     "form-action 'self'",
     "base-uri 'none'",
     "object-src 'none'",
@@ -155,69 +167,16 @@ function isAdminHost(request: NextRequest): boolean {
   return hostname === ADMIN_HOSTNAME || hostname === "admin.localhost"
 }
 
-function stagingBasicAuth(request: NextRequest) {
-  const expectedPair = process.env.ORLON_STAGING_BASIC_AUTH?.trim()
-  if (!expectedPair) return null
-  let expected = ""
-  try {
-    expected = `Basic ${btoa(expectedPair)}`
-  } catch {
-    return null
-  }
-  if (request.headers.get("authorization") === expected) return null
-  return new NextResponse("Orlon staging requires authorization.", {
-    status: 401,
-    headers: {
-      "WWW-Authenticate": 'Basic realm="Orlon staging", charset="UTF-8"',
-      "Cache-Control": "no-store",
-    },
-  })
-}
-
-/**
- * A staging deployment may look at real account data, but it must not edit
- * live chats, preferences, subscriptions or Discover saves. Sign-in and MFA
- * cookies are the only writes allowed; read-only search and the import pull
- * are explicitly safe.
- */
-const READ_ONLY_WRITE =
-  /^\/api\/(?:orlon\/account\/(?:login|logout|mfa(?:\/.*)?|google)|orlon\/legacy-chats|orlon\/discover(?:\/understand)?|create-chat|create-guest)$/
-
-function readOnlyBlock(request: NextRequest, pathname: string) {
-  if (process.env.ORLON_READ_ONLY !== "1") return null
-  if (SAFE_METHODS.has(request.method)) return null
-  if (!pathname.startsWith("/api/")) return null
-  if (
-    pathname === "/api/orlon/account/google" &&
-    process.env.ORLON_GOOGLE_STAGING_READY !== "1"
-  ) {
-    return NextResponse.json(
-      {
-        error:
-          "Google sign-in for staging is waiting for the API callback allowlist.",
-        code: "staging_google_unavailable",
-      },
-      { status: 403, headers: { "Cache-Control": "no-store" } }
-    )
-  }
-  if (READ_ONLY_WRITE.test(pathname)) return null
-  return NextResponse.json(
-    {
-      error:
-        "This staging site is read-only. Changes to live Orlon data are disabled.",
-      code: "staging_read_only",
-    },
-    { status: 403, headers: { "Cache-Control": "no-store" } }
-  )
-}
-
 export async function proxy(request: NextRequest) {
   const isDev = process.env.NODE_ENV === "development"
   const secure = process.env.NODE_ENV === "production"
   const { pathname } = request.nextUrl
-  const stagingHost = isStagingHost(request)
   const publicPath = pathname.replace(/\/$/, "") || "/"
   const publicContent = PUBLIC_CONTENT.has(publicPath)
+  const adminFraming =
+    isAdminHost(request) ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/")
   const isRscRequest =
     request.headers.get("rsc") === "1" ||
     request.headers.has("next-router-state-tree")
@@ -233,7 +192,7 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.protocol = "https:"
     url.host = "orlon.org"
-    return NextResponse.redirect(url, 308)
+    return withSecurityHeaders(NextResponse.redirect(url, 308), secure)
   }
 
   // The Android webview opens /chat?app=<version>. Keep that entry point
@@ -241,24 +200,14 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/chat" || pathname === "/chat/") {
     const url = request.nextUrl.clone()
     url.pathname = "/"
-    return NextResponse.redirect(url, 307)
+    return withSecurityHeaders(NextResponse.redirect(url, 307), secure)
   }
 
-  // The public contact page is gone. Send old links to the app instead of a
-  // dead page.
+  // The public contact page is gone. Old links, including Orlon Code's help
+  // link in earlier builds, go to the Discord where people report bugs.
   if (pathname === "/contact" || pathname === "/contact/") {
-    const url = request.nextUrl.clone()
-    url.pathname = "/"
-    return NextResponse.redirect(url, 308)
+    return withSecurityHeaders(NextResponse.redirect(DISCORD_URL, 307), secure)
   }
-
-  // Optional defense in depth for a staging hostname. Production does not
-  // set the variable, and Cloudflare Access is still the primary gate.
-  const stagingGate = stagingBasicAuth(request)
-  if (stagingGate) return withSecurityHeaders(stagingGate, secure, true)
-
-  const readOnly = readOnlyBlock(request, pathname)
-  if (readOnly) return withSecurityHeaders(readOnly, secure, true)
 
   // Admin subdomain: rewrite admin.orlon.org/* to /admin/*
   if (isAdminHost(request)) {
@@ -267,7 +216,12 @@ export async function proxy(request: NextRequest) {
     if (pathname === "/console" || pathname === "/console/") {
       const url = request.nextUrl.clone()
       url.pathname = "/admin"
-      return NextResponse.redirect(url, 307)
+      return withSecurityHeaders(
+        NextResponse.redirect(url, 307),
+        secure,
+        false,
+        true
+      )
     }
     if (
       !pathname.startsWith("/api/") &&
@@ -286,9 +240,9 @@ export async function proxy(request: NextRequest) {
       })
       rewriteResponse.headers.set(
         "Content-Security-Policy",
-        contentSecurityPolicy(isDev)
+        contentSecurityPolicy(isDev, true)
       )
-      return withSecurityHeaders(rewriteResponse, secure, true)
+      return withSecurityHeaders(rewriteResponse, secure, true, true)
     }
   }
 
@@ -303,14 +257,16 @@ export async function proxy(request: NextRequest) {
           )
         : NextResponse.next(),
       secure,
-      true
+      true,
+      adminFraming
     )
   }
 
   const response = withSecurityHeaders(
     await updateSession(request),
     secure,
-    stagingHost || privateForRobots(pathname)
+    privateForRobots(pathname),
+    adminFraming
   )
   if (
     publicContent &&
@@ -328,8 +284,14 @@ export async function proxy(request: NextRequest) {
   }
 
   // CSRF protection for state-changing page requests: the header must be a
-  // valid token *and* match this browser's cookie.
-  if (["POST", "PUT", "DELETE"].includes(request.method)) {
+  // valid token *and* match this browser's cookie. Next server actions cannot
+  // send that header; Next validates their Origin/Host itself and their action
+  // id is unguessable, so they are left to that check.
+  const isServerAction = request.headers.has("next-action")
+  if (
+    !isServerAction &&
+    ["POST", "PUT", "DELETE", "PATCH"].includes(request.method)
+  ) {
     const csrfCookie = request.cookies.get("csrf_token")?.value
     const headerToken = request.headers.get("x-csrf-token")
 
@@ -339,19 +301,28 @@ export async function proxy(request: NextRequest) {
       headerToken !== csrfCookie ||
       !validateCsrfToken(headerToken)
     ) {
-      return new NextResponse("Invalid CSRF token", { status: 403 })
+      return withSecurityHeaders(
+        new NextResponse("Invalid CSRF token", { status: 403 }),
+        secure,
+        false,
+        adminFraming
+      )
     }
   }
 
-  response.headers.set("Content-Security-Policy", contentSecurityPolicy(isDev))
+  response.headers.set(
+    "Content-Security-Policy",
+    contentSecurityPolicy(isDev, adminFraming)
+  )
 
   return response
 }
 
 export const config = {
-  // API routes are included so writes get origin enforcement; static assets
-  // and images are still skipped.
+  // API routes are included so writes get origin enforcement; known static
+  // assets are skipped by exact path. Suffix-based exclusions are avoided
+  // because they also match dynamic HTML routes such as /c/<id>.png.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|(?:favicon\\.ico|apple-icon\\.png|banner_forest\\.jpg|banner_ocean\\.jpg|downloads/orlon\\.apk|icon-192\\.png|icon-512\\.png|landing/hero-horizon\\.jpg|landing/real-orlon-chat\\.png|landing/real-orlon-code\\.png|llms\\.txt|og-orlon\\.jpg|orlon-code-icon\\.png|orlon-mark\\.svg|orlon-wordmark\\.svg)$).*)",
   ],
 }

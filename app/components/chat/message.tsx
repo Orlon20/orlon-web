@@ -11,6 +11,7 @@ type MessageProps = {
   id: string
   attachments?: MessageType["experimental_attachments"]
   isLast?: boolean
+  animateIn?: boolean
   /** The person's next message, for Smart UI selections. */
   reply?: string | null
   onDelete: (id: string) => void
@@ -31,6 +32,7 @@ export function Message({
   id,
   attachments,
   isLast,
+  animateIn = true,
   reply,
   onEdit,
   onReload,
@@ -64,6 +66,7 @@ export function Message({
         onEdit={onEdit}
         id={id}
         attachments={attachments}
+        animateIn={animateIn}
         className={className}
         messageGroupId={messageGroupId}
         isUserAuthenticated={isUserAuthenticated}
@@ -80,6 +83,7 @@ export function Message({
         copyToClipboard={copyToClipboard}
         onReload={onReload}
         isLast={isLast}
+        animateIn={animateIn}
         reply={reply ?? null}
         parts={parts}
         annotations={annotations}

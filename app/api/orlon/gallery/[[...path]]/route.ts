@@ -1,4 +1,4 @@
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 import { fail, json, readBody } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
@@ -58,8 +58,8 @@ export async function GET(request: Request, { params }: Ctx) {
 
   let reply: Response
   try {
-    reply = await fetch(
-      `${ORLON_API_BASE_URL}${target.path}${query.size ? `?${query}` : ""}`,
+    reply = await apiFetch(
+      `${target.path}${query.size ? `?${query}` : ""}`,
       {
         headers: target.binary
           ? { ...orlonHeaders(device, token), Accept: "image/*" }
@@ -79,10 +79,11 @@ export async function GET(request: Request, { params }: Ctx) {
     if (!/^image\/(png|jpeg|webp)$/.test(type))
       return fail(502, "Image unavailable.")
     // Gallery images never change once published; removal returns 404.
+    // Keep the stale window short so a removed image stops showing quickly.
     return new Response(reply.body, {
       headers: {
         "Content-Type": type,
-        "Cache-Control": "public, max-age=300, stale-while-revalidate=86400",
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
         "X-Content-Type-Options": "nosniff",
       },
     })
@@ -115,7 +116,7 @@ export async function POST(request: Request, { params }: Ctx) {
   const { device, fresh } = deviceId(request)
   const cookies = fresh ? [deviceCookie(device)] : []
   try {
-    const reply = await fetch(`${ORLON_API_BASE_URL}/v1/gallery/heart`, {
+    const reply = await apiFetch("/v1/gallery/heart", {
       method: "POST",
       headers: {
         ...orlonHeaders(device, session.token),

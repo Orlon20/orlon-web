@@ -3,7 +3,11 @@
 import { ChatInput } from "@/app/components/chat-input/chat-input"
 import { ComposerDock } from "@/app/components/chat-input/composer-dock"
 import { ComposerFooter } from "@/app/components/chat-input/composer-footer"
-import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
+import {
+  COMPOSER_MAX_WIDTH,
+  COMPOSER_WELCOME_HEADING,
+  COMPOSER_WELCOME_LAYOUT,
+} from "@/app/components/chat-input/composer-styles"
 import { Suggestions } from "@/app/components/chat-input/suggestions"
 import { useModel } from "@/app/components/chat/use-model"
 import { useModel as useModelCatalog } from "@/lib/model-store/provider"
@@ -18,6 +22,9 @@ import {
   type ScrollToBottomState,
 } from "@/components/prompt-kit/scroll-button"
 import { GreetingReveal } from "@/components/ui/greeting-reveal"
+import type { MascotMood } from "@/components/icons/orlon-mascot"
+import { GreetingMascotStage } from "./greeting-mascot"
+import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
 import { AdultConfirm } from "./adult-confirm"
 import { CanvasPane } from "./canvas-pane"
 import { toNormalizedError } from "@/lib/chat-error"
@@ -42,6 +49,7 @@ import {
 import { CanvasProvider } from "@/lib/orlon-ui/canvas"
 import { useProjects } from "@/lib/projects/provider"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
+import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
 import { MessageSquareDashed, SquarePen } from "lucide-react"
@@ -74,6 +82,21 @@ const ImageLibrary = dynamic(
   { ssr: false }
 )
 
+const INACTIVITY_SLEEP_MS = 28_000
+const MASCOT_SEARCH_PHASES = new Set([
+  "search",
+  "recent",
+  "pricing",
+  "sources",
+  "comparison",
+  "modelPricing",
+  "weather",
+  "market",
+  "stock",
+  "data",
+  "image_search",
+])
+
 export function Chat({
   greeting = DEFAULT_GREETING,
   greetingName,
@@ -98,6 +121,13 @@ export function Chat({
     [chatId, getChatById]
   )
 
+  // The tab names the conversation you are in, not the app, so several open
+  // chats stay distinguishable. A new or untitled chat keeps the app's title.
+  const chatTitle = currentChat?.title?.trim() || ""
+  useEffect(() => {
+    document.title = chatTitle ? `${chatTitle} · Orlon` : "Orlon"
+  }, [chatTitle])
+
   // A chat in a project (or a new one started from a project's page, via
   // ?project=) sends the project's instructions with every message.
   const searchParams = useSearchParams()
@@ -121,6 +151,7 @@ export function Chat({
   } = useMessages()
   const { user } = useUser()
   const { preferences } = useUserPreferences()
+  const [stageGrid] = useDevicePreference("stage-grid")
   const { draftValue, clearDraft } = useChatDraft(chatId)
 
   // File upload functionality
@@ -152,6 +183,12 @@ export function Chat({
   // Latches once the first message is on screen, so the greeting does not
   // flash back while the placeholder is swapped for the saved message.
   const [startedHere, setStartedHere] = useState(false)
+  const [pendingImage, setPendingImage] = useState(false)
+  const [activityTick, setActivityTick] = useState(0)
+  const [sleptForKey, setSleptForKey] = useState<string | null>(null)
+  const noteComposerActivity = useCallback(() => {
+    setActivityTick((tick) => tick + 1)
+  }, [])
   const [scrollState, setScrollState] = useState<ScrollToBottomState | null>(
     null
   )
@@ -199,6 +236,7 @@ export function Chat({
     isSubmitting,
     enableSearch,
     setEnableSearch,
+    searchDepth,
     submit,
     handleSuggestion,
     handleReload,
@@ -275,11 +313,13 @@ export function Chat({
       ? lastGeneratedImage?.id ?? undefined
       : undefined
     const hasImageContext = Boolean(remixId || referenceId || editReference || intent.kind !== "none")
+    setPendingImage(hasImageContext)
     const sent = await submit(hasImageContext ? {
       imageMode: true,
       remixId,
       referenceId: referenceId ?? editReference,
     } : undefined)
+    if (!sent) setPendingImage(false)
     if (sent && (remixId || referenceId)) clearImageReference()
     return sent
   }, [clearImageReference, files, input, lastGeneratedImage, lastUserText, remixId, referenceId, submit])
@@ -293,7 +333,14 @@ export function Chat({
 
   // Smart UI choices and follow-ups arrive here and go out as the person's
   // next message; the composer draft is left untouched.
-  useEffect(() => listenForSubmissions(handleSuggestion), [handleSuggestion])
+  useEffect(
+    () =>
+      listenForSubmissions((suggestion, ...rest) => {
+        setPendingImage(imageIntent(suggestion).kind !== "none")
+        return handleSuggestion(suggestion, ...rest)
+      }),
+    [handleSuggestion]
+  )
 
   useEffect(
     () =>
@@ -345,6 +392,19 @@ export function Chat({
     userStoppedRef.current = true
     stop()
   }, [stop])
+
+  // Press Escape while a reply is streaming (and no dialog/menu is open) to stop it.
+  useKeyShortcut(
+    (e) =>
+      e.key === "Escape" &&
+      !e.shiftKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      isGenerating &&
+      !document.querySelector('[role="dialog"], [role="menu"], [data-state="open"][role="listbox"]'),
+    () => stopWithQueueReset()
+  )
 
   const enqueueMessage = useCallback(() => {
     const trimmed = input.trim()
@@ -407,6 +467,79 @@ export function Chat({
   }, [handleSuggestion, isSubmitting, queuedMessages, status])
 
   // Memoize the chat input props
+  const sending =
+    isSubmitting || status === "submitted" || status === "streaming"
+  // Keep the greeting and the composer where they are until the first
+  // message is actually on screen. Using `isSubmitting` alone moved the
+  // composer onto an empty conversation before the message landed. The
+  // latch keeps it from flashing back during the placeholder swap.
+  const showOnboarding =
+    !chatId && messages.length === 0 && !(startedHere && sending)
+
+  const hasError = Boolean(chatError) || (!showOnboarding && status === "error")
+  const lastAssistant = messages.findLast(
+    (message) => message.role === "assistant"
+  )
+  const activeTurn = useMemo(
+    () => (lastAssistant ? orlonTurnOf(lastAssistant.annotations) : null),
+    [lastAssistant]
+  )
+  const activeStep = activeTurn?.steps.findLast(
+    (step) => step.state === "active"
+  )
+  const activeActivityKey = `${activityTick}:${sending}:${hasError}:${input.length > 0 ? 1 : 0}:${messages.length}:${chatId ?? ""}:${enableSearch}`
+  const isMascotSleeping =
+    !sending && !hasError && sleptForKey === activeActivityKey
+
+  useEffect(() => {
+    if (sending || hasError) return
+    const timer = window.setTimeout(() => {
+      setSleptForKey(activeActivityKey)
+    }, INACTIVITY_SLEEP_MS)
+    return () => window.clearTimeout(timer)
+  }, [activeActivityKey, hasError, sending])
+
+  const mascotMood: MascotMood = useMemo(() => {
+    if (hasError) return "error"
+    if (sending) {
+      if (
+        activeStep?.phase === "creation" ||
+        activeStep?.phase === "model3d" ||
+        pendingImage
+      ) {
+        return "image"
+      }
+      if (
+        activeTurn?.research ||
+        searchDepth === "research" ||
+        searchDepth === "deep"
+      ) {
+        return "research"
+      }
+      if (
+        (activeStep && MASCOT_SEARCH_PHASES.has(activeStep.phase)) ||
+        (enableSearch && status === "submitted" && !activeStep)
+      ) {
+        return "searching"
+      }
+      return status === "streaming" ? "generating" : "thinking"
+    }
+    if (isMascotSleeping) return "sleeping"
+    if (input.trim().length > 0) return "typing"
+    return "idle"
+  }, [
+    activeStep,
+    activeTurn?.research,
+    enableSearch,
+    hasError,
+    input,
+    isMascotSleeping,
+    pendingImage,
+    searchDepth,
+    sending,
+    status,
+  ])
+
   const chatInputProps = useMemo(
     () => ({
       value: input,
@@ -430,6 +563,8 @@ export function Chat({
       onQueueMessage: enqueueMessage,
       onRemoveQueued: removeQueuedMessage,
       onEditQueued: editQueuedMessage,
+      mascotMood: !showOnboarding ? mascotMood : undefined,
+      onComposerActivity: noteComposerActivity,
     }),
     [
       input,
@@ -453,17 +588,11 @@ export function Chat({
       enqueueMessage,
       removeQueuedMessage,
       editQueuedMessage,
+      showOnboarding,
+      mascotMood,
+      noteComposerActivity,
     ]
   )
-
-  const sending =
-    isSubmitting || status === "submitted" || status === "streaming"
-  // Keep the greeting and the composer where they are until the first
-  // message is actually on screen. Using `isSubmitting` alone moved the
-  // composer onto an empty conversation before the message landed. The
-  // latch keeps it from flashing back during the placeholder swap.
-  const showOnboarding =
-    !chatId && messages.length === 0 && !(startedHere && sending)
   const composerSurface = useRef<HTMLDivElement>(null)
   const onboardingPosition = useRef<{ top: number; keyboardOpen: boolean } | null>(null)
 
@@ -505,9 +634,6 @@ export function Chat({
     return () => animation.cancel()
   }, [showOnboarding])
 
-  // A saved chat is already a conversation; on the home screen the footer
-  // switches as soon as the first send starts.
-  const conversationStarted = Boolean(chatId) || messages.length > 0 || sending
   const emptyChat =
     !!chatId && messages.length === 0 && !isSubmitting && status === "ready"
   // Still loading, or loaded but not yet handed to the conversation (one
@@ -529,6 +655,7 @@ export function Chat({
       chatError?.reconnecting
     )
       return
+    setPendingImage(false)
     retryingRef.current = true
     clearChatError()
     const work = retry === "send" ? sendFromComposer() : handleReload()
@@ -605,6 +732,7 @@ export function Chat({
       isAuthenticated,
       replyError,
       errorAction,
+      chatError?.action,
       chatError?.retry,
       chatError?.reconnecting,
       retryChat,
@@ -665,11 +793,25 @@ export function Chat({
   // The pills leave together with the greeting, so the composer makes one
   // move instead of two.
   const hasSuggestions = preferences.promptSuggestions && showOnboarding
+  const suggestions = hasSuggestions ? (
+    <Suggestions
+      showCreate3D
+      value={input}
+      onValueChange={handleInputChange}
+      onSuggestion={handleSuggestion}
+    />
+  ) : undefined
 
   return (
     <CanvasProvider>
-      <div className="flex h-full min-h-0 w-full">
-        <div data-orlon-surface="chat" className="@container/main relative flex h-full min-h-0 flex-1 flex-col">
+      <div className="flex h-full min-h-0 min-w-0 w-full">
+        <div
+          data-orlon-surface="chat"
+          className="@container/main relative isolate flex h-full min-h-0 flex-1 flex-col"
+        >
+          {showOnboarding && stageGrid && (
+            <div aria-hidden className="orlon-chat-stage-backdrop pointer-events-none absolute inset-0 -z-10" />
+          )}
       <DialogAuth open={hasDialogAuth} setOpen={setHasDialogAuth} />
       {(imageLibraryOpen || imageLibraryRequested) && (
         <ImageLibrary
@@ -692,22 +834,35 @@ export function Chat({
         />
       )}
 
-      <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-end md:justify-center">
+      <div
+        className={cn(
+          "flex min-h-0 w-full flex-1 flex-col items-center justify-end md:justify-center",
+          showOnboarding && "md:pt-[min(7vh,4rem)]"
+        )}
+      >
         <AnimatePresence initial={false} mode="popLayout">
           {showOnboarding ? (
             <motion.div
               key="onboarding"
-              className="pt-app-header flex min-h-0 w-full flex-1 items-center justify-center px-6 pb-[min(8vh,4rem)] md:flex-none md:px-0 md:pt-0 md:pb-0"
+              className={cn(
+                COMPOSER_WELCOME_LAYOUT,
+                "flex-col max-md:px-5 max-md:in-data-[keyboard=open]:invisible"
+              )}
               initial={false}
               animate={{ opacity: 1 }}
             >
-              <GreetingReveal
-                key={stableGreeting}
-                as="h1"
-                text={stableGreeting}
-                delay={32}
-                className="max-w-[22rem] text-center text-[24px] leading-[1.25] font-semibold tracking-[-0.02em] max-md:transition-opacity max-md:duration-(--duration-dialog) max-md:in-data-[keyboard=open]:opacity-0 max-md:in-data-[keyboard=open]:duration-0 sm:max-w-[34rem] md:mb-6 @min-[80rem]/main:max-w-[40rem]"
-              />
+              <GreetingMascotStage mood={mascotMood}>
+                <GreetingReveal
+                  key={stableGreeting}
+                  as="h1"
+                  text={stableGreeting}
+                  delay={32}
+                  className={cn(
+                    COMPOSER_WELCOME_HEADING,
+                    "max-md:mb-0 max-md:max-w-[21rem] max-md:text-[clamp(1.3125rem,5.4vw,1.5rem)]"
+                  )}
+                />
+              </GreetingMascotStage>
             </motion.div>
           ) : (
             <motion.div
@@ -746,7 +901,7 @@ export function Chat({
         </AnimatePresence>
 
         <ComposerDock
-          className="@min-[80rem]/main:max-w-[clamp(760px,56cqw,880px)]"
+          className="max-md:shrink-0 max-md:px-3 max-md:in-data-[keyboard=open]:pb-2"
           composer={
             <div ref={composerSurface} className="relative z-(--z-raised) w-full">
               <AnimatePresence initial={false}>
@@ -757,7 +912,7 @@ export function Chat({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 4 }}
                     transition={{ duration: 0.18 }}
-                    className="pointer-events-none absolute inset-x-0 bottom-full z-(--z-raised) mb-2 px-3"
+                    className="pointer-events-none absolute inset-x-0 bottom-full z-(--z-nav) mb-2 px-3"
                   >
                     <ErrorNotice
                       error={sendError}
@@ -783,20 +938,11 @@ export function Chat({
               <ChatInput {...chatInputProps} />
             </div>
           }
-          suggestions={
-            hasSuggestions ? (
-              <Suggestions
-                showCreate3D
-                value={input}
-                onValueChange={handleInputChange}
-                onSuggestion={handleSuggestion}
-              />
-            ) : undefined
-          }
+          suggestions={suggestions}
         />
       </div>
 
-      <ComposerFooter started={conversationStarted} />
+      <ComposerFooter />
       <FeedbackWidget authUserId={user?.id} />
         </div>
         <CanvasPane />

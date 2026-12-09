@@ -33,7 +33,6 @@ export function ButtonSearch({
             aria-label="Search"
           >
             <GlobeIcon className="size-4" />
-            Search
           </Button>
         </PopoverTrigger>
         <PopoverContentAuth />
@@ -47,9 +46,12 @@ export function ButtonSearch({
       className={cn(
         COMPOSER_CONTROL,
         "has-[>svg]:px-2.5 md:has-[>svg]:px-3",
-        isSelected && "border-ring/40 bg-accent dark:bg-accent"
+        isSelected &&
+          "bg-info/10 text-info hover:bg-info/15 hover:text-info dark:bg-info/12 dark:hover:bg-info/18"
       )}
       onClick={handleClick}
+      aria-label="Search the web"
+      aria-pressed={isSelected}
     >
       <GlobeIcon className="size-4" />
       <span className="hidden md:block">Search</span>

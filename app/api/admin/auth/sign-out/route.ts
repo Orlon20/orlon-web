@@ -12,7 +12,13 @@ export async function POST(request: Request) {
     return authJson({ error: "Open the admin console to continue." }, 403)
   }
   const token = adminSessionToken(request)
-  await deleteAdminSession(token)
+  try {
+    await deleteAdminSession(token)
+  } catch (error) {
+    // Still clear the cookie below: a store error must not leave the console
+    // looking signed in.
+    console.error("Failed to delete admin session:", error)
+  }
   const gate = await getAdminGate(request).catch(() => null)
   if (gate?.state === "ok" && gate.user) {
     await appendAudit({

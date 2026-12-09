@@ -36,7 +36,7 @@ export function EmptyState({
       <div className="relative mb-6 h-[84px] w-[112px]" aria-hidden>
         <span className="bg-muted border-border ease-standard absolute inset-x-3 top-1.5 bottom-1.5 [transform:rotate(-9deg)_translateX(-14px)] rounded-2xl border shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-transform duration-300 group-hover/empty:[transform:rotate(-13deg)_translateX(-22px)] motion-reduce:transition-none dark:shadow-none" />
         <span className="bg-muted border-border ease-standard absolute inset-x-3 top-1.5 bottom-1.5 [transform:rotate(9deg)_translateX(14px)] rounded-2xl border shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-transform duration-300 group-hover/empty:[transform:rotate(13deg)_translateX(22px)] motion-reduce:transition-none dark:shadow-none" />
-        <span className="bg-card border-border ease-standard absolute inset-x-3 inset-y-0 grid place-items-center rounded-2xl border shadow-[0_6px_20px_-8px_rgb(0_0_0/0.18)] transition-transform duration-300 group-hover/empty:-translate-y-1 motion-reduce:transition-none dark:shadow-[0_8px_24px_-8px_rgb(0_0_0/0.6),inset_0_1px_0_rgb(255_255_255/0.04)]">
+        <span className="bg-card border-border ease-standard absolute inset-x-3 inset-y-0 grid place-items-center rounded-2xl border shadow-[0_6px_20px_-8px_rgb(0_0_0/0.18)] transition-transform duration-300 group-hover/empty:-translate-y-1 motion-reduce:transition-none dark:[box-shadow:var(--floating-shadow)]">
           <span className="bg-muted text-foreground/85 grid size-10 place-items-center rounded-xl [&_svg]:size-5">
             {icon}
           </span>

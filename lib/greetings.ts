@@ -37,40 +37,40 @@ const ENTRIES: readonly GreetingEntry[] = [
   { text: "What can I help you with?" },
   { text: "What are you curious about?" },
   { text: "What would you like to work on?" },
-  { text: "Anything you've been wondering about?" },
+  { text: "Anything you're wondering?" },
   { text: "What shall we figure out?" },
 
   // Creative and intellectual: openers rather than questions.
-  { text: "Follow your curiosity." },
-  { text: "Start with a question." },
+  { text: "Follow your curiosity" },
+  { text: "Start with a question" },
   { text: "What do you want to understand?" },
   { text: "What are you imagining?" },
   { text: "Where will your curiosity take you?" },
   { text: "What are we figuring out today?" },
-  { text: "There's more to discover." },
+  { text: "There's more to discover" },
   { text: "What would you like to explore?" },
 
   // Productive and professional.
   { text: "What are we working on?" },
   { text: "What's next on your list?" },
   { text: "What are we building today?" },
-  { text: "Ready when you are." },
-  { text: "What would you like to accomplish?" },
+  { text: "Ready when you are" },
+  { text: "What would you like to do?" },
   { text: "What can we make today?" },
   { text: "What are we solving?" },
   { text: "What's your next idea?" },
 
   // Time-based. One per part of the day, so the greeting fits the hour.
-  { text: "Good morning. What's on your mind?", time: "morning" },
-  { text: "Good afternoon. What are we exploring?", time: "afternoon" },
-  { text: "Good evening. Where should we begin?", time: "evening" },
+  { text: "Good morning. What's next?", time: "morning" },
+  { text: "Good afternoon. Ready to go?", time: "afternoon" },
+  { text: "Good evening. What's next?", time: "evening" },
   { text: "Up late? What's on your mind?", time: "late" },
 
   // Personalised: only used when a real first name is known.
-  { text: "Good to see you, {name}.", personal: true },
+  { text: "Good to see you, {name}", personal: true },
   { text: "What's on your mind, {name}?", personal: true },
-  { text: "Welcome back, {name}.", personal: true },
-  { text: "What are we building today, {name}?", personal: true },
+  { text: "Welcome back, {name}", personal: true },
+  { text: "What are we making, {name}?", personal: true },
 ]
 
 export const GREETING_LIBRARY = ENTRIES
@@ -267,3 +267,4 @@ export function rememberGreetingMode(category: string): void {
   if (!mode) return
   document.cookie = `${GREETING_MODE_COOKIE}=${mode}; path=/; max-age=43200; samesite=lax`
 }
+

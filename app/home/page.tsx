@@ -1,39 +1,10 @@
-import type { Metadata } from "next"
-import { SOCIAL_IMAGE } from "@/lib/seo"
-import { LandingView } from "./landing-view"
+import { redirect } from "next/navigation"
 
-export const metadata: Metadata = {
-  title: {
-    absolute: "Orlon Technologies",
-  },
-  description:
-    "Software that helps people learn, make things, and write code.",
-  keywords: [
-    "Orlon",
-    "Orlon Technologies",
-    "Orlon Chat",
-    "Orlon Code",
-  ],
-  openGraph: {
-    title: "Orlon Technologies",
-    description:
-      "Software that helps people learn, make things, and write code.",
-    type: "website",
-    images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630 }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Orlon Technologies",
-    description:
-      "Software that helps people learn, make things, and write code.",
-    images: [SOCIAL_IMAGE],
-  },
-  other: {
-    "page-type": "software",
-    "site-kind": "software",
-  },
-}
-
+/**
+ * The marketing landing page is switched off. /home now opens the app, so an
+ * old bookmark or an outbound link lands somewhere useful instead of on a
+ * page that duplicates what / already does.
+ */
 export default function HomeLandingPage() {
-  return <LandingView />
+  redirect("/")
 }

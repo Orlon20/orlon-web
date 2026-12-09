@@ -8,9 +8,35 @@
  * allows the search rather than silently lowering answer quality.
  */
 import { imageIntent } from "../create-image/intent"
+import { isStandingAnswerPreference } from "./answer-preference"
 
 const CURRENT =
   /\b(latest|today|tonight|nowadays|current(?:ly)?|news|prices?|pricing|costs?|stocks?|shares?|weather|forecast|releases?|versions?|changelog|scores?|live score|schedules?|who won|election|this (?:week|month|year)|recent(?:ly)?|up[- ]to[- ]date|right now|status|outage|down right now|exchange rate|interest rate|trending|open today|hours today|near me|202[4-9]|20[3-9]\d)\b/i
+// What happens to a company or a service changes from week to week: closures,
+// bankruptcies, layoffs, takeovers, recalls, outages.
+/**
+ * A question about this person's own conversations ("have i ever talked about
+ * opencode before", "did i mention my sister"). Memory answers it; a web
+ * search only finds strangers' pages about the same words.
+ */
+const ABOUT_OUR_CHATS =
+  /\b(?:have|did|do)\s+(?:i|we)\s+(?:ever\s+)?(?:talk(?:ed)?|ask(?:ed)?|mention(?:ed)?|tell|told|say|said|bring|brought|share|shared|discuss(?:ed)?|chat(?:ted)?)\b|\b(?:what|when)\s+(?:did|have)\s+(?:i|we)\s+(?:say|said|talk|talked|ask|asked|mention|mentioned|discuss|discussed)\b|\b(?:do|can)\s+you\s+(?:remember|recall)\b|\b(?:last time|in (?:another|a previous|an earlier|my other) chats?)\b/i
+
+/**
+ * General advice the model already knows: tips, ideas, ways, habits,
+ * strategies. "Give me 5 tips to focus while studying" was searched, and the
+ * answer opened by explaining that the results were a forum landing page.
+ * Checked after the current-facts signals, so "tips for the latest iphone"
+ * still searches, and never for products or prices ("best laptops").
+ */
+const GENERAL_ADVICE =
+  /\b(?:tips?|ideas?|ways?|advice|habits?|strategies|strategy|techniques?|suggestions?|steps)\b[^.?!\n]{0,40}\b(?:to|for|on|about|when|while|that)\b/i
+const ADVICE_SUBJECT_IS_A_PRODUCT =
+  /\b(?:buy|price|prices|deal|deals|laptops?|phones?|cars?|headphones|cameras?|tvs?|apps?|software|tools?|websites?|hotels?|restaurants?|stocks?|crypto)\b/i
+
+export const DEVELOPMENTS =
+  /\b(?:going out of business|out of business|bankrupt(?:cy)?|chapter 11|closing (?:down|stores?|locations?|shops?)|shut(?:ting)? down|layoffs?|laid off|acquir(?:ed|es|ing|isition)|merg(?:er|ing)|lawsuit|recall(?:ed|s)?|still (?:open|around|in business|alive|available)|discontinued)\b|^(?:is|are)\s+\S+(?:\s+\S+)?\s+(?:down|offline|dead)\b/i
+
 const LOOKUP =
   /\b(search|look ?up|google|browse|web|internet|official docs?|documentation|api reference|sources?|cite|citations?|compare|vs\.?|versus|best|top \d+|recommend(?:ation|ations)?|reviews?|specs?|specifications?|deals?|buy|shopping|ceo|founder|prime minister|president|head of|leader of|net worth|salary|market cap)\b/i
 const DISCOVER =
@@ -23,7 +49,21 @@ const NO_LOOKUP =
 const FENCED_CODE =
   /^ {0,3}(`{3,}|~{3,})[^\r\n]*\n[\s\S]*?(?:^ {0,3}\1[ \t]*$|(?![\s\S]))/gm
 const STATIC =
-  /\b(write|draft|rewrite|compose|email|letter|essay|poem|story|translate|summari[sz]e|explain|how (?:do|can|should) (?:i|we)|how to|code|function|class|javascript|typescript|python|css|html|regex|sql|debug|fix|cors|webhook|crashing|hanging|slow|429|refactor|optimi[sz]e|brainstorm|outline|pros and cons|unit test|type error|stack trace|interactive|calculator|widget|turn this into|executive summary|solve|calculate|equation|integral|derivative|prove|multiply|divide)\b/i
+  /\b(write|draft|rewrite|compose|email|letter|essay|poem|story|translate|summari[sz]e|explain|how (?:do|can|should) (?:i|we)|how to|code|function|class|javascript|typescript|python|css|html|regex|sql|debug|fix|cors|webhook|crashing|hanging|slow|429|refactor|optimi[sz]e|brainstorm|outline|pros and cons|unit test|type error|stack trace|interactive|calculator|widget|turn this into|executive summary|solve|calculate|equation|integral|derivative|prove|multiply|divide|tagline|slogan|jingle|headline|brand name|product name|haiku|limerick)\b/i
+/** A unit conversion: arithmetic on numbers already in the message. */
+const UNITS =
+  /\b(?:convert|how many)\b[^.!?\n]{0,40}\b(?:miles?|km|kilometres?|kilometers?|pounds?|lbs?|kg|kilograms?|ounces?|oz|grams?|feet|foot|inches?|metres?|meters?|centimetres?|centimeters?|celsius|fahrenheit|kelvin|litres?|liters?|ml|millilit(?:re|er)s?|gallons?|pints?|quarts?|cups?|tablespoons?|teaspoons?|tbsp|tsp|ozs|yards?|acres?|hectares?|mph|kph|km\/h|stone)\b/i
+/**
+ * Making a thing, rather than asking about the world.
+ *
+ * "Build me a tool to compare mortgage payments" used to reach the search
+ * layer because it contains "compare". The material is in the request; a
+ * lookup only adds latency and citations to work the person is about to own.
+ * This is checked after current-facts signals, so "explain the latest React
+ * release" still searches.
+ */
+const BUILDING =
+  /\b(?:build|make|create|generate|write|code|develop|design|scaffold|prototype|implement)\b[^.!?\n]{0,50}\b(?:tool|widget|calculator|converter|dashboard|simulator|tracker|planner|app|application|page|component|script|function|class|program|game|interface|ui|form|chart|spreadsheet|template|workflow|automation|endpoint|bot|macro|snippet)\b|\b(?:calculator|converter|dashboard|simulator|tracker|planner|checklist|template)\b[^.!?\n]{0,40}\b(?:for|to|that)\b/i
 const MATH_ONLY =
   /^(?:what(?:'s| is)\s+)?[-+]?\d+(?:\.\d+)?\s*(?:%\s+of|[%+\-*/^]|plus|minus|times|divided by|mod)\s*[-+]?\d+(?:\.\d+)?\s*[?]?$/i
 // Editing text the person already has: their draft, a paragraph, a sentence, a
@@ -37,9 +77,48 @@ const EDITING =
 const EDITING_DEGREE =
   /\b(?:make|makes)\s+(?:it|this|that|these|those)\s+(?:more|less|clearer|clear|shorter|longer|simpler|simpler|formal|informal|professional|friendly|concise|punchy|direct|natural|readable|warmer|colder|specific|general)\b|\b(?:clearer|more concise|less formal|more formal|more professional|reads better|sound(?:s)? (?:friendlier|better|nicer|more))\b/i
 const EDITING_PREFIX =
-  /^\s*(?:please\s+)?(?:improve|imrpove|improv|imporve|polish|refine|tighten|edit|revise|reword|rephrase|proofread|proof-read|clean up|fix|shorten|condense|trim|expand|rewrite|re-?write|restructure|format|summari[sz]e|paraphrase|translate)(?:\s+(?:this|the\s+following))?\s*:/i
+  /^\s*(?:please\s+)?(?:improve|imrpove|improv|imporve|polish|refine|tighten|edit|revise|reword|rephrase|proofread|proof-read|clean up|fix|shorten|condense|trim|expand|rewrite|re-?write|restructure|format|summari[sz]e|paraphrase|translate)(?:\s+(?:this|the\s+following))?(?:\s+(?:to|in|into|by|for)\s+[^:\n]{1,40})?\s*:/i
 // The text to work on is pasted into the message itself.
 const PASTED = /(?::\s*\n?\s*\S{20,})|(?:^|\n)\s*>|\n\s*["“]|(?:here(?:'s| is) (?:my|the|a) (?:text|draft|paragraph|email|copy|version))/i
+/**
+ * Common informal spellings, so "whats the capital of australia" and "is 7/11
+ * going out of business" are read like their tidy versions. Only unambiguous
+ * forms: a rewrite that can change meaning ("sum" -> "some") does not belong.
+ */
+const INFORMAL_NORMALIZATIONS: Array<[RegExp, string]> = [
+  [/\bwat\b/gi, "what"],
+  [/\bwhats\b/gi, "what is"],
+  [/\bwhos\b/gi, "who is"],
+  [/\bwheres\b/gi, "where is"],
+  [/\bhows\b/gi, "how is"],
+  [/\b(is|was|does|did|do|are|has|have|can|could|would|should|wo|were)nt\b/gi, "$1n't"],
+  [/\bcant\b/gi, "can't"],
+  [/\bim\b/gi, "i'm"],
+  [/\bive\b/gi, "i've"],
+  [/\bur\b/gi, "your"],
+  [/\bu\b/gi, "you"],
+  [/\bpls\b|\bplz\b/gi, "please"],
+  [/\bthx\b/gi, "thanks"],
+  [/\brn\b/gi, "right now"],
+  [/\bhw\s+to\b/gi, "how to"],
+  [/\btmrw?\b|\btomoro+w?\b/gi, "tomorrow"],
+  [/\bnite\b/gi, "night"],
+  [/\brecc?om+end/gi, "recommend"],
+  [/\bwich\b/gi, "which"],
+  [/\bbecuase\b|\bcuz\b/gi, "because"],
+  [/\bcalc\b/gi, "calculate"],
+  [/\berr\b/gi, "error"],
+  [/\bprob\b/gi, "problem"],
+]
+
+export function normalizeInformal(text: string): string {
+  let out = text.trim()
+  for (const [re, replacement] of INFORMAL_NORMALIZATIONS) {
+    out = out.replace(re, replacement)
+  }
+  return out
+}
+
 const LEADING_GREETING = /^(?:hi|hello|hey|good (?:morning|afternoon|evening))[,!.]\s+(?=\S)/i
 const CASUAL =
   /^(?:hi|hello|hey|thanks|thank you|good (?:morning|afternoon|evening)|how are you|what's up|tell me a joke)\b/i
@@ -94,6 +173,11 @@ function isFuzzyEditingPrefix(text: string): boolean {
   )
 }
 
+// Textbook knowledge: stable, well-documented facts with no current-fact
+// marker. Searching for these adds a round trip and, on providers with a
+// built-in web plugin, a billed search, to answer something the model knows.
+const TEXTBOOK =
+  /^(?:what|who)\s+(?:is|are|was|were)\s+(?:the\s+)?(?:capital|population|currency|official language|meaning|definition|boiling point|melting point|speed of light|largest|smallest|longest|tallest|deepest|formula for|difference between)\b|\bwhat does\s+[^?]{2,40}\s+mean\b|^(?:define|explain|describe)\b|^(?:how|why)\s+(?:do|does|did|is|are|can)\s+[a-z][a-z\s'-]{2,50}\s+(?:work|happen|form|grow|spread|evolve|fly|float|burn|exist|change|move|die|breathe|sleep)(?:\s+[a-z]+){0,2}\s*\??$/i
 const PERSONAL_STATEMENT =
   /^(?:please\s+)?(?:remember(?:\s+that)?\s+|note\s+that\s+|fyi[,:]?\s+|for\s+context[,:]?\s+|(?:what(?:'?s|\s+is|\s+did)|who(?:'?s|\s+is)|where(?:'?s|\s+is))\s+(?:my\b|i\b|we\b)|(?:can|do)\s+you\s+(?:remember|know)\s+(?:my\b|what\s+i\b)|my\s+(?:name|friend(?:'s|s)?\s+name|freind(?:'s|s)?\s+name|dog(?:'s|s)?\s+name|cat(?:'s|s)?\s+name|age|job|role|goal|favorite|favourite|preference|timezone|birthday|email|phone)\s+(?:is|are)\b|i(?:'m|\s+am|\s+live|\s+work|\s+use|\s+prefer|\s+like|\s+love|\s+hate|\s+usually|\s+always|\s+never)\b|call\s+me\b)/i
 
@@ -101,11 +185,18 @@ export function needsWebSearch(
   text: string,
   options: { enabled?: boolean; depth?: string } = {}
 ): boolean {
-  const value = text.slice(0, 4000).replace(FENCED_CODE, "").trim().replace(LEADING_GREETING, "")
+  const value = normalizeInformal(
+    text.slice(0, 4000).replace(FENCED_CODE, "").trim().replace(LEADING_GREETING, "")
+  )
   // An explicit depth is a per-turn tool choice. The general search toggle
   // still yields to a typed instruction to answer without sources.
   if (options.depth) return true
   if (NO_LOOKUP.test(value)) return false
+  // "From now on keep your answers short" is an instruction to follow. It
+  // was searched like a question and answered with an article about making
+  // chatbots brief.
+  if (isStandingAnswerPreference(value)) return false
+  if (ABOUT_OUR_CHATS.test(value)) return false
   // Making a picture is creative work on the request itself. There is nothing
   // to look up, and a search before drawing only adds latency.
   if (imageIntent(value).kind !== "none") return false
@@ -113,12 +204,32 @@ export function needsWebSearch(
   if (!value) return false
   // A supplied address is a page to read, not a reason to search.
   if (/https?:\/\//i.test(value)) return true
-  if (EXPLICIT.test(value) || CURRENT.test(value) || LOOKUP.test(value) || DISCOVER.test(value)) return true
+  if (EXPLICIT.test(value)) return true
+  // "improve this: …", "shorten this to 50 words: …": the material is pasted
+  // in the message. Words inside it ("today", "latest") describe the text, not
+  // an information need, so this is checked before the current-facts signals.
+  if (EDITING_PREFIX.test(value) || isFuzzyEditingPrefix(value)) return false
+  if (CURRENT.test(value) || DEVELOPMENTS.test(value)) return true
+  if (BUILDING.test(value)) return false
+  if (GENERAL_ADVICE.test(value) && !ADVICE_SUBJECT_IS_A_PRODUCT.test(value)) return false
+  if (LOOKUP.test(value) || DISCOVER.test(value)) return true
   if (CASUAL.test(value) || SOCIAL.test(value) || PERSONAL_STATEMENT.test(value) || STATIC.test(value) || MATH_ONLY.test(value)) return false
+  // A stable, textbook fact needs no lookup. This is checked after the
+  // current-facts signals, so "what is the population of Tokyo this year"
+  // still searches.
+  if (TEXTBOOK.test(value)) return false
+  // These requests can be answered from the supplied words or stable concepts.
+  // Explicit lookup, current facts, recommendations and product comparisons already matched above.
+  if (/\b(?:synonyms?|antonyms?|rhymes?|acronym|stand(?:s)? for|birthday wish(?:es)?|one[- ]sentence (?:wish|greeting))\b/i.test(value)) return false
+  if (/\b(?:hobb(?:y|ies)|writing prompts?|story ideas?)\b/i.test(value) && /^(?:name|list|give|suggest|brainstorm)\b/i.test(value)) return false
+  if (/^(?:what (?:causes?|is|are)|why (?:do|does|is|are)|how (?:do|does))\b/i.test(value) &&
+      /\b(?:tides?|rainbows?|photosynthesis|leaves|pencils?|gravity|seasons|evaporation|condensation|HTTP [1-5]\d{2}|arrays?|stacks?|queues?)\b/i.test(value)) return false
+  // A unit conversion is arithmetic on numbers already in the message.
+  if (UNITS.test(value)) return false
   // Editing text the person already has never needs a lookup: the material is
   // in the message or in the last turn, and a search only adds latency and
   // citations to someone's own draft.
-  if (EDITING.test(value) || EDITING_DEGREE.test(value) || EDITING_PREFIX.test(value) || isFuzzyEditingPrefix(value)) return false
+  if (EDITING.test(value) || EDITING_DEGREE.test(value)) return false
   if (PASTED.test(value) && EDITING.test(value)) return false
   // A short fragment such as "test" or "hello" is not an information need.
   if (value.length < 20 && !/[?]/.test(value)) {

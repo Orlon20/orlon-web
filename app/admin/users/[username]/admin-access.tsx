@@ -220,7 +220,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
           <div className="border-border/50 mt-3 flex flex-wrap items-center gap-2 border-t pt-2.5">
             <Button
               size="sm"
-              className="h-8 rounded-full px-3 text-xs"
+              className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
               onClick={save}
               disabled={busy || selected.size === 0}
             >
@@ -245,7 +245,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-muted-foreground hover:text-destructive h-8 rounded-full px-3 text-xs"
+                  className="text-muted-foreground hover:text-destructive h-8 rounded-full px-3 text-xs max-md:min-h-11"
                   disabled={busy}
                 >
                   Remove access
@@ -256,7 +256,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-muted-foreground h-8 rounded-full px-3 text-xs"
+                className="text-muted-foreground h-8 rounded-full px-3 text-xs max-md:min-h-11"
                 onClick={() => {
                   setDraft(null)
                   setMessage(null)
@@ -276,7 +276,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
             onClick={() => {
               setDraft(new Set(["overview.view"]))
               setMessage(null)

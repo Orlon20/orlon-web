@@ -18,6 +18,7 @@ import {
   PLAN_LABEL,
   planOf,
   providerList,
+  toMs,
 } from "@/lib/admin/format"
 import type { AdminPlan, AdminUser } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
@@ -106,6 +107,7 @@ function PlanForm({ user }: { user: AdminUser }) {
           <AdminSelect
             value={plan}
             onValueChange={(v) => setPlan(v as AdminPlan)}
+            aria-label="Plan"
             options={[
               { value: "free", label: "No manual grant" },
               { value: "go", label: "Go" },
@@ -120,6 +122,7 @@ function PlanForm({ user }: { user: AdminUser }) {
           <AdminSelect
             value={days}
             onValueChange={setDays}
+            aria-label="Access duration"
             options={[
               ...(user.manualGrant?.until ? [{ value: "keep", label: "Keep current end date" }] : []),
               { value: "0", label: "Until changed" },
@@ -151,7 +154,7 @@ function PlanForm({ user }: { user: AdminUser }) {
           requireText={user.username}
           onConfirm={save}
         >
-          <Button size="sm" className="h-8 rounded-full px-3">
+          <Button size="sm" className="h-8 rounded-full px-3 max-md:min-h-11">
             Save access
           </Button>
         </AdminConfirm>
@@ -244,7 +247,7 @@ function AllowanceForm({ user }: { user: AdminUser }) {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          className="h-8 rounded-full px-3"
+          className="h-8 rounded-full px-3 max-md:min-h-11"
           onClick={save}
           disabled={action.isPending}
         >
@@ -323,7 +326,7 @@ function BankedResetsCard({ user }: { user: AdminUser }) {
               confirmLabel={label}
               onConfirm={apply}
             >
-              <Button size="sm" variant="outline" disabled={!valid} className="h-9 rounded-full">
+              <Button size="sm" variant="outline" disabled={!valid} className="h-9 rounded-full max-md:min-h-11">
                 {label} resets
               </Button>
             </AdminConfirm>
@@ -397,7 +400,7 @@ function AccessCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3"
+            className="h-8 rounded-full px-3 max-md:min-h-11"
             onClick={restore}
             disabled={action.isPending}
           >
@@ -473,7 +476,7 @@ function AccessCard({ user }: { user: AdminUser }) {
           requireText={user.username}
           onConfirm={signOut}
         >
-          <Button size="sm" variant="outline" className="h-8 rounded-full px-3">
+          <Button size="sm" variant="outline" className="h-8 rounded-full px-3 max-md:min-h-11">
             <KeyRound className="size-3.5" strokeWidth={1.8} />
             Sign out devices
           </Button>
@@ -491,7 +494,7 @@ function AccessCard({ user }: { user: AdminUser }) {
           requireText={user.username}
           onConfirm={resetUsage}
         >
-          <Button size="sm" variant="outline" className="h-8 rounded-full px-3">
+          <Button size="sm" variant="outline" className="h-8 rounded-full px-3 max-md:min-h-11">
             <RotateCcw className="size-3.5" strokeWidth={1.8} />
             Reset usage
           </Button>
@@ -518,9 +521,10 @@ function SupportCard({ user }: { user: AdminUser }) {
   const [password, setPassword] = useState("")
   const [message, setMessage] = useState<string | null>(null)
   const warnings = user.warnings ?? []
+  const lockedUntil = toMs(user.lockedUntil)
   const locked =
     // eslint-disable-next-line react-hooks/purity -- lock status is intentionally evaluated at render time
-    typeof user.lockedUntil === "number" && user.lockedUntil > Date.now()
+    lockedUntil !== null && lockedUntil > Date.now()
 
   const run = async (path: string, body: unknown, done: string) => {
     setMessage(null)
@@ -584,13 +588,14 @@ function SupportCard({ user }: { user: AdminUser }) {
               onChange={(event) => setWarning(event.target.value)}
               maxLength={240}
               placeholder="Reason shown to them"
+              aria-label="Warning reason"
               className="h-8 text-xs"
               disabled={action.isPending}
             />
             <Button
               size="sm"
               variant="outline"
-              className="h-8 rounded-full px-3 text-xs"
+              className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
               disabled={!warning.trim() || action.isPending}
               onClick={() =>
                 run(
@@ -618,7 +623,7 @@ function SupportCard({ user }: { user: AdminUser }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 rounded-full px-2 text-xs"
+                  className="h-8 rounded-full px-2 text-xs max-md:min-h-11"
                   disabled={action.isPending}
                 >
                   Clear
@@ -639,13 +644,14 @@ function SupportCard({ user }: { user: AdminUser }) {
             maxLength={500}
             rows={2}
             placeholder="Only visible in the console"
+            aria-label="Private note"
             className="border-input bg-background focus-visible:ring-ring w-full resize-y rounded-lg border px-2.5 py-1.5 text-xs outline-none focus-visible:ring-[3px]"
             disabled={action.isPending}
           />
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
             disabled={action.isPending}
             onClick={() =>
               run(
@@ -669,6 +675,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               value={rename}
               onChange={(event) => setRename(event.target.value)}
               maxLength={24}
+              aria-label="New username"
               className="h-8 text-xs"
               disabled={action.isPending}
             />
@@ -688,7 +695,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 rounded-full px-3 text-xs"
+                className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
                 disabled={
                   action.isPending ||
                   !rename.trim() ||
@@ -714,6 +721,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               minLength={8}
               maxLength={128}
               placeholder="8–128 characters"
+              aria-label="New password"
               className="h-8 text-xs"
               disabled={action.isPending}
             />
@@ -738,7 +746,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 rounded-full px-3 text-xs"
+                className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
                 disabled={action.isPending || password.length < 8}
               >
                 Set
@@ -760,7 +768,7 @@ function SupportCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
             disabled={action.isPending}
           >
             <Unlock className="size-3.5" strokeWidth={1.8} />
@@ -784,7 +792,7 @@ function SupportCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="destructive"
-            className="ml-auto h-8 rounded-full px-3 text-xs"
+            className="ml-auto h-8 rounded-full px-3 text-xs max-md:min-h-11"
             disabled={action.isPending}
           >
             <Trash2 className="size-3.5" strokeWidth={1.8} />

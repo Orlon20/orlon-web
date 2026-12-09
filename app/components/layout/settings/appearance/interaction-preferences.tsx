@@ -2,6 +2,7 @@
 
 import { useSidebarToggle } from "@/app/components/layout/sidebar/use-sidebar-toggle"
 import { SquishSwitch } from "@/components/ui/squish-switch"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
@@ -27,13 +28,13 @@ export function ToggleRow({
     <label
       htmlFor={id}
       className={cn(
-        "flex min-h-16 items-center justify-between gap-4 px-4 py-3 transition-colors duration-(--duration-hover)",
-        disabled ? "cursor-default opacity-60" : "hover:bg-accent active:bg-selected cursor-pointer"
+        "flex min-h-14 items-center justify-between gap-4 px-4 py-2.5 transition-colors duration-(--duration-hover)",
+        disabled ? "cursor-default" : "hover:bg-accent active:bg-selected cursor-pointer"
       )}
     >
       <span className="min-w-0">
-        <span className="block text-sm font-medium">{title}</span>
-        <span className="text-muted-foreground mt-0.5 block text-sm leading-5">
+        <span className={cn("block text-[13.5px] font-medium", disabled && "text-muted-foreground")}>{title}</span>
+        <span id={`${id}-description`} className="text-muted-foreground mt-0.5 block text-[13px] leading-[1.45]">
           {description}
         </span>
       </span>
@@ -43,12 +44,14 @@ export function ToggleRow({
         disabled={disabled}
         onChange={onChange}
         ariaLabel={title}
+        ariaDescribedBy={`${id}-description`}
       />
     </label>
   )
 }
 
 export function InteractionPreferences() {
+  const signedIn = useOrlonAccount().account.state === "signedIn"
   const [enterToSend, setEnterToSend] = useDevicePreference("enter-to-send")
   const [attachPastes, setAttachPastes] = useDevicePreference("attach-long-pastes")
   const { open, setSidebarOpen } = useSidebarToggle()
@@ -94,19 +97,21 @@ export function InteractionPreferences() {
           onChange={setDismissKeyboardAfterSend}
         />
       </Group>
-      <Group label="History" index={1}>
+      <Group label="Sidebar" index={1}>
         <ToggleRow
           title="Open desktop sidebar"
           description="Keep navigation and recent chats visible on larger screens."
           checked={open}
           onChange={setSidebarOpen}
         />
-        <ToggleRow
-          title="Conversation previews"
-          description="Show message previews in chat search."
-          checked={preferences.showConversationPreviews}
-          onChange={setShowConversationPreviews}
-        />
+        {signedIn && (
+          <ToggleRow
+            title="Conversation previews"
+            description="Show message previews in chat search."
+            checked={preferences.showConversationPreviews}
+            onChange={setShowConversationPreviews}
+          />
+        )}
       </Group>
     </div>
   )

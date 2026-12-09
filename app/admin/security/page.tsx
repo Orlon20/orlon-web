@@ -4,6 +4,7 @@ import { AdminConfirm } from "@/app/admin/admin-confirm"
 import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
 import { Chip, PageHead, Panel } from "@/app/admin/admin-ui"
 import { useAdminSecurityStatus } from "@/app/admin/use-admin"
+import { GoogleSignInReview } from "./google-review"
 import { Button } from "@/components/ui/button"
 import { adminFetch } from "@/lib/admin/client"
 import { formatDateTime, initialsOf } from "@/lib/admin/format"
@@ -247,6 +248,9 @@ export default function SecurityPage() {
           </div>
         </Panel>
       </div>
+
+      {/* Owner only: it lists every Google-linked account and its email. */}
+      {data.isOwner && <GoogleSignInReview />}
 
       {codes && (
         <Panel

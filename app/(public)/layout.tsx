@@ -39,7 +39,7 @@ export default function PublicLayout({
             aria-label="Orlon home"
             className="focus-visible:ring-ring flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-offset-4 focus-visible:ring-offset-background"
           >
-            <OrlonIcon className="text-foreground h-[18px] w-auto shrink-0" />
+            <OrlonIcon className="text-foreground size-4 shrink-0" />
             <OrlonWordmark className="text-foreground h-[12px] w-auto shrink-0" />
           </a>
             {/* A plain anchor on purpose: the app shell is a different tree

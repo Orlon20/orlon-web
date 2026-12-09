@@ -30,6 +30,27 @@ export function cleanProjectInstructions(value: unknown): string {
     .slice(0, PROJECT_INSTRUCTIONS_MAX)
 }
 
+/**
+ * A stored timestamp as ISO: ISO strings, epoch seconds or milliseconds.
+ * Anything unreadable is null so the caller can choose a fallback.
+ */
+function stamp(value: unknown): string | null {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return new Date(value < 1e12 ? value * 1000 : value).toISOString()
+  }
+  if (typeof value === "string" && value) {
+    // Numeric strings are epoch values, not dates.
+    if (/^\d+(?:\.\d+)?$/.test(value)) {
+      const n = Number(value)
+      if (!Number.isFinite(n) || n <= 0) return null
+      return new Date(n < 1e12 ? n * 1000 : n).toISOString()
+    }
+    const ms = Date.parse(value)
+    return Number.isNaN(ms) ? null : new Date(ms).toISOString()
+  }
+  return null
+}
+
 /** Only well-formed projects survive a read; anything else is dropped. */
 export function parseProjects(raw: unknown): LocalProject[] {
   if (!Array.isArray(raw)) return []
@@ -43,13 +64,13 @@ export function parseProjects(raw: unknown): LocalProject[] {
     if (!id || !name || seen.has(id)) continue
     seen.add(id)
     const created =
-      typeof p.created_at === "string" ? p.created_at : new Date(0).toISOString()
+      stamp(p.created_at) ?? stamp(p.updated_at) ?? new Date().toISOString()
     out.push({
       id,
       name,
       instructions: cleanProjectInstructions(p.instructions),
       created_at: created,
-      updated_at: typeof p.updated_at === "string" ? p.updated_at : created,
+      updated_at: stamp(p.updated_at) ?? created,
     })
   }
   return sortProjects(out)

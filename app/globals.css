@@ -5,7 +5,7 @@
 
 /* Every dark theme gets the same dark: utilities. Light themes (Porcelain
    and Paper) deliberately do not. */
-@custom-variant dark (&:is(.dark *, .amoled *, .midnight *, .nord *, .forest *, .mocha *, .aurora *, .nebula *, .tide *));
+@custom-variant dark (&:is(.dark *, .amoled *, .midnight *, .nord *, .forest *, .mocha *, .aurora *, .nebula *, .tide *, .christmas *));
 
 @theme {
   --font-mono: var(--font-geist-mono);
@@ -74,24 +74,13 @@
   @keyframes greeting-word-in {
     from {
       opacity: 0;
-      filter: blur(10px);
-      transform: translate3d(0, 14px, 0) scale(0.96);
+      filter: blur(6px);
+      transform: translate3d(0, 8px, 0);
     }
     to {
       opacity: 1;
       filter: blur(0);
       transform: none;
-    }
-  }
-
-  /* Gentle ambient wave across settled greeting words so the prompt feels alive. */
-  @keyframes greeting-word-wave {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.76;
     }
   }
 
@@ -170,6 +159,7 @@
   --color-border: var(--border);
   --color-selected: var(--selected);
   --color-muted-icon: var(--muted-icon);
+  --color-text-subtle: var(--text-subtle);
   --color-composer: var(--composer);
   --color-overlay: var(--overlay);
   --color-accent-brand: var(--accent-brand);
@@ -207,6 +197,14 @@
 }
 
 :root {
+  /* One design language for every raised piece and every pill:
+     --edge is the hairline around a raised surface (composer, message
+     bubble, code block); --chip is the soft fill of a pill control, with
+     -hover and -active steps. Dark themes override these below. */
+  --edge: color-mix(in srgb, var(--border) 85%, transparent);
+  --chip: rgb(0 0 0 / 0.035);
+  --chip-hover: rgb(0 0 0 / 0.065);
+  --chip-active: rgb(0 0 0 / 0.09);
   /* Motion durations (see @theme for easings). */
   /* Motion scale. Touch feedback and buttons stay under 150ms; menus 140-180ms;
      popovers/tooltips 120-160ms; dialogs 180-220ms; drawers and sheets 220-280ms;
@@ -243,11 +241,11 @@
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
   --ring: #26262c;
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  --chart-1: oklch(0.55 0.1 250);
+  --chart-2: oklch(0.56 0.09 165);
+  --chart-3: oklch(0.66 0.11 75);
+  --chart-4: oklch(0.55 0.09 300);
+  --chart-5: oklch(0.58 0.13 25);
   --radius: 0.625rem;
   --sidebar-foreground: oklch(0.141 0.005 285.823);
   --sidebar-primary: oklch(0.21 0.006 285.885);
@@ -256,16 +254,27 @@
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
   --sidebar-ring: #26262c;
-  --selected: var(--accent);
+  --selected: oklch(0.945 0.003 286);
   --muted-icon: var(--muted-foreground);
 
   /* Light: a slightly deeper sidebar so it separates from the white page. */
-  --sidebar: oklch(0.975 0.002 286);
+  --sidebar: oklch(0.978 0.002 286);
   --elevation-menu:
     0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -6px rgb(0 0 0 / 0.12);
   --elevation-dialog:
     0 2px 6px rgb(0 0 0 / 0.04), 0 24px 48px -12px rgb(0 0 0 / 0.2);
   --overlay: rgb(0 0 0 / 0.18);
+  --text-subtle: oklch(0.556 0 0);
+  --workspace-border: color-mix(in srgb, var(--border) 60%, transparent);
+  --workspace-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  /* The composer floats over the conversation: a hairline drop plus a wide,
+     soft shadow cast both up onto the text and down onto the page. */
+  --composer-shadow:
+    0 1px 2px rgb(0 0 0 / 0.04), 0 -4px 20px -8px rgb(0 0 0 / 0.08),
+    0 10px 30px -12px rgb(0 0 0 / 0.16);
+  --floating-shadow: var(--elevation-menu);
+  --dialog-shadow: var(--elevation-dialog);
+  --bubble-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 
   color-scheme: light;
   --composer: var(--card);
@@ -279,54 +288,185 @@
 }
 
 .dark {
-  --background: #141414;
-  --foreground: #f5f5f5;
-  --card: #1e1e1e;
-  --card-foreground: #f5f5f5;
-  --popover-foreground: #f5f5f5;
-  --primary: #f5f5f5;
-  --primary-foreground: #141414;
-  --secondary: #262626;
-  --secondary-foreground: #f5f5f5;
-  --muted: #292929;
-  --muted-foreground: #a3a3a3;
-  --accent: #292929;
-  --accent-foreground: #f5f5f5;
-  --destructive: oklch(0.6 0.18 15);
-  --destructive-foreground: oklch(0.95 0.01 20);
-  --border: #2c2c2c;
-  --input: #2c2c2c;
-  --ring: #b8b8b8;
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  /* A step below the composer so the panel separates from the workspace
-     while staying in the same visual system. */
-  --sidebar: #1b1b1b;
-  --sidebar-foreground: #f5f5f5;
-  --sidebar-primary: #f5f5f5;
-  --sidebar-primary-foreground: #141414;
-  --sidebar-accent: #292929;
-  --sidebar-accent-foreground: #f5f5f5;
-  --sidebar-border: #2c2c2c;
-  --sidebar-ring: #b8b8b8;
-  --selected: #303030;
-  --muted-icon: #929292;
+  --edge: rgb(255 255 255 / 0.08);
+  --chip: rgb(255 255 255 / 0.06);
+  --chip-hover: rgb(255 255 255 / 0.085);
+  --chip-active: rgb(255 255 255 / 0.12);
+  /* Graphite: deep, neutral charcoal palette layered cleanly by surface tone:
+     #0C0C0D sidebar -> #121214 canvas -> #19191B composer -> #1E1E21 elevated
+     -> #26262A hover -> #2E2E33 active. */
+  --background: #121214;
+  --foreground: #F4F4F5;
+  --card: #1E1E21;
+  --card-foreground: #F4F4F5;
+  --popover: #1E1E21;
+  --popover-foreground: #F4F4F5;
+  --primary: #F4F4F5;
+  --primary-foreground: #121214;
+  --secondary: #1E1E21;
+  --secondary-foreground: #F4F4F5;
+  --muted: #1B1B1E;
+  --muted-foreground: #A1A1AA;
+  --text-subtle: #71717A;
+  --accent: #26262A;
+  --accent-foreground: #F4F4F5;
+  --destructive: oklch(0.66 0.16 20);
+  --destructive-foreground: #F4F4F5;
+  --border: #2A2A2E;
+  --input: #2A2A2E;
+  --ring: #52525B;
+  /* Calm series hues that sit on neutral charcoal without glowing. */
+  --chart-1: oklch(0.72 0.08 250);
+  --chart-2: oklch(0.74 0.08 165);
+  --chart-3: oklch(0.8 0.09 80);
+  --chart-4: oklch(0.72 0.07 300);
+  --chart-5: oklch(0.71 0.1 25);
+  /* Sidebar rail: deepest neutral charcoal step. */
+  --sidebar: #0C0C0D;
+  --sidebar-foreground: #F4F4F5;
+  --sidebar-primary: #F4F4F5;
+  --sidebar-primary-foreground: #121214;
+  --sidebar-accent: #26262A;
+  --sidebar-accent-foreground: #F4F4F5;
+  --sidebar-border: #1E1E21;
+  --sidebar-ring: #52525B;
+  --selected: #2E2E33;
+  --muted-icon: #A1A1AA;
 
-  /* Menus sit a clear step above the sidebar and composer (#1e1e1e),
-     with a lighter hairline, so they never melt into what they cover. */
-  --popover: #252525;
-  --border-floating: #353535;
-  --menu-highlight: #313131;
-  --elevation-menu:
-    0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -6px rgb(0 0 0 / 0.55);
-  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.7);
-  --overlay: rgb(0 0 0 / 0.5);
+  --border-floating: #2A2A2E;
+  --menu-highlight: #26262A;
+  --elevation-menu: 0 8px 24px -8px rgb(0 0 0 / 0.48);
+  --elevation-dialog: 0 18px 44px -14px rgb(0 0 0 / 0.58);
+  --overlay: rgb(6 6 8 / 0.72);
+  /* Graphite separates surfaces by tone rather than heavy shadows or outer frames. */
+  --workspace-border: transparent;
+  --workspace-shadow: none;
+  --composer-shadow: none;
+  --floating-shadow: var(--elevation-menu);
+  --dialog-shadow: var(--elevation-dialog);
+  --bubble-shadow: none;
 
   color-scheme: dark;
-  --composer: var(--card);
+  --composer: #19191B;
+  --accent-brand: var(--foreground);
+  --success: #7fc497;
+  --success-foreground: #121214;
+  --warning: #e2bb74;
+  --warning-foreground: #121214;
+  --info: #8db7e2;
+  --info-foreground: #121214;
+}
+
+/* Preserve existing shadows and border tokens on non-Graphite dark themes. */
+:is(.amoled, .midnight, .nord, .forest, .mocha, .aurora, .nebula, .tide, .christmas) {
+  --text-subtle: var(--muted-foreground);
+  /* The chip and hairline the components use, per theme, so a pure-black
+     canvas gets a visible surface instead of the light theme's black fill. */
+  --edge: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --chip: rgb(255 255 255 / 0.055);
+  --chip-hover: rgb(255 255 255 / 0.085);
+  --chip-active: rgb(255 255 255 / 0.11);
+  --workspace-border: color-mix(in srgb, var(--border) 60%, transparent);
+  --workspace-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --composer-shadow:
+    0 -8px 28px -12px rgba(0, 0, 0, 0.55), 0 14px 36px -16px rgba(0, 0, 0, 0.75);
+  --floating-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--elevation-menu);
+  --dialog-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--elevation-dialog);
+  --bubble-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 16px -6px rgba(0, 0, 0, 0.5);
+}
+
+/* Graphite-specific restraint: crisp surface separation without heavy rings or glows. */
+.dark [data-slot="tooltip-content"][data-tone="default"] {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  box-shadow: var(--elevation-menu);
+}
+.dark [data-slot="tooltip-content"][data-tone="default"] [data-slot="tooltip-arrow"] {
+  background-color: var(--popover);
+  fill: var(--popover);
+}
+/* 3D Creator's greeting: the words sit a little proud of the surface on dark themes, with a
+   short extrusion below and a soft contact shadow. Scoped to .dark so light themes stay crisp. */
+.dark .greeting-3d {
+  /* Two crisp steps and one soft drop: depth, not a glow. */
+  text-shadow:
+    0 1px 0 rgb(0 0 0 / 0.55),
+    0 2px 0 rgb(0 0 0 / 0.4),
+    0 5px 12px rgb(0 0 0 / 0.38);
+}
+
+.dark .orlon-suggestion-pill {
+  /* A pill, on the same quiet chip scale as the composer's controls, with optical edge separation. */
+  background-color: var(--chip);
+  border-color: rgb(255 255 255 / 0.065);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  color: color-mix(in srgb, var(--foreground) 76%, transparent);
+}
+.dark .orlon-suggestion-pill:hover {
+  background-color: var(--chip-hover);
+  border-color: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  color: var(--foreground);
+}
+.dark .orlon-suggestion-pill:active {
+  background-color: var(--chip-active);
+  transform: scale(0.975);
+}
+.dark .orlon-user-bubble {
+  background-color: var(--card);
+  border-color: var(--edge);
+}
+
+/* Keep the OLED canvas pure black with crisp, subtle surface steps. */
+.amoled {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #f2f2f5;
+  --card: #0a0a0d;
+  --card-foreground: #f2f2f5;
+  --popover: #15151a;
+  --popover-foreground: #f2f2f5;
+  --border-floating: rgba(255, 255, 255, 0.125);
+  --menu-highlight: rgba(255, 255, 255, 0.085);
+  --primary: #f2f2f5;
+  --primary-foreground: #000000;
+  --secondary: #111115;
+  --secondary-foreground: #f2f2f5;
+  --muted: #15151a;
+  --muted-foreground: #9494a0;
+  --accent: #1a1a20;
+  --accent-foreground: #f2f2f5;
+  --destructive: oklch(0.64 0.17 18);
+  --destructive-foreground: #f9eeee;
+  --border: rgba(255, 255, 255, 0.085);
+  --input: rgba(255, 255, 255, 0.115);
+  --ring: rgba(255, 255, 255, 0.44);
+  --chart-1: oklch(0.72 0.08 250);
+  --chart-2: oklch(0.74 0.08 165);
+  --chart-3: oklch(0.8 0.09 80);
+  --chart-4: oklch(0.72 0.07 300);
+  --chart-5: oklch(0.71 0.1 25);
+  --sidebar: #000000;
+  --sidebar-foreground: #f2f2f5;
+  --sidebar-primary: #f2f2f5;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: rgba(255, 255, 255, 0.065);
+  --sidebar-accent-foreground: #f2f2f5;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: rgba(255, 255, 255, 0.44);
+  --selected: #202027;
+  --muted-icon: #8a8a96;
+
+  --elevation-menu: 0 16px 40px -10px rgb(0 0 0 / 0.92);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.96);
+  --overlay: rgb(0 0 0 / 0.8);
+
+  /* Still a dark surface on true black, but one you can see without an outline. */
+  --composer: #141414;
   --accent-brand: var(--foreground);
   --success: #83c99a;
   --success-foreground: #0d1a12;
@@ -336,104 +476,52 @@
   --info-foreground: #0a1520;
 }
 
-/* AMOLED: true-black canvas where OLED pixels stay off (#000000 background and
-   sidebar, near-black #040404/#050505 cards and composer, crisp hairline
-   borders) so dark mode feels genuinely AMOLED rather than dark gray. */
-.amoled {
-  color-scheme: dark;
-  --background: #000000;
-  --foreground: #f4f4f4;
-  --card: #050505;
-  --card-foreground: #f4f4f4;
-  --popover: #0b0b0b;
-  --popover-foreground: #f4f4f4;
-  --border-floating: #242424;
-  --menu-highlight: #181818;
-  --primary: #f4f4f4;
-  --primary-foreground: #000000;
-  --secondary: #080808;
-  --secondary-foreground: #f4f4f4;
-  --muted: #0e0e0e;
-  --muted-foreground: #a8a8a8;
-  --accent: #141414;
-  --accent-foreground: #f4f4f4;
-  --destructive: oklch(0.6 0.18 15);
-  --destructive-foreground: oklch(0.95 0.01 20);
-  --border: #1a1a1a;
-  --input: #222222;
-  --ring: #c4c4c4;
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: #000000;
-  --sidebar-foreground: #f4f4f4;
-  --sidebar-primary: #f4f4f4;
-  --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #141414;
-  --sidebar-accent-foreground: #f4f4f4;
-  --sidebar-border: #171717;
-  --sidebar-ring: #c4c4c4;
-  /* Selected sits one step above hover so the two never read the same. */
-  --selected: #1c1c1c;
-  --muted-icon: #888888;
-
-  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.9);
-  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.95);
-  --overlay: rgb(0 0 0 / 0.72);
-
-  --composer: #070707;
-  --accent-brand: var(--foreground);
-  --success: #83c99a;
-  --success-foreground: #0d1a12;
-  --warning: #e5bd77;
-  --warning-foreground: #1d1608;
-  --info: #8bbce8;
-  --info-foreground: #0a1520;
+[data-slot="avatar"][data-supporter="true"] {
+  box-shadow:
+    0 0 0 1px var(--background),
+    0 0 0 2px color-mix(in oklab, var(--accent-brand) 62%, var(--background)),
+    0 0 9px color-mix(in oklab, var(--accent-brand) 15%, transparent);
 }
 
 .midnight {
   color-scheme: dark;
-  --background: #0a0f1a;
-  --foreground: #e6edf8;
-  --card: #111a2a;
-  --card-foreground: #e6edf8;
-  --popover: #162136;
-  --popover-foreground: #e6edf8;
-  --border-floating: #2a3a55;
-  --menu-highlight: #22304a;
-  --primary: #e6edf8;
-  --primary-foreground: #0a0f1a;
-  --secondary: #17233a;
-  --secondary-foreground: #e6edf8;
-  --muted: #1a2740;
-  --muted-foreground: #9aabc6;
-  --accent: #1d2c47;
-  --accent-foreground: #e6edf8;
+  --background: #070b13;
+  --foreground: #e7eef8;
+  --card: #0c121e;
+  --card-foreground: #e7eef8;
+  --popover: #141e30;
+  --popover-foreground: #e7eef8;
+  --border-floating: rgba(190, 215, 255, 0.13);
+  --menu-highlight: rgba(190, 215, 255, 0.085);
+  --primary: #e7eef8;
+  --primary-foreground: #070b13;
+  --secondary: #101726;
+  --secondary-foreground: #e7eef8;
+  --muted: #141d2f;
+  --muted-foreground: #92a4bf;
+  --accent: #182338;
+  --accent-foreground: #e7eef8;
   --destructive: #d17480;
   --destructive-foreground: #f9e9ec;
-  --border: #24334d;
-  --input: #24334d;
-  --ring: #b9c9e2;
+  --border: rgba(190, 215, 255, 0.085);
+  --input: rgba(190, 215, 255, 0.115);
+  --ring: rgba(190, 215, 255, 0.44);
   --chart-1: #6f9bd8;
   --chart-2: #5fb8b0;
   --chart-3: #d9b36c;
   --chart-4: #9a86d8;
   --chart-5: #d9848f;
-  /* A step below the composer so the panel separates from the workspace
-     while staying in the same visual system. */
-  --sidebar: #101926;
-  --sidebar-foreground: #e6edf8;
-  --sidebar-primary: #e6edf8;
-  --sidebar-primary-foreground: #0a0f1a;
-  --sidebar-accent: #16233a;
-  --sidebar-accent-foreground: #e6edf8;
-  --sidebar-border: #24334d;
-  --sidebar-ring: #b9c9e2;
-  --selected: #243657;
-  --muted-icon: #8396b3;
-  --composer: #111a2a;
+  --sidebar: #04070d;
+  --sidebar-foreground: #e7eef8;
+  --sidebar-primary: #e7eef8;
+  --sidebar-primary-foreground: #070b13;
+  --sidebar-accent: rgba(190, 215, 255, 0.065);
+  --sidebar-accent-foreground: #e7eef8;
+  --sidebar-border: rgba(190, 215, 255, 0.075);
+  --sidebar-ring: rgba(190, 215, 255, 0.44);
+  --selected: #1c2840;
+  --muted-icon: #8194b1;
+  --composer: #0a0f1a;
   --accent-brand: var(--foreground);
   --success: #83c99a;
   --success-foreground: #0d1a12;
@@ -442,52 +530,50 @@
   --info: #8bbce8;
   --info-foreground: #0a1520;
   --elevation-menu:
-    0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -6px rgb(0 0 0 / 0.55);
-  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.7);
-  --overlay: rgb(0 0 0 / 0.55);
+    0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -6px rgb(0 0 0 / 0.65);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.78);
+  --overlay: rgb(3 6 12 / 0.65);
 }
 
 .nord {
   color-scheme: dark;
-  --background: #242933;
-  --foreground: #e5e9f0;
-  --card: #2e3440;
-  --card-foreground: #e5e9f0;
-  --popover: #353c4a;
-  --popover-foreground: #e5e9f0;
-  --border-floating: #465064;
-  --menu-highlight: #3b4352;
+  --background: #1a1f28;
+  --foreground: #e6ebf2;
+  --card: #202632;
+  --card-foreground: #e6ebf2;
+  --popover: #2a3242;
+  --popover-foreground: #e6ebf2;
+  --border-floating: rgba(226, 232, 242, 0.13);
+  --menu-highlight: rgba(226, 232, 242, 0.085);
   --primary: #eceff4;
-  --primary-foreground: #242933;
-  --secondary: #343b48;
-  --secondary-foreground: #e5e9f0;
-  --muted: #3a4252;
-  --muted-foreground: #a7b3c6;
-  --accent: #3d4757;
-  --accent-foreground: #e5e9f0;
+  --primary-foreground: #1a1f28;
+  --secondary: #242b38;
+  --secondary-foreground: #e6ebf2;
+  --muted: #28303e;
+  --muted-foreground: #9eabbf;
+  --accent: #2c3545;
+  --accent-foreground: #e6ebf2;
   --destructive: #cf747c;
   --destructive-foreground: #f8e9eb;
-  --border: #414b5c;
-  --input: #414b5c;
-  --ring: #d4dfed;
+  --border: rgba(226, 232, 242, 0.09);
+  --input: rgba(226, 232, 242, 0.12);
+  --ring: rgba(212, 223, 237, 0.46);
   --chart-1: #88c0d0;
   --chart-2: #a3be8c;
   --chart-3: #ebcb8b;
   --chart-4: #b48ead;
   --chart-5: #bf616a;
-  /* A step below the composer so the panel separates from the workspace
-     while staying in the same visual system. */
-  --sidebar: #2a3140;
-  --sidebar-foreground: #e5e9f0;
+  --sidebar: #141820;
+  --sidebar-foreground: #e6ebf2;
   --sidebar-primary: #eceff4;
-  --sidebar-primary-foreground: #242933;
-  --sidebar-accent: #3a4252;
-  --sidebar-accent-foreground: #e5e9f0;
-  --sidebar-border: #414b5c;
-  --sidebar-ring: #d4dfed;
-  --selected: #47536a;
-  --muted-icon: #93a0b4;
-  --composer: #2e3440;
+  --sidebar-primary-foreground: #1a1f28;
+  --sidebar-accent: rgba(226, 232, 242, 0.07);
+  --sidebar-accent-foreground: #e6ebf2;
+  --sidebar-border: rgba(226, 232, 242, 0.08);
+  --sidebar-ring: rgba(212, 223, 237, 0.46);
+  --selected: #333d50;
+  --muted-icon: #8d9bb0;
+  --composer: #1e2430;
   --accent-brand: var(--foreground);
   --success: #a3be8c;
   --success-foreground: #151b22;
@@ -496,52 +582,50 @@
   --info: #88c0d0;
   --info-foreground: #10181c;
   --elevation-menu:
-    0 1px 2px rgb(0 0 0 / 0.24), 0 10px 28px -6px rgb(0 0 0 / 0.45);
-  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.6);
-  --overlay: rgb(0 0 0 / 0.5);
+    0 1px 2px rgb(0 0 0 / 0.3), 0 12px 30px -6px rgb(0 0 0 / 0.55);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.72);
+  --overlay: rgb(10 13 18 / 0.6);
 }
 
 .forest {
   color-scheme: dark;
-  --background: #0c1310;
+  --background: #080e0b;
   --foreground: #e8f0ea;
-  --card: #131d17;
+  --card: #0e1611;
   --card-foreground: #e8f0ea;
-  --popover: #19251e;
+  --popover: #16221b;
   --popover-foreground: #e8f0ea;
-  --border-floating: #2c4034;
-  --menu-highlight: #23342a;
+  --border-floating: rgba(200, 235, 210, 0.13);
+  --menu-highlight: rgba(200, 235, 210, 0.08);
   --primary: #e8f0ea;
-  --primary-foreground: #0c1310;
-  --secondary: #1b2a21;
+  --primary-foreground: #080e0b;
+  --secondary: #121c16;
   --secondary-foreground: #e8f0ea;
-  --muted: #1e3026;
-  --muted-foreground: #9baea1;
-  --accent: #22362a;
+  --muted: #16231c;
+  --muted-foreground: #93a79a;
+  --accent: #1a2820;
   --accent-foreground: #e8f0ea;
   --destructive: #c97a7a;
   --destructive-foreground: #f8eaea;
-  --border: #293d31;
-  --input: #293d31;
-  --ring: #c2d5c7;
+  --border: rgba(200, 235, 210, 0.085);
+  --input: rgba(200, 235, 210, 0.115);
+  --ring: rgba(200, 235, 210, 0.44);
   --chart-1: #7fb08c;
   --chart-2: #8aacb8;
   --chart-3: #d1b06a;
   --chart-4: #a49ac7;
   --chart-5: #c98282;
-  /* A step below the composer so the panel separates from the workspace
-     while staying in the same visual system. */
-  --sidebar: #121b16;
+  --sidebar: #050907;
   --sidebar-foreground: #e8f0ea;
   --sidebar-primary: #e8f0ea;
-  --sidebar-primary-foreground: #0c1310;
-  --sidebar-accent: #1e3026;
+  --sidebar-primary-foreground: #080e0b;
+  --sidebar-accent: rgba(200, 235, 210, 0.065);
   --sidebar-accent-foreground: #e8f0ea;
-  --sidebar-border: #293d31;
-  --sidebar-ring: #c2d5c7;
-  --selected: #2b4435;
-  --muted-icon: #84998b;
-  --composer: #131d17;
+  --sidebar-border: rgba(200, 235, 210, 0.075);
+  --sidebar-ring: rgba(200, 235, 210, 0.44);
+  --selected: #1f3026;
+  --muted-icon: #829689;
+  --composer: #0c130f;
   --accent-brand: var(--foreground);
   --success: #8ec19a;
   --success-foreground: #101a12;
@@ -550,52 +634,50 @@
   --info: #8fb6bd;
   --info-foreground: #10191b;
   --elevation-menu:
-    0 1px 2px rgb(0 0 0 / 0.28), 0 10px 28px -6px rgb(0 0 0 / 0.5);
-  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.65);
-  --overlay: rgb(0 0 0 / 0.55);
+    0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -6px rgb(0 0 0 / 0.62);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.75);
+  --overlay: rgb(4 8 6 / 0.65);
 }
 
 .mocha {
   color-scheme: dark;
-  --background: #17110e;
+  --background: #100c0a;
   --foreground: #f0e7df;
-  --card: #211913;
+  --card: #16110e;
   --card-foreground: #f0e7df;
-  --popover: #2a2019;
+  --popover: #211a15;
   --popover-foreground: #f0e7df;
-  --border-floating: #45362b;
-  --menu-highlight: #35281f;
+  --border-floating: rgba(240, 225, 210, 0.13);
+  --menu-highlight: rgba(240, 225, 210, 0.08);
   --primary: #f0e7df;
-  --primary-foreground: #17110e;
-  --secondary: #2a211a;
+  --primary-foreground: #100c0a;
+  --secondary: #1b1511;
   --secondary-foreground: #f0e7df;
-  --muted: #30251e;
-  --muted-foreground: #bda99a;
-  --accent: #372a21;
+  --muted: #201914;
+  --muted-foreground: #b29f91;
+  --accent: #251d18;
   --accent-foreground: #f0e7df;
   --destructive: #cb7474;
   --destructive-foreground: #f8eaea;
-  --border: #3e3026;
-  --input: #3e3026;
-  --ring: #ddc9b6;
+  --border: rgba(240, 225, 210, 0.085);
+  --input: rgba(240, 225, 210, 0.115);
+  --ring: rgba(240, 225, 210, 0.44);
   --chart-1: #c99a7a;
   --chart-2: #9bb39b;
   --chart-3: #d5b86e;
   --chart-4: #b291c4;
   --chart-5: #cc8a8a;
-  /* A step below the composer so the panel separates from the workspace
-     while staying in the same visual system. */
-  --sidebar: #1f1812;
+  --sidebar: #0b0806;
   --sidebar-foreground: #f0e7df;
   --sidebar-primary: #f0e7df;
-  --sidebar-primary-foreground: #17110e;
-  --sidebar-accent: #30251e;
+  --sidebar-primary-foreground: #100c0a;
+  --sidebar-accent: rgba(240, 225, 210, 0.065);
   --sidebar-accent-foreground: #f0e7df;
-  --sidebar-border: #3e3026;
-  --sidebar-ring: #ddc9b6;
-  --selected: #46352a;
-  --muted-icon: #a38f80;
-  --composer: #211913;
+  --sidebar-border: rgba(240, 225, 210, 0.075);
+  --sidebar-ring: rgba(240, 225, 210, 0.44);
+  --selected: #2c231c;
+  --muted-icon: #9d897b;
+  --composer: #14100d;
   --accent-brand: var(--foreground);
   --success: #b7c59a;
   --success-foreground: #18150f;
@@ -604,9 +686,9 @@
   --info: #a8b8c4;
   --info-foreground: #12171a;
   --elevation-menu:
-    0 1px 2px rgb(0 0 0 / 0.28), 0 10px 28px -6px rgb(0 0 0 / 0.5);
-  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.65);
-  --overlay: rgb(0 0 0 / 0.55);
+    0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -6px rgb(0 0 0 / 0.62);
+  --elevation-dialog: 0 28px 64px -16px rgb(0 0 0 / 0.75);
+  --overlay: rgb(8 6 4 / 0.65);
 }
 /* ── Animated themes: colour tokens ────────────────────────────────────────
    Each is a normal dark theme — its own surfaces, borders and text — so every
@@ -615,46 +697,46 @@
 
 .aurora {
   color-scheme: dark;
-  --background: #070c0f;
+  --background: #05090b;
   --foreground: #e8eef0;
-  --card: #0c1518;
+  --card: #0b1114;
   --card-foreground: #e8eef0;
-  --popover: #101b1f;
+  --popover: #131e23;
   --popover-foreground: #e8eef0;
-  --secondary: #0e1a1e;
+  --secondary: #0d1519;
   --secondary-foreground: #e8eef0;
-  --muted: #122024;
-  --muted-foreground: #9aa8ac;
-  --muted-icon: #748387;
-  --accent: #132428;
+  --muted: #111b20;
+  --muted-foreground: #92a2a6;
+  --muted-icon: #7f9196;
+  --accent: #142126;
   --accent-foreground: #e8eef0;
-  --selected: #17302f;
+  --selected: #19292f;
   --primary: #e8eef0;
-  --primary-foreground: #070c0f;
-  --border: #1e3a3d;
-  --input: #1e3a3d;
-  --border-floating: #24454a;
-  --menu-highlight: #132428;
-  --ring: #c3d3d4;
+  --primary-foreground: #05090b;
+  --border: rgba(200, 235, 240, 0.085);
+  --input: rgba(200, 235, 240, 0.115);
+  --border-floating: rgba(200, 235, 240, 0.135);
+  --menu-highlight: rgba(200, 235, 240, 0.085);
+  --ring: rgba(200, 235, 240, 0.44);
   --destructive: oklch(0.62 0.19 18);
-  --destructive-foreground: oklch(0.96 0.01 20);
-  --chart-1: oklch(0.62 0.22 264.376);
-  --chart-2: oklch(0.72 0.17 162.48);
-  --chart-3: oklch(0.79 0.188 70.08);
-  --chart-4: oklch(0.68 0.25 303.9);
-  --chart-5: oklch(0.7 0.24 16.439);
-  --sidebar: #0a1114;
+  --destructive-foreground: #f9eeee;
+  --chart-1: oklch(0.72 0.08 250);
+  --chart-2: oklch(0.74 0.08 165);
+  --chart-3: oklch(0.8 0.09 80);
+  --chart-4: oklch(0.72 0.07 300);
+  --chart-5: oklch(0.71 0.1 25);
+  --sidebar: #030608;
   --sidebar-foreground: #e8eef0;
   --sidebar-primary: #e8eef0;
-  --sidebar-primary-foreground: #070c0f;
-  --sidebar-accent: #132428;
+  --sidebar-primary-foreground: #05090b;
+  --sidebar-accent: rgba(200, 235, 240, 0.065);
   --sidebar-accent-foreground: #e8eef0;
-  --sidebar-border: #1e3a3d;
-  --sidebar-ring: #c3d3d4;
-  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.85);
-  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.9);
-  --overlay: rgb(0 0 0 / 0.7);
-  --composer: #0c1518;
+  --sidebar-border: rgba(200, 235, 240, 0.075);
+  --sidebar-ring: rgba(200, 235, 240, 0.44);
+  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.88);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.92);
+  --overlay: rgb(0 0 0 / 0.72);
+  --composer: #090e11;
   --accent-brand: var(--foreground);
   --success: #7fd39a;
   --success-foreground: #06170d;
@@ -666,46 +748,46 @@
 
 .nebula {
   color-scheme: dark;
-  --background: #0a0812;
-  --foreground: #eae7f2;
-  --card: #100c1c;
-  --card-foreground: #eae7f2;
-  --popover: #150f24;
-  --popover-foreground: #eae7f2;
-  --secondary: #130f20;
-  --secondary-foreground: #eae7f2;
-  --muted: #171226;
-  --muted-foreground: #a29bb4;
-  --muted-icon: #7b7489;
-  --accent: #1d1730;
-  --accent-foreground: #eae7f2;
-  --selected: #241c3a;
-  --primary: #eae7f2;
-  --primary-foreground: #0a0812;
-  --border: #2c2447;
-  --input: #2c2447;
-  --border-floating: #382d58;
-  --menu-highlight: #1d1730;
-  --ring: #cec7dd;
+  --background: #06050b;
+  --foreground: #ece9f4;
+  --card: #0c0a14;
+  --card-foreground: #ece9f4;
+  --popover: #151123;
+  --popover-foreground: #ece9f4;
+  --secondary: #100d1a;
+  --secondary-foreground: #ece9f4;
+  --muted: #141021;
+  --muted-foreground: #9c95ad;
+  --muted-icon: #88809b;
+  --accent: #181428;
+  --accent-foreground: #ece9f4;
+  --selected: #201a34;
+  --primary: #ece9f4;
+  --primary-foreground: #06050b;
+  --border: rgba(220, 210, 255, 0.085);
+  --input: rgba(220, 210, 255, 0.115);
+  --border-floating: rgba(220, 210, 255, 0.135);
+  --menu-highlight: rgba(220, 210, 255, 0.085);
+  --ring: rgba(220, 210, 255, 0.44);
   --destructive: oklch(0.62 0.19 18);
-  --destructive-foreground: oklch(0.96 0.01 20);
-  --chart-1: oklch(0.62 0.22 264.376);
-  --chart-2: oklch(0.72 0.17 162.48);
-  --chart-3: oklch(0.79 0.188 70.08);
-  --chart-4: oklch(0.68 0.25 303.9);
-  --chart-5: oklch(0.7 0.24 16.439);
-  --sidebar: #0d0a17;
-  --sidebar-foreground: #eae7f2;
-  --sidebar-primary: #eae7f2;
-  --sidebar-primary-foreground: #0a0812;
-  --sidebar-accent: #1d1730;
-  --sidebar-accent-foreground: #eae7f2;
-  --sidebar-border: #2c2447;
-  --sidebar-ring: #cec7dd;
-  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.85);
-  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.9);
-  --overlay: rgb(0 0 0 / 0.7);
-  --composer: #100c1c;
+  --destructive-foreground: #f9eeee;
+  --chart-1: oklch(0.72 0.08 250);
+  --chart-2: oklch(0.74 0.08 165);
+  --chart-3: oklch(0.8 0.09 80);
+  --chart-4: oklch(0.72 0.07 300);
+  --chart-5: oklch(0.71 0.1 25);
+  --sidebar: #040308;
+  --sidebar-foreground: #ece9f4;
+  --sidebar-primary: #ece9f4;
+  --sidebar-primary-foreground: #06050b;
+  --sidebar-accent: rgba(220, 210, 255, 0.065);
+  --sidebar-accent-foreground: #ece9f4;
+  --sidebar-border: rgba(220, 210, 255, 0.075);
+  --sidebar-ring: rgba(220, 210, 255, 0.44);
+  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.88);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.92);
+  --overlay: rgb(0 0 0 / 0.72);
+  --composer: #0a0811;
   --accent-brand: var(--foreground);
   --success: #7fd39a;
   --success-foreground: #06170d;
@@ -717,52 +799,104 @@
 
 .tide {
   color-scheme: dark;
-  --background: #050c12;
+  --background: #04080d;
   --foreground: #e6eef4;
-  --card: #0a1620;
+  --card: #0a1119;
   --card-foreground: #e6eef4;
-  --popover: #0e1d2a;
+  --popover: #121e2b;
   --popover-foreground: #e6eef4;
-  --secondary: #0b1a25;
+  --secondary: #0c151f;
   --secondary-foreground: #e6eef4;
-  --muted: #0f2230;
-  --muted-foreground: #97a8b5;
-  --muted-icon: #71848f;
-  --accent: #0f2333;
+  --muted: #101a26;
+  --muted-foreground: #90a2b0;
+  --muted-icon: #7e909e;
+  --accent: #14202e;
   --accent-foreground: #e6eef4;
-  --selected: #143044;
+  --selected: #192839;
   --primary: #e6eef4;
-  --primary-foreground: #050c12;
-  --border: #17364d;
-  --input: #17364d;
-  --border-floating: #1e4560;
-  --menu-highlight: #0f2333;
-  --ring: #c2d2dd;
+  --primary-foreground: #04080d;
+  --border: rgba(195, 225, 250, 0.085);
+  --input: rgba(195, 225, 250, 0.115);
+  --border-floating: rgba(195, 225, 250, 0.135);
+  --menu-highlight: rgba(195, 225, 250, 0.085);
+  --ring: rgba(195, 225, 250, 0.44);
   --destructive: oklch(0.62 0.19 18);
-  --destructive-foreground: oklch(0.96 0.01 20);
-  --chart-1: oklch(0.62 0.22 264.376);
-  --chart-2: oklch(0.72 0.17 162.48);
-  --chart-3: oklch(0.79 0.188 70.08);
-  --chart-4: oklch(0.68 0.25 303.9);
-  --chart-5: oklch(0.7 0.24 16.439);
-  --sidebar: #081119;
+  --destructive-foreground: #f9eeee;
+  --chart-1: oklch(0.72 0.08 250);
+  --chart-2: oklch(0.74 0.08 165);
+  --chart-3: oklch(0.8 0.09 80);
+  --chart-4: oklch(0.72 0.07 300);
+  --chart-5: oklch(0.71 0.1 25);
+  --sidebar: #03060a;
   --sidebar-foreground: #e6eef4;
   --sidebar-primary: #e6eef4;
-  --sidebar-primary-foreground: #050c12;
-  --sidebar-accent: #0f2333;
+  --sidebar-primary-foreground: #04080d;
+  --sidebar-accent: rgba(195, 225, 250, 0.065);
   --sidebar-accent-foreground: #e6eef4;
-  --sidebar-border: #17364d;
-  --sidebar-ring: #c2d2dd;
-  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.85);
-  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.9);
-  --overlay: rgb(0 0 0 / 0.7);
-  --composer: #0a1620;
+  --sidebar-border: rgba(195, 225, 250, 0.075);
+  --sidebar-ring: rgba(195, 225, 250, 0.44);
+  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.88);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.92);
+  --overlay: rgb(0 0 0 / 0.72);
+  --composer: #080e16;
   --accent-brand: var(--foreground);
   --success: #7fd39a;
   --success-foreground: #06170d;
   --warning: #e8c07a;
   --warning-foreground: #1b1406;
   --info: #8fc0ea;
+  --info-foreground: #07131d;
+}
+
+.christmas {
+  color-scheme: dark;
+  --background: #060d09;
+  --foreground: #f4f1ea;
+  --card: #0c1710;
+  --card-foreground: #f4f1ea;
+  --popover: #14241a;
+  --popover-foreground: #f4f1ea;
+  --secondary: #0f1d14;
+  --secondary-foreground: #f4f1ea;
+  --muted: #14241a;
+  --muted-foreground: #9cb2a2;
+  --muted-icon: #889e8f;
+  --accent: #192b20;
+  --accent-foreground: #f4f1ea;
+  --selected: #2a3f2f;
+  /* Cranberry for the one action on a screen: send, sign in, save. */
+  --primary: #c9373e;
+  --primary-foreground: #fff7f3;
+  --border: rgba(235, 224, 200, 0.09);
+  --input: rgba(235, 224, 200, 0.12);
+  --border-floating: rgba(235, 224, 200, 0.14);
+  --menu-highlight: rgba(217, 75, 75, 0.11);
+  --ring: rgba(226, 98, 98, 0.48);
+  --destructive: #d95c5c;
+  --destructive-foreground: #fff3f3;
+  --chart-1: #d95c5c;
+  --chart-2: #58a674;
+  --chart-3: #dfb459;
+  --chart-4: #8fb8d6;
+  --chart-5: #c9869d;
+  --sidebar: #040906;
+  --sidebar-foreground: #f4f1ea;
+  --sidebar-primary: #f4f1ea;
+  --sidebar-primary-foreground: #060d09;
+  --sidebar-accent: rgba(235, 224, 200, 0.065);
+  --sidebar-accent-foreground: #f4f1ea;
+  --sidebar-border: rgba(235, 224, 200, 0.08);
+  --sidebar-ring: rgba(226, 98, 98, 0.48);
+  --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.88);
+  --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.92);
+  --overlay: rgb(3 7 4 / 0.72);
+  --composer: #0a150f;
+  --accent-brand: #d94b4b;
+  --success: #62b882;
+  --success-foreground: #07170d;
+  --warning: #e5b75a;
+  --warning-foreground: #1b1406;
+  --info: #8bbad6;
   --info-foreground: #07131d;
 }
 
@@ -881,21 +1015,27 @@ html[data-accent="rose"] {
   }
 }
 
-:is(.aurora, .nebula, .tide) .orlon-app-shell::before {
+:is(.aurora, .nebula, .tide, .christmas) .orlon-app-shell::before {
   content: "";
   position: absolute;
   /* Oversized so the drift can move it without showing an edge. */
   inset: -10%;
   z-index: -1;
   pointer-events: none;
+  contain: strict;
   background-repeat: no-repeat;
   background-size:
     116.7% 116.7%,
     100% 100%;
-  opacity: 0.5;
+  opacity: 0.6;
   /* The running animation promotes this layer on its own. A permanent
      `will-change` would keep a page-sized layer resident even with motion
      turned off, which costs memory for no benefit. */
+}
+
+/* Let the shell's gradient show through the workspace as well as its frame. */
+:is(.aurora, .nebula, .tide, .christmas) .orlon-workspace {
+  background-color: color-mix(in srgb, var(--background) 28%, transparent);
 }
 
 /* Aurora: a cold green-teal wash over near-black. */
@@ -946,14 +1086,84 @@ html[data-accent="rose"] {
   animation: theme-drift 128s ease-in-out infinite;
 }
 
-.orlon-app-shell[data-theme-motion="off"]::before {
+/* Christmas: warm evergreen, cranberry glow & quiet snowfall. */
+.christmas .orlon-app-shell::before {
+  background-image:
+    radial-gradient(
+      48% 44% at 18% 22%,
+      rgb(22 86 48 / 0.54),
+      transparent 72%
+    ),
+    radial-gradient(
+      42% 40% at 84% 78%,
+      rgb(142 32 42 / 0.36),
+      transparent 72%
+    ),
+    radial-gradient(
+      36% 32% at 62% 14%,
+      rgb(196 146 56 / 0.16),
+      transparent 70%
+    );
+  animation: theme-drift 96s ease-in-out infinite;
+}
+
+/* Snow is drawn by HolidaySnow (a canvas), so flakes fall at random
+   rather than in a repeating CSS tile. */
+
+/* The light string, only in this theme. Each bulb breathes on its own beat. */
+.orlon-holiday-lights {
+  display: none;
+}
+.christmas .orlon-holiday-lights {
+  display: block;
+}
+@keyframes holiday-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 3px currentColor);
+  }
+  50% {
+    opacity: 0.45;
+    filter: none;
+  }
+}
+.christmas .orlon-holiday-bulb {
+  animation: holiday-twinkle 3.6s ease-in-out infinite;
+}
+
+/* The greeting picks up a touch of warmth. */
+.christmas .orlon-suggestion-pill:hover {
+  border-color: rgb(201 55 62 / 0.35);
+}
+
+html[data-reduce-motion="on"] .orlon-app-shell::before,
+html[data-reduce-motion="on"] .orlon-app-shell::after,
+html[data-reduce-motion="on"] .orlon-holiday-bulb,
+.orlon-app-shell[data-theme-motion="off"]::before,
+.orlon-app-shell[data-theme-motion="off"]::after,
+.orlon-app-shell[data-theme-motion="off"] .orlon-holiday-bulb {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.aurora, .nebula, .tide) .orlon-app-shell::before {
+  :is(.aurora, .nebula, .tide, .christmas) .orlon-app-shell::before,
+  .christmas .orlon-holiday-bulb {
     animation: none;
   }
+}
+
+/* While a swipe is opening the mobile drawer, the finger moves it: no open
+   animation, and it waits off-screen until the first move places it. */
+html[data-drawer-drag] [data-slot="sidebar"][data-mobile="true"],
+html[data-drawer-drag] [data-slot="sheet-overlay"] {
+  animation: none !important;
+}
+html[data-drawer-drag] [data-slot="sidebar"][data-mobile="true"] {
+  translate: -100% 0;
+}
+html[data-drawer-drag] [data-slot="sheet-overlay"] {
+  opacity: 0;
 }
 
 /* Only while a theme or accent is changing, and only on the large surfaces
@@ -987,10 +1197,10 @@ html.theme-changing *::after {
      collapses the duration, which leaves the words simply visible. */
   @media (prefers-reduced-motion: no-preference) {
     .greeting-word {
-      animation:
-        greeting-word-in 0.72s var(--ease-standard) var(--word-delay, 0ms) both,
-        greeting-word-wave 5.6s ease-in-out calc(var(--word-delay, 0ms) + 0.9s) infinite;
-      will-change: transform, filter, opacity;
+      /* One entrance, then still. A looping dim-and-brighten "wave" used to
+         run forever after it, which made the greeting look washed out at
+         rest and kept the compositor busy on an idle screen. */
+      animation: greeting-word-in 0.6s var(--ease-standard) var(--word-delay, 0ms) both;
     }
 
     .greeting-halo {
@@ -1153,7 +1363,63 @@ html.theme-changing *::after {
   backdrop-filter: none;
 }
 
+/* Marketing entrances: pure CSS, so a hero is animating from the first
+   paint and never waits on JavaScript to become visible. Stagger with
+   --rise-delay. */
+@keyframes orlon-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.orlon-rise {
+  animation: orlon-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--rise-delay, 0ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .orlon-rise {
+    animation: none;
+  }
+}
+
 /* Reduced motion: keep state changes, drop travel and long fades. */
+/* The Orlon mark while it works: a slow breath, not a notification ping. */
+@keyframes orlon-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Settings > Appearance > Accessibility. Text scales from the root, so every
+   rem-sized control and the conversation grow together. */
+html[data-text-size="large"] {
+  font-size: 106.25%;
+}
+html[data-text-size="larger"] {
+  font-size: 112.5%;
+}
+
+/* Reduce motion chosen in Settings, the same as the device setting below. */
+html[data-reduce-motion="on"] *,
+html[data-reduce-motion="on"] ::before,
+html[data-reduce-motion="on"] ::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -1163,6 +1429,31 @@ html.theme-changing *::after {
     transition-duration: 1ms !important;
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* On phones, the chat transcript is the only vertical scroll owner.
+   The outer panel must not acquire a second scroll range when the keyboard
+   resizes the app or a message contains wide content. Keep nested code and
+   table scrolling untouched. */
+@media (width < 48rem) {
+  .orlon-app-shell #main-content:has([data-orlon-surface="chat"]) {
+    min-width: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  [data-orlon-surface="chat"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  [data-orlon-surface="chat"] .chat-scrollbar-hidden > div {
+    overflow-x: hidden;
+  }
+
+  html[data-keyboard="open"] [data-orlon-surface="chat"] .orlon-chat-footer {
+    padding-bottom: 8px;
   }
 }
 
@@ -1233,6 +1524,131 @@ code {
   }
 }
 
+/* Crisp UI surface and press polish across buttons, cards, and navigation rows. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="on"]) [data-slot="button"]:not(:disabled):active,
+  html:not([data-reduce-motion="on"]) [data-slot="sidebar-menu-button"]:active {
+    transform: scale(0.98);
+    transition: transform var(--duration-press) var(--ease-standard);
+  }
+
+  html:not([data-reduce-motion="on"]) [data-slot="dropdown-menu-item"],
+  html:not([data-reduce-motion="on"]) [data-slot="select-item"] {
+    transition:
+      background-color var(--duration-hover) var(--ease-standard),
+      color var(--duration-hover) var(--ease-standard),
+      transform var(--duration-press) var(--ease-standard);
+  }
+
+  html:not([data-reduce-motion="on"]) [data-slot="dialog-content"][data-state="open"],
+  html:not([data-reduce-motion="on"]) [data-slot="alert-dialog-content"][data-state="open"] {
+    animation: orlon-dialog-spring var(--duration-dialog) var(--ease-standard);
+  }
+
+  html:not([data-reduce-motion="on"]) [data-slot="popover-content"][data-state="open"],
+  html:not([data-reduce-motion="on"]) [data-slot="dropdown-menu-content"][data-state="open"],
+  html:not([data-reduce-motion="on"]) [data-slot="select-content"][data-state="open"] {
+    animation: orlon-menu-spring var(--duration-dropdown) var(--ease-standard);
+  }
+}
+
+@keyframes orlon-dialog-spring {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes orlon-menu-spring {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Chat message entrances: smooth deceleration curve with GPU-only transform +
+   opacity, no overshoot bounce, and zero layout shift. */
+@keyframes orlon-msg-user-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes orlon-msg-assistant-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes orlon-msg-status-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.orlon-msg-user-in {
+  transform-origin: bottom right;
+  animation: orlon-msg-user-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.orlon-msg-assistant-in {
+  animation: orlon-msg-assistant-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.orlon-msg-status-in {
+  animation: orlon-msg-status-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Streaming: each newly arrived word settles in from a soft blur. Words
+   already on screen keep their spans, so only fresh ones play this. */
+@keyframes orlon-word-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.orlon-word {
+  animation: orlon-word-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-reduce-motion="on"] .orlon-word {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orlon-word {
+    animation: none;
+  }
+}
+
 /* Live activity: one quiet sweep across the label. No spinner, dot or icon:
    the words themselves carry the change of state. */
 .shimmer-text {
@@ -1265,6 +1681,409 @@ code {
     background: none;
     color: var(--muted-foreground);
     -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* Image generation: the finished picture resolves from blur into focus.
+   The wait itself is drawn by ImageDeveloping (a refining pixel field). */
+@keyframes orlon-image-reveal {
+  from {
+    opacity: 0;
+    filter: blur(10px) saturate(0.88);
+    transform: scale(1.035);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px) saturate(1);
+    transform: scale(1);
+  }
+}
+@keyframes orlon-image-actions {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.orlon-image-reveal {
+  animation: orlon-image-reveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.orlon-image-actions {
+  animation: orlon-image-actions 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+html[data-reduce-motion="on"] .orlon-image-reveal,
+html[data-reduce-motion="on"] .orlon-image-actions {
+  animation: none !important;
+}
+/* One-time cookie sync guard so customized Oru never flashes default colors on load. */
+html[data-oru-pending="1"] .oru-sprite-button,
+html[data-oru-pending="1"] [data-oru-mascot] {
+  opacity: 0 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orlon-image-reveal,
+  .orlon-image-actions {
+    animation: none;
+  }
+}
+
+/* Orlon pixel mascot micro-animations (stepped pixel feel, honors reduced-motion). */
+@keyframes orlon-mascot-eyelids {
+  0%,
+  33%,
+  39%,
+  81%,
+  87%,
+  90%,
+  95%,
+  100% {
+    opacity: 0;
+  }
+  34%,
+  38%,
+  82%,
+  86%,
+  91%,
+  94% {
+    opacity: 1;
+  }
+}
+@keyframes orlon-mascot-idle-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-0.75px);
+  }
+}
+@keyframes orlon-mascot-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20%,
+  60% {
+    transform: rotate(-16deg);
+  }
+  40% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes orlon-mascot-scan {
+  0%,
+  100% {
+    transform: translateX(0px);
+  }
+  20%,
+  35% {
+    transform: translateX(-1px);
+  }
+  65%,
+  80% {
+    transform: translateX(1px);
+  }
+}
+@keyframes orlon-mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes orlon-mascot-dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+@keyframes orlon-mascot-paint {
+  0%,
+  100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  50% {
+    transform: translate(0.5px, -1px) rotate(-10deg);
+  }
+}
+@keyframes orlon-mascot-build {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(-24deg);
+  }
+  60% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes orlon-mascot-confused {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes orlon-mascot-zzz {
+  0% {
+    opacity: 0.25;
+    transform: translate(0px, 0.5px);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate(0.5px, -1px);
+  }
+  100% {
+    opacity: 0.25;
+    transform: translate(0px, 0.5px);
+  }
+}
+@keyframes orlon-mascot-glint {
+  0%,
+  70%,
+  100% {
+    opacity: 0.65;
+  }
+  85% {
+    opacity: 1;
+  }
+}
+
+.orlon-mascot-eyelids {
+  animation: orlon-mascot-eyelids 4.6s steps(1, end) infinite;
+}
+.orlon-mascot-idle-float {
+  animation: orlon-mascot-idle-float 3.6s ease-in-out infinite;
+}
+.orlon-mascot-wave {
+  transform-origin: 14px 6px;
+  animation: orlon-mascot-wave 2.6s ease-in-out infinite;
+}
+.orlon-mascot-bob {
+  animation: orlon-mascot-bob 1.8s ease-in-out infinite;
+}
+.orlon-mascot-dot-1 {
+  animation: orlon-mascot-dot 1.4s ease-in-out infinite;
+}
+.orlon-mascot-dot-2 {
+  animation: orlon-mascot-dot 1.4s ease-in-out 0.35s infinite;
+}
+.orlon-mascot-paint {
+  transform-origin: 14px 6px;
+  animation: orlon-mascot-paint 1.1s ease-in-out infinite;
+}
+.orlon-mascot-build {
+  transform-origin: 15px 5px;
+  animation: orlon-mascot-build 0.9s ease-in-out infinite;
+}
+.orlon-mascot-confused {
+  transform-origin: center;
+  animation: orlon-mascot-confused 2.2s ease-in-out infinite;
+}
+.orlon-mascot-zzz {
+  animation: orlon-mascot-zzz 2.8s ease-in-out infinite;
+}
+.orlon-mascot-glint {
+  animation: orlon-mascot-glint 2.4s ease-in-out infinite;
+}
+@keyframes orlon-mascot-happy-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  20% {
+    transform: translateY(1px) scale(1.06, 0.94);
+  }
+  50% {
+    transform: translateY(-7px) scale(0.97, 1.04);
+  }
+  80% {
+    transform: translateY(1px) scale(1.03, 0.97);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+.orlon-mascot-happy-hop {
+  animation: orlon-mascot-happy-hop 0.68s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orlon-mascot-eyelids,
+  .orlon-mascot-idle-float,
+  .orlon-mascot-wave,
+  .orlon-mascot-bob,
+  .orlon-mascot-dot-1,
+  .orlon-mascot-dot-2,
+  .orlon-mascot-paint,
+  .orlon-mascot-build,
+  .orlon-mascot-confused,
+  .orlon-mascot-zzz,
+  .orlon-mascot-glint,
+  .orlon-mascot-happy-hop {
+    animation: none;
+  }
+}
+
+html[data-reduce-motion="on"] .orlon-mascot-eyelids,
+html[data-reduce-motion="on"] .orlon-mascot-idle-float,
+html[data-reduce-motion="on"] .orlon-mascot-wave,
+html[data-reduce-motion="on"] .orlon-mascot-bob,
+html[data-reduce-motion="on"] .orlon-mascot-dot-1,
+html[data-reduce-motion="on"] .orlon-mascot-dot-2,
+html[data-reduce-motion="on"] .orlon-mascot-paint,
+html[data-reduce-motion="on"] .orlon-mascot-build,
+html[data-reduce-motion="on"] .orlon-mascot-confused,
+html[data-reduce-motion="on"] .orlon-mascot-zzz,
+html[data-reduce-motion="on"] .orlon-mascot-glint,
+html[data-reduce-motion="on"] .orlon-mascot-happy-hop {
+  animation: none !important;
+}
+
+/* Oru's desktop companion. Each pose is a short loop of whole pixel frames;
+   these rules only step which frame is visible. No scaling or easing. */
+.oru-sprite-button {
+  transform: translate3d(var(--oru-x, 0px), 0, 0);
+  opacity: 0;
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: none), (max-width: 639px) {
+  .oru-sprite-button::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+  }
+}
+.oru-sprite-button[data-ready="true"] {
+  opacity: 1;
+}
+.oru-sprite-button[data-ready="false"] {
+  pointer-events: none;
+}
+
+.oru-sprite .oru-frame {
+  opacity: 1;
+}
+
+.oru-sprite[data-animate="true"] .oru-frame-2,
+.oru-sprite[data-animate="true"] .oru-frame-3,
+.oru-sprite[data-animate="true"] .oru-frame-4,
+.oru-sprite[data-animate="true"] .oru-frame-6,
+.oru-sprite[data-animate="true"] .oru-frame-8 {
+  opacity: 0;
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: infinite;
+}
+.oru-sprite[data-animate="true"] .oru-frame-2 {
+  animation-name: oru-frame-2;
+}
+.oru-sprite[data-animate="true"] .oru-frame-3 {
+  animation-name: oru-frame-3;
+}
+.oru-sprite[data-animate="true"] .oru-frame-4 {
+  animation-name: oru-frame-4;
+}
+.oru-sprite[data-animate="true"] .oru-frame-6 {
+  animation-name: oru-frame-6;
+}
+.oru-sprite[data-animate="true"] .oru-frame-8 {
+  animation-name: oru-frame-8;
+}
+
+.oru-sprite[data-animate="false"] .oru-frame {
+  opacity: 0;
+}
+.oru-sprite[data-animate="false"] .oru-frame:first-child {
+  opacity: 1;
+}
+
+.oru-sprite[data-paused="true"] .oru-frame,
+.oru-sprite[data-paused="true"] .orlon-mascot-eyelids {
+  animation-play-state: paused;
+}
+
+@keyframes oru-frame-2 {
+  0%,
+  49.99% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes oru-frame-3 {
+  0%,
+  33.32% {
+    opacity: 1;
+  }
+  33.33%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes oru-frame-4 {
+  0%,
+  24.99% {
+    opacity: 1;
+  }
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes oru-frame-6 {
+  0%,
+  16.65% {
+    opacity: 1;
+  }
+  16.66%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes oru-frame-8 {
+  0%,
+  12.49% {
+    opacity: 1;
+  }
+  12.5%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The app setting and the device preference both freeze the loop on frame one
+   instead of letting the global reduced-motion rule blank it after one tick. */
+html[data-reduce-motion="on"] .oru-sprite .oru-frame {
+  animation: none !important;
+  opacity: 0;
+}
+html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oru-sprite .oru-frame {
+    animation: none !important;
+    opacity: 0;
+  }
+  .oru-sprite .oru-frame:first-child {
+    opacity: 1;
   }
 }
 
@@ -1362,13 +2181,13 @@ code {
 /* One reading size for a reply, including the waiting state before its first
    token. Loading must not look like the conversation shrank. */
 .orlon-reply-type {
-  font-size: 0.96875rem;
-  line-height: 1.62;
+  font-size: 1rem;
+  line-height: 1.7;
 }
-@media (min-width: 1280px) {
-  .orlon-reply-type {
-    font-size: 1rem;
-  }
+/* The user's own message is short and chat-like: tighter lines, so a
+   one-line bubble sits at 44px like the rest of the controls. */
+.orlon-user-bubble.orlon-reply-type {
+  line-height: 1.5;
 }
 .orlon-answer {
   color: var(--foreground);
@@ -1379,28 +2198,28 @@ code {
 .orlon-answer > :last-child {
   margin-bottom: 0 !important;
 }
-.orlon-answer :where(h1, h2, h3, h4, h5, h6) {
+.orlon-answer :where(h1, h2, h3, h4, h5, h6):not(:where(.not-prose *)) {
   scroll-margin-top: 5rem;
   color: var(--foreground);
   letter-spacing: -0.01em;
   font-weight: 600;
 }
-.orlon-answer h1 {
+.orlon-answer h1:not(:where(.not-prose *)) {
   font-size: 1.5rem;
   line-height: 1.25;
   margin: 1.75rem 0 0.65rem;
 }
-.orlon-answer h2 {
+.orlon-answer h2:not(:where(.not-prose *)) {
   font-size: 1.25rem;
   line-height: 1.35;
   margin: 1.5rem 0 0.55rem;
 }
-.orlon-answer h3 {
+.orlon-answer h3:not(:where(.not-prose *)) {
   font-size: 1.0625rem;
   line-height: 1.4;
   margin: 1.25rem 0 0.45rem;
 }
-.orlon-answer :where(h4, h5, h6) {
+.orlon-answer :where(h4, h5, h6):not(:where(.not-prose *)) {
   font-size: 0.975rem;
   line-height: 1.45;
   margin: 1.1rem 0 0.35rem;
@@ -1413,14 +2232,16 @@ code {
   font-weight: 600;
   color: var(--foreground);
 }
-.orlon-answer p {
+/* Answer typography stops at native pieces (.not-prose): Smart UI cards lay
+   themselves out, and their own spacing utilities apply. */
+.orlon-answer p:not(:where(.not-prose *)) {
   margin: 0.8em 0;
 }
-.orlon-answer :where(ul, ol) {
+.orlon-answer :where(ul, ol):not(:where(.not-prose *)) {
   margin: 0.65em 0;
   padding-left: 1.35em;
 }
-.orlon-answer li {
+.orlon-answer li:not(:where(.not-prose *)) {
   margin: 0.28em 0;
   padding-left: 0.15em;
 }
@@ -1454,10 +2275,10 @@ code {
 .orlon-writing-card li {
   margin: 0.25em 0;
 }
-.orlon-answer li > :where(ul, ol) {
+.orlon-answer li:not(:where(.not-prose *)) > :where(ul, ol) {
   margin: 0.25em 0;
 }
-.orlon-answer li > p {
+.orlon-answer li:not(:where(.not-prose *)) > p {
   margin: 0.3em 0;
 }
 .orlon-answer :where(ul, ol) > li::marker {
@@ -1467,7 +2288,7 @@ code {
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
-.orlon-answer blockquote {
+.orlon-answer blockquote:not(:where(.not-prose *)) {
   font-style: normal;
   font-weight: 400;
   margin: 1em 0;
@@ -1480,7 +2301,7 @@ code {
 .orlon-answer blockquote p::after {
   content: none;
 }
-.orlon-answer hr {
+.orlon-answer hr:not(:where(.not-prose *)) {
   margin: 1.75em 0;
   border-color: color-mix(in oklch, var(--foreground) 12%, transparent);
 }
@@ -1650,16 +2471,31 @@ code {
     to bottom,
     transparent 0,
     #000 calc(var(--spacing-app-header) + 0.5rem),
-    #000 calc(100% - 2rem),
+    #000 calc(100% - 3.5rem),
+    rgb(0 0 0 / 0.55) calc(100% - 1.75rem),
+    rgb(0 0 0 / 0.15) calc(100% - 0.5rem),
     transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
     transparent 0,
     #000 calc(var(--spacing-app-header) + 0.5rem),
-    #000 calc(100% - 2rem),
+    #000 calc(100% - 3.5rem),
+    rgb(0 0 0 / 0.55) calc(100% - 1.75rem),
+    rgb(0 0 0 / 0.15) calc(100% - 0.5rem),
     transparent 100%
   );
+}
+
+
+/* Mobile chat starts below the fixed header, so the scroll viewport itself
+   clips messages before they can reach the navigation controls. Do not fade
+   the first message again; retain only the composer-side fade. */
+@media (width < 48rem) {
+  .orlon-conversation-fade {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 3rem), rgb(0 0 0 / 0.55) calc(100% - 1.5rem), rgb(0 0 0 / 0.15) calc(100% - 0.4rem), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 3rem), rgb(0 0 0 / 0.55) calc(100% - 1.5rem), rgb(0 0 0 / 0.15) calc(100% - 0.4rem), transparent 100%);
+  }
 }
 
 
@@ -1682,4 +2518,48 @@ code {
   opacity: 0.55;
   -webkit-mask-image: radial-gradient(78% 68% at 50% 34%, #000 0%, transparent 76%);
   mask-image: radial-gradient(78% 68% at 50% 34%, #000 0%, transparent 76%);
+}
+
+/* Flagship surface craft: optical workspace crown glow, active status pulse, and frosted popovers. */
+@media (min-width: 768px) {
+  .orlon-workspace {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      var(--workspace-shadow, 0 1px 0 transparent);
+  }
+}
+
+/* Studio atmospheric grid on empty welcome stage: neutral subtle depth on Graphite, zero color wash
+   on AMOLED, light themes, or animated themes (.aurora, .nebula, .tide, .christmas) that paint their own backdrop. */
+.orlon-chat-stage-backdrop {
+  background-image:
+    radial-gradient(min(68vw, 420px) min(40vh, 260px) at 50% 44%, color-mix(in srgb, var(--foreground) 2.2%, transparent), transparent 72%),
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 3.4%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 3.4%, transparent) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    56px 56px,
+    56px 56px;
+  -webkit-mask-image: radial-gradient(min(72vw, 460px) min(44vh, 290px) at 50% 45%, #000 0%, rgb(0 0 0 / 0.4) 44%, transparent 74%);
+  mask-image: radial-gradient(min(72vw, 460px) min(44vh, 290px) at 50% 45%, #000 0%, rgb(0 0 0 / 0.4) 44%, transparent 74%);
+}
+
+:is(.aurora, .nebula, .tide, .christmas) .orlon-chat-stage-backdrop {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 3%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 3%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.amoled .orlon-chat-stage-backdrop {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 2.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 2.5%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orlon-live-stage-glow::before {
+    animation: none;
+  }
 }

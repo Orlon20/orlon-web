@@ -30,13 +30,7 @@ export async function createGuestUser(guestId: string) {
   }
 }
 
-export class UsageLimitError extends Error {
-  code: string
-  constructor(message: string) {
-    super(message)
-    this.code = "DAILY_LIMIT_REACHED"
-  }
-}
+export { UsageLimitError } from "./usage-limit"
 
 /**
  * Checks the user's daily usage and increments both overall and daily counters.

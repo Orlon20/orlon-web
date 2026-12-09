@@ -16,13 +16,13 @@ import {
   type OrlonAccountState,
   type OrlonProfile,
 } from "@/lib/orlon/account-provider"
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 import { getSession } from "@/lib/orlon/session"
 import { hasCurrentTerms, TERMS_COOKIE } from "@/lib/orlon/terms"
 import { TermsProvider } from "@/lib/orlon/terms-provider"
 import { getAccountTheme } from "@/lib/orlon/theme-store"
 import { ProjectsProvider } from "@/lib/projects/provider"
-import { IS_STAGING, SITE_NAME, SITE_URL } from "@/lib/seo"
+import { IS_STAGING, SITE_NAME, SITE_URL, SOCIAL_IMAGE } from "@/lib/seo"
 import { TanstackQueryProvider } from "@/lib/tanstack-query/tanstack-query-provider"
 import {
   DEFAULT_THEME,
@@ -35,6 +35,12 @@ import {
   themeSeedScript,
 } from "@/lib/theme"
 import { UserPreferencesProvider } from "@/lib/user-preference-store/provider"
+import { DevicePreferencesProvider } from "@/lib/user-preference-store/device-context"
+import {
+  DEVICE_PREFS_COOKIE,
+  devicePrefsSeedScript,
+  parseDevicePrefsCookie,
+} from "@/lib/user-preference-store/device-cookie"
 import {
   defaultPreferences,
   PREFERENCES_COOKIE,
@@ -67,7 +73,6 @@ export const viewport: Viewport = {
 }
 
 const siteUrl = new URL(SITE_URL)
-const SOCIAL_IMAGE = "/og-orlon.png?v=brand-20261128"
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
@@ -86,8 +91,8 @@ export const metadata: Metadata = {
     : { index: true, follow: true },
   icons: {
     icon: [
-      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon-192.png?v=mark-3", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png?v=mark-3", sizes: "512x512", type: "image/png" },
     ],
     apple: "/apple-icon.png",
   },
@@ -139,7 +144,7 @@ export default async function RootLayout({
     return (
       <html lang="en" suppressHydrationWarning>
         <body
-          className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+          className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
         >
           {/* Reading pages come from a shared cache, so their HTML cannot hold
               one person's appearance. This applies the theme and accent this
@@ -180,7 +185,7 @@ export default async function RootLayout({
   let initialProfile: OrlonProfile | null = null
   if (session.state === "signedIn") {
     try {
-      const reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/profile`, {
+      const reply = await apiFetch("/v1/auth/profile", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -213,6 +218,9 @@ export default async function RootLayout({
   // The sidebar cookie is written on every toggle; fall back to the saved
   // layout preference so the first server render already has the right width.
   const cookieStore = await cookies()
+  const initialDevicePrefs = parseDevicePrefsCookie(
+    cookieStore.get(DEVICE_PREFS_COOKIE)?.value
+  )
   const termsAccepted = hasCurrentTerms(cookieStore.get(TERMS_COOKIE)?.value)
   // A new person starts with the sidebar collapsed: the chat gets the full
   // width, and the rail is one tap away. Only an explicit earlier choice opens
@@ -256,7 +264,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
         <Script
           id="orlon-legacy-preferences"
@@ -270,7 +278,10 @@ if(!localStorage.getItem("user-preferences")){
 var side=localStorage.getItem("orlon-sidebar");
 if(side)localStorage.setItem("preferred-layout",side==="open"?"sidebar":"fullscreen");
 }
-}catch(e){}})()`,
+var root=document.documentElement,size=localStorage.getItem("orlon:text-size");
+if(size==="large"||size==="larger")root.dataset.textSize=size;
+if(localStorage.getItem("orlon:reduce-motion")==="on")root.dataset.reduceMotion="on";
+}catch(e){}})();${devicePrefsSeedScript()}`,
           }}
         />
         {themeSeed && (
@@ -288,7 +299,8 @@ if(side)localStorage.setItem("preferred-layout",side==="open"?"sidebar":"fullscr
           />
         )}
         <TanstackQueryProvider>
-          <LayoutClient />
+          <DevicePreferencesProvider initial={initialDevicePrefs}>
+            <LayoutClient />
           <UserProvider initialUser={userProfile}>
             <ModelProvider>
               <TermsProvider initialAccepted={termsAccepted}>
@@ -346,6 +358,7 @@ if(side)localStorage.setItem("preferred-layout",side==="open"?"sidebar":"fullscr
               </TermsProvider>
             </ModelProvider>
           </UserProvider>
+          </DevicePreferencesProvider>
         </TanstackQueryProvider>
       </body>
     </html>

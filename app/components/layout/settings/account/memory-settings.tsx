@@ -12,19 +12,63 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
-import type { AccountMemory, MemoryPreferences } from "@/lib/orlon/memory"
+import {
+  addLocalMemoryNote,
+  clearLocalMemories,
+  readClientMemoryPreferences,
+  readLocalMemories,
+  removeLocalMemoryByText,
+  writeClientMemoryPreferences,
+} from "@/lib/orlon/client-memory"
+import type { AccountMemory, MemoryPreferences, SavedMemory } from "@/lib/orlon/memory"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Trash2 } from "lucide-react"
+import { Bookmark, Plus, Trash2 } from "lucide-react"
+import { useState } from "react"
 import { ToggleRow } from "../appearance/interaction-preferences"
-import { Group, SettingsSkeleton, SettingsUnavailable } from "./shared"
+import { AboutYouSettings } from "./about-you-settings"
+import {
+  Group,
+  SETTINGS_PLAIN_ROWS,
+  SettingsSkeleton,
+  SettingsUnavailable,
+} from "./shared"
 
 const ENDPOINT = "/api/orlon/memories"
+const LOCAL_ID_PREFIX = "local:"
 
 type MemoryChange =
   | { preferences: Partial<MemoryPreferences> }
-  | { deleteId: string | null }
+  | { addText: string }
+  | { deleteId: string | null; text?: string }
+
+function mergeWithLocalMemories(
+  server: AccountMemory,
+  username: string | null
+): AccountMemory {
+  const localPrefs = readClientMemoryPreferences(username)
+  const localNotes = readLocalMemories(username)
+  const seen = new Set(server.items.map((item) => item.text.trim().toLowerCase()))
+  const merged: SavedMemory[] = [...server.items]
+  for (let i = 0; i < localNotes.length; i++) {
+    const note = localNotes[i]!
+    if (seen.has(note.trim().toLowerCase())) continue
+    seen.add(note.trim().toLowerCase())
+    merged.push({
+      id: `${LOCAL_ID_PREFIX}${i}`,
+      text: note,
+      project_id: null,
+    })
+  }
+  return {
+    enabled: server.localOnly ? localPrefs.enabled : server.enabled,
+    history_enabled: server.localOnly ? localPrefs.history_enabled : server.history_enabled,
+    items: merged,
+    localOnly: server.localOnly,
+  }
+}
 
 async function requireSuccess(response: Response) {
   if (response.ok) return
@@ -32,38 +76,75 @@ async function requireSuccess(response: Response) {
   throw new Error(body?.error || "Memory is unavailable right now.")
 }
 
-export function MemorySettings() {
-  const { account, isInitializing } = useOrlonAccount()
-  const signedIn = account.state === "signedIn"
-  const key = ["orlon-memory", signedIn ? account.user.created ?? account.user.username : null]
-  const queryClient = useQueryClient()
-  const memory = useQuery({
-    queryKey: key,
-    enabled: signedIn,
+export function useAccountMemory(username: string | null) {
+  return useQuery({
+    queryKey: ["orlon-memory", username],
+    enabled: Boolean(username),
     retry: false,
     gcTime: 0,
     queryFn: async ({ signal }): Promise<AccountMemory> => {
       const response = await fetch(ENDPOINT, { signal })
       await requireSuccess(response)
-      return response.json()
+      const data = (await response.json()) as AccountMemory
+      return mergeWithLocalMemories(data, username)
     },
   })
+}
+
+export function MemorySettings() {
+  const { account, isInitializing } = useOrlonAccount()
+  const signedIn = account.state === "signedIn"
+  const username = signedIn ? account.user.username : null
+  const key = ["orlon-memory", username]
+  const queryClient = useQueryClient()
+  const memory = useAccountMemory(username)
+  const [draft, setDraft] = useState("")
   const change = useMutation({
     mutationFn: async (action: MemoryChange) => {
       if ("preferences" in action) {
+        writeClientMemoryPreferences(username, action.preferences)
         await requireSuccess(await fetchClient(ENDPOINT, {
           method: "PATCH",
           body: JSON.stringify(action.preferences),
         }))
+      } else if ("addText" in action) {
+        addLocalMemoryNote(action.addText, username)
       } else {
-        const path = action.deleteId ? `${ENDPOINT}?id=${encodeURIComponent(action.deleteId)}` : ENDPOINT
-        await requireSuccess(await fetchClient(path, { method: "DELETE" }))
+        if (action.deleteId === null) {
+          clearLocalMemories(username)
+          await requireSuccess(await fetchClient(ENDPOINT, { method: "DELETE" }))
+        } else {
+          if (action.text) removeLocalMemoryByText(action.text, username)
+          if (!action.deleteId.startsWith(LOCAL_ID_PREFIX)) {
+            await requireSuccess(
+              await fetchClient(`${ENDPOINT}?id=${encodeURIComponent(action.deleteId)}`, {
+                method: "DELETE",
+              })
+            )
+          }
+        }
       }
     },
     onSuccess: (_, action) => {
+      if ("addText" in action) setDraft("")
       queryClient.setQueryData<AccountMemory>(key, (current) => {
         if (!current) return current
         if ("preferences" in action) return { ...current, ...action.preferences }
+        if ("addText" in action) {
+          const text = action.addText.trim()
+          const exists = current.items.some(
+            (i) => i.text.trim().toLowerCase() === text.toLowerCase()
+          )
+          return exists
+            ? current
+            : {
+                ...current,
+                items: [
+                  { id: `${LOCAL_ID_PREFIX}${Date.now()}`, text, project_id: null },
+                  ...current.items,
+                ],
+              }
+        }
         return {
           ...current,
           items: action.deleteId
@@ -71,7 +152,10 @@ export function MemorySettings() {
             : [],
         }
       })
-      return queryClient.invalidateQueries({ queryKey: key, exact: true })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: key, exact: true }),
+        queryClient.invalidateQueries({ queryKey: ["orlon-about", username] }),
+      ])
     },
   })
 
@@ -98,8 +182,8 @@ export function MemorySettings() {
 
   const { enabled, history_enabled: history, items } = memory.data
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      <Group label="Personalization">
+    <div className="flex flex-col gap-7 pb-4">
+      <Group label="Memory controls" className={SETTINGS_PLAIN_ROWS}>
         <ToggleRow
           title="Saved memory"
           description="Save useful details and preferences for future chats."
@@ -109,20 +193,62 @@ export function MemorySettings() {
         />
         <ToggleRow
           title="Reference past chats"
-          description="Use relevant parts of earlier chats for context."
+          description={enabled
+            ? "Use relevant parts of earlier chats for context."
+            : "Turn on saved memory to reference past chats."}
           checked={enabled && history}
           disabled={!enabled || change.isPending}
           onChange={(value) => change.mutate({ preferences: { history_enabled: value } })}
         />
       </Group>
 
+      {username && <AboutYouSettings key={username} accountKey={username} enabled={enabled} />}
+
       <Group label="Saved memories" index={1}>
+        {enabled && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const value = draft.trim()
+              if (value.length < 3 || change.isPending) return
+              change.mutate({ addText: value })
+            }}
+            className="border-border/60 flex items-center gap-2 border-b px-4 py-3"
+          >
+            <Input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Add something to remember (e.g. Call me Alex, prefer TypeScript)..."
+              maxLength={180}
+              className="h-9 flex-1 text-sm"
+              aria-label="Add memory"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              variant="secondary"
+              disabled={draft.trim().length < 3 || change.isPending}
+              className="h-9 shrink-0 rounded-full px-3.5"
+            >
+              <Plus className="size-3.5" />
+              Add
+            </Button>
+          </form>
+        )}
         {items.length === 0 ? (
-          <p className="text-muted-foreground px-4 py-4 text-sm">
-            {enabled
-              ? "Try saying “Remember that I prefer concise answers” in a chat."
-              : "Turn on saved memory to start saving details."}
-          </p>
+          <div className="flex items-start gap-3 px-4 py-4">
+            <span className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg">
+              <Bookmark aria-hidden="true" className="size-4" strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">No saved memories yet</p>
+              <p className="text-muted-foreground mt-1 text-sm leading-5">
+                {enabled
+                  ? "As you chat, Orlon saves preferences and details here automatically."
+                  : "Turn on saved memory to start saving details."}
+              </p>
+            </div>
+          </div>
         ) : (
           <>
             {!enabled && (
@@ -146,7 +272,7 @@ export function MemorySettings() {
                     className="text-muted-icon hover:text-destructive size-10 shrink-0"
                     aria-label={`Delete memory: ${item.text}`}
                     disabled={change.isPending}
-                    onClick={() => change.mutate({ deleteId: item.id })}
+                    onClick={() => change.mutate({ deleteId: item.id, text: item.text })}
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </Button>
@@ -164,7 +290,7 @@ export function MemorySettings() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Delete all saved memories?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This permanently clears saved memories. Past chats can still inform replies while “Reference past chats” is on.
+                      This permanently clears saved memories and your About you profile. Past chats can still inform replies while “Reference past chats” is on.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

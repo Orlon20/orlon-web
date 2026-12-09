@@ -33,11 +33,11 @@ export function ButtonNewChat() {
         <Link
           href="/"
           onClick={() => triggerNewChat({ signedIn })}
-          className="text-foreground/90 hover:text-foreground hover:bg-muted active:bg-muted/70 bg-card border-input focus-visible:ring-ring inline-flex size-10 items-center justify-center rounded-full border p-0 shadow-xs transition-[color,background-color,transform] outline-none focus-visible:ring-[3px] active:scale-[0.96]"
+          className="text-foreground hover:bg-accent active:bg-selected focus-visible:ring-ring grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
           prefetch
           aria-label="New Chat"
         >
-          <SquarePen className="size-5" strokeWidth={2} />
+          <SquarePen className="size-5" strokeWidth={1.8} />
         </Link>
       </TooltipTrigger>
       <TooltipContent>

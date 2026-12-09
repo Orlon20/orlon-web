@@ -11,7 +11,11 @@ import {
   useOrlonAccount,
   useOrlonPlans,
 } from "@/lib/orlon/account-provider"
-import { KOFI_ACCOUNT_URL, koFiBillingOf } from "@/lib/orlon/billing"
+import {
+  KOFI_ACCOUNT_URL,
+  koFiBillingOf,
+  timestampMs,
+} from "@/lib/orlon/billing"
 import { cn } from "@/lib/utils"
 import { ArrowUpRight, Check } from "lucide-react"
 import Link from "next/link"
@@ -84,9 +88,13 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
 
   const { user } = account
   const { plan, planSource } = user
-  const expired = user.planStatus === "expired"
+  const untilMs = user.planUntil ? timestampMs(user.planUntil) : null
+  const expired =
+    user.planStatus === "expired" ||
+    (untilMs !== null && untilMs <= Date.now())
   const paid = plan !== null && plan !== "free" && !expired
   const billing = koFiBillingOf(user)
+  const koFiManaged = planSource === "kofi" || Boolean(billing)
   const info = catalog?.plans.find((item) => item.id === plan)
   const perks = info?.perks.slice(0, 5) ?? []
   const until = formatDate(user.planUntil)
@@ -99,17 +107,17 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
       <Group label="Current plan">
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <p className="text-xl leading-7 font-semibold tracking-tight">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <p className="text-lg leading-7 font-medium tracking-tight">
                 {plan ? `Orlon ${PLAN_LABELS[plan]}` : "Plan unavailable"}
               </p>
               {paid && (
-                <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs">
+                <span className="bg-(--chip) text-foreground/80 rounded-full px-2.5 py-0.5 text-[11px] font-medium">
                   Active
                 </span>
               )}
             </div>
-            {info?.tagline && <p className="text-muted-foreground mt-1 text-sm leading-5">{info.tagline}</p>}
+            {info?.tagline && <p className="text-muted-foreground mt-1 text-[13px] leading-5">{info.tagline}</p>}
           </div>
           <Button variant={plan === "pro" ? "outline" : "default"} className={SETTINGS_ACTION} asChild>
             <Link href="/upgrade" onNavigate={onNavigate}>
@@ -126,44 +134,55 @@ export function SubscriptionSettings({ onNavigate }: { onNavigate: () => void })
 
       {perks.length > 0 && (
         <Group label="Included in your plan" index={1}>
-          <ul className="grid gap-x-4 gap-y-2.5 p-4 sm:grid-cols-2 sm:p-5">
+          <ul className="divide-(--edge) divide-y">
             {perks.map((perk, index) => (
-              <li key={`${index}-${perk}`} className="flex items-start gap-2.5 text-sm leading-5">
-                <Check aria-hidden className="text-muted-icon mt-0.5 size-4 shrink-0" strokeWidth={1.8} />
-                <span className="wrap-anywhere">{perk}</span>
+              <li
+                key={`${index}-${perk}`}
+                className="flex items-start gap-3 px-4 py-3 text-[13.5px] leading-5"
+              >
+                <Check
+                  aria-hidden
+                  className="text-muted-icon mt-0.5 size-4 shrink-0"
+                  strokeWidth={1.8}
+                />
+                <span className="text-foreground/90 wrap-anywhere">{perk}</span>
               </li>
             ))}
           </ul>
         </Group>
       )}
 
-      <Group label="Billing" index={2}>
-        {billing && (
-          <Row label="Ko-fi membership">
-            Orlon {PLAN_LABELS[billing.plan]}{billing.status === "expired" ? " · Ended" : ""}
-          </Row>
-        )}
-        {billingUntil && (
-          <Row label={billing?.status === "expired" ? "Access ended" : "Access through"}>{billingUntil}</Row>
-        )}
-        {billing?.status === "active" && billingInfo?.price && (
-          <Row label="Listed price">
-            <span className="tabular-nums">${billingInfo.price} / {catalog?.period ?? "month"}</span>
-          </Row>
-        )}
-        {planSource === "owner" && (
-          <Row label="Orlon grant">{expired ? "Ended" : until ? `Access through ${until}` : "No end date"}</Row>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-2 p-4">
-          <p className="text-muted-foreground text-xs leading-5">Update payment details, view receipts, or cancel</p>
-          <Button variant="outline" size="sm" className={cn(SETTINGS_ACTION, "whitespace-normal")} asChild>
-            <a href={manageUrl} target="_blank" rel="noopener noreferrer">
-              Manage on Ko-fi
-              <ArrowUpRight aria-hidden className="size-4" strokeWidth={1.8} />
-            </a>
-          </Button>
-        </div>
-      </Group>
+      {(billing || planSource) && (
+        <Group label="Billing" index={2}>
+          {billing && (
+            <Row label="Ko-fi membership">
+              Orlon {PLAN_LABELS[billing.plan]}{billing.status === "expired" ? " · Ended" : ""}
+            </Row>
+          )}
+          {billingUntil && (
+            <Row label={billing?.status === "expired" ? "Access ended" : "Access through"}>{billingUntil}</Row>
+          )}
+          {billing?.status === "active" && billingInfo?.price && (
+            <Row label="Listed price">
+              <span className="tabular-nums">${billingInfo.price} / {catalog?.period ?? "month"}</span>
+            </Row>
+          )}
+          {planSource === "owner" && (
+            <Row label="Orlon grant">{expired ? "Ended" : until ? `Access through ${until}` : "No end date"}</Row>
+          )}
+          {koFiManaged && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+              <p className="text-muted-foreground text-xs leading-5">Update payment details, view receipts, or cancel</p>
+              <Button variant="outline" size="sm" className={cn(SETTINGS_ACTION, "whitespace-normal")} asChild>
+                <a href={manageUrl} target="_blank" rel="noopener noreferrer">
+                  Manage on Ko-fi
+                  <ArrowUpRight aria-hidden className="size-4" strokeWidth={1.8} />
+                </a>
+              </Button>
+            </div>
+          )}
+        </Group>
+      )}
     </div>
   )
 }

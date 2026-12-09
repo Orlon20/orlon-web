@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
 
+const NO_STORE = { "Cache-Control": "private, no-store" }
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ projectId: string }> }
@@ -12,14 +14,17 @@ export async function GET(
     if (!supabase) {
       return new Response(
         JSON.stringify({ error: "Supabase not available in this deployment." }),
-        { status: 200 }
+        { status: 200, headers: NO_STORE }
       )
     }
 
     const { data: authData } = await supabase.auth.getUser()
 
     if (!authData?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers: NO_STORE }
+      )
     }
 
     const { data, error } = await supabase
@@ -27,24 +32,28 @@ export async function GET(
       .select("*")
       .eq("id", projectId)
       .eq("user_id", authData.user.id)
-      .single()
+      .maybeSingle()
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json(
+        { error: "Could not load that project." },
+        { status: 500, headers: NO_STORE }
+      )
     }
 
     if (!data) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 })
+      return NextResponse.json(
+        { error: "Project not found" },
+        { status: 404, headers: NO_STORE }
+      )
     }
 
-    return NextResponse.json(data)
+    return NextResponse.json(data, { headers: NO_STORE })
   } catch (err: unknown) {
     console.error("Error in project endpoint:", err)
     return new Response(
-      JSON.stringify({
-        error: (err as Error).message || "Internal server error",
-      }),
-      { status: 500 }
+      JSON.stringify({ error: "Could not load that project." }),
+      { status: 500, headers: NO_STORE }
     )
   }
 }
@@ -85,10 +94,13 @@ export async function PUT(
       .eq("id", projectId)
       .eq("user_id", authData.user.id)
       .select()
-      .single()
+      .maybeSingle()
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json(
+        { error: "Could not update that project." },
+        { status: 500 }
+      )
     }
 
     if (!data) {
@@ -99,9 +111,7 @@ export async function PUT(
   } catch (err: unknown) {
     console.error("Error updating project:", err)
     return new Response(
-      JSON.stringify({
-        error: (err as Error).message || "Internal server error",
-      }),
+      JSON.stringify({ error: "Could not update that project." }),
       { status: 500 }
     )
   }
@@ -148,16 +158,17 @@ export async function DELETE(
       .eq("user_id", authData.user.id)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json(
+        { error: "Could not delete that project." },
+        { status: 500 }
+      )
     }
 
     return NextResponse.json({ success: true })
   } catch (err: unknown) {
     console.error("Error deleting project:", err)
     return new Response(
-      JSON.stringify({
-        error: (err as Error).message || "Internal server error",
-      }),
+      JSON.stringify({ error: "Could not delete that project." }),
       { status: 500 }
     )
   }

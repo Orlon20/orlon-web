@@ -1,6 +1,8 @@
 import { toast } from "@/components/ui/toast"
 
-const MAX_HANDOFF_CHARS = 3200
+// Windows passes deep links on the command line (32,767 chars); URL encoding
+// can roughly triple code, so 8,000 source chars keeps every platform safe.
+const MAX_HANDOFF_CHARS = 8000
 
 export type OrlonCodeHandoffInput = {
   prompt?: string
@@ -55,7 +57,7 @@ export function openInOrlonCode(input: OrlonCodeHandoffInput) {
     description: "Need the desktop app? Download it from the Orlon Code page.",
     button: {
       label: "Get Orlon Code",
-      onClick: () => window.open("/home#orlon-code", "_blank", "noopener"),
+      onClick: () => window.open("/download#orlon-code", "_blank", "noopener"),
     },
     status: "info",
   })

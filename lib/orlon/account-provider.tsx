@@ -181,6 +181,12 @@ export function OrlonAccountProvider({
   const settle = useCallback(
     async (next: OrlonAccountState) => {
       queryClient.setQueryData(ACCOUNT_KEY, next)
+      // Private per-viewer caches are dropped, never inherited by the next
+      // account: the 3D library, gallery hearts and saved favorites.
+      queryClient.removeQueries({ queryKey: ["create3d-library"] })
+      queryClient.removeQueries({ queryKey: ["gallery"] })
+      queryClient.removeQueries({ queryKey: ["gallery-spotlight"] })
+      queryClient.removeQueries({ queryKey: ["favorite-models"] })
       await queryClient.invalidateQueries({ queryKey: ["orlon-profile"] })
       await queryClient.invalidateQueries({ queryKey: ["orlon-usage"] })
       // The model list depends on who is asking.
@@ -335,6 +341,9 @@ export type OrlonUsage = {
   week: UsagePeriod
   month: UsagePeriod
   images: { day: UsagePeriod; week: UsagePeriod }
+  /** 3D Creator's daily builds (signed-in only). */
+  models3d?: { high: UsagePeriod; drafts: UsagePeriod } | null
+  streak?: { current: number; best: number } | null
   bankedResets: number
 }
 

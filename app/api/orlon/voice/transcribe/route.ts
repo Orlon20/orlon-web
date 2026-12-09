@@ -1,5 +1,5 @@
 import { webFetch } from "@/lib/orlon/legacy-web"
-import { fail } from "@/lib/orlon/route-utils"
+import { fail, readBoundedBytes } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
   deviceId,
@@ -22,11 +22,8 @@ export async function POST(request: Request) {
   if (blocked) return fail(403, blocked)
   const token = sessionToken(request)
   if (!token) return fail(401, "Sign in to use voice typing.")
-  if (Number(request.headers.get("content-length") || 0) > MAX)
-    return fail(413, "Keep voice recordings under two minutes.")
-  const audio = new Uint8Array(await request.arrayBuffer())
-  if (audio.length > MAX)
-    return fail(413, "Keep voice recordings under two minutes.")
+  const audio = await readBoundedBytes(request, MAX)
+  if (!audio) return fail(413, "Keep voice recordings under two minutes.")
   const tag = (a: number, b: number) =>
     String.fromCharCode(...audio.subarray(a, b))
   if (audio.length < 44 || tag(0, 4) !== "RIFF" || tag(8, 12) !== "WAVE")

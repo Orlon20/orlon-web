@@ -27,9 +27,12 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Search,
   SlidersHorizontal,
   Trash2,
+  X,
 } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { AnimatePresence, motion } from "motion/react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -58,8 +61,15 @@ export function ProjectView({ projectId }: { projectId: string }) {
     n: number
   } | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [expandedInstructions, setExpandedInstructions] = useState(false)
+  const [chatQuery, setChatQuery] = useState("")
   // Leaving after a delete: never flash "not found" on the way out.
   const [leaving, setLeaving] = useState(false)
+  const filteredChats = useMemo(() => {
+    const q = chatQuery.trim().toLowerCase()
+    if (!q) return chats
+    return chats.filter((c) => (c.title || "").toLowerCase().includes(q))
+  }, [chats, chatQuery])
   const newChatHref = `/?project=${projectId}`
 
   if (isLoading || (leaving && !project)) return null
@@ -88,10 +98,10 @@ export function ProjectView({ projectId }: { projectId: string }) {
         className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
       />
 
-      <header className="flex flex-col gap-4">
+      <header className="flex flex-col gap-3.5">
         <Link
           href="/projects"
-          className="text-muted-foreground hover:text-foreground -ml-1 inline-flex w-fit items-center gap-0.5 rounded-md text-[0.875rem] transition-colors"
+          className="text-muted-foreground hover:text-foreground hover:bg-accent/60 -ml-2 inline-flex min-h-10 w-fit items-center gap-1 rounded-full px-2.5 text-[0.875rem] transition-colors md:min-h-8"
         >
           <ChevronLeft className="size-4" strokeWidth={1.8} />
           Projects
@@ -118,7 +128,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 aria-label="Project options"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent ease-standard focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent ease-standard focus-visible:ring-ring grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:size-9"
               >
                 <MoreHorizontal className="size-[18px]" strokeWidth={1.8} />
               </button>
@@ -159,7 +169,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
       {/* Instructions every chat here follows. */}
       <section
         aria-label="Project instructions"
-        className="bg-card border-border/60 mt-3 rounded-xl border p-4"
+        className="bg-card border-border/60 mt-3 rounded-2xl border p-4"
       >
         <div className="flex items-center justify-between gap-3">
           <p className="flex items-center gap-2 text-sm font-medium">
@@ -172,48 +182,117 @@ export function ProjectView({ projectId }: { projectId: string }) {
           <button
             type="button"
             onClick={() => setForm({ focus: "instructions", n: Date.now() })}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent ease-standard -mr-1.5 inline-flex h-7 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover)"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent ease-standard -mr-1.5 inline-flex h-8 items-center rounded-full px-3 text-xs font-medium transition-colors duration-(--duration-hover)"
           >
             {project.instructions ? "Edit" : "Add"}
           </button>
         </div>
         {project.instructions ? (
-          <p className="text-foreground/80 mt-2 line-clamp-4 text-[0.875rem] leading-5 whitespace-pre-line">
-            {project.instructions}
-          </p>
+          <div>
+            <p
+              className={cn(
+                "text-foreground/80 mt-2 text-[0.875rem] leading-5 whitespace-pre-line",
+                !expandedInstructions && "line-clamp-4"
+              )}
+            >
+              {project.instructions}
+            </p>
+            {(project.instructions.length > 220 ||
+              project.instructions.split("\n").length > 4) && (
+              <button
+                type="button"
+                onClick={() => setExpandedInstructions((v) => !v)}
+                className="text-muted-foreground hover:text-foreground mt-1.5 text-xs font-medium transition-colors"
+              >
+                {expandedInstructions ? "Show less" : "Show more"}
+              </button>
+            )}
+          </div>
         ) : (
-          <p className="text-muted-foreground mt-1.5 text-[0.875rem] leading-5">
+          <button
+            type="button"
+            onClick={() => setForm({ focus: "instructions", n: Date.now() })}
+            className="text-muted-foreground hover:text-foreground mt-1.5 block w-full text-left text-[0.875rem] leading-5 transition-colors"
+          >
             Tell Orlon how to answer in this project: who it&apos;s for, the
             tone, what to keep in mind. Every chat here follows it.
-          </p>
+          </button>
         )}
       </section>
 
       <section aria-label="Chats in this project" className="mt-8">
-        <h2 className="text-muted-foreground mb-2 px-1 text-[0.8125rem] font-medium">
-          Chats
-        </h2>
+        <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
+          <h2 className="text-muted-foreground text-[0.8125rem] font-medium">
+            Chats{chats.length > 0 ? ` (${chats.length})` : ""}
+          </h2>
+        </div>
+        {chats.length >= 5 && (
+          <div className="relative mb-3">
+            <Search
+              aria-hidden
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2"
+              strokeWidth={1.8}
+            />
+            <input
+              type="search"
+              value={chatQuery}
+              onChange={(e) => setChatQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && chatQuery) {
+                  e.preventDefault()
+                  setChatQuery("")
+                }
+              }}
+              placeholder="Search chats in this project..."
+              aria-label="Search chats in this project"
+              className="bg-card border-border/60 placeholder:text-muted-foreground focus:border-border focus:ring-ring/30 h-10 w-full rounded-full border pr-9 pl-9 text-sm transition-[border-color,box-shadow] outline-none focus:ring-[3px]"
+            />
+            {chatQuery && (
+              <button
+                type="button"
+                onClick={() => setChatQuery("")}
+                aria-label="Clear search"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-full transition-colors"
+              >
+                <X className="size-3.5" strokeWidth={2} />
+              </button>
+            )}
+          </div>
+        )}
         {chats.length ? (
-          <ul className="flex flex-col gap-0.5">
-            <AnimatePresence initial={false}>
-              {chats.map((chat, i) => (
-                <motion.li
-                  key={chat.id}
-                  layout
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{
-                    duration: 0.28,
-                    ease: EASE_STANDARD,
-                    delay: Math.min(i, 10) * 0.025,
-                  }}
-                >
-                  <ProjectChatItem chat={chat} formatDate={whenOf} />
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ul>
+          filteredChats.length ? (
+            <ul className="flex flex-col gap-0.5">
+              <AnimatePresence initial={false}>
+                {filteredChats.map((chat, i) => (
+                  <motion.li
+                    key={chat.id}
+                    layout
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{
+                      duration: 0.28,
+                      ease: EASE_STANDARD,
+                      delay: Math.min(i, 10) * 0.025,
+                    }}
+                  >
+                    <ProjectChatItem chat={chat} formatDate={whenOf} />
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ul>
+          ) : (
+            <div className="border-border/60 flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-8 text-center">
+              <p className="text-sm font-medium">No matching chats</p>
+              <button
+                type="button"
+                onClick={() => setChatQuery("")}
+                className="text-muted-foreground hover:text-foreground text-xs font-medium transition-colors"
+              >
+                Clear search
+              </button>
+            </div>
+          )
         ) : (
           <div className="border-border/70 flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-10 text-center">
             <MessageSquareDashed

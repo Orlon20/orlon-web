@@ -26,112 +26,21 @@ import {
 } from "@/components/ui/sidebar"
 import { signOutAdmin } from "@/lib/admin/client"
 import { initialsOf } from "@/lib/admin/format"
-import { sectionsFor, type AdminPermission } from "@/lib/admin/permissions"
+import { type AdminPermission } from "@/lib/admin/permissions"
+import { tabMatches, visibleGroups } from "./areas"
 import { cn } from "@/lib/utils"
 import { EASE_STANDARD } from "@/lib/motion"
-import { motion } from "motion/react"
+import { motion, useReducedMotion } from "motion/react"
 import {
-  Boxes,
-  ChartNoAxesCombined,
   ChevronUp,
-  Code2,
   ExternalLink,
-  Flag,
-  History,
-  LayoutDashboard,
   LogOut,
   ShieldCheck,
-  SlidersHorizontal,
-  Users,
   X,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-
-type Section =
-  | "overview"
-  | "analytics"
-  | "accounts"
-  | "models"
-  | "controls"
-  | "audit"
-
-const GROUPS: Array<{
-  label: string
-  items: Array<{
-    title: string
-    href: string
-    icon: typeof LayoutDashboard
-    section: Section
-    ownerOnly?: boolean
-  }>
-}> = [
-  {
-    label: "Overview",
-    items: [
-      {
-        title: "Overview",
-        href: "/admin",
-        icon: LayoutDashboard,
-        section: "overview",
-      },
-      {
-        title: "Analytics",
-        href: "/admin/analytics",
-        icon: ChartNoAxesCombined,
-        section: "analytics",
-      },
-    ],
-  },
-  {
-    label: "Manage",
-    items: [
-      {
-        title: "Accounts",
-        href: "/admin/users",
-        icon: Users,
-        section: "accounts",
-      },
-      {
-        title: "Models",
-        href: "/admin/models",
-        icon: Boxes,
-        section: "models",
-      },
-      {
-        title: "Code models",
-        href: "/admin/code-models",
-        icon: Code2,
-        section: "models",
-      },
-      {
-        title: "Reports",
-        href: "/admin/reports",
-        icon: Flag,
-        section: "overview",
-        ownerOnly: true,
-      },
-    ],
-  },
-  {
-    label: "System",
-    items: [
-      {
-        title: "Controls",
-        href: "/admin/settings",
-        icon: SlidersHorizontal,
-        section: "controls",
-      },
-      {
-        title: "Audit log",
-        href: "/admin/audit",
-        icon: History,
-        section: "audit",
-      },
-    ],
-  },
-]
 
 export function AdminSidebar({
   admin,
@@ -151,18 +60,13 @@ export function AdminSidebar({
   const pathname = usePathname() || "/admin"
   const router = useRouter()
   const { setOpenMobile } = useSidebar()
+  const reducedMotion = useReducedMotion()
   const [signingOut, setSigningOut] = useState(false)
-  const sections = sectionsFor(permissions)
   const role = admin.isOwner ? "Owner" : "Admin"
   const displayName = admin.name || `@${admin.username}`
   const [avatarFailed, setAvatarFailed] = useState(false)
 
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter(
-      (item) => admin.isOwner || (!item.ownerOnly && sections[item.section])
-    ),
-  })).filter((group) => group.items.length > 0)
+  const groups = visibleGroups(admin.isOwner, permissions)
 
   const signOut = async () => {
     if (signingOut) return
@@ -187,52 +91,57 @@ export function AdminSidebar({
             href={home}
             className="focus-visible:ring-ring hover:bg-accent active:scale-[0.98] flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-1.5 transition-[background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
           >
-            <OrlonIcon className="text-foreground h-auto w-[22px] shrink-0" />
-            <span className="text-sm font-semibold">Orlon Admin</span>
+            <OrlonIcon className="text-foreground size-[18px] shrink-0" />
+            <span className="text-sm font-semibold">Orlon Console</span>
           </Link>
           <button
             type="button"
             onClick={() => setOpenMobile(false)}
             aria-label="Close admin menu"
-            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-8 shrink-0 place-items-center rounded-lg transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:hidden"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-8 shrink-0 place-items-center rounded-lg transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:size-11 md:hidden"
           >
             <X className="size-4" strokeWidth={1.8} />
           </button>
         </div>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="px-1 py-2">
         {groups.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+          <SidebarGroup key={group.label} className="py-1.5">
+            <SidebarGroupLabel className="text-muted-foreground/70 h-7 px-2.5 text-xs font-medium">
+              {group.label}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item) => {
-                  const isActive =
-                    item.href === "/admin"
-                      ? pathname === "/admin"
-                      : pathname.startsWith(item.href)
+              <SidebarMenu className="gap-0.5">
+                {group.areas.map((area) => {
+                  const isActive = area.tabs.some((tab) =>
+                    tabMatches(tab, pathname)
+                  )
                   return (
-                    <SidebarMenuItem key={item.href} className="relative">
+                    <SidebarMenuItem key={area.title} className="relative">
                       {isActive && (
                         <motion.span
-                          layoutId="admin-nav-active"
-                          transition={{ duration: 0.2, ease: EASE_STANDARD }}
-                          className="bg-selected pointer-events-none absolute inset-0 rounded-[10px]"
+                          layoutId={reducedMotion ? undefined : "admin-nav-active"}
+                          transition={
+                            reducedMotion
+                              ? { duration: 0 }
+                              : { duration: 0.2, ease: EASE_STANDARD }
+                          }
+                          className="bg-selected border-border/55 pointer-events-none absolute inset-0 rounded-[10px] border"
                         />
                       )}
                       <SidebarMenuButton
                         asChild
                         isActive={isActive}
-                        tooltip={item.title}
-                        className="relative z-10 h-9 rounded-[10px] bg-transparent transition-[color,background-color,transform] duration-(--duration-hover) hover:bg-accent/70 active:scale-[0.985] data-[active=true]:bg-transparent data-[active=true]:font-medium"
+                        tooltip={area.title}
+                        className="relative z-10 h-9 rounded-[10px] bg-transparent transition-[color,background-color,transform] duration-(--duration-hover) hover:bg-accent/70 active:scale-[0.985] data-[active=true]:bg-transparent data-[active=true]:font-medium max-md:min-h-11"
                       >
                         <Link
-                          href={item.href}
+                          href={area.tabs[0].href}
                           aria-current={isActive ? "page" : undefined}
                         >
-                          <item.icon className="size-4" strokeWidth={1.8} />
-                          <span>{item.title}</span>
+                          <area.icon className="size-4" strokeWidth={1.8} />
+                          <span>{area.title}</span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -242,39 +151,6 @@ export function AdminSidebar({
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem className="relative">
-                {pathname.startsWith("/admin/security") && (
-                  <motion.span
-                    layoutId="admin-nav-active"
-                    transition={{ duration: 0.2, ease: EASE_STANDARD }}
-                    className="bg-selected pointer-events-none absolute inset-0 rounded-[10px]"
-                  />
-                )}
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname.startsWith("/admin/security")}
-                  tooltip="Security"
-                  className="relative z-10 h-9 rounded-[10px] bg-transparent transition-[color,background-color,transform] duration-(--duration-hover) hover:bg-accent/70 active:scale-[0.985] data-[active=true]:bg-transparent data-[active=true]:font-medium"
-                >
-                  <Link
-                    href="/admin/security"
-                    aria-current={
-                      pathname.startsWith("/admin/security")
-                        ? "page"
-                        : undefined
-                    }
-                  >
-                    <ShieldCheck className="size-4" strokeWidth={1.8} />
-                    <span>Security</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter className="border-border/50 gap-2 border-t p-2.5">
@@ -282,7 +158,7 @@ export function AdminSidebar({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="group/account border-border/60 bg-background/60 hover:bg-accent hover:border-border focus-visible:ring-ring flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left shadow-xs transition-[background-color,border-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.985]"
+              className="group/account border-border/60 bg-card/75 hover:bg-accent hover:border-border focus-visible:ring-ring flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-[background-color,border-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.985]"
             >
               <Avatar className="size-8 shrink-0">
                 {admin.image && !avatarFailed ? (

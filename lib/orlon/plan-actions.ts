@@ -1,4 +1,5 @@
 import type { OrlonPlanInfo } from "./account-provider"
+import type { KoFiBilling } from "./billing"
 
 export const PLAN_RANK: Record<string, number> = {
   free: 0,
@@ -34,6 +35,9 @@ export type PlanState = {
   manageUrl: string | null
   primaryPlanId: string | null
   pendingPlan: string | null
+  /** Where the current plan came from; undefined when the caller doesn't know. */
+  planSource?: "kofi" | "owner" | null
+  billing?: KoFiBilling | null
 }
 
 const rank = (id: string | null | undefined) => PLAN_RANK[id ?? "free"] ?? 0
@@ -115,6 +119,21 @@ export function planAction(plan: OrlonPlanInfo, state: PlanState): PlanAction {
   }
 
   if (plan.id === "free" || !planIsUpgrade(plan.id, current)) {
+    // Ko-fi can only manage a membership that lives there: a Ko-fi plan or a
+    // billing record. Owner grants are managed by Orlon itself.
+    const koFiManaged =
+      state.planSource === "kofi" ||
+      Boolean(state.billing) ||
+      // Callers that predate planSource/billing keep the old Ko-fi action.
+      (state.planSource === undefined && state.billing === undefined)
+    if (!koFiManaged) {
+      return {
+        kind: "manage",
+        label: state.planSource === "owner" ? "Managed by Orlon" : "Manage plan",
+        primary: false,
+        disabled: true,
+      }
+    }
     return {
       kind: "manage",
       label: "Manage on Ko-fi",

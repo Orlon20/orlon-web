@@ -12,7 +12,8 @@ import { toast } from "@/components/ui/toast"
 import { copyImage } from "@/lib/clipboard"
 import type { chatImageOf } from "@/lib/create-image/chat"
 import { Check, Copy, Download, RotateCcw, Share2 } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { ImageDeveloping } from "./image-developing"
 
 type ImageResult = NonNullable<ReturnType<typeof chatImageOf>>
 
@@ -26,7 +27,15 @@ function extension(type: string) {
   return ""
 }
 
-export function GeneratedImage({
+export function GeneratedImage(props: {
+  image: ImageResult
+  onRedo?: () => void
+  redoDisabled?: boolean
+}) {
+  return <GeneratedImageInner key={props.image.src} {...props} />
+}
+
+function GeneratedImageInner({
   image,
   onRedo,
   redoDisabled = false,
@@ -36,6 +45,7 @@ export function GeneratedImage({
   redoDisabled?: boolean
 }) {
   const [aspect, setAspect] = useState<number | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [copied, setCopied] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
@@ -46,6 +56,23 @@ export function GeneratedImage({
   const downloadName = `${basename}${extension(dataType)}`
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
+
+  const markLoaded = useCallback((img: HTMLImageElement) => {
+    const { naturalWidth, naturalHeight } = img
+    if (naturalWidth > 0 && naturalHeight > 0) {
+      setAspect(naturalWidth / naturalHeight)
+    }
+    setLoaded(true)
+  }, [])
+
+  const attachImg = useCallback(
+    (node: HTMLImageElement | null) => {
+      if (node && node.complete && node.naturalWidth > 0) {
+        queueMicrotask(() => markLoaded(node))
+      }
+    },
+    [markLoaded]
+  )
 
   const copy = async () => {
     try {
@@ -93,24 +120,32 @@ export function GeneratedImage({
       >
         {failed ? (
           <p role="status" className="text-muted-foreground grid h-full place-items-center px-4 text-center text-sm">
-            This image couldn't load.
+            This image couldn&apos;t load.
           </p>
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element -- private, authenticated image or inline result
-          <img
-            src={image.src}
-            alt={image.title}
-            loading="lazy"
-            className="absolute inset-0 block size-full object-contain"
-            onLoad={(event) => {
-              const { naturalWidth, naturalHeight } = event.currentTarget
-              if (naturalWidth > 0 && naturalHeight > 0) setAspect(naturalWidth / naturalHeight)
-            }}
-            onError={() => setFailed(true)}
-          />
+          <>
+            {!loaded && (
+              <ImageDeveloping showTimer={false} />
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element -- private, authenticated image or inline result */}
+            <img
+              ref={attachImg}
+              src={image.src}
+              alt={image.title}
+              loading="eager"
+              decoding="async"
+              className={
+                loaded
+                  ? "orlon-image-reveal absolute inset-0 block size-full object-contain"
+                  : "absolute inset-0 block size-full object-contain opacity-0"
+              }
+              onLoad={(event) => markLoaded(event.currentTarget)}
+              onError={() => setFailed(true)}
+            />
+          </>
         )}
-        {aspect && !failed ? (
-          <div role="group" aria-label="Image actions" className="absolute top-2.5 right-2.5 flex gap-1.5">
+        {loaded && !failed ? (
+          <div role="group" aria-label="Image actions" className="orlon-image-actions absolute top-2.5 right-2.5 flex gap-1.5">
             <button type="button" className={IMAGE_ACTION} aria-label="Share image" title="Share image" disabled={sharing} onClick={() => void share()}>
               <Share2 aria-hidden className="size-4" strokeWidth={1.8} />
             </button>
@@ -122,10 +157,10 @@ export function GeneratedImage({
             </a>
           </div>
         ) : null}
-        {aspect && !failed && onRedo ? (
+        {loaded && !failed && onRedo ? (
           <button
             type="button"
-            className={`${IMAGE_ACTION} absolute right-2.5 bottom-2.5`}
+            className={`${IMAGE_ACTION} orlon-image-actions absolute right-2.5 bottom-2.5`}
             aria-label="Regenerate image"
             title="Regenerate"
             disabled={redoDisabled}

@@ -7,7 +7,14 @@ import {
   AdminQueryError,
   AdminSkeleton,
 } from "@/app/admin/admin-state"
-import { AdminSelect, Chip, PageHead, Panel, SectionLocked } from "@/app/admin/admin-ui"
+import {
+  AdminModelIcon,
+  AdminSelect,
+  Chip,
+  PageHead,
+  Panel,
+  SectionLocked,
+} from "@/app/admin/admin-ui"
 import {
   useAdminAction,
   useAdminConfig,
@@ -258,7 +265,7 @@ function PendingModels({
   return (
     <Panel
       title="New models"
-      hint="Discovered from the live OpenRouter catalogue and waiting for review"
+      hint="Live GPU Router models available for review"
       action={
         <div className="flex items-center gap-1.5">
           {data?.autoSynced && <Chip tone="success">Auto-sync on</Chip>}
@@ -273,7 +280,7 @@ function PendingModels({
               className={cn("size-3", checking && "animate-spin")}
               strokeWidth={1.8}
             />
-            Check OpenRouter
+            Refresh catalog
           </Button>
         </div>
       }
@@ -336,7 +343,7 @@ function PendingModels({
         <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
           {models.length
             ? "No discovered model matches this search."
-            : "No new public models. Check again after the next OpenRouter release."}
+            : "No new models from GPU Router."}
         </p>
       ) : (
         <div className="divide-border/40 divide-y">
@@ -345,38 +352,43 @@ function PendingModels({
             return (
               <div
                 key={model.id}
-                className="flex flex-col gap-2 px-3.5 py-2.5 md:flex-row md:items-center"
+                className="flex flex-col gap-2 px-3.5 py-2.5 xl:flex-row xl:items-center"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="truncate text-[12px] font-medium">
-                      {model.name}
-                    </p>
-                    <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-xs">
-                      {model.provider || model.id.split("/")[0]}
-                    </span>
-                    {model.vision && (
-                      <span className="text-muted-foreground text-xs">
-                        Vision
-                      </span>
-                    )}
-                    {model.reasoning && (
-                      <span className="text-muted-foreground text-xs">
-                        Reasoning
-                      </span>
-                    )}
-                    {model.free && <Chip tone="success">Free</Chip>}
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className="bg-muted/50 border-border/50 mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border">
+                    <AdminModelIcon model={model} className="size-4.5" />
                   </div>
-                  <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">
-                    {model.id}
-                  </p>
-                  <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
-                    {moneyPerMillion(model.in)} in /{" "}
-                    {moneyPerMillion(model.out)} out
-                    {model.context
-                      ? ` · ${model.context.toLocaleString()} context`
-                      : ""}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate text-[13px] font-medium">
+                        {model.name}
+                      </p>
+                      <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
+                        {model.provider || model.id.split("/")[0]}
+                      </span>
+                      {model.vision && (
+                        <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
+                          Vision
+                        </span>
+                      )}
+                      {model.reasoning && (
+                        <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
+                          Reasoning
+                        </span>
+                      )}
+                      {model.free && <Chip tone="success">Free</Chip>}
+                    </div>
+                    <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
+                      {model.id}
+                    </p>
+                    <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
+                      {moneyPerMillion(model.in)} in /{" "}
+                      {moneyPerMillion(model.out)} out
+                      {model.context
+                        ? ` · ${model.context.toLocaleString()} context`
+                        : ""}
+                    </p>
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
@@ -391,7 +403,7 @@ function PendingModels({
                     className={cn(
                       "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2",
                       (unlimitedMap[model.id] ?? model.unlimited)
-                        ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
+                        ? "border-success/35 bg-success/12 text-success"
                         : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
                     )}
                     title="Model does not count against usage limits"
@@ -452,9 +464,7 @@ function PendingModels({
 
       <div className="border-border/40 text-muted-foreground flex items-center gap-1.5 border-t px-3.5 py-2 text-xs">
         <Download className="size-3" strokeWidth={1.8} />
-        {data?.autoSynced
-          ? "OpenRouter auto-sync is on. Approval still controls the public plan and catalogue entry."
-          : "This is a fresh discovery read. Approving adds the model to Orlon without a redeploy."}
+        Approval sets the plan tier and adds the model to Orlon.
       </div>
     </Panel>
   )
@@ -559,7 +569,7 @@ export default function ModelsPage() {
     }
   }
 
-  const checkOpenRouter = async () => {
+  const refreshCatalog = async () => {
     setChecking(true)
     setCheckError(null)
     try {
@@ -574,7 +584,7 @@ export default function ModelsPage() {
       setCheckError(
         error instanceof Error
           ? error
-          : new Error("Could not check OpenRouter.")
+          : new Error("Could not refresh the GPU Router catalog.")
       )
     } finally {
       setChecking(false)
@@ -702,7 +712,7 @@ export default function ModelsPage() {
           loading={newModels.isPending}
           checking={checking}
           error={newModels.isError ? (newModels.error as Error) : checkError}
-          onCheck={checkOpenRouter}
+          onCheck={refreshCatalog}
           onApprove={approve}
           onDismiss={dismiss}
           busy={action.isPending}
@@ -710,10 +720,28 @@ export default function ModelsPage() {
       )}
 
       {message && (
-        <p className="text-muted-foreground text-xs">{message}</p>
+        <div
+          role="status"
+          className="border-border/60 bg-card flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
+        >
+          <span className="text-foreground/90">{message}</span>
+          <button
+            type="button"
+            onClick={() => setMessage(null)}
+            aria-label="Dismiss notice"
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X className="size-3.5" strokeWidth={2} />
+          </button>
+        </div>
       )}
       {action.isError && (
-        <p className="text-destructive text-xs">{action.error.message}</p>
+        <div
+          role="alert"
+          className="border-destructive/30 bg-destructive/10 text-destructive rounded-xl border px-3.5 py-2 text-xs"
+        >
+          {action.error.message}
+        </div>
       )}
 
       {config.isPending ? (
@@ -730,8 +758,8 @@ export default function ModelsPage() {
           detail="Change the search or filter to see the rest of the catalog."
         />
       ) : (
-        <div className="border-border/60 bg-card overflow-hidden rounded-lg border">
-          <div className="divide-border/40 divide-y">
+        <div className="border-border/60 bg-card overflow-hidden rounded-xl border">
+          <div className="divide-border/45 divide-y">
             {models.map((model) => {
               const removed = isRemoved(model, config.data.config)
               const tier = tierOf(model, config.data.config)
@@ -739,40 +767,45 @@ export default function ModelsPage() {
               return (
                 <div
                   key={model.id}
-                  className="flex flex-col gap-2 px-3.5 py-2.5 md:flex-row md:items-center"
+                  className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors xl:flex-row xl:items-center"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="truncate text-[12px] font-medium">
-                        {model.name}
-                      </p>
-                      <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-xs">
-                        {model.provider || model.id.split("/")[0]}
-                      </span>
-                      {model.vision && (
-                        <span className="text-muted-foreground text-xs">
-                          Vision
-                        </span>
-                      )}
-                      {model.reasoning && (
-                        <span className="text-muted-foreground text-xs">
-                          Reasoning
-                        </span>
-                      )}
-                      {unlimited && !removed && (
-                        <Chip tone="success">
-                          {tier === "free" || model.free
-                            ? "Free | Unlimited"
-                            : "Unlimited"}
-                        </Chip>
-                      )}
-                      {tier === "off" && !removed && (
-                        <Chip tone="warning">Off</Chip>
-                      )}
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div className="bg-muted/50 border-border/50 grid size-8 shrink-0 place-items-center rounded-lg border">
+                      <AdminModelIcon model={model} className="size-4.5" />
                     </div>
-                    <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">
-                      {model.id}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-[13px] font-medium">
+                          {model.name}
+                        </p>
+                        <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
+                          {model.provider || model.id.split("/")[0]}
+                        </span>
+                        {model.vision && (
+                          <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
+                            Vision
+                          </span>
+                        )}
+                        {model.reasoning && (
+                          <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
+                            Reasoning
+                          </span>
+                        )}
+                        {unlimited && !removed && (
+                          <Chip tone="success">
+                            {tier === "free" || model.free
+                              ? "Free | Unlimited"
+                              : "Unlimited"}
+                          </Chip>
+                        )}
+                        {tier === "off" && !removed && (
+                          <Chip tone="warning">Off</Chip>
+                        )}
+                      </div>
+                      <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
+                        {model.id}
+                      </p>
+                    </div>
                   </div>
                   <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
                     <span title="Input / output per million tokens">
@@ -801,7 +834,7 @@ export default function ModelsPage() {
                           className={cn(
                             "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                             unlimited
-                              ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
+                              ? "border-success/35 bg-success/12 text-success"
                               : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
                           )}
                         >
@@ -860,9 +893,7 @@ export default function ModelsPage() {
       )}
 
       <p className="text-muted-foreground text-xs leading-4">
-        The list is read live from the owner API. New public models come from
-        OpenRouter discovery; approving one writes it to Orlon immediately.
-        Provider credentials and private endpoints stay in the deployment.
+        New models come from GPU Router. Approvals take effect immediately.
         {!canManage &&
           " Your access is view-only; ask the owner to add model management."}
       </p>

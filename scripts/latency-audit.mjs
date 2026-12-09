@@ -7,7 +7,7 @@
 import { register } from "node:module"
 import { performance } from "node:perf_hooks"
 
-register("../tests/ts-resolve-hook.mjs", import.meta.url)
+register("../tests/ts-loader.mjs", import.meta.url)
 
 const { analyzeConversation } = await import("../lib/orlon/context.ts")
 const { classifyIntent } = await import("../lib/orlon/intent.ts")

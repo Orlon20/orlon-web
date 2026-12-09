@@ -1,6 +1,6 @@
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { getAdminGate, homeFor } from "@/lib/admin/identity"
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch, ORLON_API_BASE_URL } from "@/lib/orlon/api-client"
 import { getGoogleSignInAvailability } from "@/lib/orlon/google"
 import { getSession } from "@/lib/orlon/session"
 import type { Metadata } from "next"
@@ -69,7 +69,7 @@ export default async function AdminLayout({
   )
   if (orlonSession.state === "signedIn") {
     try {
-      const reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/profile`, {
+      const reply = await apiFetch("/v1/auth/profile", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -107,7 +107,7 @@ export default async function AdminLayout({
     >
       <AdminReauth>
         <SidebarProvider
-          className="orlon-app-shell bg-sidebar"
+          className="orlon-app-shell bg-sidebar fixed inset-x-0 top-(--app-top,0px) isolate flex h-(--app-height,100dvh) min-h-0 w-full overflow-hidden"
           // Same rule as the app: a first visit starts collapsed.
           defaultOpen={adminSidebar === "true"}
           cookieName="admin_sidebar_state"
@@ -130,10 +130,10 @@ export default async function AdminLayout({
             permissions={gate.permissions}
             home={home}
           />
-          <SidebarInset className="border-border/60 md:rounded-2xl md:border md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+          <SidebarInset className="min-h-0 overflow-y-auto md:rounded-2xl md:border md:border-(--workspace-border) md:[box-shadow:var(--workspace-shadow)]">
             <AdminHeader />
             <div className="flex-1">
-              <div className="@container mx-auto w-full max-w-7xl px-4 py-5 md:px-6 md:py-6">
+              <div className="@container mx-auto w-full max-w-7xl px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:px-6 md:py-6">
                 {children}
               </div>
             </div>

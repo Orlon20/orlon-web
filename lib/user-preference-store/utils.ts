@@ -34,7 +34,7 @@ export const defaultPreferences: UserPreferences = {
   promptSuggestions: true,
   showToolInvocations: true,
   showConversationPreviews: true,
-  dismissKeyboardAfterSend: false,
+  dismissKeyboardAfterSend: true,
   multiModelEnabled: false,
   hiddenModels: [],
 }
@@ -48,7 +48,7 @@ export function convertFromApiFormat(apiData: Record<string, unknown>): UserPref
     promptSuggestions: typeof apiData.prompt_suggestions === "boolean" ? apiData.prompt_suggestions : true,
     showToolInvocations: typeof apiData.show_tool_invocations === "boolean" ? apiData.show_tool_invocations : true,
     showConversationPreviews: typeof apiData.show_conversation_previews === "boolean" ? apiData.show_conversation_previews : true,
-    dismissKeyboardAfterSend: apiData.dismiss_keyboard_after_send === true,
+    dismissKeyboardAfterSend: apiData.dismiss_keyboard_after_send !== false,
     multiModelEnabled: typeof apiData.multi_model_enabled === "boolean" ? apiData.multi_model_enabled : false,
     hiddenModels: Array.isArray(apiData.hidden_models) ? (apiData.hidden_models as string[]) : [],
     ...(theme ? { theme } : {}),

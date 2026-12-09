@@ -3,25 +3,26 @@ import { authJson, gateFailure } from "@/lib/admin/auth-response"
 import {
   readCodeRelease,
   saveCodeRelease,
+  sha512Base64,
+  uploadedCodeArtifactSize,
   writeReleaseArtifact,
+  type CodeArtifactInfo,
   type CodeReleaseState,
 } from "@/lib/admin/code-release-store"
 import { getAdminGate } from "@/lib/admin/identity"
 import { sameOrigin } from "@/lib/admin/request"
 import { isRecentAdminAuth } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
+import {
+  RELEASE_VERSION_RE,
+  bumpPatchVersion,
+  codeArtifactKey,
+  codeInstallerNames,
+  readCodeBuildManifest,
+} from "@/lib/orlon/code-build"
 import { NextRequest } from "next/server"
 
 export const dynamic = "force-dynamic"
-
-const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-
-function bumpPatchVersion(current?: string | null): string {
-  if (!current) return "1.0.0"
-  const m = current.match(/^(\d+)\.(\d+)\.(\d+)/)
-  if (!m) return "1.0.1"
-  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`
-}
 
 export async function GET(request: NextRequest) {
   const gate = await getAdminGate(request)
@@ -61,132 +62,150 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const contentType = request.headers.get("content-type") || ""
   const existing = await readCodeRelease()
-  let version = ""
-  let releaseNotes = ""
-  let windowsUrl = ""
-  let linuxUrl = ""
-  let windowsMeta = existing?.windows
-  let linuxMeta = existing?.linux
+  const form = request.headers
+    .get("content-type")
+    ?.includes("multipart/form-data")
+    ? await request.formData().catch(() => null)
+    : undefined
+  const body = form ? null : await request.json().catch(() => null)
+  const requestedVersion = String(
+    form?.get("version") ?? body?.version ?? ""
+  ).trim()
+  const releaseNotes = String(
+    form?.get("releaseNotes") ?? body?.releaseNotes ?? ""
+  )
+    .trim()
+    .slice(0, 2000)
+  if (requestedVersion && !RELEASE_VERSION_RE.test(requestedVersion)) {
+    return authJson(
+      {
+        error: "Enter a valid version like 1.0.1, or leave blank for auto.",
+      },
+      400
+    )
+  }
+  const publishVersion =
+    requestedVersion || bumpPatchVersion(existing?.version)
+  const builds: Partial<
+    Record<keyof typeof codeInstallerNames, CodeArtifactInfo>
+  > = {}
+  const files = new Map<string, Buffer>()
+  const publishedAt = new Date().toISOString()
 
-  if (contentType.includes("multipart/form-data")) {
-    const form = await request.formData()
-    version = String(form.get("version") || "").trim()
-    releaseNotes = String(form.get("releaseNotes") || "").trim().slice(0, 2000)
-    windowsUrl = String(form.get("windowsUrl") || "").trim()
-    linuxUrl = String(form.get("linuxUrl") || "").trim()
+  for (const platform of ["windows", "linux"] as const) {
+    const filename = codeInstallerNames[platform]
+    const upload = body?.[`${platform}Uploaded`]
+    const file = form?.get(`${platform}File`)
+    const url = String(
+      form?.get(`${platform}Url`) ?? body?.[`${platform}Url`] ?? ""
+    ).trim()
+    const manifest = String(
+      form?.get(`${platform}Manifest`) ??
+        upload?.manifest ??
+        body?.[`${platform}Manifest`] ??
+        ""
+    )
+    const buffer =
+      file instanceof File && file.size
+        ? Buffer.from(await file.arrayBuffer())
+        : undefined
+    if (!upload && !buffer && !url) continue
 
-    const winFile = form.get("windowsFile")
-    if (winFile instanceof File && winFile.size > 0) {
-      const buf = Buffer.from(await winFile.arrayBuffer())
-      const info = await writeReleaseArtifact("orlon-code-win-x64.exe", buf)
-      windowsMeta = {
-        filename: "orlon-code-win-x64.exe",
-        size: info.size,
-        sha512: info.sha512,
-        updatedAt: Date.now(),
-      }
-    } else if (windowsUrl && /^https:\/\//i.test(windowsUrl)) {
-      windowsMeta = {
-        filename: "orlon-code-win-x64.exe",
-        size: existing?.windows?.size ?? 0,
-        sha512: existing?.windows?.sha512 ?? "",
-        url: windowsUrl,
-        updatedAt: Date.now(),
-      }
-    }
-
-    const linuxFile = form.get("linuxFile")
-    if (linuxFile instanceof File && linuxFile.size > 0) {
-      const buf = Buffer.from(await linuxFile.arrayBuffer())
-      const info = await writeReleaseArtifact(
-        "orlon-code-linux-x86_64.AppImage",
-        buf
+    // The manifest is optional: when the client only sends size+sha512 with a
+    // version, the version is taken from the publish request and the manifest
+    // the update feed serves is generated server-side from those values.
+    const manifestBuild = manifest
+      ? readCodeBuildManifest(manifest, filename)
+      : null
+    const uploadBuild =
+      upload &&
+      Number.isSafeInteger(upload.size) &&
+      upload.size > 0 &&
+      typeof upload.sha512 === "string" &&
+      /^[A-Za-z0-9+/]{86}==$/.test(upload.sha512)
+        ? { size: upload.size, sha512: upload.sha512 }
+        : null
+    const build = manifestBuild ??
+      (uploadBuild ? { ...uploadBuild, version: publishVersion } : null)
+    if (
+      !build ||
+      (requestedVersion && requestedVersion !== build.version) ||
+      (url && !/^https:\/\//i.test(url)) ||
+      (buffer &&
+        (buffer.length !== build.size ||
+          (await sha512Base64(buffer)) !== build.sha512)) ||
+      (upload && (upload.size !== build.size || upload.sha512 !== build.sha512))
+    ) {
+      return authJson(
+        {
+          error: `The ${platform} installer must match its build manifest and version.`,
+        },
+        400
       )
-      linuxMeta = {
-        filename: "orlon-code-linux-x86_64.AppImage",
-        size: info.size,
-        sha512: info.sha512,
-        updatedAt: Date.now(),
-      }
-    } else if (linuxUrl && /^https:\/\//i.test(linuxUrl)) {
-      linuxMeta = {
-        filename: "orlon-code-linux-x86_64.AppImage",
-        size: existing?.linux?.size ?? 0,
-        sha512: existing?.linux?.sha512 ?? "",
-        url: linuxUrl,
-        updatedAt: Date.now(),
-      }
     }
-  } else {
-    const body = (await request.json().catch(() => null)) as {
-      version?: string
-      releaseNotes?: string
-      windowsUrl?: string
-      linuxUrl?: string
-      windowsUploaded?: { size?: number; sha512?: string }
-      linuxUploaded?: { size?: number; sha512?: string }
-    } | null
-    version = String(body?.version || "").trim()
-    releaseNotes = String(body?.releaseNotes || "").trim().slice(0, 2000)
-    if (
-      body?.windowsUploaded &&
-      Number.isFinite(body.windowsUploaded.size) &&
-      (body.windowsUploaded.size ?? 0) > 0
-    ) {
-      windowsMeta = {
-        filename: "orlon-code-win-x64.exe",
-        size: Number(body.windowsUploaded.size),
-        sha512: String(body.windowsUploaded.sha512 || ""),
-        updatedAt: Date.now(),
-      }
-    } else if (body?.windowsUrl && /^https:\/\//i.test(body.windowsUrl)) {
-      windowsMeta = {
-        filename: "orlon-code-win-x64.exe",
-        size: existing?.windows?.size ?? 0,
-        sha512: existing?.windows?.sha512 ?? "",
-        url: body.windowsUrl.trim(),
-        updatedAt: Date.now(),
-      }
+
+    const storageKey = codeArtifactKey(filename, build.sha512)!
+    if (upload && (await uploadedCodeArtifactSize(storageKey)) !== build.size) {
+      return authJson(
+        {
+          error: `Finish uploading the ${platform} installer before publishing.`,
+        },
+        400
+      )
     }
-    if (
-      body?.linuxUploaded &&
-      Number.isFinite(body.linuxUploaded.size) &&
-      (body.linuxUploaded.size ?? 0) > 0
-    ) {
-      linuxMeta = {
-        filename: "orlon-code-linux-x86_64.AppImage",
-        size: Number(body.linuxUploaded.size),
-        sha512: String(body.linuxUploaded.sha512 || ""),
-        updatedAt: Date.now(),
-      }
-    } else if (body?.linuxUrl && /^https:\/\//i.test(body.linuxUrl)) {
-      linuxMeta = {
-        filename: "orlon-code-linux-x86_64.AppImage",
-        size: existing?.linux?.size ?? 0,
-        sha512: existing?.linux?.sha512 ?? "",
-        url: body.linuxUrl.trim(),
-        updatedAt: Date.now(),
-      }
+
+    builds[platform] = {
+      ...build,
+      filename,
+      ...(url ? { url } : { storageKey }),
+      updatedAt: Date.now(),
     }
+    if (buffer) files.set(storageKey, buffer)
   }
 
-  if (!version) {
-    version = bumpPatchVersion(existing?.version)
-  } else if (!SEMVER.test(version)) {
+  if (
+    builds.windows &&
+    builds.linux &&
+    builds.windows.version !== builds.linux.version
+  ) {
     return authJson(
-      { error: "Enter a valid version like 1.0.1, or leave blank for auto." },
+      {
+        error:
+          "Windows and Linux builds in the same release must share a version.",
+      },
       400
     )
   }
 
+  const buildVersion = builds.windows?.version ?? builds.linux?.version
+  if (
+    requestedVersion &&
+    !buildVersion &&
+    requestedVersion !== existing?.version
+  ) {
+    return authJson(
+      {
+        error: "Upload a build and its manifest to change the release version.",
+      },
+      400
+    )
+  }
+  if (!buildVersion && !existing?.version) {
+    return authJson(
+      { error: "Upload at least one build and its manifest." },
+      400
+    )
+  }
+
+  for (const [key, file] of files) await writeReleaseArtifact(key, file)
+
   const nextState: CodeReleaseState = {
-    version,
+    version: buildVersion ?? existing?.version ?? null,
     ...(releaseNotes ? { releaseNotes } : {}),
-    publishedAt: new Date().toISOString(),
-    windows: windowsMeta,
-    linux: linuxMeta,
+    publishedAt,
+    windows: builds.windows ?? existing?.windows,
+    linux: builds.linux ?? existing?.linux,
   }
   const saved = await saveCodeRelease(nextState)
 

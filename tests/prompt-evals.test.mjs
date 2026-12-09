@@ -21,8 +21,12 @@ test("anti-sycophancy rules are present in both CORE/FORMAT and Orlon worker ins
 })
 
 test("Orlon worker instructions include Adaptive UI when the request needs an interface", () => {
-  const plain = buildOrlonInstructions({ search: false, adaptive: false })
-  const withAdaptive = buildOrlonInstructions({ search: false, adaptive: true })
+  const plain = buildOrlonInstructions({ search: false, latest: "build me a tool to size a loan" })
+  const withAdaptive = buildOrlonInstructions({
+    search: false,
+    latest: "build me a tool to size a loan",
+    adaptive: true,
+  })
   assert.ok(!plain.includes("adaptive-ui"))
   assert.ok(withAdaptive.includes("adaptive-ui"))
 })

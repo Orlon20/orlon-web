@@ -7,7 +7,7 @@
  */
 import { imageIntent } from "../create-image/intent"
 import type { ConversationAnalysis } from "./context"
-import { needsWebSearch } from "./search-intent"
+import { DEVELOPMENTS, needsWebSearch, normalizeInformal } from "./search-intent"
 
 export type IntentKind =
   | "conversation"
@@ -41,21 +41,17 @@ export type IntentProfile = {
   complexity: "low" | "medium" | "high"
 }
 
-const INFORMAL_NORMALIZATIONS: Array<[RegExp, string]> = [
-  [/\bwat\b/gi, "what"],
-  [/\bpls\b/gi, "please"],
-  [/\bthx\b/gi, "thanks"],
-  [/\brn\b/gi, "right now"],
-  [/\bhw\s+to\b/gi, "how to"],
-  [/\bhw\b/gi, "how"],
-  [/\bprob\b/gi, "problem"],
-  [/\bcalc\b/gi, "calculate"],
-  [/\bsum\b/gi, "some"],
-  [/\berr\b/gi, "error"],
-]
-
 const TROUBLESHOOTING_SIGNALS =
-  /\b(error|exception|crash(?:ing|ed)?|fail(?:ing|ed)?|bug|broken|not working|doesn'?t work|won'?t (?:start|build|compile|load|run)|stack trace|traceback|undefined|nullpointer|timeout|hanging|stuck|so slow|too slow|401|403|404|429|(?:http|status|error)\s+50[023]|502|503|cors|why is (?:it|my|this)|fix (?:my|this))\b/i
+  /\b(error|exception|crash(?:ing|ed)?|fail(?:ing|ed)?|bug|broken|not working|doesn'?t work|won'?t (?:start|build|compile|load|run)|stack trace|traceback|undefined|nullpointer|timeout|hanging|stuck|so slow|too slow|why is (?:it|my|this)|fix (?:my|this))\b/i
+
+const STATUS_OR_PROTOCOL_SIGNAL =
+  /\b(?:401|403|404|429|(?:http|status|error)\s+50[023]|502|503|cors)\b/i
+
+const DEFINITION_PREFIX =
+  /^\s*(?:what(?:'s| is| does| are)|explain|define|meaning of)\b/i
+
+const ACTIVE_FAILURE_CONTEXT =
+  /\b(?:my|our|i(?:'m| am)|get(?:ting)?|return(?:s|ing)?|throw(?:s|ing)?|threw|seeing|hitting|fix|debug|solve|keeps?)\b/i
 
 const CODING_SIGNALS =
   /\b(code|function|class|component|hook|api|endpoint|sql|query|regex|typescript|javascript|python|rust|golang|html|css|react|next\.?js|node|script|helper|batch|refactor|unit test|interface|architecture|webhook|project setup|schema|database|mobile|backend|frontend|type\s+\w+|```)\b/i
@@ -64,7 +60,7 @@ const CREATIVE_SIGNALS =
   /\b(story|poem|essay|lyrics|novel|fiction|screenplay|dialogue|character|creative|brainstorm|tagline|slogan|bedtime)\b/i
 
 const MATH_SIGNALS =
-  /\b(solve|calculate|calculator|compound interest|mortgage|convert\s+\d+|equation|integral|derivative|matrix|eigen|probability|variance|standard deviation|factorial|prime|modulo|algebra|calculus|geometry)\b|[-+]?\d+(?:\.\d+)?\s*(?:%\s+of|[%+\-*/^=])\s*[-+]?\d+/i
+  /\b(solve|calculate|calculator|compound interest|mortgage|convert\s+\d+|equation|integral|derivative|matrix|eigen|probability|variance|standard deviation|factorial|prime|modulo|algebra|calculus|geometry)\b|[-+]?\d+(?:\.\d+)?\s*(?:%\s+of|[%+\-*^=])\s*[-+]?\d+|\d\s+\/\s+\d|^\s*(?:what(?:'s| is)\s+)?\d+\/\d+\s*(?:[?=]|of\b|as\b|in\b|$)/i
 
 const RESEARCH_SIGNALS =
   /\b(research|look up|compare|comparison|sources?|citations?|evidence|study|studies|paper|benchmark|history of|overview of|pros and cons|trade-?offs?|explain (?:how|why|what)|why does)\b/i
@@ -80,14 +76,6 @@ const IMAGE_RETRIEVAL_SIGNALS =
 
 const INTERACTIVE_REQUEST =
   /\b(calculator|converter|dashboard|planner|timer|quiz|flashcards?|chart|graph|simulator|slider|tracker|budgeter)\b/i
-
-function normalizeInformal(text: string): string {
-  let out = text.trim()
-  for (const [re, replacement] of INFORMAL_NORMALIZATIONS) {
-    out = out.replace(re, replacement)
-  }
-  return out
-}
 
 /**
  * The reasoning effort a turn actually needs.
@@ -129,22 +117,29 @@ export function classifyIntent(
   if (isGen) intents.push("image_generation")
   if (isImageAnalysis) intents.push("image_analysis")
   if (isImageRetrieval) intents.push("image_retrieval")
-  if (TROUBLESHOOTING_SIGNALS.test(text)) intents.push("troubleshooting")
+  const hasTroubleshootingStatus =
+    STATUS_OR_PROTOCOL_SIGNAL.test(text) &&
+    (!DEFINITION_PREFIX.test(text) || ACTIVE_FAILURE_CONTEXT.test(text))
+  if (TROUBLESHOOTING_SIGNALS.test(text) || hasTroubleshootingStatus) {
+    intents.push("troubleshooting")
+  }
   if (CODING_SIGNALS.test(text)) intents.push("coding")
   if (MATH_SIGNALS.test(text)) intents.push("math")
   if (DISCOVER_SIGNALS.test(text)) intents.push("opportunity_discovery")
-  if (CURRENT_SIGNALS.test(text)) intents.push("current_info")
+  if (CURRENT_SIGNALS.test(text) || DEVELOPMENTS.test(text)) intents.push("current_info")
   if (RESEARCH_SIGNALS.test(text)) intents.push("research")
   if (CREATIVE_SIGNALS.test(text)) intents.push("creative_writing")
   if (options.context?.isFollowUp) intents.push("follow_up")
   if (intents.length === 0) intents.push("conversation")
 
   const followUpWithoutSearch =
-    Boolean(options.context?.isFollowUp) &&
+    Boolean(options.context?.isAnaphoric) &&
     !options.enableSearch &&
     !options.searchDepth &&
     !CURRENT_SIGNALS.test(text) &&
+    !DEVELOPMENTS.test(text) &&
     !DISCOVER_SIGNALS.test(text) &&
+    !/\b(?:ceo|founder|president|prime minister|net worth|market cap|head of|leader of|release date|when did|when is)\b/i.test(text) &&
     !/https?:\/\//i.test(text) &&
     !/\b(?:search|look ?up|google|browse|sources?|cite|citations?)\b/i.test(text)
 
@@ -155,31 +150,41 @@ export function classifyIntent(
     !CURRENT_SIGNALS.test(text) &&
     !RESEARCH_SIGNALS.test(text)
 
+  // One search decision. `needsWebSearch` already knows about current facts,
+  // explicit lookups, building and editing; duplicating that reasoning here is
+  // what let "build me a tool to compare mortgages" reach the search layer.
   const webSearch =
     !isGen &&
     !isImageAnalysis &&
     !followUpWithoutSearch &&
     !imageOnlyRetrieval &&
-    (isImageRetrieval && RESEARCH_SIGNALS.test(text)
-      ? true
-      : needsWebSearch(text, {
-          enabled: options.enableSearch,
-          depth: options.searchDepth,
-        }))
+    needsWebSearch(text, {
+      enabled: options.enableSearch,
+      depth: options.searchDepth,
+    })
 
   // Complexity & effort estimation (avoid wasting reasoning tokens on trivial turns).
+  // Plain arithmetic is answered in one step; treating it as a maths turn only
+  // adds reasoning latency to "what is 18% of 240?".
+  const isArithmetic =
+    /^(?:what(?:'s| is)\s+)?[-+]?\d+(?:\.\d+)?\s*(?:%\s*of|[%+\-*/^]|plus|minus|times|divided by|mod)\s*[-+]?\d+(?:\.\d+)?\s*[?]?$/i.test(
+      text.trim()
+    )
   const multiIntent = intents.filter((i) => i !== "follow_up").length >= 2
   const longOrAttached = text.length > 350 || Boolean(options.hasFileAttachment)
   const deepDomain =
     intents.includes("troubleshooting") ||
     intents.includes("coding") ||
-    intents.includes("math") ||
+    (intents.includes("math") && !isArithmetic) ||
     intents.includes("research")
 
   let complexity: "low" | "medium" | "high" = "low"
-  if (multiIntent || (deepDomain && longOrAttached)) {
+  if (!isArithmetic && (multiIntent || (deepDomain && longOrAttached))) {
     complexity = "high"
-  } else if (deepDomain || webSearch || isImageAnalysis || text.length > 100) {
+  } else if (
+    !isArithmetic &&
+    (deepDomain || webSearch || isImageAnalysis || text.length > 100)
+  ) {
     complexity = "medium"
   }
 

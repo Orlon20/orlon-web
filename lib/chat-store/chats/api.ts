@@ -1,4 +1,8 @@
-import { readFromIndexedDB, writeToIndexedDB } from "@/lib/chat-store/persist"
+import {
+  deleteFromIndexedDB,
+  readFromIndexedDB,
+  writeToIndexedDB,
+} from "@/lib/chat-store/persist"
 import type { Chat, Chats } from "@/lib/chat-store/types"
 import { cleanChatTitle } from "@/lib/chat-title"
 import { createClient } from "@/lib/supabase/client"
@@ -123,6 +127,10 @@ export async function deleteChat(id: string): Promise<void> {
     "chats",
     (all as Chats[]).filter((c) => c.id !== id)
   )
+  // `writeToIndexedDB` only puts the remaining rows; without an explicit
+  // delete the removed chat stays in IndexedDB and reappears on reload.
+  await deleteFromIndexedDB("chats", id)
+  await deleteFromIndexedDB("messages", id).catch(() => {})
 }
 
 export async function getChat(chatId: string): Promise<Chat | null> {

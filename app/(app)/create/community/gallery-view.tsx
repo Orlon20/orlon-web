@@ -220,10 +220,13 @@ function GalleryCard({
   item,
   onOpen,
   onHeart,
+  priority = false,
 }: {
   item: GalleryItem
   onOpen: () => void
   onHeart: (item: GalleryItem) => void
+  /** Above the fold: fetch now, at high priority, instead of on scroll. */
+  priority?: boolean
 }) {
   const [loaded, setLoaded] = useState(false)
   return (
@@ -242,7 +245,8 @@ function GalleryCard({
         <img
           src={thumbUrl(item.id)}
           alt=""
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           decoding="async"
           onLoad={() => setLoaded(true)}
           className={cn(
@@ -309,7 +313,13 @@ function GalleryGrid({
       {groups.map((group, column) => (
         <div key={column} className="flex min-w-0 flex-col gap-2.5 sm:gap-3.5">
           {group.map(({ item, index }) => (
-            <GalleryCard key={item.id} item={item} onOpen={() => onOpen(index)} onHeart={onHeart} />
+            <GalleryCard
+              key={item.id}
+              item={item}
+              priority={index < 6}
+              onOpen={() => onOpen(index)}
+              onHeart={onHeart}
+            />
           ))}
         </div>
       ))}
@@ -698,13 +708,13 @@ export function GalleryView() {
     <div className="@container/gallery mx-auto w-full max-w-[1320px] px-3.5 pb-16 sm:px-6 lg:px-8">
       <div
         aria-hidden
-        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-3.5 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% sm:-mx-6 md:h-7 lg:-mx-8"
+        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-3.5 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% sm:-mx-6 md:h-14 lg:-mx-8"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3.5">
         <div>
           <h1 className="text-[22px] leading-7 font-semibold tracking-tight sm:text-2xl">
-            Community images
+            Gallery
           </h1>
           <p className="text-muted-foreground mt-0.5 text-[13px] leading-5 sm:text-sm">
             Images people made with Orlon and chose to share.
@@ -737,6 +747,8 @@ export function GalleryView() {
             <img
               src={thumbUrl(pick.id)}
               alt=""
+              fetchPriority="high"
+              decoding="async"
               className="ease-standard size-full object-cover transition-transform duration-500 group-hover/pick:scale-105"
             />
           </span>

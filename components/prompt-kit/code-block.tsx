@@ -3,7 +3,6 @@
 import { SuccessCheck } from "@/app/components/chat/success-check"
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
@@ -11,6 +10,7 @@ import {
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
 import { useCanvas } from "@/lib/orlon-ui/canvas"
+import { previewKindFor } from "@/lib/orlon-ui/canvas-preview"
 import { openInOrlonCode } from "@/lib/orlon-code-handoff"
 import { cn } from "@/lib/utils"
 import {
@@ -19,11 +19,15 @@ import {
   Download,
   Ellipsis,
   PanelRight,
+  Play,
   SquareTerminal,
+  WrapText,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import React, { memo, useEffect, useMemo, useState } from "react"
+import React, { memo, useMemo, useState } from "react"
 import type { ThemedToken } from "shiki"
+import dynamic from "next/dynamic"
+import type { Highlighted } from "./code-tokenizer"
 
 /* ---------- Languages ---------- */
 
@@ -76,6 +80,16 @@ const LABELS: Record<string, string> = {
   xml: "XML",
   markdown: "Markdown",
   dockerfile: "Dockerfile",
+  diff: "Diff",
+  ruby: "Ruby",
+  php: "PHP",
+  swift: "Swift",
+  kotlin: "Kotlin",
+  powershell: "PowerShell",
+  graphql: "GraphQL",
+  svelte: "Svelte",
+  vue: "Vue",
+  scss: "SCSS",
   text: "Text",
 }
 
@@ -119,22 +133,9 @@ export function codeText(children: React.ReactNode): string {
 
 /* ---------- Highlighting ---------- */
 
-type Highlighted = { code: string; lines: ThemedToken[][] }
-
-/**
- * Tokens with both themes' colours (as CSS variables), so switching Light,
- * Dark or AMOLED never re-highlights. Unknown languages are plain text.
- */
-async function tokenize(code: string, language: string): Promise<Highlighted> {
-  const { codeToTokens, bundledLanguages } = await import("shiki")
-  const lang = language in bundledLanguages ? language : "text"
-  const result = await codeToTokens(code, {
-    lang: lang as never,
-    themes: { light: "github-light", dark: "github-dark" },
-    defaultColor: false,
-  })
-  return { code, lines: result.tokens }
-}
+// Browser only: keeps Shiki (about 9 MB) out of the server bundle. See
+// code-tokenizer.tsx.
+const CodeTokenizer = dynamic(() => import("./code-tokenizer"), { ssr: false })
 
 const Line = memo(function Line({ tokens }: { tokens: ThemedToken[] }) {
   return (
@@ -159,37 +160,31 @@ const Line = memo(function Line({ tokens }: { tokens: ThemedToken[] }) {
 const CodeBody = memo(function CodeBody({
   code,
   language,
-  wrap,
   complete,
+  wrap = false,
 }: {
   code: string
   language: string
-  wrap: boolean
   complete: boolean
+  wrap?: boolean
 }) {
   const [done, setDone] = useState<Highlighted | null>(null)
-
-  useEffect(() => {
-    if (!complete) return
-    let cancelled = false
-    void tokenize(code, language)
-      .then((highlighted) => !cancelled && setDone(highlighted))
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [code, complete, language])
 
   const highlighted = complete && done?.code === code ? done.lines : null
 
   return (
     <pre
       className={cn(
-        "m-0 bg-transparent px-4 py-3.5 font-mono text-[13px] leading-[1.6]",
-        wrap ? "break-words whitespace-pre-wrap" : "whitespace-pre"
+        "m-0 min-w-0 max-w-full bg-transparent px-4 py-3.5 font-mono text-[13px] leading-[1.65] [tab-size:2]",
+        wrap
+          ? "whitespace-pre-wrap [overflow-wrap:anywhere]"
+          : "overflow-x-auto overscroll-x-contain whitespace-pre [scrollbar-width:thin]"
       )}
     >
-      <code>
+      {complete ? (
+        <CodeTokenizer code={code} language={language} onTokens={setDone} />
+      ) : null}
+      <code className="block w-fit min-w-full">
         {highlighted
           ? highlighted.map((tokens, i) => <Line key={i} tokens={tokens} />)
           : code.split("\n").map((line, i) => (
@@ -203,6 +198,8 @@ const CodeBody = memo(function CodeBody({
 /* ---------- The block ---------- */
 
 const COLLAPSE_AFTER = 24
+const HEADER_BTN =
+  "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] focus-visible:ring-ring inline-flex h-10 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:h-7"
 
 export function CodeBlockView({
   code,
@@ -223,6 +220,20 @@ export function CodeBlockView({
   const collapsible = complete && lineCount > COLLAPSE_AFTER + 6
   const { openCanvas } = useCanvas()
   const collapsed = collapsible && !expanded
+  const previewKind = complete ? previewKindFor(language, text) : null
+  const preview = () =>
+    openCanvas({
+      kind: "code",
+      title:
+        previewKind === "svg"
+          ? "SVG preview"
+          : previewKind === "markdown"
+            ? "Markdown preview"
+            : "HTML preview",
+      language,
+      code: text,
+      initialView: "preview",
+    })
 
   const copy = async () => {
     if (await copyText(text)) {
@@ -245,16 +256,51 @@ export function CodeBlockView({
   }
 
   return (
-    <div className="not-prose border-border/65 bg-card my-4 min-w-0 max-w-full overflow-hidden rounded-xl border">
-      <div className="border-border/55 bg-muted/30 flex min-h-11 items-center justify-between border-b pr-1 pl-3.5 sm:pl-4">
-        <span className="text-muted-foreground min-w-0 truncate font-mono text-xs">{label}</span>
-        <div className="flex shrink-0 items-center gap-1">
+    <div className="not-prose border-(--edge) bg-card/95 my-4 min-w-0 max-w-full overflow-hidden rounded-2xl border shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_4px_16px_-6px_rgb(0_0_0/0.08)] dark:border-white/[0.09] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.055),0_12px_30px_-16px_rgb(0_0_0/0.65)]">
+      <div className="border-(--edge) bg-foreground/[0.035] flex min-h-10 items-center justify-between border-b pr-1.5 pl-3.5 sm:min-h-9 sm:pl-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-muted-foreground min-w-0 truncate font-mono text-[11.5px] font-medium tracking-wide">
+            {label}
+          </span>
+          {lineCount > 1 && (
+            <span className="text-muted-foreground/50 shrink-0 text-[11px] tabular-nums">
+              {lineCount} lines
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {previewKind && (
+            <button
+              type="button"
+              onClick={preview}
+              aria-label="Preview"
+              title="Preview in Canvas"
+              className={cn(HEADER_BTN, "gap-1.5 px-2 text-xs active:scale-[0.96]")}
+            >
+              <Play className="size-3.5" strokeWidth={1.8} />
+              Preview
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setWrap((w) => !w)}
+            aria-pressed={wrap}
+            aria-label={wrap ? "Disable line wrap" : "Wrap lines"}
+            title={wrap ? "Disable line wrap" : "Wrap lines"}
+            className={cn(
+              HEADER_BTN,
+              "w-10 active:scale-[0.95] sm:w-7",
+              wrap && "bg-foreground/[0.08] text-foreground"
+            )}
+          >
+            <WrapText className="size-3.5" strokeWidth={1.8} />
+          </button>
           <button
             type="button"
             onClick={copy}
             data-icon-motion={copied ? "none" : "copy"}
             aria-label={copied ? "Copied" : "Copy code"}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-11 min-w-[4.75rem] items-center justify-center gap-1.5 rounded-lg px-2 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:h-8"
+            className={cn(HEADER_BTN, "min-w-[4.5rem] gap-1.5 px-2 text-xs active:scale-[0.96]")}
           >
             {copied ? (
               <SuccessCheck />
@@ -268,7 +314,10 @@ export function CodeBlockView({
               <button
                 type="button"
                 aria-label="More code actions"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:size-8"
+                className={cn(
+                  HEADER_BTN,
+                  "data-[state=open]:bg-foreground/[0.08] w-10 sm:w-7"
+                )}
               >
                 <Ellipsis className="size-3.5" strokeWidth={1.8} />
               </button>
@@ -303,23 +352,17 @@ export function CodeBlockView({
                 <SquareTerminal className="size-4" strokeWidth={1.8} />
                 Open in Orlon Code
               </DropdownMenuItem>
-              <DropdownMenuCheckboxItem
-                checked={wrap}
-                onCheckedChange={setWrap}
-              >
-                Wrap lines
-              </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
       <div
         className={cn(
-          "relative min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]",
+          "relative min-w-0 max-w-full overflow-x-hidden",
           collapsed && "max-h-[calc(24*1.6*13px+28px)] overflow-y-hidden"
         )}
       >
-        <CodeBody code={text} language={language} wrap={wrap} complete={complete} />
+        <CodeBody code={text} language={language} complete={complete} wrap={wrap} />
         <AnimatePresence>
           {collapsed && (
             <motion.div
@@ -335,7 +378,7 @@ export function CodeBlockView({
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
-          className="text-muted-foreground hover:text-foreground hover:bg-accent border-border/60 flex h-8 w-full items-center justify-center gap-1 border-t text-xs transition-colors"
+          className="text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04] border-border/50 flex h-8 w-full items-center justify-center gap-1.5 border-t text-xs transition-colors"
         >
           {expanded ? "Show less" : `Show all ${lineCount} lines`}
           <ChevronDown

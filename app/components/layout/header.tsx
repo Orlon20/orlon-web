@@ -2,26 +2,33 @@
 
 import { ButtonNewChat } from "@/app/components/layout/button-new-chat"
 import { HeaderSidebarTrigger } from "@/app/components/layout/header-sidebar-trigger"
+import {
+  OrlonAuthDialog,
+  type AuthMode,
+} from "@/app/components/layout/account/orlon-auth-dialog"
 import { UserMenu } from "@/app/components/layout/user-menu"
 import { ProjectPill } from "@/app/components/projects/project-pill"
 import { useSidebar } from "@/components/ui/sidebar"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
-import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Suspense } from "react"
+import { Suspense, useState } from "react"
 import { DialogPublish } from "./dialog-publish"
+import { HolidayLights } from "./holiday-lights"
 
 export function Header() {
   const { user } = useUser()
+  const { account, isInitializing } = useOrlonAccount()
   const { open: isSidebarOpen } = useSidebar()
   const pathname = usePathname()
+  const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const showNewChat = !pathname.startsWith("/create/community")
 
-  const isLoggedIn = !!user
+  const isLoggedIn = account.state === "signedIn" || Boolean(user && !user.anonymous)
+  const showGuestActions = !isLoggedIn && !isInitializing && !pathname.startsWith("/upgrade")
 
-  // New chat and account live in the sidebar while it is open on desktop,
-  // so the header copies step aside. Mobile always keeps them.
+  // On desktop the expanded sidebar owns the account and chat controls.
   const duplicateControls = cn(
     "ease-standard flex items-center gap-2 transition-[opacity,visibility] duration-(--duration-hover)",
     isSidebarOpen && "md:invisible md:opacity-0"
@@ -34,53 +41,70 @@ export function Header() {
       // starts where the content starts instead, and moves with the sidebar.
       style={
         {
+          // The workspace is inset from the sidebar by the same 8px on every
+          // side, so the header starts where the card does.
           "--header-left": isSidebarOpen
-            ? "var(--sidebar-width, 240px)"
-            : "var(--sidebar-rail-width, 54px)",
+            ? "calc(var(--sidebar-width, 240px) + 0.5rem)"
+            : "calc(var(--sidebar-rail-width, 54px) + 0.5rem)",
         } as React.CSSProperties
       }
-      className="pointer-events-none fixed top-0 right-0 left-0 z-(--z-nav) h-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] select-none md:top-2 md:right-2 md:left-(--header-left) md:transition-[left] md:duration-(--duration-sidebar) md:ease-(--ease-layout) max-md:left-0"
+      className="pointer-events-none fixed top-0 right-0 left-0 z-(--z-nav) h-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] select-none max-md:left-0 max-md:bg-gradient-to-b max-md:from-background max-md:via-background/85 max-md:to-transparent md:top-2 md:right-2 md:left-(--header-left) md:transition-[left] md:duration-(--duration-sidebar) md:ease-(--ease-layout)"
     >
-      <div className="relative mx-auto flex h-full w-full max-w-[760px] items-center justify-between bg-transparent px-4 sm:px-6 lg:bg-transparent lg:px-0">
-        <div className="flex flex-1 items-center justify-between">
-          <div className="flex flex-1 items-center gap-2">
-            <HeaderSidebarTrigger />
-          </div>
-          <Suspense fallback={null}>
-            <ProjectPill />
-          </Suspense>
-          {!isLoggedIn ? (
-            <div className="pointer-events-auto flex flex-1 items-center justify-end gap-4">
-              <div className={duplicateControls}>
-                {showNewChat && (
-                  <div className="flex md:hidden">
-                    <ButtonNewChat />
-                  </div>
-                )}
-                <Link
-                  href="/auth"
-                  className="font-base text-muted-foreground hover:text-foreground text-base transition-colors"
-                >
-                  Sign in
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <div className="pointer-events-auto flex flex-1 items-center justify-end gap-2">
-              <DialogPublish />
-              <div className={duplicateControls}>
-                {/* Desktop starts new chats from the sidebar or its rail. */}
-                {showNewChat && (
-                  <div className="flex md:hidden">
-                    <ButtonNewChat />
-                  </div>
-                )}
-                <UserMenu />
-              </div>
-            </div>
+      <HolidayLights />
+      <div className="relative mx-auto flex h-full w-full max-w-[760px] items-center px-3 sm:px-6">
+        <div className="flex flex-1 items-center gap-1">
+          <HeaderSidebarTrigger />
+        </div>
+        <div className="flex flex-1 justify-center">
+          {isLoggedIn && (
+            <Suspense fallback={null}>
+              <ProjectPill />
+            </Suspense>
           )}
         </div>
+        {/* Balances the left group so the project pill stays centred. */}
+        <div className="hidden flex-1 md:block" aria-hidden />
       </div>
+      {/* Account controls sit in the corner of the window, not at the edge of
+          the centred composer column, which left them floating mid-screen. */}
+      <div className="pointer-events-none absolute top-[env(safe-area-inset-top)] right-3 bottom-0 flex items-center sm:right-4 md:right-3">
+        {isLoggedIn ? (
+          <div className="pointer-events-auto flex items-center gap-2">
+            {user && !user.anonymous && <DialogPublish />}
+            <div className={duplicateControls}>
+              {/* Desktop starts new chats from the sidebar or its rail. */}
+              {showNewChat && (
+                <div className="flex md:hidden">
+                  <ButtonNewChat />
+                </div>
+              )}
+              <UserMenu />
+            </div>
+          </div>
+        ) : showGuestActions ? (
+          <div className="pointer-events-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAuthMode("login")}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.97] focus-visible:ring-ring inline-flex h-8.5 items-center rounded-full px-3.5 text-[13px] font-medium shadow-xs transition-[background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+            >
+              Log in
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthMode("signup")}
+              className="text-foreground/90 hover:text-foreground active:scale-[0.97] focus-visible:ring-ring hidden h-8.5 items-center rounded-full border border-black/[0.08] bg-black/[0.03] px-3.5 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-(--duration-hover) hover:bg-black/[0.06] sm:inline-flex dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.09] outline-none focus-visible:ring-[3px]"
+            >
+              Sign up
+            </button>
+          </div>
+        ) : null}
+      </div>
+      <OrlonAuthDialog
+        open={authMode !== null}
+        onOpenChange={(open) => !open && setAuthMode(null)}
+        initialMode={authMode ?? "login"}
+      />
     </header>
   )
 }

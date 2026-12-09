@@ -17,9 +17,6 @@ import {
   ADAPTIVE_UI,
   ATTACHMENTS,
   CORE,
-  DISCOVER,
-  DISCOVER_LISTINGS,
-  DISCOVER_NONE,
   FORMAT,
   IMAGES,
   NO_SEARCH,
@@ -27,6 +24,7 @@ import {
   UI_BASE,
   UI_SPECS,
   type UiKind,
+  IMAGES_HINT,
 } from "./modules"
 
 export type PromptMessage = {
@@ -46,15 +44,12 @@ export type PromptOptions = {
   /** Time zone from the browser, for "today" and "tonight". */
   timeZone?: string
   now?: Date
-  /**
-   * Real Discover listings found for this message (numbered facts), "" when
-   * a search ran and found none, undefined when no search ran.
-   */
-  listings?: string
   /** The project this chat belongs to, with its shared instructions. */
   project?: { name: string; instructions: string }
   /** Compact, token-bounded context brief (corrections, constraints, referents). */
   contextBrief?: string
+  /** Turn complexity from intent classification, used to keep trivial turns lean. */
+  complexity?: "low" | "medium" | "high"
 }
 
 export type BuiltPrompt = {
@@ -74,12 +69,12 @@ const UI_TRIGGERS: Record<UiKind, RegExp> = {
   flow: /\b(process|workflow|pipeline|flow ?chart|diagram|architecture|lifecycle|how .* works?)\b/i,
   stats: /\b(stats?|key (figures|numbers|metrics)|kpis?|at a glance|summary of numbers|metrics)\b/i,
   compare:
-    /\b(compare|comparison|vs\.?|versus|better|which (one|is|should)|difference between|pros and cons|or the)\b/i,
+    /\b(?:compare|comparison|compared (?:to|with)|vs\.?|versus|difference between|pros and cons|trade-?offs?|which (?:one|should (?:i|you|we))|which\b[^.!?\n]{0,40}\b(?:better|best|cheaper|faster|safer|worse)\b|better than)\b/i,
   timeline:
     /\b(timeline|history of|chronolog\w*|when did|milestones?|schedule|itinerary|over the years)\b/i,
   quiz: /\b(quiz|test me|practi[cs]e (questions?|test)|flashcards?|exam prep|check my understanding)\b/i,
   choices:
-    /\b(help me (choose|decide|pick)|not sure (what|which)|which (should|would) (i|you)|what are my options|give me (a few )?options)\b/i,
+    /\b(not sure (what|which)|which (should|would) (i|you)|what are my options|give me (a few )?options|(?:two|three|a few|several) options)\b/i,
   // Offered on substantive requests only (see buildSystemPrompt).
   followups: /$^/,
   palette: /\b(colou?rs?|palette|hex|brand(ing)?|theme|design system)\b/i,
@@ -93,10 +88,28 @@ const UI_TRIGGERS: Record<UiKind, RegExp> = {
     /\b(takeaway|tldr|tl;dr|key point|important note|caveat|warning|heads up)\b/i,
   accordion:
     /\b(faq|frequently asked|collapsible|accordion|q&a|deep dive)\b/i,
+  items:
+    /\b(?:recommend\w*|suggest\w*|best|top \d+|which|should i (?:buy|get)|worth (?:it|buying)|gift ideas?)\b[^.!?\n]{0,60}\b(?:laptops?|phones?|headphones|earbuds|cameras?|tvs?|monitors?|tablets?|watch(?:es)?|smartwatch|keyboards?|mouse|chairs?|desks?|bikes?|cars?|shoes|sneakers|backpacks?|hotels?|restaurants?|places to (?:eat|stay|visit)|consoles?|speakers?)\b/i,
+  recipe:
+    /\b(?:recipe|how (?:do i|to|can i) (?:cook|make|bake)|ingredients for|what (?:should|can) i (?:cook|make) for|dinner ideas?|meal prep)\b/i,
+  timer:
+    /\b(?:timer|countdown|pomodoro|stopwatch|time me|study session|set (?:a )?(?:\d+|one|two|five|ten|fifteen|twenty|thirty) ?(?:min(?:ute)?s?|seconds?|hours?))\b/i,
+  savings:
+    /\b(?:cheaper (?:alternatives?|options?)|save money on|alternatives? to (?:my )?\w+ subscription|cancel (?:my )?subscription|paying too much)\b/i,
 }
 
-const DISCOVER_TRIGGER =
-  /\b(jobs?|internships?|apprenticeships?|grants?|scholarships?|fellowships?|hackathons?|bootcamps?|competitions?|opportunit(y|ies)|hiring|vacanc(y|ies)|career fairs?|volunteer(ing)?)\b/i
+/**
+ * Something people like to see: a few real photos are a finishing touch
+ * (the way ChatGPT shows pictures of a place or an animal), never filler on
+ * abstract, coding or maths questions.
+ */
+const VISUAL_SUBJECT =
+  /\b(?:what does [^?\n]{2,40} look like|looks? like|pictures? of|photos? of|show me|animals?|species|breeds?|dogs?|cats?|birds?|pandas?|whales?|sharks?|horses?|insects?|reptiles?|flowers?|plants?|trees?|landmarks?|monuments?|castles?|temples?|cathedrals?|palaces?|national parks?|islands?|beaches|mountains?|volcanoes|waterfalls?|places to visit|things to do in|travel to|trip to|visit(?:ing)? [A-Z][a-z]+|architecture|paintings?|artworks?|sculptures?|hairstyles?|outfits?|dishes|cuisine|planets?|galaxy|galaxies|nebulae?)\b/
+const NOT_VISUAL = /\b(?:code|function|bug|error|api|sql|regex|equation|integral|derivative|solve|calculate|essay|email|letter|translate)\b/i
+
+export function wantsPhotos(latest: string) {
+  return VISUAL_SUBJECT.test(latest) && !NOT_VISUAL.test(latest)
+}
 
 // The image module explains what Orlon can do with pictures. It is needed
 // whenever the turn is about pictures at all, whether that is a format the
@@ -107,11 +120,6 @@ const IMAGE_WORD =
   /\b(images?|pictures?|photos?|photographs?|illustrations?|drawings?|logos?|icons?|wallpapers?|posters?|artwork|svg|midjourney|dall-?e|stable diffusion|image generator)\b/i
 
 const UI_BLOCK = /```orlon[-_]?ui\s*\n([\s\S]*?)```/gi
-
-// Looking for opportunities, not just mentioning them: a search verb or
-// question shape plus an opportunity word.
-const SEEKING =
-  /\b(find|show|list|search|look(ing)? for|any|are there|where can i|recommend|suggest|need|want|get me|help me find|apply (to|for)|open|upcoming|good)\b/i
 
 // A repair, a build instruction or a lookup has an obvious next step already:
 // adding suggestion chips there is noise, and the instruction block that
@@ -131,13 +139,16 @@ export function wantsFollowups(text: string) {
   const t = text.trim()
   if (t.split(/\s+/).length < 8) return false
   if (TASK_WORD.test(t)) return false
+  // A factual lookup has one answer, and chips after it only repeat the
+  // question. They earn their ~130 tokens after advice, plans and open-ended
+  // requests, where the next step is genuinely a choice.
+  if (
+    /^(?:what|who|when|where|which|how (?:much|many|old|long|far|tall|big))\b/i.test(t) &&
+    !/\b(?:should|recommend|suggest|ideas?|options?|plan|better|instead)\b/i.test(t)
+  ) {
+    return false
+  }
   return true
-}
-
-/** Whether a message should search Discover for real listings. */
-export function wantsListings(text: string) {
-  const t = text.slice(0, 1000)
-  return DISCOVER_TRIGGER.test(t) && SEEKING.test(t)
 }
 
 function textOf(message: PromptMessage | undefined) {
@@ -167,14 +178,28 @@ const WORKED =
   /\b(solve|simplify|derivative|differentiate|integra(l|te)|prove|equation|factori[sz]e|limit of|evaluate|debug|function|regex|algorithm|code|script|sql|compile)\b|[a-z0-9)]\s*[\^=]\s*[a-z0-9(]/i
 const NOT_FOR_WORKED = new Set<UiKind>(["steps", "flow", "stats", "timeline"])
 
+// A technical turn is not a writing turn. "Write a function that formats an
+// email address" used to offer the draft (email) piece purely because it
+// contains "write" and "email". Kept narrow so "write a post about our new API"
+// still gets the draft piece.
+const CODE_TASK =
+  /\b(function|class|regex|sql|code|script|query|schema|hook|refactor|debug|compile|algorithm|unit test|helper)\b|```/i
+
 export function selectUiKinds(
   latest: string,
   previousAnswer: string
 ): UiKind[] {
-  const kinds = new Set<UiKind>(usedKinds(previousAnswer))
+  // Old widget schemas are useful only when the new turn refers back to them.
+  // Carrying them on every unrelated question can add hundreds of tokens.
+  const refersBack = /\b(?:it|this|that|these|those|them|same|previous|above|again|instead|first|second|third|last|option)\b|^(?:why|how|more|less|expand|shorten|continue|update|change|edit|fix)\b/i.test(latest.trim())
+  const kinds = new Set<UiKind>(refersBack ? usedKinds(previousAnswer) : [])
   const worked = WORKED.test(latest)
+  if (worked) {
+    for (const kind of NOT_FOR_WORKED) kinds.delete(kind)
+  }
   for (const kind of Object.keys(UI_TRIGGERS) as UiKind[]) {
     if (worked && NOT_FOR_WORKED.has(kind)) continue
+    if (kind === "draft" && CODE_TASK.test(latest)) continue
     if (UI_TRIGGERS[kind].test(latest)) kinds.add(kind)
   }
   return [...kinds]
@@ -190,7 +215,11 @@ function zoneOf(value: string | undefined) {
   }
 }
 
-function today(now: Date, zone: string) {
+const TIME_OF_DAY_CUE =
+  /\b(what time|current time|right now|tonight|this (?:morning|afternoon|evening)|open now|hours today)\b/i
+const DATE_CUE = /\b(today|tomorrow|yesterday|current date|what (?:day|date|month|year)|this (?:week|month|year)|next (?:week|month|year)|last (?:week|month|year))\b/i
+
+function today(now: Date, zone: string, includeTime = false) {
   const day = now.toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -198,6 +227,9 @@ function today(now: Date, zone: string) {
     year: "numeric",
     timeZone: zone,
   })
+  if (!includeTime) {
+    return `Today is ${day.replace(",", "")} (${zone}).`
+  }
   const time = now.toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
@@ -254,7 +286,18 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
     modules.push("context")
   }
 
-  parts.push(today(options.now ?? new Date(), zoneOf(options.timeZone)))
+  const needsExactTime = TIME_OF_DAY_CUE.test(latest)
+  const isTrivialTurn =
+    options.complexity === "low" &&
+    !options.search &&
+    !needsExactTime &&
+    !DATE_CUE.test(latest) &&
+    !hasAttachments(lastUser) &&
+    parts.length === 0
+
+  if (!isTrivialTurn) {
+    parts.push(today(options.now ?? new Date(), zoneOf(options.timeZone), needsExactTime))
+  }
 
   if (options.search) {
     parts.push(RESEARCH)
@@ -296,7 +339,7 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
   // Adaptive UI is offered after the native pieces, so the model reads the
   // lighter options first and only reaches for a generated interface when none
   // of them fits. Off unless the deployment enables it.
-  if (adaptiveDecision(latest).offered) {
+  if (adaptiveDecision(latest, process.env, kinds).offered) {
     parts.push(ADAPTIVE_UI)
     modules.push("adaptive-ui")
   }
@@ -313,20 +356,43 @@ export function buildOrlonInstructions({
   contextBrief,
   latest,
   previousAnswer,
+  complexity,
 }: Pick<PromptOptions, "search" | "instructions" | "project" | "contextBrief"> & {
   adaptive?: boolean
   latest?: string
   previousAnswer?: string
+  complexity?: "low" | "medium" | "high"
 }) {
   const uiKinds = latest ? selectUiKinds(latest, previousAnswer ?? "") : []
   const uiGuide = uiKinds.length
     ? [UI_BASE, ...uiKinds.map((k) => `- ${UI_SPECS[k]}`)].join("\n")
     : ""
+  const photos = latest && wantsPhotos(latest) ? IMAGES_HINT : ""
+  // The same conflict rule as the direct path: never offer an interface for an
+  // answer a native piece already presents.
+  const offerAdaptive =
+    Boolean(adaptive) &&
+    Boolean(latest) &&
+    adaptiveDecision(latest!, process.env, uiKinds).offered
+
+  if (
+    complexity === "low" &&
+    !search &&
+    !contextBrief?.trim() &&
+    !instructions?.trim() &&
+    !project &&
+    !uiGuide &&
+    !photos &&
+    !offerAdaptive &&
+    !previousAnswer
+  ) {
+    return ""
+  }
 
   return [
-    "Latest request first; prior turns are context. On a correction, drop the old reading and reanswer. Keep facts and opinions apart; never accuse without evidence. Match the ask. Writing gets copy first. Never agree just to please; stand firm when right. Concise Markdown, language-tagged code.",
+    "Latest request first; prior turns are context. On a correction, drop the old reading and reanswer. Keep facts and opinions apart; never accuse without evidence. Match the ask: brief for simple, complete for complex; no recap. Writing gets copy first. Never agree just to please; stand firm when right. Markdown only where it helps; language-tagged code.",
     search &&
-      "Prefer primary sources. If a page fails or results are vague, try its official docs, another reliable source or a narrower query. Give verified specifics and cite supporting sources beside claims. Never invent results or citations. Mark what is uncertain.",
+      "Prefer primary sources; if a page fails, try a narrower query. Give verified specifics and cite supporting sources beside claims. Never invent results or citations, or narrate the search. Mark uncertainty.",
     contextBrief?.trim(),
     instructions && `The person's instructions:\n${instructions}`,
     project &&
@@ -334,7 +400,8 @@ export function buildOrlonInstructions({
         ? ` Follow its shared instructions, with the current request taking priority:\n${project.instructions}`
         : ""}`,
     uiGuide,
-    adaptive && ADAPTIVE_UI,
+    photos,
+    offerAdaptive && ADAPTIVE_UI,
   ].filter(Boolean).join("\n\n")
 }
 

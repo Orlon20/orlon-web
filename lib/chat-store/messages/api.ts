@@ -9,6 +9,20 @@ export interface ExtendedMessageAISDK extends MessageAISDK {
   model?: string
 }
 
+/** A stored timestamp, or undefined when the row predates timestamps. */
+function toDate(value: string | null | undefined): Date | undefined {
+  if (!value) return undefined
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? undefined : date
+}
+
+/** `toISOString` throws on an Invalid Date; fall back to now instead. */
+function isoOrNow(value: Date | undefined): string {
+  return value && !Number.isNaN(value.getTime())
+    ? value.toISOString()
+    : new Date().toISOString()
+}
+
 export async function getMessagesFromDb(
   chatId: string
 ): Promise<MessageAISDK[]> {
@@ -38,7 +52,7 @@ export async function getMessagesFromDb(
     ...message,
     id: String(message.id),
     content: message.content ?? "",
-    createdAt: new Date(message.created_at || ""),
+    createdAt: toDate(message.created_at),
     parts: (message?.parts as MessageAISDK["parts"]) || undefined,
     message_group_id: message.message_group_id,
     model: message.model,
@@ -76,7 +90,7 @@ export async function getLastMessagesFromDb(
     ...message,
     id: String(message.id),
     content: message.content ?? "",
-    createdAt: new Date(message.created_at || ""),
+    createdAt: toDate(message.created_at),
     parts: (message?.parts as MessageAISDK["parts"]) || undefined,
     message_group_id: message.message_group_id,
     model: message.model,
@@ -95,7 +109,7 @@ async function insertMessageToDb(
     role: message.role,
     content: message.content,
     experimental_attachments: message.experimental_attachments,
-    created_at: message.createdAt?.toISOString() || new Date().toISOString(),
+    created_at: isoOrNow(message.createdAt),
     message_group_id: message.message_group_id || null,
     model: message.model || null,
   })
@@ -113,7 +127,7 @@ async function insertMessagesToDb(
     role: message.role,
     content: message.content,
     experimental_attachments: message.experimental_attachments,
-    created_at: message.createdAt?.toISOString() || new Date().toISOString(),
+    created_at: isoOrNow(message.createdAt),
     message_group_id: message.message_group_id || null,
     model: message.model || null,
   }))

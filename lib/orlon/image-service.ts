@@ -1,3 +1,5 @@
+import { apiFetch } from "./api-client"
+import { generateDirectImage } from "./image-direct"
 import { generateFallbackImage } from "./image-fallback"
 import { webFetch } from "./legacy-web"
 import { fail } from "./route-utils"
@@ -6,8 +8,13 @@ import { assertSameOrigin, deviceCookie, deviceId, SESSION_COOKIE, sessionToken 
 const ID = /^[0-9a-f]{32}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-export function cookieFor(request: Request) {
-  const { device, fresh } = deviceId(request)
+export function cookieFor(
+  request: Request,
+  known?: { device: string; fresh: boolean }
+) {
+  // Callers that also read the device (the image library's hidden list) pass
+  // it in, so both see the same id on a first request instead of two random ones.
+  const { device, fresh } = known ?? deviceId(request)
   const token = sessionToken(request)
   return {
     cookie: [
@@ -74,6 +81,43 @@ export function relay(
   return new Response(body, { status: reply.status, headers })
 }
 
+/**
+ * `next dev` only: the image worker has no public address, so when it can't
+ * be reached the picture comes straight from the image API instead (see
+ * image-direct.ts). Returns null outside development.
+ */
+async function directForDev(
+  request: Request,
+  body: Record<string, unknown>,
+  setCookie: string | null
+): Promise<Response | null> {
+  if (process.env.NODE_ENV !== "development") return null
+  const token = sessionToken(request)
+  if (!token) return fail(401, "Sign in to create images.")
+  if (typeof body.prompt !== "string" || !body.prompt.trim()) return null
+  const image =
+    typeof body.image === "string"
+      ? body.image
+      : typeof body.image_512 === "string"
+        ? body.image_512
+        : null
+  const result = await generateDirectImage({
+    prompt: body.prompt.trim(),
+    image,
+    token,
+    signal: request.signal,
+    fetcher: (path, init) => apiFetch(path, init),
+  })
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+  })
+  if (setCookie) headers.append("Set-Cookie", setCookie)
+  return result.ok
+    ? new Response(JSON.stringify({ ...result.image, conversation_id: null }), { status: 200, headers })
+    : new Response(JSON.stringify(result.body), { status: result.status, headers })
+}
+
 export async function startImageJob(request: Request, body: Record<string, unknown>) {
   const blocked = assertSameOrigin(request)
   if (blocked) return fail(403, blocked)
@@ -103,11 +147,21 @@ export async function startImageJob(request: Request, body: Record<string, unkno
     if (request.signal.aborted) return fail(408, "Image request stopped.")
     return {
       setCookie,
-      result: renderImage(request, body, conversation, identity).catch(() =>
-        fail(503, "The image service is unavailable.")
+      result: renderImage(request, body, conversation, identity).catch(
+        async () =>
+          (await directForDev(request, body, setCookie).catch(() => null)) ??
+          fail(503, "The image service is unavailable.")
       ),
     }
-  } catch {
+  } catch (error) {
+    // Usually the image worker is unreachable (no WEB binding locally), which
+    // otherwise only surfaces as a 503.
+    const direct = await directForDev(request, body, setCookie).catch(() => null)
+    if (direct) return { setCookie, result: Promise.resolve(direct) }
+    console.error(
+      "image: couldn't reach the image worker",
+      error instanceof Error ? error.message : String(error)
+    )
     return fail(503, "The image service is unavailable.")
   }
 }
@@ -138,6 +192,12 @@ async function renderImage(
     }),
   })
   const text = await reply.text()
+  if (reply.ok && !/"(?:id|src|b64_json|url)"\s*:/.test(text)) {
+    console.warn(
+      "image: upstream answered OK without a picture",
+      JSON.stringify({ status: reply.status, body: text.slice(0, 300) })
+    )
+  }
   if (!reply.ok) {
     const editing = Boolean(
       body.image || body.image_512 || body.reference_id
@@ -148,22 +208,35 @@ async function renderImage(
         : typeof body.image === "string"
           ? body.image
           : null
-    const capacity =
+    const serviceUnavailable =
+      reply.status >= 500 ||
       /image_capacity|temporarily at capacity|capacity/i.test(text)
     if (
       !request.signal.aborted &&
-      capacity &&
+      serviceUnavailable &&
       sessionToken(request) &&
       typeof body.prompt === "string" &&
       body.prompt.trim() &&
       (!editing || small)
     ) {
+      console.warn(
+        "image: primary failed, trying fallback",
+        JSON.stringify({ status: reply.status, editing, text: text.slice(0, 160) })
+      )
       const fallback = await generateFallbackImage({
         prompt: editing
           ? `Edit the reference image: ${body.prompt.trim()}`
           : body.prompt.trim(),
         image: small,
-      }).catch(() => null)
+      }).catch((error) => {
+        console.error(
+          "image: fallback failed",
+          error instanceof Error ? error.message : String(error)
+        )
+        return null
+      })
+      if (!fallback)
+        console.error("image: fallback returned nothing", JSON.stringify({ editing }))
       if (fallback) {
         const headers = new Headers({
           "Content-Type": "application/json",

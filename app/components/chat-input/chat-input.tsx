@@ -1,13 +1,16 @@
 "use client"
 
 import { ComposerSendButton } from "@/app/components/chat-input/composer-send-button"
+import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import {
   COMPOSER_ACTIONS,
+  COMPOSER_LEFT_CONTROLS,
+  COMPOSER_MODEL,
+  COMPOSER_RIGHT_CONTROLS,
   COMPOSER_SURFACE,
   COMPOSER_TEXTAREA,
   COMPOSER_VOICE_BUTTON,
 } from "@/app/components/chat-input/composer-styles"
-import { COMPOSER_CONTROL } from "@/app/components/chat-input/control-styles"
 import { ModelSelector } from "@/components/common/model-selector/base"
 import {
   canFocusUnprompted,
@@ -33,16 +36,20 @@ import {
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
-import { dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
+import { dismissKeyboard, dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
 import { CornerDownRight, ListPlus, Loader2, Mic, X } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ButtonPlusMenu } from "./button-plus-menu"
 import { ButtonSearch } from "./button-search"
 import { clipboardImages, preparePastedImages } from "./clipboard-images"
 import { FileList } from "./file-list"
+import { useCompactComposer } from "./use-compact-composer"
 import { useDictation } from "./use-dictation"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { VoiceWave } from "./voice-wave"
+import { type MascotMood } from "@/components/icons/orlon-mascot"
+import { OruCompanion } from "./oru-companion"
 
 type ChatInputProps = {
   value: string
@@ -67,6 +74,8 @@ type ChatInputProps = {
   onQueueMessage?: () => boolean
   onRemoveQueued?: (id: string) => void
   onEditQueued?: (id: string) => void
+  mascotMood?: MascotMood
+  onComposerActivity?: () => void
 }
 
 export function ChatInput({
@@ -91,6 +100,8 @@ export function ChatInput({
   onQueueMessage,
   onRemoveQueued,
   onEditQueued,
+  mascotMood,
+  onComposerActivity,
 }: ChatInputProps) {
   // The live catalog first (Orlon's models aren't in the static list).
   const { models: catalogModels } = useModel()
@@ -120,6 +131,12 @@ export function ChatInput({
   const { isListening, isTranscribing, toggle: toggleDictation } = dictation
   const voiceActive = isListening || isTranscribing
   const [typedValue, setTypedValue] = useState<string | null>(null)
+  const isDesktop = !useBreakpoint(768)
+  const router = useRouter()
+  const swipeDownRef = useRef<{ id: number; x: number; y: number } | null>(null)
+  const hasAttachments = files.length > 0 || Boolean(imageReference)
+  const compact = useCompactComposer(value, textareaRef, isDesktop && !hasAttachments)
+
   const [atEnd, setAtEnd] = useState(false)
   const [focused, setFocused] = useState(false)
   const suggestion = preferences.promptSuggestions && focused && atEnd &&
@@ -413,14 +430,49 @@ export function ChatInput({
     }
   }, [hasSearchSupport, enableSearch, setEnableSearch])
 
+  const effectiveMascotMood =
+    voiceActive && (mascotMood === "idle" || mascotMood === "sleeping")
+      ? "typing"
+      : mascotMood
+
   return (
     <div
-      className="relative w-full min-w-0"
+      className="@container/composer relative w-full min-w-0"
+      onPointerDown={(event) => {
+        onComposerActivity?.()
+        if (event.pointerType === "touch" && event.isPrimary) {
+          swipeDownRef.current = {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+          }
+        }
+      }}
+      onPointerMove={(event) => {
+        const swipe = swipeDownRef.current
+        if (!swipe || event.pointerId !== swipe.id || event.pointerType !== "touch") return
+        const dy = event.clientY - swipe.y
+        const dx = Math.abs(event.clientX - swipe.x)
+        if (dy > 28 && dy > dx * 1.4 && (textareaRef.current?.scrollTop ?? 0) <= 2) {
+          swipeDownRef.current = null
+          if (document.documentElement.dataset.keyboard === "open") {
+            dismissKeyboard()
+          }
+        }
+      }}
+      onPointerUp={(event) => {
+        if (swipeDownRef.current?.id === event.pointerId) swipeDownRef.current = null
+      }}
+      onPointerCancel={(event) => {
+        if (swipeDownRef.current?.id === event.pointerId) swipeDownRef.current = null
+      }}
+      onKeyDown={() => onComposerActivity?.()}
       onClick={(event) => {
+        onComposerActivity?.()
         // Do not steal focus back from a menu, file picker or model button.
         const target = event.target as HTMLElement
         if (target.closest("button, a, input, textarea, [role='menu']")) return
-        textareaRef.current?.focus()
+        textareaRef.current?.focus({ preventScroll: true })
       }}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -442,28 +494,35 @@ export function ChatInput({
         </button>
       )}
       {queuedMessages && queuedMessages.length > 0 && (
+        // A tray tucked behind the composer's top edge, so the queued message
+        // reads as part of the composer rather than a separate floating card.
         <div
+          role="list"
           aria-label="Queued messages"
-          className="mb-2 flex flex-col gap-1 px-1"
+          className="animate-in fade-in-0 slide-in-from-bottom-1 relative z-0 mx-4 -mb-3 overflow-hidden rounded-t-[18px] border border-b-0 border-(--edge) bg-(--chip) pb-3 duration-(--duration-dialog) motion-reduce:animate-none md:mx-5"
         >
-          {queuedMessages.map((item) => (
+          {queuedMessages.map((item, index) => (
             <div
               key={item.id}
-              className="border-border/60 bg-card/85 flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs"
+              role="listitem"
+              className={cn(
+                "flex h-10 items-center gap-2.5 ps-3.5 pe-1.5 text-[13px]",
+                index > 0 && "border-t border-(--edge)"
+              )}
             >
               <CornerDownRight
                 aria-hidden
                 className="text-muted-icon size-3.5 shrink-0"
                 strokeWidth={1.8}
               />
-              <span className="text-muted-foreground shrink-0 font-medium">
-                Queued
+              <span className="text-muted-foreground shrink-0">
+                {queuedMessages.length > 1 ? `Next ${index + 1}` : "Next"}
               </span>
               <button
                 type="button"
                 onClick={() => onEditQueued?.(item.id)}
                 title="Edit queued message"
-                className="text-foreground/90 hover:text-foreground min-w-0 flex-1 truncate text-left transition-colors"
+                className="text-foreground/90 hover:text-foreground focus-visible:ring-ring min-w-0 flex-1 truncate rounded-md text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2"
               >
                 {item.text}
               </button>
@@ -471,7 +530,7 @@ export function ChatInput({
                 type="button"
                 onClick={() => onRemoveQueued?.(item.id)}
                 aria-label="Cancel queued message"
-                className="text-muted-icon hover:bg-accent hover:text-foreground grid size-5 shrink-0 place-items-center rounded-md transition-colors"
+                className="text-muted-icon hover:text-foreground focus-visible:ring-ring grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none hover:bg-(--chip-hover) focus-visible:ring-2 max-md:size-9"
               >
                 <X className="size-3.5" strokeWidth={1.8} />
               </button>
@@ -480,7 +539,11 @@ export function ChatInput({
         </div>
       )}
       <PromptInput
-        className={cn(COMPOSER_SURFACE, isDragging && "ring-ring/40 ring-1")}
+        className={cn(
+          COMPOSER_SURFACE,
+          compact && "md:grid md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] md:items-center md:rounded-[1.75rem] md:p-2",
+          isDragging && "ring-ring/40 ring-1"
+        )}
         maxHeight="min(200px, 28dvh)"
         value={value}
         onValueChange={onValueChange}
@@ -517,51 +580,90 @@ export function ChatInput({
             updateCaret(field)
           }}
           onPaste={handlePaste}
-          className={COMPOSER_TEXTAREA}
+          className={cn(
+            COMPOSER_TEXTAREA,
+            "max-md:min-h-12 max-md:px-4",
+            compact && "md:col-start-2 md:row-start-1 md:min-h-9 md:min-w-0 md:px-4 md:py-1.5 md:placeholder:truncate",
+            // Still mounted, still focused, just hidden behind the wave.
+            compact && voiceActive && "md:opacity-0"
+          )}
         />
-        <PromptInputActions className={COMPOSER_ACTIONS}>
+        <PromptInputActions className={cn(
+          COMPOSER_ACTIONS,
+          "max-md:items-center max-md:px-2 max-md:pt-0 max-md:pb-2",
+          compact && "md:contents"
+        )}>
           {voiceActive ? (
-            <VoiceWave
-              analyser={dictation.analyser}
-              startedAt={dictation.startedAt}
-              transcribing={isTranscribing}
-              onCancel={dictation.cancel}
-            />
+            <div
+              className={cn(
+                "min-w-0",
+                compact && "md:col-span-4 md:row-start-1 md:flex md:items-center"
+              )}
+            >
+              <VoiceWave
+                analyser={dictation.analyser}
+                startedAt={dictation.startedAt}
+                transcribing={isTranscribing}
+                onCancel={dictation.cancel}
+              />
+            </div>
           ) : (
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <ButtonPlusMenu
-                onFilesAdded={handleFilesAdded}
-                onImageLibrary={onImageLibrary}
-                fileAccept={
-                  isSupabaseEnabled
-                    ? ".txt,.md,image/jpeg,image/png,image/gif,image/webp,image/svg,image/heic,image/heif"
-                    : ORLON_FILE_ACCEPT
-                }
-                imageAccept={ORLON_IMAGE_ACCEPT}
-                onImprove={handleImprove}
-                canImprove={canImprove}
-                isImproving={isImproving}
-                disabled={isGenerating}
-              />
-              <ModelSelector
-                selectedModelId={selectedModel}
-                setSelectedModelId={onSelectModel}
-                className={cn(COMPOSER_CONTROL, "gap-1.5 px-3 md:h-9")}
-              />
-              {hasSearchSupport ? (
-                <ButtonSearch
-                  isSelected={enableSearch}
-                  onToggle={setEnableSearch}
+            <div className={cn(
+              COMPOSER_LEFT_CONTROLS,
+              "max-md:flex-nowrap",
+              compact && "md:contents md:[&>*]:row-start-1"
+            )}>
+              <div className="col-start-1 shrink-0 max-md:[&_button]:size-11">
+                <ButtonPlusMenu
+                  onFilesAdded={handleFilesAdded}
+                  onImageLibrary={onImageLibrary}
+                  onApps={() => router.push("/apps")}
                   isAuthenticated={isUserAuthenticated}
+                  fileAccept={
+                    isSupabaseEnabled
+                      ? ".txt,.md,image/jpeg,image/png,image/gif,image/webp,image/svg,image/heic,image/heif"
+                      : ORLON_FILE_ACCEPT
+                  }
+                  imageAccept={ORLON_IMAGE_ACCEPT}
+                  onImprove={handleImprove}
+                  canImprove={canImprove}
+                  isImproving={isImproving}
+                  disabled={isGenerating}
                 />
+              </div>
+              <div className="col-start-3 min-w-0">
+                <ModelSelector
+                  selectedModelId={selectedModel}
+                  setSelectedModelId={onSelectModel}
+                  menuAlign={compact && isDesktop ? "end" : "start"}
+                  className={cn(
+                    "h-9 rounded-full transition-[background-color,color,scale] duration-(--duration-hover) active:scale-[0.97]",
+                    COMPOSER_MODEL,
+                    "max-md:h-11 max-md:max-w-full",
+                    compact && "md:max-w-40"
+                  )}
+                />
+              </div>
+              {hasSearchSupport ? (
+                <div className={cn("col-start-4 shrink-0", compact && "md:ms-1")}>
+                  <ButtonSearch
+                    isSelected={enableSearch}
+                    onToggle={setEnableSearch}
+                    isAuthenticated={isUserAuthenticated}
+                  />
+                </div>
               ) : null}
             </div>
           )}
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className={cn(
+            COMPOSER_RIGHT_CONTROLS,
+            "max-md:[&>button]:size-11",
+            compact && "md:col-start-5 md:row-start-1 md:ps-2"
+          )}>
             {value.length > 2000 && (
               <span
                 aria-live="polite"
-                className="text-muted-foreground/75 px-1.5 text-[11px] font-medium tabular-nums select-none"
+                className="text-muted-foreground/75 px-1 text-[11px] font-medium tabular-nums select-none"
                 title={`${value.length.toLocaleString()} characters`}
               >
                 {value.length.toLocaleString()}
@@ -602,6 +704,7 @@ export function ChatInput({
                 )}
               </Button>
             </PromptInputAction>
+            {/* Before Stop, so Stop stays the last, primary control. */}
             {canQueue && onQueueMessage && (
               <PromptInputAction tooltip="Queue next message (Enter)">
                 <Button
@@ -617,16 +720,21 @@ export function ChatInput({
                 </Button>
               </PromptInputAction>
             )}
-            <ComposerSendButton
-              canSend={canSend && !isSubmitting}
-              generating={isGenerating}
-              sendLabel="Send message"
-              stopLabel="Stop generating"
-              onSend={handleSend}
-              onStop={stop}
-            />
+            {!voiceActive && (
+              <ComposerSendButton
+                canSend={canSend && !isSubmitting}
+                generating={isGenerating}
+                sendLabel="Send message"
+                stopLabel="Stop generating"
+                onSend={handleSend}
+                onStop={stop}
+              />
+            )}
           </div>
         </PromptInputActions>
+        {effectiveMascotMood && (
+          <OruCompanion mood={effectiveMascotMood} />
+        )}
       </PromptInput>
     </div>
   )

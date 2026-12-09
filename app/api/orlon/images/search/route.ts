@@ -1,3 +1,4 @@
+import { cleanCaption } from "@/lib/orlon/image-caption"
 import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -66,12 +67,7 @@ export async function GET(request: Request) {
         ) {
           return null
         }
-        const caption = (page.title ?? "")
-          .replace(/^File:/i, "")
-          .replace(/\.[a-z0-9]+$/i, "")
-          .replace(/[_-]+/g, " ")
-          .trim()
-          .slice(0, 120)
+        const caption = cleanCaption(page.title ?? "", q)
         const source =
           typeof info?.descriptionurl === "string" &&
           info.descriptionurl.startsWith("https://")

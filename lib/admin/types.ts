@@ -48,6 +48,7 @@ export type AdminClientDay = {
 
 export type AdminDay = {
   day: string
+  refuseless?: { replies: number; cost: number }
   signupsTotal?: number
   dau?: number
   ok?: number
@@ -135,6 +136,7 @@ export type AdminStats = {
     backups?: AdminBackup | null
     uncensored?: boolean
     cheaperModels?: boolean
+    refuselessConfigured?: boolean
     botCheck?: boolean
     ownerAlerts?: boolean
   }
@@ -329,4 +331,84 @@ export type AdminReport = {
 
 export type AdminReports = {
   reports: AdminReport[]
+}
+
+/** Ko-fi memberships: the payment log and payments waiting for an account. */
+export type AdminKofiEntry = {
+  t: number
+  tx?: string
+  type?: string
+  tier?: string
+  amount?: string
+  currency?: string
+  from?: string
+  email?: string
+  user?: string
+  plan?: "go" | "plus" | "pro"
+  result?: string
+  until?: number
+  claimed?: boolean
+}
+export type AdminKofi = {
+  configured: boolean
+  page: string | null
+  webhook: string
+  log: AdminKofiEntry[]
+  waiting: Array<{
+    email: string
+    payments: Array<{ tx: string; plan: string; at: number; from?: string; tier?: string }>
+  }>
+}
+
+/** The in-app "What's new" notes, keyed by app version. */
+export type AdminWhatsNewEntry = {
+  version: string
+  title: string
+  items: [string, string][]
+  updated: number
+}
+export type AdminWhatsNew = { entries: Record<string, AdminWhatsNewEntry> }
+
+/** App crash and bug reports, grouped into issues by fingerprint. */
+export type AdminDiagStatus = "open" | "investigating" | "resolved" | "ignored"
+export type AdminDiagSeverity = "low" | "medium" | "high" | "critical"
+export type AdminDiagSummary = {
+  range: "24h" | "7d" | "30d"
+  retentionDays: number
+  counts: { today: number; week: number; uniqueInstalls: number; openIssues: number; totalIssues: number }
+  trend?: { label: string; count: number }[]
+}
+export type AdminDiagIssue = {
+  fingerprint: string
+  error_name: string
+  error_type: string
+  error_message: string
+  feature: string
+  status: AdminDiagStatus
+  severity: AdminDiagSeverity
+  occurrence_count: number
+  install_count: number
+  first_seen: string
+  last_seen: string
+  versions: Record<string, number>
+  devices: Record<string, number>
+  manual_count: number
+  auto_count: number
+  possible_regression?: boolean
+}
+export type AdminDiagIssues = { total: number; issues: AdminDiagIssue[] }
+
+/** Google sign-in links, for a security review of older ones. */
+export type AdminOAuthAudit = {
+  total: number
+  legacy: number
+  passwordLegacy: number
+  links: {
+    username: string
+    email: string | null
+    created: number | null
+    linkedAt: number | null
+    legacy: boolean
+    hasPassword: boolean
+  }[]
 }

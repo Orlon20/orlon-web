@@ -26,15 +26,33 @@ type SuggestionsProps = {
   onValueChange: (value: string) => void
   onSuggestion: (suggestion: string) => void
   value?: string
-  /** Defaults to chat's categories; Create 3D passes its own. */
+  /** Defaults to chat's categories; 3D Creator passes its own. */
   config?: readonly SuggestionGroup[]
   showCreate3D?: boolean
   /** Extra classes for each pill, e.g. a page's own hover treatment. */
   pillClassName?: string
 }
 
+/**
+ * The tint each pill's glyph takes on hover.
+ *
+ * Deliberately muted: these are small glyphs on a dark surface, so the colour
+ * has to read at low chroma or it looks like a badge. Every pill has one, in a
+ * hue that means something: emerald for Code (the same green as the Orlon Code
+ * indicator), violet for images, blue for 3D, amber for writing, and teal for
+ * research. They share a lightness so the row reads as one set rather than a
+ * rainbow.
+ */
+const PILL_TINT: Record<string, string> = {
+  Writing: "group-hover/pill:text-amber-300/90",
+  Code: "group-hover/pill:text-emerald-400/90",
+  Research: "group-hover/pill:text-teal-300/90",
+  "Create image": "group-hover/pill:text-violet-400/90",
+  "3D Studio": "group-hover/pill:text-blue-400/90",
+}
+
 const MotionPromptSuggestion = motion.create(PromptSuggestion)
-const pillStyle = "border-border/55 bg-card/80 text-muted-foreground hover:text-foreground hover:bg-accent/90 hover:border-border/80 hover:-translate-y-px active:bg-selected active:scale-[0.97] h-8 shrink-0 gap-1.5 rounded-full px-3 text-[13px] font-medium shadow-none transition-[background-color,border-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none"
+const pillStyle = "orlon-suggestion-pill border-0 bg-(--chip) text-foreground/82 hover:text-foreground hover:bg-(--chip-hover) active:bg-(--chip-active) active:scale-[0.975] h-10 shrink-0 gap-1.5 rounded-full px-4 text-sm font-medium transition-[background-color,color,transform] duration-(--duration-hover) motion-reduce:transition-none md:h-9 md:text-[13px]"
 
 export const Suggestions = memo(function Suggestions({
   onValueChange,
@@ -95,7 +113,7 @@ export const Suggestions = memo(function Suggestions({
         // Tight layouts scroll sideways: each edge fades only while more pills
         // sit past it, so nothing reads as clipped at rest or at the end.
         ref={rowRef}
-        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-1.5 overflow-x-auto overscroll-x-contain px-3 [mask-image:var(--edge-mask)] [&::-webkit-scrollbar]:hidden md:mx-auto md:flex-wrap md:justify-center md:gap-2 md:overflow-visible md:px-0 md:[mask-image:none]"
+        className="flex w-full max-w-full min-w-0 flex-nowrap justify-start gap-2 overflow-x-auto overscroll-x-contain px-2 [mask-image:var(--edge-mask)] [&::-webkit-scrollbar]:hidden md:mx-auto md:flex-wrap md:justify-center md:overflow-visible md:px-0 md:[mask-image:none]"
         initial="initial"
         animate="animate"
         exit="exit"
@@ -116,7 +134,7 @@ export const Suggestions = memo(function Suggestions({
           <MotionPromptSuggestion
             key={suggestion.label}
             onClick={() => handleCategoryClick(suggestion)}
-            className={cn(pillStyle, pillClassName)}
+            className={cn("group/pill", pillStyle, pillClassName)}
             initial="initial"
             animate="animate"
             transition={{
@@ -129,17 +147,31 @@ export const Suggestions = memo(function Suggestions({
             }}
           >
             <suggestion.icon
-              className="text-muted-icon size-3.5"
+              className={cn(
+                "text-muted-icon ease-standard size-3.5 transition-colors duration-(--duration-hover)",
+                PILL_TINT[suggestion.label]
+              )}
               strokeWidth={1.8}
             />
             {suggestion.label}
           </MotionPromptSuggestion>
         ))}
         {showCreate3D && (
-          <Button asChild variant="outline" size="lg" className={pillStyle}>
+          <Button
+            asChild
+            variant="outline"
+            size="lg"
+            className={cn("group/pill", pillStyle)}
+          >
             <Link href="/create/3d">
-              <Cube aria-hidden className="text-muted-icon size-3.5" />
-              Create 3D
+              <Cube
+                aria-hidden
+                className={cn(
+                  "text-muted-icon ease-standard size-3.5 transition-colors duration-(--duration-hover)",
+                  PILL_TINT["3D Studio"]
+                )}
+              />
+              3D Studio
             </Link>
           </Button>
         )}

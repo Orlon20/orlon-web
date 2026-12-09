@@ -6,17 +6,20 @@ import {
   AdminQueryError,
   AdminSkeleton,
 } from "@/app/admin/admin-state"
-import { AdminSelect, Chip, PageHead, Panel, SectionLocked } from "@/app/admin/admin-ui"
+import {
+  AdminModelIcon,
+  AdminSelect,
+  Chip,
+  PageHead,
+  SectionLocked,
+} from "@/app/admin/admin-ui"
 import { useAdminAction, useAdminCodeModels } from "@/app/admin/use-admin"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { adminFetch } from "@/lib/admin/client"
-import type { CodeReleaseState } from "@/lib/admin/code-release-store"
 import type { AdminCodeModel, AdminCodeModels } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Cpu, Loader2, Search, Upload } from "lucide-react"
-import { useMemo, useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { Cpu, Search, X } from "lucide-react"
+import { useMemo, useState } from "react"
 
 type Tier = "free" | "go" | "plus" | "pro" | "off"
 const TIERS: Tier[] = ["free", "go", "plus", "pro", "off"]
@@ -68,280 +71,6 @@ function estimatedChargeLabel(model: AdminCodeModel, weight: number): string {
   return `Est. ${moneyPerMillion(
     model.in !== undefined ? model.in * w : undefined
   )} / ${moneyPerMillion(model.out !== undefined ? model.out * w : undefined)}`
-}
-
-function formatBytes(bytes?: number) {
-  if (!bytes || bytes <= 0) return "—"
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function nextPatchVersion(current?: string | null) {
-  if (!current) return "1.0.0"
-  const m = current.match(/^(\d+)\.(\d+)\.(\d+)/)
-  if (!m) return "1.0.1"
-  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`
-}
-
-const CHUNK_SIZE = 16 * 1024 * 1024
-
-async function sha512Base64Browser(file: File): Promise<string> {
-  const buf = await file.arrayBuffer()
-  const digest = await crypto.subtle.digest("SHA-512", buf)
-  const bytes = new Uint8Array(digest)
-  let binary = ""
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(binary)
-}
-
-async function uploadArtifactChunked(
-  file: File,
-  filename: string,
-  onProgress: (pct: number) => void
-): Promise<{ size: number; sha512: string }> {
-  const { uploadId } = await adminFetch<{ uploadId: string }>(
-    "/code-release/upload",
-    {
-      method: "POST",
-      body: { action: "start", filename },
-    }
-  )
-
-  const parts: { partNumber: number; etag: string }[] = []
-  const totalParts = Math.max(1, Math.ceil(file.size / CHUNK_SIZE))
-
-  try {
-    for (let i = 0; i < totalParts; i++) {
-      const start = i * CHUNK_SIZE
-      const end = Math.min(file.size, start + CHUNK_SIZE)
-      const slice = file.slice(start, end)
-      const partNumber = i + 1
-      const part = await adminFetch<{ partNumber: number; etag: string }>(
-        `/code-release/upload?filename=${encodeURIComponent(filename)}&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`,
-        {
-          method: "PUT",
-          body: slice,
-        }
-      )
-      parts.push(part)
-      onProgress(Math.round(((i + 1) / totalParts) * 100))
-    }
-
-    await adminFetch("/code-release/upload", {
-      method: "POST",
-      body: { action: "complete", filename, uploadId, parts },
-    })
-
-    const sha512 = await sha512Base64Browser(file)
-    return { size: file.size, sha512 }
-  } catch (err) {
-    await adminFetch("/code-release/upload", {
-      method: "POST",
-      body: { action: "abort", filename, uploadId },
-    }).catch(() => undefined)
-    throw err
-  }
-}
-
-function CodeUpdatePusher({ canManage }: { canManage: boolean }) {
-  const queryClient = useQueryClient()
-  const releaseQuery = useQuery<{ release: CodeReleaseState | null }>({
-    queryKey: ["admin", "code-release"],
-    queryFn: () => adminFetch<{ release: CodeReleaseState | null }>("/code-release"),
-  })
-
-  const [version, setVersion] = useState("")
-  const [releaseNotes, setReleaseNotes] = useState("")
-  const [windowsFile, setWindowsFile] = useState<File | null>(null)
-  const [linuxFile, setLinuxFile] = useState<File | null>(null)
-  const winInputRef = useRef<HTMLInputElement>(null)
-  const linuxInputRef = useRef<HTMLInputElement>(null)
-  const [pushing, setPushing] = useState(false)
-  const [progressLabel, setProgressLabel] = useState("")
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
-
-  const current = releaseQuery.data?.release
-  const autoVersion = nextPatchVersion(current?.version)
-
-  const handlePush = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!canManage || pushing) return
-    const nextVersion = version.trim() || autoVersion
-    setPushing(true)
-    setProgressLabel("Starting...")
-    setStatus(null)
-    try {
-      let windowsUploaded: { size: number; sha512: string } | undefined
-      let linuxUploaded: { size: number; sha512: string } | undefined
-
-      if (windowsFile) {
-        setProgressLabel("Uploading Windows 0%")
-        windowsUploaded = await uploadArtifactChunked(
-          windowsFile,
-          "orlon-code-win-x64.exe",
-          (pct) => setProgressLabel(`Uploading Windows ${pct}%`)
-        )
-      }
-
-      if (linuxFile) {
-        setProgressLabel("Uploading Linux 0%")
-        linuxUploaded = await uploadArtifactChunked(
-          linuxFile,
-          "orlon-code-linux-x86_64.AppImage",
-          (pct) => setProgressLabel(`Uploading Linux ${pct}%`)
-        )
-      }
-
-      setProgressLabel("Publishing...")
-      const data = await adminFetch<{ release?: CodeReleaseState }>(
-        "/code-release",
-        {
-          method: "POST",
-          body: {
-            ...(version.trim() ? { version: version.trim() } : {}),
-            ...(releaseNotes.trim()
-              ? { releaseNotes: releaseNotes.trim() }
-              : {}),
-            ...(windowsUploaded ? { windowsUploaded } : {}),
-            ...(linuxUploaded ? { linuxUploaded } : {}),
-          },
-        }
-      )
-      setWindowsFile(null)
-      setLinuxFile(null)
-      if (winInputRef.current) winInputRef.current.value = ""
-      if (linuxInputRef.current) linuxInputRef.current.value = ""
-      setVersion("")
-      setReleaseNotes("")
-      await queryClient.invalidateQueries({ queryKey: ["admin", "code-release"] })
-      setStatus({
-        ok: true,
-        text: `Pushed Orlon Code v${data?.release?.version ?? nextVersion}. Desktop auto-updaters will now pull this release.`,
-      })
-    } catch (error) {
-      setStatus({
-        ok: false,
-        text:
-          error instanceof Error
-            ? error.message
-            : "Upload failed. Check connection and try again.",
-      })
-    } finally {
-      setPushing(false)
-      setProgressLabel("")
-    }
-  }
-
-  return (
-    <Panel
-      title="Desktop update pusher"
-      hint="Upload a new Windows .exe or Linux .AppImage to push an automatic update to Orlon Code users."
-      action={
-        current?.version ? (
-          <Chip tone="success">Live v{current.version}</Chip>
-        ) : undefined
-      }
-    >
-      <form onSubmit={handlePush} className="space-y-3 p-3.5">
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className="text-muted-foreground block text-xs font-medium">
-              Version (auto-bumps if blank)
-            </label>
-            <Input
-              value={version}
-              onChange={(e) => setVersion(e.target.value)}
-              placeholder={`Auto: ${autoVersion}`}
-              disabled={!canManage || pushing}
-              className="h-8 text-[12px]"
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-muted-foreground block text-xs font-medium">
-              Release notes (optional)
-            </label>
-            <Input
-              value={releaseNotes}
-              onChange={(e) => setReleaseNotes(e.target.value)}
-              placeholder="Bug fixes and faster workspace indexing"
-              disabled={!canManage || pushing}
-              className="h-8 text-[12px]"
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <div className="border-border/60 bg-background/50 space-y-1.5 rounded-xl border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium">Windows (.exe)</span>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatBytes(current?.windows?.size)}
-              </span>
-            </div>
-            <input
-              ref={winInputRef}
-              type="file"
-              accept=".exe"
-              disabled={!canManage || pushing}
-              onChange={(e) => setWindowsFile(e.target.files?.[0] ?? null)}
-              className="text-muted-foreground block w-full text-xs file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-xs file:font-medium file:text-foreground"
-            />
-          </div>
-
-          <div className="border-border/60 bg-background/50 space-y-1.5 rounded-xl border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium">Linux (.AppImage)</span>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatBytes(current?.linux?.size)}
-              </span>
-            </div>
-            <input
-              ref={linuxInputRef}
-              type="file"
-              accept=".AppImage,.appimage"
-              disabled={!canManage || pushing}
-              onChange={(e) => setLinuxFile(e.target.files?.[0] ?? null)}
-              className="text-muted-foreground block w-full text-xs file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-xs file:font-medium file:text-foreground"
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          <p className="text-muted-foreground text-xs">
-            Auto-update feeds:{" "}
-            <code className="font-mono">/api/orlon/code-update/latest.yml</code>
-            {" · "}
-            <code className="font-mono">/api/orlon/code-update/latest-linux.yml</code>
-          </p>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={!canManage || pushing}
-            className="h-8 rounded-full px-3.5 text-xs"
-          >
-            {pushing ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Upload className="size-3.5" strokeWidth={2} />
-            )}
-            {pushing ? (progressLabel || "Publishing...") : "Push update"}
-          </Button>
-        </div>
-
-        {status && (
-          <p
-            className={cn(
-              "text-xs",
-              status.ok ? "text-emerald-500" : "text-destructive"
-            )}
-          >
-            {status.text}
-          </p>
-        )}
-      </form>
-    </Panel>
-  )
 }
 
 export default function CodeModelsPage() {
@@ -519,8 +248,6 @@ export default function CodeModelsPage() {
         </div>
       </PageHead>
 
-      <CodeUpdatePusher canManage={canManage} />
-
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">
           <span className="sr-only">Search models</span>
@@ -557,10 +284,28 @@ export default function CodeModelsPage() {
       </div>
 
       {message && (
-        <p className="text-muted-foreground text-xs">{message}</p>
+        <div
+          role="status"
+          className="border-border/60 bg-card flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
+        >
+          <span className="text-foreground/90">{message}</span>
+          <button
+            type="button"
+            onClick={() => setMessage(null)}
+            aria-label="Dismiss notice"
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X className="size-3.5" strokeWidth={2} />
+          </button>
+        </div>
       )}
       {action.isError && (
-        <p className="text-destructive text-xs">{action.error.message}</p>
+        <div
+          role="alert"
+          className="border-destructive/30 bg-destructive/10 text-destructive rounded-xl border px-3.5 py-2 text-xs"
+        >
+          {action.error.message}
+        </div>
       )}
 
       {query.isPending ? (
@@ -574,8 +319,8 @@ export default function CodeModelsPage() {
           detail="Change the search or filter to see the rest of the catalog."
         />
       ) : (
-        <div className="border-border/60 bg-card overflow-hidden rounded-lg border">
-          <div className="divide-border/40 divide-y">
+        <div className="border-border/60 bg-card overflow-hidden rounded-xl border">
+          <div className="divide-border/45 divide-y">
             {models.map((model) => {
               const tier = TIERS.includes(model.tier as Tier)
                 ? (model.tier as Tier)
@@ -583,45 +328,50 @@ export default function CodeModelsPage() {
               return (
                 <div
                   key={model.id}
-                  className="flex flex-col gap-2 px-3.5 py-2.5 md:flex-row md:items-center"
+                  className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors xl:flex-row xl:items-center"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="truncate text-[12px] font-medium">
-                        {model.name}
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div className="bg-muted/50 border-border/50 grid size-8 shrink-0 place-items-center rounded-lg border">
+                      <AdminModelIcon model={model} className="size-4.5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-[13px] font-medium">
+                          {model.name}
+                        </p>
+                        <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
+                          {model.provider || model.id.split("/")[0]}
+                        </span>
+                        {model.vision && (
+                          <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
+                            Vision
+                          </span>
+                        )}
+                        {model.reasoning && (
+                          <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
+                            Reasoning
+                          </span>
+                        )}
+                        {model.unlimited && (
+                          <Chip tone="success">
+                            {tier === "free" || model.free
+                              ? "Free | Unlimited"
+                              : "Unlimited"}
+                          </Chip>
+                        )}
+                        {model.eligible && tier === "off" && (
+                          <Chip tone="warning">Off</Chip>
+                        )}
+                      </div>
+                      <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
+                        {model.id}
                       </p>
-                      <span className="border-border/60 text-muted-foreground rounded-full border px-1.5 py-0.5 text-xs">
-                        {model.provider || model.id.split("/")[0]}
-                      </span>
-                      {model.vision && (
-                        <span className="text-muted-foreground text-xs">
-                          Vision
-                        </span>
-                      )}
-                      {model.reasoning && (
-                        <span className="text-muted-foreground text-xs">
-                          Reasoning
-                        </span>
-                      )}
-                      {model.unlimited && (
-                        <Chip tone="success">
-                          {tier === "free" || model.free
-                            ? "Free | Unlimited"
-                            : "Unlimited"}
-                        </Chip>
-                      )}
-                      {model.eligible && tier === "off" && (
-                        <Chip tone="warning">Off</Chip>
+                      {!model.eligible && model.reason && (
+                        <p className="text-muted-foreground/70 mt-0.5 text-xs">
+                          {model.reason}
+                        </p>
                       )}
                     </div>
-                    <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">
-                      {model.id}
-                    </p>
-                    {!model.eligible && model.reason && (
-                      <p className="text-muted-foreground/70 mt-0.5 text-xs">
-                        {model.reason}
-                      </p>
-                    )}
                   </div>
                   <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
                     <span title="Base input / output per million tokens">
@@ -768,7 +518,7 @@ export default function CodeModelsPage() {
                           className={cn(
                             "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                             model.unlimited
-                              ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-500"
+                              ? "border-success/35 bg-success/12 text-success"
                               : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
                           )}
                         >

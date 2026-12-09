@@ -195,17 +195,17 @@ function Sidebar({
         <SheetContent
           ref={swipe.ref}
           {...swipe.handlers}
+          swipeToDismiss={false}
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
           className={cn(
-            // Phones: the chat page's own background, so the controls on it
-            // read like the composer and header buttons.
-            "bg-sidebar text-sidebar-foreground shadow-dialog w-(--sidebar-width) max-w-[calc(100vw-3rem)] touch-pan-y gap-0 overflow-hidden rounded-r-2xl border-y-0 border-l-0 border-r border-border/75 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none [&>button]:hidden",
+            // Phones: clean rounded drawer with a hairline edge and safe-area insets.
+            "bg-sidebar text-sidebar-foreground shadow-dialog w-(--sidebar-width) max-w-[calc(100vw-3.25rem)] touch-pan-y gap-0 overflow-hidden rounded-r-[20px] border-y-0 border-l-0 border-r border-border/45 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none [&>button]:hidden",
             "data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=closed]:duration-(--duration-dialog) data-[state=open]:duration-(--duration-drawer) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none",
             className
           )}
-          overlayClassName="data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=open]:duration-(--duration-drawer) data-[state=closed]:duration-(--duration-dialog) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
+          overlayClassName="bg-black/45 backdrop-blur-[2px] data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=open]:duration-(--duration-drawer) data-[state=closed]:duration-(--duration-dialog) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,

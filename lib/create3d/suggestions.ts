@@ -2,7 +2,7 @@ import type { SuggestionGroup } from "@/app/components/chat-input/suggestions"
 import { Building2, Car, Lamp, Mountain, PersonStanding } from "lucide-react"
 
 /**
- * Curated Create 3D starting points, in the same shape as chat's: a category
+ * Curated 3D Creator starting points, in the same shape as chat's: a category
  * fills in its opening words and offers four random prompts from its pool,
  * never the same set twice in a row.
  */

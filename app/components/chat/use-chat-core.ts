@@ -13,21 +13,25 @@ import { linkConversation } from "@/lib/chat-store/chats/links"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { cacheMessages } from "@/lib/chat-store/messages/api"
 import { onePerId } from "@/lib/chat-store/messages/dedupe"
+import { withFinishedReply } from "@/lib/chat-store/messages/settle"
 import { MESSAGE_MAX_LENGTH, SYSTEM_PROMPT_DEFAULT } from "@/lib/config"
 import { imageApi } from "@/lib/create-image/api"
+import { CHAT_MODEL3D } from "@/lib/create3d/chat"
 import { CHAT_IMAGE, chatImageOf } from "@/lib/create-image/chat"
 import { imageIntent } from "@/lib/create-image/intent"
 import { csrfToken } from "@/lib/fetch"
 import { Attachment } from "@/lib/file-handling"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { isAdultConfirmed } from "@/lib/orlon/adult"
 import { isOrlonImage, prepareOrlonAttachments } from "@/lib/orlon/attachments"
 import { updateLocalMemoriesFromTurn } from "@/lib/orlon/client-memory"
 import { useModel } from "@/lib/model-store/provider"
-import { conversationOf } from "@/lib/orlon/chat-annotations"
+import { conversationOf, ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { API_ROUTE_CHAT } from "@/lib/routes"
 import { supportsThinkingEffort } from "@/lib/thinking-effort/config"
 import { getThinkingEffort } from "@/lib/thinking-effort/store"
+import { useCustomInstructions } from "@/lib/user-preference-store/device-values"
 import type { UserProfile } from "@/lib/user/types"
 import { generateUUID } from "@/lib/utils"
 import type { Message } from "@ai-sdk/react"
@@ -84,6 +88,8 @@ type ImageRequest = { imageMode: true; remixId?: string; referenceId?: string }
 const STREAM_FIRST_EVENT_MS = 180_000
 const STREAM_BETWEEN_EVENTS_MS = 120_000
 const STREAM_WATCH_MS = 5_000
+// Long enough for useChat's trailing throttled update (32ms) to render.
+const SETTLE_FLUSH_MS = 250
 
 export function useChatCore({
   initialMessages,
@@ -157,6 +163,7 @@ export function useChatCore({
   const reloadingRef = useRef(false)
   const previousImageRequest = useRef<{ prompt: string; options: ImageRequest } | null>(null)
   const activeImageJob = useRef<string | null>(null)
+  const finishedReplyRef = useRef<Message | null>(null)
   const abortSubmitRef = useRef(false)
   const prevChatIdRef = useRef<string | null>(chatId)
   const routeChatIdRef = useRef<string | null>(chatId)
@@ -165,9 +172,22 @@ export function useChatCore({
   const activeChatIdRef = useRef<string | null>(chatId)
   if (chatId) activeChatIdRef.current = chatId
   const isAuthenticated = useMemo(() => !!user?.id, [user?.id])
+  const { account: orlonAccount } = useOrlonAccount()
+  // Local memories are private to a person. In Orlon-only deployments the
+  // Supabase profile is a shared "guest" row, so scope by the Orlon account
+  // first and fall back to the Supabase id or guest.
+  const memoryScope =
+    orlonAccount.state === "signedIn"
+      ? `user-${orlonAccount.user.username}`
+      : (user?.id ?? "guest")
+  // Custom instructions from Settings > Personalization come first; the
+  // server passes anything other than the default on as the person's own
+  // instructions.
+  const customInstructions = useCustomInstructions()
   const systemPrompt = useMemo(
-    () => user?.system_prompt || SYSTEM_PROMPT_DEFAULT,
-    [user?.system_prompt]
+    () =>
+      customInstructions || user?.system_prompt || SYSTEM_PROMPT_DEFAULT,
+    [customInstructions, user?.system_prompt]
   )
 
   // Search params handling
@@ -203,15 +223,18 @@ export function useChatCore({
     const token = csrfToken()
     if (token) headers.set("x-csrf-token", token)
 
-    // A generated picture is not context for the next turn: its annotation
+    // A generated picture or 3D scene is not context for the next turn: its annotation
     // would be replayed to the model as if it were part of the conversation.
     let body = raw
-    if (raw.includes(CHAT_IMAGE)) {
+    if (raw.includes(CHAT_IMAGE) || raw.includes(CHAT_MODEL3D)) {
       const parsed = JSON.parse(raw) as { messages?: Message[] }
       for (const message of parsed.messages ?? []) {
         message.annotations = message.annotations?.filter(
           (annotation) =>
-            !annotation || typeof annotation !== "object" || !("type" in annotation) || annotation.type !== CHAT_IMAGE
+            !annotation ||
+            typeof annotation !== "object" ||
+            !("type" in annotation) ||
+            (annotation.type !== CHAT_IMAGE && annotation.type !== CHAT_MODEL3D)
         )
       }
       body = JSON.stringify(parsed)
@@ -308,6 +331,8 @@ export function useChatCore({
 
       if (
         !previousImageRequest.current &&
+        errorCode !== "startup_unknown" &&
+        errorCode !== "stream_stalled" &&
         canAutoRetry(described) &&
         retryKey &&
         !autoRetriedRef.current &&
@@ -371,14 +396,30 @@ export function useChatCore({
     },
     // Every message gets its own id, even when replies arrive back to back.
     generateId: generateUUID,
-    // Batch token state updates to one frame so long replies do not force a
-    // React commit per provider chunk. The first token still appears within
-    // a frame of arriving.
-    experimental_throttle: 32,
+    // Batch token state updates to one 60Hz frame so long replies do not force a
+    // React commit per provider chunk while keeping streaming smooth.
+    experimental_throttle: 16,
     initialMessages,
     initialInput: draftValue,
     onFinish: async (m) => {
+      // The complete reply. The rendered list can still be one throttled
+      // update behind when the status settles, so the save uses this copy.
+      finishedReplyRef.current = m
       activeImageJob.current = null
+      // Flush the settled message (and any final CHAT_IMAGE annotation) into
+      // live React state right away so throttled stream batching never hides it.
+      setMessages((prev) => {
+        const last = prev[prev.length - 1]
+        if (
+          last &&
+          last.id === m.id &&
+          last.content === m.content &&
+          (last.annotations?.length ?? 0) === (m.annotations?.length ?? 0)
+        ) {
+          return prev
+        }
+        return withFinishedReply(prev, m)
+      })
       cacheAndAddMessage(m)
       setSearchDepth((d) => (d === "deep" ? "auto" : d))
       try {
@@ -407,14 +448,54 @@ export function useChatCore({
     onError: handleError,
   })
 
-  const stopGeneration = useCallback(() => {
-    abortSubmitRef.current = true
-    if (activeImageJob.current) {
-      void imageApi.stop(activeImageJob.current)
-      activeImageJob.current = null
-    }
-    stop()
-  }, [stop])
+  const stopGeneration = useCallback(
+    (markStopped = true) => {
+      abortSubmitRef.current = true
+      if (activeImageJob.current) {
+        void imageApi.stop(activeImageJob.current)
+        activeImageJob.current = null
+      }
+      stop()
+      if (!markStopped) return
+      setMessages((prev) => {
+        if (!prev.length) return prev
+        const last = prev[prev.length - 1]
+        const stoppedNote = { type: ORLON_ANNOTATION.stopped, stopped: true }
+        if (last.role === "assistant") {
+          const existing = Array.isArray(last.annotations)
+            ? last.annotations
+            : []
+          const already = existing.some(
+            (a) =>
+              Boolean(a) &&
+              typeof a === "object" &&
+              (a as { type?: unknown }).type === ORLON_ANNOTATION.stopped
+          )
+          if (already) return prev
+          const updated = prev.slice()
+          updated[updated.length - 1] = {
+            ...last,
+            annotations: [...existing, stoppedNote],
+          }
+          return updated
+        }
+        if (last.role === "user") {
+          return [
+            ...prev,
+            {
+              id: generateUUID(),
+              role: "assistant",
+              content: "",
+              createdAt: new Date(),
+              annotations: [stoppedNote],
+            },
+          ]
+        }
+        return prev
+      })
+    },
+    [setMessages, stop]
+  )
 
   // Handle search params on mount
   useEffect(() => {
@@ -429,10 +510,22 @@ export function useChatCore({
   // Saves the whole conversation once a reply settles (finished, stopped or
   // failed), under the chat it belongs to. One complete write, so a new
   // chat can never be left with only half of its messages.
+  //
+  // `useChat` throttles message updates, and its status turns "ready" before
+  // the last throttled update renders. Saving only the rendered list here
+  // stored replies without their final text and final annotations: complete
+  // on screen, cut short after a refresh. So the save merges in the message
+  // onFinish received, and saves once more after the throttle has flushed,
+  // which also covers stops and errors (no onFinish, but late text).
   const lastStatusRef = useRef(status)
+  const latestMessagesRef = useRef(messages)
+  useLayoutEffect(() => {
+    latestMessagesRef.current = messages
+  }, [messages])
   useEffect(() => {
     const was = lastStatusRef.current
     lastStatusRef.current = status
+    if (status === "submitted") finishedReplyRef.current = null
     const settled =
       (was === "streaming" || was === "submitted") &&
       (status === "ready" || status === "error")
@@ -441,9 +534,21 @@ export function useChatCore({
     // Switched to another chat while the reply finished: these messages
     // belong to the open chat, never write them under the old one.
     if (chatId && chatId !== id) return
-    void cacheMessages(id, messages)
+    const save = () => {
+      if (activeChatIdRef.current !== id) return
+      const list = latestMessagesRef.current
+      if (list.length === 0) return
+      void cacheMessages(id, withFinishedReply(list, finishedReplyRef.current))
+    }
+    save()
+    const late = setTimeout(save, SETTLE_FLUSH_MS)
+    return () => {
+      clearTimeout(late)
+      // Leaving before the late save: write what is known now.
+      save()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chatId is read, not a trigger
-  }, [status, messages])
+  }, [status])
 
   // Reset messages when the route changes from a chat to home. This runs
   // after the route change, not during render, and ignores a first message
@@ -465,7 +570,7 @@ export function useChatCore({
   // (for example, a guest whose address stayed on `/` after their first send).
   useEffect(() => {
     const onNewChat = () => {
-      stopGeneration()
+      stopGeneration(false)
       activeChatIdRef.current = null
       prevChatIdRef.current = null
       routeChatIdRef.current = null
@@ -637,7 +742,7 @@ export function useChatCore({
       activeChatIdRef.current = currentChatId
       const localMemories = updateLocalMemoriesFromTurn(
         optimisticMessage.content,
-        isAuthenticated ? uid : "guest"
+        memoryScope
       )
       const options = {
         body: {
@@ -804,7 +909,11 @@ export function useChatCore({
       }
 
       const target = messages[editIndex]
-      const cutoffIso = target?.createdAt?.toISOString()
+      const targetDate = target?.createdAt
+      const cutoffIso =
+        targetDate && !Number.isNaN(targetDate.getTime())
+          ? targetDate.toISOString()
+          : undefined
       if (!cutoffIso) {
         console.error("Unable to locate message timestamp.")
         return
@@ -1157,7 +1266,7 @@ export function useChatCore({
       const limit = partial ? STREAM_BETWEEN_EVENTS_MS : STREAM_FIRST_EVENT_MS
       if (Date.now() - lastStreamActivityRef.current < limit) return
       window.clearInterval(timer)
-      stopGeneration()
+      stopGeneration(false)
       const lastUser = [...messagesRef.current]
         .reverse()
         .find((message) => message.role === "user")

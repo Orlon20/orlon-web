@@ -1,6 +1,7 @@
 "use client"
 
 import { Header } from "@/app/components/layout/header"
+import { HolidaySnow } from "@/app/components/layout/holiday-snow"
 import { ShortcutsDialog } from "@/app/components/layout/shortcuts-dialog"
 import { AppSidebar } from "@/app/components/layout/sidebar/app-sidebar"
 import { toast } from "@/components/ui/toast"
@@ -68,13 +69,17 @@ export function LayoutApp({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
+      <HolidaySnow />
       <AppSidebar />
       <main
         ref={main}
         id="main-content"
         tabIndex={-1}
         className={cn(
-          "bg-background @container relative h-full w-0 flex-shrink flex-grow overflow-y-auto scroll-auto outline-none md:my-2 md:mr-2 md:h-[calc(100%-1rem)] md:rounded-2xl md:border md:border-border/60 md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] md:transition-[margin] md:duration-(--duration-sidebar) md:ease-(--ease-layout) md:peer-data-[state=collapsed]:ml-2 dark:md:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
+          // The workspace is its own round, layered surface above the frame.
+          // The border and shadow come from the theme tokens, so Graphite can
+          // keep the tone separation and other themes keep their elevation.
+          "orlon-workspace bg-background @container relative h-full w-0 flex-shrink flex-grow overflow-y-auto overflow-x-hidden scroll-auto outline-none md:my-2 md:mr-2 md:h-[calc(100%-1rem)] md:rounded-2xl md:border md:border-(--workspace-border) md:[box-shadow:var(--workspace-shadow)] md:transition-[margin] md:duration-(--duration-sidebar) md:ease-(--ease-layout) md:ml-2",
           quiet && "orlon-no-scrollbar"
         )}
       >

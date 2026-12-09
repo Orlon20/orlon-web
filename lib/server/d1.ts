@@ -67,6 +67,16 @@ async function ensureSchema(db: D1DatabaseLike) {
             )`
           )
           .bind(),
+        db
+          .prepare(
+            `CREATE INDEX IF NOT EXISTS idx_admin_audit_at ON admin_audit(at DESC)`
+          )
+          .bind(),
+        db
+          .prepare(
+            `CREATE INDEX IF NOT EXISTS idx_app_state_updated ON app_state(updated_at DESC)`
+          )
+          .bind(),
       ])
       .then(() => undefined)
       .catch((error) => {

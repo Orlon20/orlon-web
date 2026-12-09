@@ -5,8 +5,9 @@ import { EASE_STANDARD } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { motion, useReducedMotion } from "motion/react"
 
-export const SETTINGS_CARD = "border-border/60 bg-card rounded-xl border"
+export const SETTINGS_CARD = "border-(--edge) bg-foreground/[0.03] rounded-xl border"
 export const SETTINGS_ACTION = "min-h-9 rounded-lg px-3.5 shadow-none"
+export const SETTINGS_PLAIN_ROWS = "divide-border border-x-0 border-t-0 rounded-none bg-transparent"
 
 export function Section({
   title,
@@ -76,6 +77,26 @@ export function SettingsSkeleton({ rows = 2 }: { rows?: number }) {
   )
 }
 
+export function SettingsStatus({
+  title,
+  children,
+  action,
+}: {
+  title: string
+  children: React.ReactNode
+  action?: React.ReactNode
+}) {
+  return (
+    <div className="border-border bg-muted/35 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border px-4 py-3.5">
+      <div role="status" className="min-w-0 flex-1 basis-48">
+        <p className="text-sm font-medium">{title}</p>
+        <p className="text-muted-foreground mt-1 text-sm leading-5">{children}</p>
+      </div>
+      {action}
+    </div>
+  )
+}
+
 export function formatDate(value: number | null) {
   if (!value) return null
   const ms = value < 1e12 ? value * 1000 : value
@@ -134,7 +155,7 @@ export function Group({
       <div
         className={cn(
           SETTINGS_CARD,
-          "divide-border/55 flex min-w-0 flex-col divide-y overflow-hidden",
+          "divide-(--edge) flex min-w-0 flex-col divide-y overflow-hidden",
           className
         )}
       >

@@ -16,22 +16,35 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import type { CameraMode, ExportKind, Viewport } from "@/lib/create3d/engine"
+import {
+  analyzePrintReadiness,
+  formatDimensionsLine,
+  summarizeDimensions,
+  type UnitMode,
+} from "@/lib/create3d/inspect"
+import type { Part } from "@/lib/create3d/types"
 import { isLightTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
 import {
+  AlertTriangle,
+  CheckCircle2,
   Download,
   Ellipsis,
+  Layers,
+  Loader2,
   Maximize2,
   Minimize2,
   Move,
   Rotate3d,
   RotateCcw,
+  Ruler,
   Scan,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react"
 import { useTheme } from "next-themes"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 const ICON = { className: "size-[18px]", strokeWidth: 1.8 } as const
 
@@ -94,6 +107,7 @@ export function Stage({
   onExpand,
   overlay,
   hasModel,
+  parts,
   placeholder,
   className,
 }: {
@@ -108,6 +122,8 @@ export function Stage({
   overlay?: React.ReactNode
   /** Whether a finished model is on the stage; camera tools need one. */
   hasModel: boolean
+  /** Optional part array for live dimensions and print-readiness checks. */
+  parts?: readonly Part[]
   /** Show the faint wireframe stand-in while a first build has no parts yet. */
   placeholder: boolean
   className?: string
@@ -119,6 +135,11 @@ export function Stage({
   const [mode, setMode] = useState<CameraMode>("orbit")
   const [grid, setGrid] = useState(true)
   const [wire, setWire] = useState(false)
+  const [explode, setExplode] = useState(0)
+  const [explodeOpen, setExplodeOpen] = useState(false)
+  const [inspectorOpen, setInspectorOpen] = useState(false)
+  const [unit, setUnit] = useState<UnitMode>("mm")
+  const [liveMetrics, setLiveMetrics] = useState<ReturnType<Viewport["getMetrics"]> | null>(null)
   const { resolvedTheme } = useTheme()
   const callbacks = useRef({ onReady, onInteract, onSelect })
   callbacks.current = { onReady, onInteract, onSelect }
@@ -189,13 +210,58 @@ export function Stage({
     v()?.setCameraMode(next)
   }
 
+  useEffect(() => {
+    if (!hasModel) {
+      setExplode(0)
+      setExplodeOpen(false)
+      setInspectorOpen(false)
+      setLiveMetrics(null)
+    }
+  }, [hasModel])
+
+  useEffect(() => {
+    if (!inspectorOpen || !hasModel) return
+    setLiveMetrics(viewport.current?.getMetrics() ?? null)
+  }, [inspectorOpen, hasModel, parts])
+
+  const multiPart = (parts?.length ?? liveMetrics?.partCount ?? 2) > 1
+  const summaryDims = useMemo(() => {
+    if (liveMetrics) {
+      return {
+        width: liveMetrics.width,
+        height: liveMetrics.height,
+        depth: liveMetrics.depth,
+        partCount: liveMetrics.partCount,
+      }
+    }
+    return summarizeDimensions(parts ?? [])
+  }, [liveMetrics, parts])
+
+  const printReport = useMemo(
+    () =>
+      analyzePrintReadiness(
+        parts ?? [],
+        liveMetrics?.issues ?? [],
+        liveMetrics?.triangles
+      ),
+    [parts, liveMetrics]
+  )
+
+  const handleExplode = (next: number) => {
+    setExplode(next)
+    v()?.setExplode(next)
+  }
+
+  const cycleUnit = () =>
+    setUnit((cur) => (cur === "mm" ? "cm" : cur === "cm" ? "in" : "mm"))
+
   return (
     <div
       ref={stageRef}
       className={cn(
         // A neutral studio backdrop in every theme; AMOLED keeps true black
         // outside the viewport while the stage itself sits one step lighter.
-        "bg-muted/45 dark:bg-card relative isolate touch-none overflow-hidden select-none",
+        "bg-muted/45 dark:bg-composer border-(--edge) relative isolate touch-none overflow-hidden border shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] select-none dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_20px_50px_-24px_rgb(0_0_0/0.8)]",
         "ease-standard transition-[border-radius] duration-(--duration-dialog)",
         expanded ? "fixed inset-0 z-[60] rounded-none" : "rounded-2xl",
         className
@@ -213,10 +279,130 @@ export function Stage({
       )}
       {overlay}
 
+      {/* Dimensions & 3D Print Preflight inspector */}
+      {inspectorOpen && hasModel && (
+        <div
+          role="dialog"
+          aria-label="Dimensions and print readiness"
+          className={cn(
+            "bg-popover/92 border-border/75 shadow-elevated absolute left-1/2 z-20 w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-2xl border p-3.5 text-xs backdrop-blur-xl",
+            expanded
+              ? explodeOpen || explode > 0
+                ? "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+6.75rem)]"
+                : "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.75rem)]"
+              : explodeOpen || explode > 0
+                ? "bottom-[6.5rem]"
+                : "bottom-16"
+          )}
+        >
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 font-medium">
+              {printReport.status === "ready" ? (
+                <CheckCircle2 className="text-success size-3.5 shrink-0" strokeWidth={2} />
+              ) : (
+                <AlertTriangle className="size-3.5 shrink-0 text-amber-500" strokeWidth={2} />
+              )}
+              <span>{printReport.summary}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={cycleUnit}
+                className="bg-muted hover:bg-accent text-foreground rounded-full px-2 py-0.5 text-[11px] font-medium uppercase transition-colors"
+                title="Switch unit (mm / cm / in)"
+              >
+                {unit}
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectorOpen(false)}
+                aria-label="Close specs"
+                className="text-muted-foreground hover:text-foreground grid size-6 place-items-center rounded-full"
+              >
+                <X className="size-3.5" strokeWidth={2} />
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-muted/50 mb-2.5 flex items-center justify-between rounded-xl px-2.5 py-2">
+            <div>
+              <span className="text-muted-foreground block text-[10px] tracking-wide uppercase">
+                Dimensions (W × D × H)
+              </span>
+              <span className="font-mono text-[12px] font-medium tabular-nums">
+                {formatDimensionsLine(summaryDims, unit)}
+              </span>
+            </div>
+            <div className="text-right tabular-nums">
+              <span className="text-muted-foreground block text-[10px] tracking-wide uppercase">
+                Geometry
+              </span>
+              <span className="text-foreground/90 font-medium">
+                {summaryDims.partCount || parts?.length || 0} parts
+                {liveMetrics?.triangles ? ` · ${(liveMetrics.triangles / 1000).toFixed(1)}k tris` : ""}
+              </span>
+            </div>
+          </div>
+
+          <ul className="space-y-1.5">
+            {printReport.checks.map((c) => (
+              <li key={c.id} className="flex items-start gap-2">
+                {c.severity === "pass" ? (
+                  <CheckCircle2 className="text-success mt-0.5 size-3 shrink-0" strokeWidth={2} />
+                ) : (
+                  <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-500" strokeWidth={2} />
+                )}
+                <div className="min-w-0 leading-snug">
+                  <span className="font-medium">{c.label}: </span>
+                  <span className="text-muted-foreground">{c.detail}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Exploded assembly slider HUD */}
+      {(explodeOpen || explode > 0) && hasModel && (
+        <div
+          className={cn(
+            "bg-popover/90 border-border/75 shadow-elevated absolute left-1/2 z-20 flex w-[min(17.5rem,calc(100%-2rem))] -translate-x-1/2 items-center gap-2.5 rounded-full border px-3 py-1.5 text-xs backdrop-blur-xl",
+            expanded
+              ? "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.5rem)]"
+              : "bottom-[3.6rem]"
+          )}
+        >
+          <span className="text-muted-foreground shrink-0 font-medium">Explode</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.02}
+            value={explode}
+            onChange={(e) => handleExplode(Number(e.target.value))}
+            aria-label="Explode assembly amount"
+            className="accent-primary h-1.5 w-full cursor-pointer"
+          />
+          <span className="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums">
+            {Math.round(explode * 100)}%
+          </span>
+          {explode > 0 && (
+            <button
+              type="button"
+              onClick={() => handleExplode(0)}
+              aria-label="Reassemble parts"
+              className="text-muted-foreground hover:text-foreground shrink-0 text-[11px] font-medium"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Floating toolbar: camera on the left, view and file on the right. */}
       <div
         className={cn(
-          "bg-popover/85 border-border/60 shadow-elevated absolute left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl",
+          "bg-popover/85 border-black/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_18px_44px_-14px_rgba(0,0,0,0.4)] absolute left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl dark:border-white/[0.11] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-14px_rgba(0,0,0,0.85)]",
           expanded
             ? "bottom-[max(1rem,env(safe-area-inset-bottom))]"
             : "bottom-3"
@@ -259,6 +445,28 @@ export function Stage({
           onClick={() => v()?.fit()}
         >
           <Scan {...ICON} />
+        </ToolButton>
+        <ToolButton
+          label={explodeOpen || explode > 0 ? "Hide explode slider" : "Exploded view"}
+          pressed={explodeOpen || explode > 0}
+          disabled={!hasModel || !multiPart}
+          onClick={() => {
+            const next = !explodeOpen
+            setExplodeOpen(next)
+            if (next && explode === 0) handleExplode(0.55)
+            else if (!next) handleExplode(0)
+          }}
+        >
+          <Layers {...ICON} />
+        </ToolButton>
+        <ToolButton
+          label="Dimensions & print check"
+          pressed={inspectorOpen}
+          className={narrow ? "hidden" : undefined}
+          disabled={!hasModel}
+          onClick={() => setInspectorOpen((open) => !open)}
+        >
+          <Ruler {...ICON} />
         </ToolButton>
         <ToolButton
           label={expanded ? "Exit full screen" : "Full screen"}
@@ -327,6 +535,23 @@ export function Stage({
             >
               Wireframe
             </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={explodeOpen || explode > 0}
+              disabled={!hasModel || !multiPart}
+              onCheckedChange={(on) => {
+                setExplodeOpen(on)
+                handleExplode(on ? (explode > 0 ? explode : 0.55) : 0)
+              }}
+            >
+              Exploded view
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={inspectorOpen}
+              disabled={!hasModel}
+              onCheckedChange={(on) => setInspectorOpen(on)}
+            >
+              Dimensions &amp; print check
+            </DropdownMenuCheckboxItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -342,7 +567,14 @@ export function Stage({
                   )}
                   aria-busy={exporting || undefined}
                 >
-                  <Download className="size-4" strokeWidth={1.8} />
+                  {exporting ? (
+                    <Loader2
+                      className="size-4 animate-spin"
+                      strokeWidth={1.8}
+                    />
+                  ) : (
+                    <Download className="size-4" strokeWidth={1.8} />
+                  )}
                   <span className={narrow ? "sr-only" : undefined}>
                     {exporting ? "Exporting…" : "Export"}
                   </span>

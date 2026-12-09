@@ -160,14 +160,45 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
         </div>
       </Group>
 
+      {signedIn && data.streak && (
+        <Group label="Daily streak" index={1}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
+            <p className="text-sm font-medium tabular-nums">
+              {data.streak.current} {data.streak.current === 1 ? "day" : "days"}
+            </p>
+            {data.streak.best > 0 && (
+              <p className="text-muted-foreground text-xs tabular-nums">
+                Best {data.streak.best} {data.streak.best === 1 ? "day" : "days"}
+              </p>
+            )}
+            <p className="text-muted-foreground basis-full text-xs">
+              Get a reply in Orlon Chat or Code to count today.
+            </p>
+          </div>
+        </Group>
+      )}
+
       {shown(pictures) && (
         <Group label="Images" index={1} className="overflow-visible border-0 bg-transparent">
           <Meter label={picturesLabel} name={`Images ${picturesLabel.toLowerCase()}`} period={pictures} count />
         </Group>
       )}
 
+      {(shown(data.models3d?.high) || shown(data.models3d?.drafts)) && (
+        <Group label="3D models" index={2} className="overflow-visible border-0 bg-transparent">
+          <div className="grid gap-2 @min-[32rem]/usage:grid-cols-2">
+            {shown(data.models3d?.high) && (
+              <Meter label="High quality today" name="High quality 3D models today" period={data.models3d!.high} count />
+            )}
+            {shown(data.models3d?.drafts) && (
+              <Meter label="Drafts today" name="3D drafts today" period={data.models3d!.drafts} count />
+            )}
+          </div>
+        </Group>
+      )}
+
       {showBank && (
-        <Group label="Banked resets" index={2}>
+        <Group label="Banked resets" index={3}>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-4">
             <div className="min-w-0">
               <p className="text-base font-medium tabular-nums">

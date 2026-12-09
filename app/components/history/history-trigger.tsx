@@ -74,7 +74,6 @@ export function HistoryTrigger({
       type="button"
       onClick={() => setIsOpen(true)}
       aria-label={ariaLabel ?? (label ? "Search chats" : "Chat history")}
-      tabIndex={isMobile ? -1 : 0}
     >
       {icon || <ListMagnifyingGlass className="size-5" />}
       {label}

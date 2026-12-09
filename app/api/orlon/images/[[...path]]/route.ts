@@ -19,12 +19,20 @@ export const maxDuration = 300
  * This route forwards only those endpoints, with the person's session and
  * device cookies; it never stores or alters images itself.
  */
-const ID = /^[0-9a-f]{32}$/
+const ID = /^[0-9a-f]{32}$/i
+const FETCH_ID = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
+const IMAGE_MIME = /^image\/(png|jpe?g|webp|avif|gif)$/i
 type Ctx = { params: Promise<{ path?: string[] }> }
+
+function imageMimeOf(reply: Response) {
+  const raw = (reply.headers.get("content-type") || "").split(";")[0].trim()
+  return IMAGE_MIME.test(raw) ? raw.toLowerCase() : null
+}
 
 export async function GET(request: Request, { params }: Ctx) {
   const parts = (await params).path ?? []
-  const identity = cookieFor(request)
+  const identityDevice = deviceId(request)
+  const identity = cookieFor(request, identityDevice)
   const { setCookie } = identity
   try {
     if (parts.length === 0) {
@@ -38,7 +46,7 @@ export async function GET(request: Request, { params }: Ctx) {
         if (Array.isArray(data.items)) {
           const hidden = await hiddenImageIds(
             sessionToken(request),
-            deviceId(request).device
+            identityDevice.device
           )
           data.items = data.items.filter(
             (item) => typeof item.id !== "string" || !hidden.has(item.id)
@@ -50,18 +58,28 @@ export async function GET(request: Request, { params }: Ctx) {
       }
       return relay(reply, body, setCookie)
     }
-    if (parts.length === 1 && ID.test(parts[0])) {
-      const reply = await worker(request, `/api/images/${parts[0]}`, {
+    if (parts.length === 1 && FETCH_ID.test(parts[0])) {
+      const encoded = encodeURIComponent(parts[0])
+      let reply = await worker(request, `/api/images/${encoded}`, {
         accept: "image/*",
         cookie: identity.cookie,
       })
-      const type = reply.headers.get("content-type") || ""
-      if (!reply.ok || !/^image\/(png|jpeg|webp)$/.test(type) || !reply.body)
+      let mime = imageMimeOf(reply)
+      if (!reply.ok || !mime || !reply.body) {
+        reply = await worker(request, `/api/images/${encoded}/image`, {
+          accept: "image/*",
+          cookie: identity.cookie,
+        })
+        mime = imageMimeOf(reply)
+      }
+      if (!reply.ok || !mime || !reply.body)
         return fail(404, "Image not found.")
       return new Response(reply.body, {
         headers: {
-          "Content-Type": type,
-          "Cache-Control": "private, max-age=3600",
+          "Content-Type": mime,
+          // Private images can be deleted or hidden; don't let a browser copy
+          // outlive sign-out.
+          "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "default-src 'none'; sandbox",
         },

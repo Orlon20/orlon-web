@@ -3,7 +3,7 @@
 import { AdminConfirm } from "@/app/admin/admin-confirm"
 import { useAdminPermissions } from "@/app/admin/admin-permissions"
 import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
-import { AdminSelect, SectionLocked } from "@/app/admin/admin-ui"
+import { AdminSelect, PageHead, Panel, SectionLocked } from "@/app/admin/admin-ui"
 import { useAdminAction, useAdminControls } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
 import { SpecularButton } from "@/components/ui/specular-button"
@@ -122,16 +122,12 @@ function ControlsPanel({
 
   return (
     <div className="space-y-4">
-      <section className="border-border/60 bg-card overflow-hidden rounded-lg border">
-        <div className="border-border/60 border-b px-3.5 py-2.5">
-          <h2 className="text-[13px] font-semibold tracking-tight">
-            What people can use
-          </h2>
-          <p className="text-muted-foreground mt-0.5 text-xs">
-            Changes apply to new requests immediately.
-          </p>
-        </div>
-        <div className="divide-border/60 divide-y">
+      <Panel
+        title="What people can use"
+        hint="Changes apply to new requests immediately."
+        flush
+      >
+        <div className="divide-border/45 divide-y">
           {SWITCHES.map((item) => {
             const checked = on(item.key)
             const needsConfirm =
@@ -158,11 +154,11 @@ function ControlsPanel({
             return (
               <div
                 key={item.key}
-                className="flex items-center gap-3 px-3.5 py-2.5"
+                className="hover:bg-accent/30 flex items-center gap-3 px-4 py-3 transition-colors sm:px-5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-[12px] font-medium">{item.title}</p>
-                  <p className="text-muted-foreground mt-0.5 text-xs leading-4">
+                  <p className="text-[13px] font-medium">{item.title}</p>
+                  <p className="text-muted-foreground mt-0.5 text-xs leading-4.5">
                     {item.body}
                   </p>
                 </div>
@@ -190,27 +186,25 @@ function ControlsPanel({
             )
           })}
         </div>
-      </section>
+      </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="border-border/60 bg-card rounded-lg border p-3.5">
-          <h2 className="text-[13px] font-semibold tracking-tight">
-            Pause message
-          </h2>
-          <p className="text-muted-foreground mt-0.5 text-xs leading-5">
-            Shown when chat or the website is paused.
-          </p>
+        <Panel
+          title="Pause message"
+          hint="Shown when chat or the website is paused."
+        >
           <Input
             value={pauseMessage}
             onChange={(event) => setPauseMessage(event.target.value)}
             maxLength={160}
             placeholder="Orlon is taking a short break. Try again soon."
-            className="mt-3 h-9 text-[12px]"
+            aria-label="Pause message"
+            className="h-9 text-[12.5px]"
             disabled={readOnly}
           />
           {!readOnly && (
             <SpecularButton
-              className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring ease-standard mt-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring ease-standard mt-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50"
               onClick={savePauseMessage}
               disabled={action.isPending}
             >
@@ -220,25 +214,23 @@ function ControlsPanel({
               Save message
             </SpecularButton>
           )}
-        </section>
+        </Panel>
 
-        <section className="border-border/60 bg-card rounded-lg border p-3.5">
-          <h2 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight">
-            <Megaphone className="size-3.5" strokeWidth={1.8} />
-            Announcement
-          </h2>
-          <p className="text-muted-foreground mt-0.5 text-xs leading-5">
-            A short banner shown in Orlon.
-          </p>
+        <Panel
+          title="Announcement"
+          hint="A short banner shown across Orlon."
+          action={<Megaphone className="text-muted-foreground size-4" strokeWidth={1.8} />}
+        >
           <Input
             value={announcement}
             onChange={(event) => setAnnouncement(event.target.value)}
             maxLength={200}
             placeholder="New models are available"
-            className="mt-3 h-9 text-[12px]"
+            aria-label="Announcement"
+            className="h-9 text-[12.5px]"
             disabled={readOnly}
           />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <AdminSelect
               value={level}
               onValueChange={setLevel}
@@ -283,7 +275,7 @@ function ControlsPanel({
                 </span>
               )}
           </div>
-        </section>
+        </Panel>
       </div>
 
       {!readOnly && saved && (
@@ -307,13 +299,11 @@ function MaintenancePanel() {
   }
 
   return (
-    <section className="border-border/60 bg-card rounded-lg border p-3.5">
-      <h2 className="text-[13px] font-semibold tracking-tight">Maintenance</h2>
-      <p className="text-muted-foreground mt-0.5 text-xs leading-5">
-        Run these after a settings change or when guests need their trial
-        messages back.
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
+    <Panel
+      title="Maintenance"
+      hint="Run these after a settings change or when guests need their trial messages back."
+    >
+      <div className="flex flex-wrap gap-2">
         <AdminConfirm
           title="Give every guest their messages back?"
           description="Every device gets the full guest allowance again. Existing conversations are not deleted."
@@ -348,14 +338,14 @@ function MaintenancePanel() {
         </AdminConfirm>
       </div>
       {message && (
-        <p className="text-muted-foreground mt-2 text-xs">{message}</p>
+        <p className="text-muted-foreground mt-2.5 text-xs">{message}</p>
       )}
       {action.isError && (
-        <p className="text-destructive mt-2 text-xs">
+        <p className="text-destructive mt-2.5 text-xs">
           {action.error.message}
         </p>
       )}
-    </section>
+    </Panel>
   )
 }
 
@@ -388,13 +378,11 @@ export default function ControlsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Controls</h1>
-        <p className="text-muted-foreground mt-0.5 text-[12px] leading-5">
-          Feature switches, maintenance messages, and announcements.
-        </p>
-      </div>
-      <div className="border-warning/30 bg-warning/5 text-muted-foreground flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs leading-5">
+      <PageHead
+        title="Controls"
+        description="Feature switches, maintenance messages, and announcements."
+      />
+      <div className="border-warning/30 bg-warning/8 text-muted-foreground flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-5">
         <ShieldAlert
           className="text-warning mt-0.5 size-3.5 shrink-0"
           strokeWidth={1.8}

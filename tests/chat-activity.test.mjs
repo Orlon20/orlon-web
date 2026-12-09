@@ -59,7 +59,8 @@ test("image and 3D steps stay out of the Activity list under a finished answer",
   ]
   assert.deepEqual(
     activityHistory(steps).map((s) => s.id),
-    ["a", "b", "g"]
+    // "Understood your request" is true of every answer, so it is not listed.
+    ["b", "g"]
   )
   // A picture on its own leaves nothing to list.
   assert.deepEqual(activityHistory([step("c", "creation")]), [])
@@ -107,18 +108,43 @@ test("stale, duplicate and unrecognized events are ignored; retries get distinct
 })
 
 test("initialActivityLabel derives accurate pre-stream status from real attachments", () => {
-  assert.equal(initialActivityLabel(undefined), "Understanding your request")
-  assert.equal(initialActivityLabel([]), "Understanding your request")
+  assert.equal(initialActivityLabel(undefined), "Sending your message")
+  assert.equal(initialActivityLabel([]), "Sending your message")
   assert.equal(
     initialActivityLabel([{ contentType: "image/png" }]),
-    "Analyzing the uploaded image"
+    "Sending your image"
   )
   assert.equal(
     initialActivityLabel([{ contentType: "application/pdf" }]),
-    "Reading your document"
+    "Sending your document"
   )
   assert.equal(
     initialActivityLabel([{ contentType: "text/plain" }]),
-    "Reading your document"
+    "Sending your document"
+  )
+})
+
+test("a truncated reply is recorded so the app can say so", () => {
+  const turn = orlonTurnOf([
+    { type: "orlon-turn", conversationId: "c1", searched: false, research: false },
+    { type: "orlon-truncated", truncated: true },
+  ])
+  assert.equal(turn?.truncated, true)
+  // Absent means a normal, complete reply.
+  assert.equal(
+    orlonTurnOf([{ type: "orlon-turn", searched: false, research: false }])?.truncated,
+    undefined
+  )
+})
+
+test("a model without web search says so when the turn needed current information", () => {
+  const turn = orlonTurnOf([
+    { type: "orlon-turn", searched: false, research: false },
+    { type: "orlon-no-search", noSearch: true },
+  ])
+  assert.equal(turn?.noSearch, true)
+  assert.equal(
+    orlonTurnOf([{ type: "orlon-turn", searched: false, research: false }])?.noSearch,
+    undefined
   )
 })

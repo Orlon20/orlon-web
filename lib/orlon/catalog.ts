@@ -1,8 +1,53 @@
 import type { ModelConfig } from "@/lib/models/types"
 
+const DEFAULT_API_ORIGIN = "https://api.orlon.org"
 const ORLON_API_BASE_URL = (
-  process.env.ORLON_API_BASE_URL || "https://api.orlon.org"
+  process.env.ORLON_API_BASE_URL || DEFAULT_API_ORIGIN
 ).replace(/\/$/, "")
+
+type ServiceBinding = {
+  fetch: (input: string, init?: RequestInit) => Promise<Response>
+}
+
+async function catalogFetch(path: string, init: RequestInit): Promise<Response> {
+  const target = `${ORLON_API_BASE_URL}${path}`
+  if (
+    !process.env.ORLON_API_BASE_URL ||
+    process.env.ORLON_API_BASE_URL.replace(/\/$/, "") === DEFAULT_API_ORIGIN
+  ) {
+    try {
+      const { getCloudflareContext } = await import("@opennextjs/cloudflare")
+      const env = getCloudflareContext()?.env as
+        | Record<string, unknown>
+        | undefined
+      const service = env?.API as ServiceBinding | undefined
+      if (service && typeof service.fetch === "function") {
+        const rest: RequestInit = { ...init }
+        delete rest.cache
+        try {
+          const response = await service.fetch(target, rest)
+          const contentType = response.headers.get("content-type") || ""
+          if (
+            process.env.NODE_ENV === "development" &&
+            response.status === 503 &&
+            !contentType.includes("application/json")
+          ) {
+            return await fetch(target, init)
+          }
+          return response
+        } catch (error) {
+          if (process.env.NODE_ENV === "development") {
+            return await fetch(target, init)
+          }
+          throw error
+        }
+      }
+    } catch {
+      // Outside Cloudflare Workers runtime; fall back to standard fetch.
+    }
+  }
+  return fetch(target, init)
+}
 
 const CACHE_DURATION_MS = 5 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 8000
@@ -58,20 +103,33 @@ const PROVIDER_LABELS: Record<string, string> = {
   anthropic: "Anthropic",
   baidu: "Baidu",
   cloudflare: "Cloudflare",
+  cohere: "Cohere",
+  deepseek: "DeepSeek",
   "deepseek-ai": "DeepSeek",
   google: "Google",
+  "ibm-granite": "IBM Granite",
   inclusionai: "InclusionAI",
+  liquid: "Liquid AI",
+  meta: "Meta",
+  "meta-llama": "Meta",
+  minimax: "MiniMax",
   minimaxai: "MiniMax",
+  mistral: "Mistral",
   mistralai: "Mistral",
   moonshotai: "Moonshot AI",
+  nousresearch: "Nous Research",
   nvidia: "NVIDIA",
   openai: "OpenAI",
   orlon: "Orlon",
   qwen: "Qwen",
+  stepfun: "StepFun",
   "stepfun-ai": "StepFun",
   tencent: "Tencent",
   thinkingmachines: "Thinking Machines",
   "x-ai": "xAI",
+  xai: "xAI",
+  xiaomi: "Xiaomi",
+  "z-ai": "Z.ai",
   "zai-org": "Z.ai",
 }
 
@@ -165,7 +223,7 @@ function isFresh(entry: CatalogCache) {
 async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
   const cache = caches.get(viewer.key) ?? null
   try {
-    const response = await fetch(`${ORLON_API_BASE_URL}/v1/models`, {
+    const response = await catalogFetch("/v1/models", {
       headers: {
         Accept: "application/json",
         "X-Orlon-Client": "web",

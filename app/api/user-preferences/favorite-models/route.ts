@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
 
+const NO_STORE = { "Cache-Control": "private, no-store" }
+
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient()
@@ -22,22 +24,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Parse the request body
-    const body = await request.json()
-    const { favorite_models } = body
+    // Parse the request body: malformed JSON is a client error, not a 500.
+    let body: { favorite_models?: unknown }
+    try {
+      body = await request.json()
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+    }
+    const { favorite_models } = body ?? {}
 
     // Validate the favorite_models array
-    if (!Array.isArray(favorite_models)) {
-      return NextResponse.json(
-        { error: "favorite_models must be an array" },
-        { status: 400 }
+    if (
+      !Array.isArray(favorite_models) ||
+      favorite_models.length > 500 ||
+      !favorite_models.every(
+        (model: unknown) => typeof model === "string" && model.length <= 160
       )
-    }
-
-    // Validate that all items in the array are strings
-    if (!favorite_models.every((model) => typeof model === "string")) {
+    ) {
       return NextResponse.json(
-        { error: "All favorite_models must be strings" },
+        { error: "favorite_models must be an array of model ids" },
         { status: 400 }
       )
     }
@@ -80,7 +85,7 @@ export async function GET() {
     if (!supabase) {
       return NextResponse.json(
         { error: "Database connection failed" },
-        { status: 500 }
+        { status: 500, headers: NO_STORE }
       )
     }
 
@@ -91,7 +96,10 @@ export async function GET() {
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers: NO_STORE }
+      )
     }
 
     // Get the user's favorite models
@@ -105,18 +113,21 @@ export async function GET() {
       console.error("Error fetching favorite models:", error)
       return NextResponse.json(
         { error: "Failed to fetch favorite models" },
-        { status: 500 }
+        { status: 500, headers: NO_STORE }
       )
     }
 
-    return NextResponse.json({
-      favorite_models: data.favorite_models || [],
-    })
+    return NextResponse.json(
+      {
+        favorite_models: data.favorite_models || [],
+      },
+      { headers: NO_STORE }
+    )
   } catch (error) {
     console.error("Error in favorite-models GET API:", error)
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE }
     )
   }
 }

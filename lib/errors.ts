@@ -53,18 +53,33 @@ const USAGE = new Set([
   "daily_limit_reached",
   "usage_limit",
   "usage_limit_reached",
-  "allowance_too_low",
-  "plan_required",
-  "paid_locked",
   "quota_exceeded",
-  "guest_chat_limit",
   "guest_image_limit",
   "image_limit",
-  "guest_limit",
-  "free_today",
-  "request_cost",
   "payment_required",
 ])
+
+// Limits that are not "your allowance is used". Each gets its own message:
+// telling someone their plan is used up when it is not sends them to a usage
+// page that shows plenty left.
+const THREE_D_LIMIT = new Set([
+  "model3d_limit",
+  "draft3d_limit",
+  "review3d_limit",
+  "model3d_busy",
+])
+const FREE_TODAY = new Set(["free_today", "free_today_limit"])
+const TOO_COSTLY = new Set(["request_cost", "allowance_too_low"])
+const NEEDS_PLAN = new Set(["plan_required", "paid_locked"])
+const GUEST_LIMIT = new Set(["guest_limit", "guest_chat_limit"])
+
+/** A short, server-written explanation is shown as it is; anything else falls back. */
+function serverSentence(raw: string, fallback: string) {
+  const text = raw.trim()
+  return text.length >= 12 && text.length <= 220 && !/[{}<>]/.test(text)
+    ? text
+    : fallback
+}
 
 const RATE = new Set([
   "rate_limit",
@@ -82,6 +97,7 @@ const MODEL = new Set([
   "model_removed",
   "invalid_model",
   "unknown_model",
+  "model_not_allowed",
 ])
 
 const PROVIDER = new Set([
@@ -124,11 +140,14 @@ export function errorReference(requestId: string) {
 function retryAfterFrom(raw: string): number {
   try {
     const parsed = JSON.parse(raw)
+    // `retryAfterMs` is already milliseconds; only the second-named fields
+    // need the small-value heuristic.
+    const ms =
+      parsed?.retryAfterMs ?? parsed?.error?.retryAfterMs
+    if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) return ms
     const value =
-      parsed?.retryAfterMs ??
       parsed?.retryAfter ??
       parsed?.retry_after ??
-      parsed?.error?.retryAfterMs ??
       parsed?.error?.retryAfter ??
       parsed?.error?.retry_after
     if (typeof value === "number" && Number.isFinite(value)) {
@@ -157,7 +176,7 @@ export function normalizeError({
   status = 0,
   retry = true,
 }: {
-  surface: "chat" | "image" | "3d" | "discover"
+  surface: "chat" | "image" | "3d"
   requestId: string
   raw?: string
   code?: string
@@ -175,24 +194,15 @@ export function normalizeError({
   }
 
   const unavailable = (): NormalizedError =>
-    surface === "discover"
-      ? {
-          ...base,
-          category: "provider",
-          title: "Discover is temporarily unavailable",
-          message: "The opportunity feed couldn't load. Try again in a moment.",
-          retry,
-          retryAfterMs: retryAfterFrom(raw),
-        }
-      : {
-          ...base,
-          category: "provider",
-          title: "This model is temporarily unavailable",
-          message:
-            "This model is temporarily unavailable. Try again in a moment, or choose another model.",
-          retry,
-          retryAfterMs: retryAfterFrom(raw),
-        }
+    ({
+      ...base,
+      category: "provider",
+      title: "This model is temporarily unavailable",
+      message:
+        "This model is temporarily unavailable. Try again in a moment, or choose another model.",
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    })
 
   if (
     AUTH.has(normalizedCode) ||
@@ -228,13 +238,91 @@ export function normalizeError({
       title:
         normalizedCode === "model_limit"
           ? "This model is at its limit"
-          : "That model isn't available",
+          : normalizedCode === "model_not_allowed"
+            ? "Auto couldn't find a model for this"
+            : "That model isn't available",
       message:
         normalizedCode === "model_limit"
           ? "You've used this model's messages for now. Pick another model, or wait for its limit to reset."
-          : "It isn't included in your plan right now. Choose another model and try again.",
+          : normalizedCode === "model_not_allowed"
+            ? "None of the models Auto can use here handle this request, such as reading pictures. Choose a model from the menu, or sign in for more."
+            : "It isn't included in your plan right now. Choose another model and try again.",
       retry: false,
       retryAfterMs: 0,
+    }
+  }
+
+  if (THREE_D_LIMIT.has(normalizedCode)) {
+    const high = normalizedCode === "model3d_limit"
+    const busy = normalizedCode === "model3d_busy"
+    return {
+      ...base,
+      category: "usage",
+      title: busy
+        ? "High quality is at capacity today"
+        : high
+          ? "You've used today's high quality 3D models"
+          : "You've used today's 3D drafts",
+      message: serverSentence(
+        raw,
+        busy || high
+          ? "Drafts still work, and more come tomorrow."
+          : "More come tomorrow."
+      ),
+      retry: false,
+      retryAfterMs: 0,
+      ...(high ? { action: "plans" as const } : {}),
+    }
+  }
+
+  if (FREE_TODAY.has(normalizedCode)) {
+    return {
+      ...base,
+      category: "model",
+      title: "Today's free messages with this model are used",
+      message: serverSentence(
+        raw,
+        "Pick another model to keep going. This one is back tomorrow."
+      ),
+      retry: false,
+      retryAfterMs: 0,
+    }
+  }
+
+  if (TOO_COSTLY.has(normalizedCode)) {
+    return {
+      ...base,
+      category: "usage",
+      title: "That request is bigger than what's left",
+      message:
+        "Try a shorter message or a lighter model. Your allowance resets automatically.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "plans",
+    }
+  }
+
+  if (NEEDS_PLAN.has(normalizedCode)) {
+    return {
+      ...base,
+      category: "model",
+      title: "That model needs a paid plan",
+      message: "Choose another model, or see what the plans include.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "plans",
+    }
+  }
+
+  if (GUEST_LIMIT.has(normalizedCode)) {
+    return {
+      ...base,
+      category: "auth",
+      title: "You've used your guest messages",
+      message: "Create a free account to keep chatting.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "signin",
     }
   }
 
@@ -327,7 +415,7 @@ export function normalizeError({
   if (
     has(
       lower,
-      /you(?:'ve| have) (?:used|reached)|your (?:plan|daily|weekly|monthly|guest).{0,32}(?:limit|allowance)|usage limit|allowance (?:is|has|for)|(?:daily|weekly|monthly) (?:limit|allowance)|resets (?:at|in)|plan's limit/
+      /you(?:['\u2019]ve| have) (?:used|reached)|your (?:plan|daily|weekly|monthly|guest).{0,32}(?:limit|allowance)|usage limit|allowance (?:is|has|for)|(?:daily|weekly|monthly) (?:limit|allowance)|resets (?:at|in)|plan['\u2019]s limit/
     )
   ) {
     return {
@@ -404,6 +492,17 @@ export function normalizeError({
       /empty response|didn.t return|no response|returned nothing|empty answer/
     )
   ) {
+    if (surface === "3d") {
+      return {
+        ...base,
+        category: "empty",
+        title: "The model didn't build anything",
+        message:
+          "Some models spend their whole reply thinking before they add parts. Try again, or switch the model to Auto.",
+        retry,
+        retryAfterMs: 0,
+      }
+    }
     return {
       ...base,
       category: "empty",
@@ -447,6 +546,7 @@ export function normalizeError({
   }
 
   if (
+    surface !== "image" &&
     has(
       lower,
       /attach|attachment|\bfiles?\b|image|vision|no_vision|jpeg|png|webp|pdf|unsupported file|file type/

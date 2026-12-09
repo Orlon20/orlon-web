@@ -38,3 +38,13 @@ export type Library = {
   draftLeft: number | null
   resetsAt: number | string | null
 }
+
+/** Prefix of every account's cached 3D library. */
+export const LIBRARY_QUERY_PREFIX = "create3d-library"
+
+/**
+ * One account's 3D library in the query cache. It is scoped by username so a
+ * cached library can never be shown to the next person who signs in.
+ */
+export const libraryQueryKey = (username: string | null) =>
+  [LIBRARY_QUERY_PREFIX, username] as const

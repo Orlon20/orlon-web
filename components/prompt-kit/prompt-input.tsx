@@ -22,6 +22,8 @@ type PromptInputContextType = {
   setValue: (value: string) => void
   maxHeight: number | string
   onSubmit?: () => void
+  /** Enter alone sends. When off, Ctrl/Cmd+Enter sends instead. */
+  submitOnEnter: boolean
   disabled?: boolean
   textareaRef: React.RefObject<HTMLTextAreaElement | null>
 }
@@ -32,6 +34,7 @@ const PromptInputContext = createContext<PromptInputContextType>({
   setValue: () => {},
   maxHeight: 240,
   onSubmit: undefined,
+  submitOnEnter: true,
   disabled: false,
   textareaRef: { current: null },
 })
@@ -50,6 +53,8 @@ type PromptInputProps = {
   onValueChange?: (value: string) => void
   maxHeight?: number | string
   onSubmit?: () => void
+  /** Enter alone sends. When off, Ctrl/Cmd+Enter sends instead. */
+  submitOnEnter?: boolean
   children: React.ReactNode
   className?: string
 }
@@ -61,6 +66,7 @@ function PromptInput({
   value,
   onValueChange,
   onSubmit,
+  submitOnEnter = true,
   children,
 }: PromptInputProps) {
   const [internalValue, setInternalValue] = useState(value || "")
@@ -79,6 +85,7 @@ function PromptInput({
         setValue: onValueChange ?? handleChange,
         maxHeight,
         onSubmit,
+        submitOnEnter,
         textareaRef,
       }}
     >
@@ -93,7 +100,7 @@ function PromptInput({
           const target = event.target as HTMLElement
           if (target.closest("button, a, input, textarea, [role='menu']"))
             return
-          textareaRef.current?.focus()
+          textareaRef.current?.focus({ preventScroll: true })
         }}
       >
         {children}
@@ -124,7 +131,7 @@ function PromptInputTextarea({
   disableAutosize = false,
   ...props
 }: PromptInputTextareaProps) {
-  const { value, setValue, maxHeight, onSubmit, disabled, textareaRef } =
+  const { value, setValue, maxHeight, onSubmit, submitOnEnter, disabled, textareaRef } =
     usePromptInput()
   useImperativeHandle(ref, () => textareaRef.current!, [textareaRef])
 
@@ -138,14 +145,24 @@ function PromptInputTextarea({
     // Set the height based on content
     el.style.height = `${el.scrollHeight}px`
     el.style.overflowY = el.scrollHeight > el.clientHeight + 1 ? "auto" : "hidden"
-  }, [value, disableAutosize, textareaRef])
+  }, [value, className, disableAutosize, textareaRef])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     onKeyDown?.(e)
-    if (!e.defaultPrevented && !e.nativeEvent.isComposing && onSubmit && e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault()
-      onSubmit()
-    }
+    if (
+      e.defaultPrevented ||
+      e.nativeEvent.isComposing ||
+      e.key !== "Enter" ||
+      e.shiftKey ||
+      e.altKey
+    )
+      return
+    // With Enter-to-send off, a plain Enter adds a line; the send chord is
+    // Ctrl/Cmd+Enter. This is how the rest of the app's composers behave.
+    if (!submitOnEnter && !e.metaKey && !e.ctrlKey) return
+    if (!onSubmit) return
+    e.preventDefault()
+    onSubmit()
   }
 
   const maxHeightStyle =
@@ -159,12 +176,10 @@ function PromptInputTextarea({
       onKeyDown={handleKeyDown}
       className={cn(
         "text-primary min-h-[44px] w-full resize-none border-none bg-transparent shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0",
-        "overflow-x-hidden overflow-y-hidden",
+        "max-h-(--prompt-max-height) overflow-x-hidden overflow-y-hidden",
         className
       )}
-      style={{
-        maxHeight: maxHeightStyle,
-      }}
+      style={{ "--prompt-max-height": maxHeightStyle } as React.CSSProperties}
       rows={1}
       disabled={disabled}
       {...props}

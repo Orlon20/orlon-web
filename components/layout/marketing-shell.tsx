@@ -56,7 +56,7 @@ export function MarketingShell({
             aria-label="Orlon"
             className="focus-visible:ring-ring flex w-fit items-center gap-2.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-offset-4 focus-visible:ring-offset-background"
           >
-            <OrlonIcon className="text-foreground h-[18px] w-auto shrink-0" />
+            <OrlonIcon className="text-foreground size-4 shrink-0" />
           </a>
           <nav
             aria-label="Sections"
@@ -126,7 +126,7 @@ export function MarketingShell({
               {[
                 ["Orlon Chat", "/"],
                 ["Orlon Code", "/code"],
-                ["Create 3D", "/create/3d"],
+                ["3D Creator", "/create/3d"],
               ].map(([label, href]) => (
                 <a
                   key={label}

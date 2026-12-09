@@ -16,6 +16,7 @@ export const THEME_IDS = [
   "aurora",
   "nebula",
   "tide",
+  "christmas",
 ] as const
 
 export type ThemeId = (typeof THEME_IDS)[number]
@@ -51,7 +52,7 @@ export type ThemeOption = {
   palette: ThemePalette
 }
 
-export const DEFAULT_THEME: ThemeId = "amoled"
+export const DEFAULT_THEME: ThemeId = "dark"
 export const DEFAULT_ACCENT: AccentId = "neutral"
 export const THEME_STORAGE_KEY = "theme"
 export const ACCENT_STORAGE_KEY = "orlon-accent"
@@ -103,7 +104,7 @@ if(theme!=="system"&&!valid(theme)){
     }
   }catch(e){}
 }
-if(!theme)theme="amoled";
+if(!theme)theme="dark";
 else if(theme==="system")theme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
 if(valid(theme)){root.classList.remove.apply(root.classList,themes);root.classList.add(theme)}
 var accent=read("orlon-accent");
@@ -122,67 +123,67 @@ const PORCELAIN: ThemePalette = {
   composer: "#ffffff",
 }
 const GRAPHITE: ThemePalette = {
-  bg: "#141414",
-  side: "#1e1e1e",
-  bubble: "#292929",
-  line: "#3a3a3a",
-  composer: "#1e1e1e",
+  bg: "#121214",
+  side: "#0C0C0D",
+  bubble: "#1E1E21",
+  line: "#2A2A2E",
+  composer: "#19191B",
 }
 const AMOLED: ThemePalette = {
   bg: "#000000",
-  side: "#0b0b0b",
-  bubble: "#1c1c1c",
-  line: "#2b2b2b",
-  composer: "#101010",
+  side: "#000000",
+  bubble: "#1a1a20",
+  line: "#24242b",
+  composer: "#08080a",
 }
 const MIDNIGHT: ThemePalette = {
-  bg: "#0a0f1a",
-  side: "#0c1424",
-  bubble: "#1d2c47",
-  line: "#2c3b57",
-  composer: "#111a2a",
+  bg: "#070b13",
+  side: "#04070d",
+  bubble: "#182338",
+  line: "#202d45",
+  composer: "#0a0f1a",
 }
 const NORD: ThemePalette = {
-  bg: "#242933",
-  side: "#2a303b",
-  bubble: "#3d4757",
-  line: "#4a5568",
-  composer: "#2e3440",
+  bg: "#1a1f28",
+  side: "#141820",
+  bubble: "#2c3545",
+  line: "#384356",
+  composer: "#1e2430",
 }
 const FOREST: ThemePalette = {
-  bg: "#0c1310",
-  side: "#0f1712",
-  bubble: "#22362a",
-  line: "#304637",
-  composer: "#131d17",
+  bg: "#080e0b",
+  side: "#050907",
+  bubble: "#1a2820",
+  line: "#223429",
+  composer: "#0c130f",
 }
 const MOCHA: ThemePalette = {
-  bg: "#17110e",
-  side: "#1b1410",
-  bubble: "#372a21",
-  line: "#4a3a2e",
-  composer: "#211913",
+  bg: "#100c0a",
+  side: "#0b0806",
+  bubble: "#251d18",
+  line: "#332821",
+  composer: "#14100d",
 }
 const AURORA: ThemePalette = {
-  bg: "#070c0f",
-  side: "#0a1114",
-  bubble: "#132428",
-  line: "#1e3a3d",
-  composer: "#0c1518",
+  bg: "#05090b",
+  side: "#030608",
+  bubble: "#142126",
+  line: "#1d2f36",
+  composer: "#090e11",
 }
 const NEBULA: ThemePalette = {
-  bg: "#0a0812",
-  side: "#0d0a17",
-  bubble: "#1d1730",
-  line: "#2c2447",
-  composer: "#100c1c",
+  bg: "#06050b",
+  side: "#040308",
+  bubble: "#181428",
+  line: "#251f3b",
+  composer: "#0a0811",
 }
 const TIDE: ThemePalette = {
-  bg: "#050c12",
-  side: "#081119",
-  bubble: "#0f2333",
-  line: "#17364d",
-  composer: "#0a1620",
+  bg: "#04080d",
+  side: "#03060a",
+  bubble: "#14202e",
+  line: "#1e3044",
+  composer: "#080e16",
 }
 const PAPER: ThemePalette = {
   bg: "#faf7f1",
@@ -190,6 +191,13 @@ const PAPER: ThemePalette = {
   bubble: "#ece4d8",
   line: "#d8cbbb",
   composer: "#fffdf9",
+}
+const CHRISTMAS: ThemePalette = {
+  bg: "#060d09",
+  side: "#040906",
+  bubble: "#192b20",
+  line: "#2b4535",
+  composer: "#0a150f",
 }
 
 export const THEMES: readonly ThemeOption[] = [
@@ -278,6 +286,14 @@ export const THEMES: readonly ThemeOption[] = [
     hint: "Deep water, gently moving",
     kind: "dark",
     palette: TIDE,
+    animated: true,
+  },
+  {
+    id: "christmas",
+    name: "Christmas",
+    hint: "Pine, crimson & snowfall",
+    kind: "dark",
+    palette: CHRISTMAS,
     animated: true,
   },
 ]

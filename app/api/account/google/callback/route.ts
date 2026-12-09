@@ -1,4 +1,4 @@
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
 import {
   clearCookie,
   RETURN_COOKIE,
@@ -60,7 +60,7 @@ export async function GET(request: Request) {
 
   if (/^[a-f0-9]{64}$/.test(verifier) && /^[a-f0-9]{32}$/.test(code)) {
     try {
-      const reply = await fetch(`${ORLON_API_BASE_URL}/v1/auth/exchange`, {
+      const reply = await apiFetch("/v1/auth/exchange", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

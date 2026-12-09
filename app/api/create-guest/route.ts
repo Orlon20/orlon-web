@@ -1,3 +1,4 @@
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { createGuestServerClient } from "@/lib/supabase/server-guest"
 
 /**
@@ -11,6 +12,13 @@ import { createGuestServerClient } from "@/lib/supabase/server-guest"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(request: Request) {
+  const rl = await checkRateLimit("RATE_AUTH", `guest:${clientNetworkKey(request)}`)
+  if (!rl.success) {
+    return new Response(
+      JSON.stringify({ error: "Too many guest sessions created. Try again shortly." }),
+      { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "60" } }
+    )
+  }
   try {
     const { userId } = await request.json()
 

@@ -1,28 +1,55 @@
-import { getMessageUsage } from "./api"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
+import { getMessageUsage, resolveUsageIdentity } from "./api"
+
+export const dynamic = "force-dynamic"
+
+const json = (body: unknown, status = 200, headers?: HeadersInit) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...headers,
+    },
+  })
 
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url)
-  const userId = searchParams.get("userId")
-  const isAuthenticated = searchParams.get("isAuthenticated") === "true"
-
-  if (!userId) {
-    return new Response(JSON.stringify({ error: "Missing userId" }), {
-      status: 400,
-    })
+  const rl = await checkRateLimit(
+    "RATE_API",
+    `rate-limits:${clientNetworkKey(req)}`
+  )
+  if (!rl.success) {
+    return json(
+      { error: "Too many requests. Try again shortly." },
+      429,
+      { "Retry-After": "60" }
+    )
   }
 
   try {
-    const usage = await getMessageUsage(userId, isAuthenticated)
+    const identity = await resolveUsageIdentity()
 
-    if (!usage) {
-      return new Response(
-        JSON.stringify({ error: "Supabase not available in this deployment." }),
-        { status: 200 }
-      )
+    if (identity === "unavailable") {
+      return json({ error: "Supabase not available in this deployment." })
     }
 
-    return new Response(JSON.stringify(usage), { status: 200 })
+    if (identity === "unauthorized") {
+      return json({ error: "Unauthorized" }, 401)
+    }
+
+    const usage = await getMessageUsage(
+      identity.userId,
+      identity.isAuthenticated,
+      identity.session
+    )
+
+    if (!usage) {
+      return json({ error: "Supabase not available in this deployment." })
+    }
+
+    return json(usage)
   } catch (err: unknown) {
-    return new Response(JSON.stringify({ error: (err as Error).message }), { status: 500 })
+    console.error("Error in rate-limits endpoint:", err)
+    return json({ error: "Failed to load usage" }, 500)
   }
 }

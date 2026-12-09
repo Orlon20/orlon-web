@@ -11,9 +11,10 @@ import { SidebarItemMenu } from "./sidebar-item-menu"
 type SidebarItemProps = {
   chat: Chat
   currentChatId: string
+  onNavigate: () => void
 }
 
-export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
+export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProps) {
   const [isEditing, setIsEditing] = useState(false)
   const [editTitle, setEditTitle] = useState(chat.title || "")
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -108,10 +109,6 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
     [handleCancel]
   )
 
-  const handleLinkClick = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation()
-  }, [])
-
   // Memoize computed values
   const isActive = useMemo(
     () => chat.id === currentChatId || isEditing || isMenuOpen,
@@ -136,10 +133,8 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
   const menuClassName = useMemo(
     () =>
       cn(
-        "absolute top-0 right-0 flex h-full w-10 items-center justify-center opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100",
-        // Touch has no hover: the open chat keeps its menu visible; other
-        // rows reveal theirs on focus, so the list stays a clean column.
-        isActive && "opacity-100"
+        "absolute top-0 right-0 flex h-full w-10 items-center justify-center opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 pointer-coarse:opacity-45",
+        isActive && "opacity-100 pointer-coarse:opacity-100"
       ),
     [isActive]
   )
@@ -151,13 +146,13 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
       ref={containerRef}
     >
       {isEditing ? (
-        <div className="bg-selected flex h-10 items-center rounded-[10px] pr-1 pl-3 max-md:h-11 max-md:rounded-xl">
+        <div className="bg-selected flex h-9 items-center rounded-[10px] pr-1 pl-3 max-md:h-11 max-md:rounded-xl">
           <input
             ref={inputRef}
             value={editTitle}
             onChange={handleInputChange}
             aria-label="Chat title"
-            className="text-foreground max-h-full w-full min-w-0 bg-transparent text-[0.9375rem] focus:outline-none max-md:text-[1rem]"
+            className="text-foreground max-h-full w-full min-w-0 bg-transparent text-[0.875rem] focus:outline-none max-md:text-[1rem]"
             onKeyDown={handleKeyDown}
             autoFocus
           />
@@ -186,14 +181,15 @@ export function SidebarItem({ chat, currentChatId }: SidebarItemProps) {
             href={`/c/${chat.id}`}
             className="block w-full rounded-[10px] outline-none max-md:rounded-xl"
             prefetch
-            onClick={handleLinkClick}
+            onClick={(event) => event.stopPropagation()}
+            onNavigate={onNavigate}
             aria-current={chat.id === currentChatId ? "page" : undefined}
           >
             <div
               className={cn(
                 // A fixed gutter for the action button: titles end in a clean
                 // ellipsis before it and never shift when it appears.
-                "text-foreground/90 truncate py-2.5 pr-10 pl-3 text-[0.9375rem] leading-5 max-md:py-2.5 max-md:pr-12 max-md:text-[1rem] max-md:leading-6",
+                "text-foreground/85 truncate py-2 pr-10 pl-3 text-[0.875rem] leading-5 max-md:py-2.5 max-md:pr-11 max-md:text-[0.9375rem] max-md:leading-5",
                 isActive && "text-foreground"
               )}
               title={displayTitle}

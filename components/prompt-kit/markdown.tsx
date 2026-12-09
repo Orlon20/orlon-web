@@ -5,15 +5,18 @@ import { CitationChip } from "@/app/components/chat/search-activity"
 import { hasOpenCodeFence, MessageSource, prepareMarkdown, WRITING_FENCE_LANGS } from "@/lib/message-format"
 import { cn } from "@/lib/utils"
 import { marked } from "marked"
-import { ComponentProps, memo, useId, useMemo } from "react"
+import { ComponentProps, memo, useId, useMemo, useRef } from "react"
 import ReactMarkdown, { Components } from "react-markdown"
 import rehypeKatex from "rehype-katex"
 import remarkBreaks from "remark-breaks"
 import remarkGfm from "remark-gfm"
 import remarkMath from "remark-math"
+import { remarkBr } from "@/lib/markdown/remark-br"
+import { rehypeStreamWords } from "@/lib/markdown/rehype-stream-words"
 import "katex/dist/katex.min.css"
 import { AdaptiveBlock } from "@/app/components/orlon-ui/adaptive-block"
 import { OrlonUiBlock } from "@/app/components/orlon-ui/orlon-ui-block"
+import { isInlineModelBlock, parseInlineModel3D } from "@/lib/create3d/inspect"
 import { submitToChat } from "@/lib/orlon-ui/actions"
 import { isAdaptiveBlock } from "@/lib/orlon-ui/adaptive"
 import { isUiBlock } from "@/lib/orlon-ui/schema"
@@ -21,9 +24,15 @@ import { useSmartUiScope } from "@/lib/orlon-ui/scope"
 import { copyText } from "@/lib/clipboard"
 import { toast } from "@/components/ui/toast"
 import { useCanvas } from "@/lib/orlon-ui/canvas"
-import { Check, Copy, Images, Loader2, Maximize2 } from "lucide-react"
+import { Box, Check, Copy, Images, Loader2, Maximize2 } from "lucide-react"
+import dynamic from "next/dynamic"
 import { createContext, useContext, useEffect, useState } from "react"
 import { CodeBlockView, codeText } from "../prompt-kit/code-block"
+
+const LazyInlineModel3D = dynamic(
+  () => import("@/app/components/chat/inline-model3d").then((m) => m.InlineModel3D),
+  { ssr: false }
+)
 
 const BlockComplete = createContext(true)
 function OrlonUiFromContext({ source }: { source: string }) {
@@ -31,6 +40,38 @@ function OrlonUiFromContext({ source }: { source: string }) {
 }
 function AdaptiveFromContext({ source }: { source: string }) {
   return <AdaptiveBlock source={source} complete={useContext(BlockComplete)} />
+}
+function OrlonModel3DFromContext({
+  source,
+  language,
+}: {
+  source: string
+  language?: string
+}) {
+  const complete = useContext(BlockComplete)
+  const parsed = useMemo(() => parseInlineModel3D(source), [source])
+  if (!complete) {
+    return (
+      <div className="bg-card/60 border-border/70 my-2.5 flex items-center gap-2 rounded-2xl border px-3.5 py-3 text-xs">
+        <Box className="text-primary size-4 shrink-0" strokeWidth={1.8} />
+        <Loader2 className="size-3.5 animate-spin" strokeWidth={2} />
+        <span className="shimmer-text">Assembling 3D model…</span>
+      </div>
+    )
+  }
+  if (!parsed) {
+    return <FencedCode code={source} language={language} />
+  }
+  return (
+    <LazyInlineModel3D
+      model={{
+        id: parsed.id ?? null,
+        name: parsed.name,
+        partCount: parsed.parts.length,
+        parts: parsed.parts,
+      }}
+    />
+  )
 }
 function OrlonImagesFromContext({ source }: { source: string }) {
   const complete = useContext(BlockComplete)
@@ -126,7 +167,7 @@ function OrlonImagesFromContext({ source }: { source: string }) {
   }
 
   return (
-    <div className="not-prose bg-card/60 border-border/65 my-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.04)] backdrop-blur-sm">
+    <div className="not-prose bg-card border-border/60 my-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5">
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-xl">
           <Images className="size-4" strokeWidth={1.8} />
@@ -164,11 +205,13 @@ export type MarkdownProps = {
   streaming?: boolean
 }
 
-const remarkPlugins = [remarkGfm, remarkBreaks, remarkMath]
+const remarkPlugins = [remarkGfm, remarkBreaks, remarkMath, remarkBr]
 // Malformed TeX shows as its source text instead of throwing and blanking the whole message.
 const rehypePlugins: NonNullable<
   ComponentProps<typeof ReactMarkdown>["rehypePlugins"]
 > = [[rehypeKatex, { throwOnError: false, strict: "ignore" }]]
+// The streaming block also wraps words so new ones can fade in.
+const streamingRehypePlugins: typeof rehypePlugins = [...rehypePlugins, rehypeStreamWords]
 
 function parseMarkdownIntoBlocks(markdown: string) {
   let offset = 0
@@ -287,6 +330,14 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     if (langLower === "orlon-images" || langLower === "orlon_images") {
       return <OrlonImagesFromContext source={codeText(children)} />
     }
+    if (isInlineModelBlock(language)) {
+      return (
+        <OrlonModel3DFromContext
+          source={codeText(children)}
+          language={language}
+        />
+      )
+    }
     // Adaptive UI: generated markup, styles and script, sealed in a sandbox.
     // Checked before the native pieces because it is a different contract.
     if (isAdaptiveBlock(language)) {
@@ -295,6 +346,10 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     // Intelligent UI: validated, native components instead of raw JSON,
     // also when the model fenced the spec as plain json.
     if (isUiBlock(language, codeText(children))) {
+      // Photos from the web ("type":"images") are the same piece as an
+      // orlon-images block, written the worker's way.
+      if (/^\s*\{[^}]{0,40}"type"\s*:\s*"images"/.test(codeText(children)))
+        return <OrlonImagesFromContext source={codeText(children)} />
       return <OrlonUiFromContext source={codeText(children)} />
     }
     // Streaming-safe: the block mounts once its fence opens and grows in
@@ -363,11 +418,11 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   table: function TableComponent({ children, node, ...props }) {
     return (
-      <div className="orlon-table not-prose my-5 overflow-x-auto overscroll-x-contain">
+      <div className="orlon-table not-prose border-border my-5 overflow-x-auto overscroll-x-contain rounded-xl border">
         <table
           {...props}
           style={{ display: "table" }}
-          className="[&_thead]:border-border/70 [&_thead]:text-foreground [&_tr+tr]:border-border/45 [&_td]:text-foreground/90 w-full border-collapse text-left text-[13.5px] leading-relaxed [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th]:px-3 [&_th]:py-2.5 [&_th]:align-bottom [&_th]:text-[13px] [&_th]:font-semibold [&_th]:whitespace-nowrap [&_th:first-child]:pl-0 [&_th:last-child]:pr-0 [&_thead]:border-b [&_tr+tr]:border-t"
+          className="[&_thead]:bg-muted/45 [&_thead]:border-border [&_tbody_tr+tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/25 [&_td]:text-foreground/85 [&_td:first-child]:text-foreground w-full border-collapse text-left text-[0.84375rem] leading-5 tabular-nums [&_td]:px-3.5 [&_td]:py-2.5 [&_td]:align-top [&_td:first-child]:font-medium [&_th]:text-foreground/75 [&_th]:px-3.5 [&_th]:py-2.5 [&_th]:align-bottom [&_th]:text-[0.8125rem] [&_th]:font-medium [&_th]:whitespace-nowrap [&_thead]:border-b [&_tbody_tr+tr]:border-t"
         >
           {children}
         </table>
@@ -392,7 +447,7 @@ const MemoizedMarkdownBlock = memo(
       <BlockComplete.Provider value={complete}>
         <ReactMarkdown
           remarkPlugins={remarkPlugins}
-          rehypePlugins={rehypePlugins}
+          rehypePlugins={streaming ? streamingRehypePlugins : rehypePlugins}
           components={components}
         >
           {content}
@@ -410,6 +465,53 @@ const MemoizedMarkdownBlock = memo(
 
 MemoizedMarkdownBlock.displayName = "MemoizedMarkdownBlock"
 
+/**
+ * Finds a safe blank-line split point outside open code fences, display math
+ * blocks, lists, and tables so completed prefix blocks can be cached during
+ * streaming instead of re-lexing the entire response on every token.
+ */
+function findSafeMarkdownSplit(markdown: string): number {
+  if (markdown.length < 600) return 0
+  const safeSplits: number[] = []
+  let fence: string | undefined
+  let inMath = false
+  let offset = 0
+  const lines = markdown.split("\n")
+
+  for (let i = 0; i < lines.length - 1; i++) {
+    const line = lines[i]
+    const nextOffset = offset + line.length + 1
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+    if (fence) {
+      if (marker && marker[1].startsWith(fence) && !line.slice(marker[0].length).trim()) {
+        fence = undefined
+      }
+    } else if (marker) {
+      fence = marker[1]
+    } else {
+      const mathMatches = line.match(/\$\$/g)
+      if (mathMatches && mathMatches.length % 2 === 1) {
+        inMath = !inMath
+      }
+      if (!inMath && line.trim() === "" && i > 0) {
+        const prev = lines[i - 1].trimStart()
+        const next = lines[i + 1].trimStart()
+        const inListOrTable =
+          /^(?:[-*+]|\d{1,9}[.)]|\|)/.test(prev) ||
+          /^(?:[-*+]|\d{1,9}[.)]|\|)/.test(next)
+        if (!inListOrTable) {
+          safeSplits.push(nextOffset)
+        }
+      }
+    }
+    offset = nextOffset
+  }
+
+  // Keep at least the last two paragraphs in the active tail so setext
+  // headings, loose UI blocks, and streaming stabilization have full context.
+  return safeSplits.length >= 2 ? safeSplits[safeSplits.length - 2] : 0
+}
+
 function MarkdownComponent({
   children,
   id,
@@ -420,17 +522,50 @@ function MarkdownComponent({
 }: MarkdownProps) {
   const generatedId = useId()
   const blockId = id ?? generatedId
-  const blocks = useMemo(
-    () =>
-      parseMarkdownIntoBlocks(prepareMarkdown(children, sources, streaming)),
-    [children, sources, streaming]
-  )
+  const prefixCacheRef = useRef<{
+    prefix: string
+    sources: MarkdownProps["sources"]
+    blocks: ReturnType<typeof parseMarkdownIntoBlocks>
+  } | null>(null)
+
+  const blocks = useMemo(() => {
+    if (!streaming) {
+      prefixCacheRef.current = null
+      return parseMarkdownIntoBlocks(prepareMarkdown(children, sources, false))
+    }
+
+    const splitAt = findSafeMarkdownSplit(children)
+    if (splitAt <= 0) {
+      return parseMarkdownIntoBlocks(prepareMarkdown(children, sources, true))
+    }
+
+    const prefix = children.slice(0, splitAt)
+    const tail = children.slice(splitAt)
+    let prefixBlocks =
+      prefixCacheRef.current &&
+      prefixCacheRef.current.prefix === prefix &&
+      prefixCacheRef.current.sources === sources
+        ? prefixCacheRef.current.blocks
+        : null
+
+    if (!prefixBlocks) {
+      prefixBlocks = parseMarkdownIntoBlocks(prepareMarkdown(prefix, sources, false))
+      prefixCacheRef.current = { prefix, sources, blocks: prefixBlocks }
+    }
+
+    const tailBlocks = parseMarkdownIntoBlocks(prepareMarkdown(tail, sources, true))
+    return [...prefixBlocks, ...tailBlocks]
+  }, [children, sources, streaming])
 
   return (
     <div className={className}>
       {blocks.map((block, index) => (
         <MemoizedMarkdownBlock
-          key={`${blockId}-block-${block.start}`}
+          // Position, not character offset: citations are linked and the
+          // streaming tail is stabilised as the reply grows, so an offset
+          // shifts under earlier blocks and remounts them mid-stream, which
+          // reads as a flicker. Position keeps each block's DOM in place.
+          key={`${blockId}-block-${index}`}
           content={block.content}
           components={components}
           streaming={streaming && index === blocks.length - 1}

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "crypto"
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch, ORLON_API_BASE_URL } from "@/lib/orlon/api-client"
 import {
   getGoogleSignInAvailability,
   GOOGLE_CALLBACK,
@@ -62,8 +62,8 @@ export async function POST(request: Request) {
   })
   let location: string | null = null
   try {
-    const upstream = await fetch(
-      `${ORLON_API_BASE_URL}/v1/auth/start?${query}`,
+    const upstream = await apiFetch(
+      `/v1/auth/start?${query}`,
       {
         redirect: "manual",
         cache: "no-store",
@@ -74,7 +74,15 @@ export async function POST(request: Request) {
   } catch {
     location = null
   }
-  if (!location || new URL(location).origin !== "https://accounts.google.com")
+  let allowed = false
+  if (location) {
+    try {
+      allowed = new URL(location).origin === "https://accounts.google.com"
+    } catch {
+      // A malformed Location is simply not allowed.
+    }
+  }
+  if (!allowed)
     return fail(502, "Google sign-in couldn't start. Try again.")
 
   const headers = new Headers({

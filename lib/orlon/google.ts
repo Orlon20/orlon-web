@@ -1,3 +1,5 @@
+import { apiFetch, ORLON_API_BASE_URL } from "./api-client"
+
 /**
  * Sign in with Google, through Orlon's API (PKCE). Orlon only returns from
  * Google to its public site's callback, so this works when the app is served
@@ -26,7 +28,10 @@ export function safeReturn(value: unknown) {
     return "/"
   try {
     const parsed = new URL(text, "http://x")
-    return parsed.host === "x" ? parsed.pathname + parsed.search : "/"
+    // `pathname` can still be protocol-relative after normalization
+    // ("/./\\evil.com" becomes "//evil.com"), which would be an open redirect.
+    const path = parsed.pathname + parsed.search
+    return parsed.host === "x" && !path.startsWith("//") ? path : "/"
   } catch {
     return "/"
   }
@@ -40,32 +45,46 @@ export type GoogleAvailability = {
 export const isLoopbackOrigin = (origin: string) =>
   /^http:\/\/(?:localhost|127\.0\.0\.1):\d{2,5}$/.test(origin)
 
+let cachedProviders: { key: string; at: number; enabled: boolean } | null = null
+
 /** Computes whether "Continue with Google" is active for the given request origin. */
 export async function getGoogleSignInAvailability(
   origin: string,
   apiBaseUrl: string
 ): Promise<GoogleAvailability> {
+  const normalizedBase = apiBaseUrl.replace(/\/+$/, "")
+  const now = Date.now()
   let enabled = false
-  try {
-    const reply = await fetch(`${apiBaseUrl}/v1/auth/providers`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(4000),
-    })
-    enabled = reply.ok && (await reply.json())?.webGoogle === true
-  } catch {
-    enabled = false
+  if (
+    cachedProviders &&
+    cachedProviders.key === normalizedBase &&
+    now - cachedProviders.at < 60_000
+  ) {
+    enabled = cachedProviders.enabled
+  } else {
+    try {
+      const init = {
+        cache: "no-store" as const,
+        signal: AbortSignal.timeout(4000),
+      }
+      const reply =
+        normalizedBase === ORLON_API_BASE_URL
+          ? await apiFetch("/v1/auth/providers", init)
+          : await fetch(`${normalizedBase}/v1/auth/providers`, init)
+      enabled = reply.ok && (await reply.json())?.webGoogle === true
+      if (reply.ok) cachedProviders = { key: normalizedBase, at: now, enabled }
+    } catch {
+      enabled = false
+    }
   }
   const here = origin === GOOGLE_WEB_ORIGIN || isLoopbackOrigin(origin)
-  const stagingReady = process.env.ORLON_GOOGLE_STAGING_READY !== "0"
   return {
-    available: enabled && here && stagingReady,
+    available: enabled && here,
     reason: !enabled
       ? "Google sign-in isn't switched on for Orlon yet."
-      : !stagingReady
-        ? "Google sign-in for staging is waiting for the API callback allowlist."
-        : here
-          ? null
-          : `Google sign-in works on ${new URL(GOOGLE_WEB_ORIGIN).host}.`,
+      : here
+        ? null
+        : `Google sign-in works on ${new URL(GOOGLE_WEB_ORIGIN).host}.`,
   }
 }
 

@@ -129,7 +129,7 @@ const DRAW_FIGURATIVE = new RegExp(
 
 /** Natural image-edit phrasings that only apply when an image is actually present. */
 const IMAGE_REF_EDIT =
-  /\b(?:turn\s+(?:the|this|that|it|him|her|them)\b|replace\b.{1,60}\bwith|swap\b|remove\b|erase\b|recolor\b|crop\b|blur\b|brighten\b|darken\b|make\s+(?:the|this|that|it|him|her|them)\b|add\s+(?:a|an|some|more)\b|put\s+(?:a|an)\b)/i
+  /\b(?:turn\s+(?:the|this|that|it|him|her|them)\b|replace\b.{1,60}\bwith|swap\b|remove\b|erase\b|recolou?r\b|crop\b|blur\b|brighten\b|darken\b|make\s+(?:the|this|that|it|him|her|them)\b|add\s+(?:a|an|some|more)\b|put\s+(?:a|an)\b|(?:add|apply|give|put)\b[^.!?\n]{0,40}\bcolou?rs?\b|colou?ri[sz]e\s+(?:this|that|it|them|the)\b|colou?r\s+(?:this|that|it|them|the|in|up)\b|(?:paint|fill|shade|tint)\b[^.!?\n]{0,40}\b(?:with|in|to|it|this|that|them|the)\b)/i
 
 const IMAGE_NON_VISUAL =
   /\b(?:code|error|bug|function|script|equation|formula|math|answer|explain|solve|translate)\b/i
@@ -165,6 +165,27 @@ const RETRIEVAL =
 /** Asking about a picture rather than asking for one. */
 const DISCUSSION =
   /\b(?:explain|describe|analyse|analyze|interpret|critique|review|evaluate|what(?:'s| is| are) (?:in|wrong with|the meaning)|why (?:is|does|do) (?:this|that|it)|how (?:does|do) (?:this|that|it) (?:work|look)|tell me about|what do you (?:think|see)|compare (?:this|these)|read (?:the text|this))\b/i
+
+/**
+ * A described scene with no image word: "Create a snowy mountain cabin under
+ * the northern lights", "generate a sunset over the ocean". Only a creation
+ * verb that opens the request, a concrete visual subject or style, and no
+ * other kind of deliverable count, so "create a study plan" or "make a
+ * dragon story" stay text.
+ */
+const SCENE_OPENING =
+  /^(?:please\s+)?(?:(?:can|could)\s+you\s+)?(?:create|generate|make|design|imagine|visuali[sz]e)\s+(?:me\s+)?(?:an?|the|some)\s+\S/i
+const SCENE_SUBJECT =
+  /\b(?:cabins?|cottages?|houses?|castles?|villages?|cit(?:y|ies)|skylines?|streets?|mountains?|forests?|woods|jungles?|deserts?|oceans?|seas?|beach(?:es)?|lakes?|rivers?|waterfalls?|islands?|landscapes?|scener?y|sunsets?|sunrises?|northern lights|aurora|sky|skies|stars|starry|galax(?:y|ies)|nebula|planets?|space|moon|clouds?|storms?|rain|snow|snowy|fog|foggy|mist|misty|night|dusk|dawn|garden|flowers?|trees?|dragons?|unicorns?|creatures?|monsters?|robots?|astronauts?|knights?|wizards?|warriors?|characters?|cats?|dogs?|fox(?:es)?|wolf|wolves|owls?|horses?|birds?|tigers?|lions?|anime|cyberpunk|steampunk|fantasy|sci-?fi|watercolou?r|oil painting|cinematic|photorealistic|neon|pixel art|low poly|isometric)\b/i
+const NOT_A_PICTURE =
+  /\b(?:website|web ?page|app|application|plan|list|essay|story|stories|poem|song|lyrics|script|function|program|code|email|letter|table|spreadsheet|schedule|budget|resume|cv|quiz|summary|outline|recipe|workout|playlist|game|bot|presentation|slides?|document|report|survey|form|database|names?|slogan|tagline|password|account|business|company|strategy|itinerary|timeline|chart|diagram|study|lesson|course|curriculum|essay|paragraph|description|caption|bio|post|tweet|joke)\b/i
+
+const CODE_DELIVERABLE =
+  /\b(?:functions?|programs?|scripts?|class(?:es)?|methods?|apis?|components?|endpoints?|algorithms?|modules?|hooks?|shaders?)\b/i
+
+/** Explicit text-editing prefixes like "improve: ...", "rewrite: ...", "fix: ...". */
+const TEXT_REWRITE =
+  /^(?:please\s+)?(?:improve|rewrite|reword|rephrase|polish|edit|proofread|fix|shorten|expand|summarize|summarise|translate)\s*:/i
 
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
@@ -233,25 +254,43 @@ export function imageIntent(
   }
 
   // Something to change must actually exist. A pronoun alone is not a target:
-  // "make it cleaner" in a fresh chat is not a request for a picture.
+  // "make it cleaner" in a fresh chat is not a request for a picture. And an
+  // earlier plain-text turn ("why did u say that") is not a picture either —
+  // only an attached image, an earlier generated image, or an earlier message
+  // that itself described a visual subject can be edited as an image.
   const hasImage = Boolean(context.hasAttachment || context.previousImage)
-  const hasSubject = hasImage || Boolean(context.previousUser)
+  const previousText = tidy(context.previousUser || "")
+  const previousLooksVisual =
+    Boolean(previousText) &&
+    !CODE_DELIVERABLE.test(previousText) &&
+    !NOT_A_PICTURE.test(previousText) &&
+    (ARTIFACT.test(previousText) ||
+      (DRAW_VERB.test(previousText) && !DRAW_FIGURATIVE.test(previousText)) ||
+      SCENE_SUBJECT.test(previousText))
+  const hasSubject = hasImage || previousLooksVisual
   const target = context.hasAttachment
     ? "attached image"
     : context.previousImage
       ? "earlier image"
-      : context.previousUser
+      : previousLooksVisual
         ? "earlier request"
         : ""
 
   // 5. Changing something already there: an edit verb, a degree ("warmer",
   //    "cleaner"), or "another version" — each needs a picture to act on.
+  //    Explicit text-rewrite / code / non-picture deliverables are never image
+  //    edits unless the message itself names an image artifact.
+  const nonVisualTextEdit =
+    !artifact &&
+    (TEXT_REWRITE.test(message) ||
+      CODE_DELIVERABLE.test(message) ||
+      NOT_A_PICTURE.test(message))
   const asksForChange =
     edit ||
     ANOTHER.test(message) ||
     EDIT_DEGREE.test(message) ||
     (hasImage && IMAGE_REF_EDIT.test(message) && !IMAGE_NON_VISUAL.test(message))
-  if (hasSubject && asksForChange) {
+  if (hasSubject && asksForChange && !nonVisualTextEdit) {
     return {
       kind: "edit",
       // With a reference image the picture carries the subject; the message is
@@ -262,6 +301,9 @@ export function imageIntent(
       reason: `edit-${target.replace(" ", "-")}`,
     }
   }
+
+  // Code is never a picture, even when it "renders" or makes "icons".
+  if (CODE_DELIVERABLE.test(message)) return { kind: "none", reason: "code-request" }
 
   // 6. Making a new one. A drawing verb is enough on its own; otherwise an
   //    artifact noun is needed, with a creation verb or as the whole request
@@ -278,6 +320,15 @@ export function imageIntent(
       prompt: needsSubject ? mergeContext(message, context) : message,
       reason: create ? "artifact-verb" : "artifact-request",
     }
+  }
+
+  // 7. A described scene with no image word at all.
+  if (
+    SCENE_OPENING.test(message) &&
+    SCENE_SUBJECT.test(message) &&
+    !NOT_A_PICTURE.test(message)
+  ) {
+    return { kind: "generate", prompt: message, reason: "scene" }
   }
 
   return { kind: "none", reason: artifact ? "no-request" : "not-an-image" }

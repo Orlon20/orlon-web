@@ -18,8 +18,12 @@ export function groupChatsByDate(
     now.getMonth(),
     now.getDate()
   ).getTime()
-  const weekAgo = today - 7 * 24 * 60 * 60 * 1000
-  const monthAgo = today - 30 * 24 * 60 * 60 * 1000
+  // Subtract calendar days, not fixed 24h spans, so DST shifts don't move a
+  // chat into the neighbouring group twice a year.
+  const daysAgo = (days: number) =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).getTime()
+  const weekAgo = daysAgo(7)
+  const monthAgo = daysAgo(30)
   const yearStart = new Date(now.getFullYear(), 0, 1).getTime()
 
   const todayChats: Chats[] = []
@@ -27,17 +31,21 @@ export function groupChatsByDate(
   const last30DaysChats: Chats[] = []
   const thisYearChats: Chats[] = []
   const olderChats: Record<number, Chats[]> = {}
+  const undatedChats: Chats[] = []
 
   chats.forEach((chat) => {
     if (chat.project_id) return
     if (chat.pinned) return
 
-    if (!chat.updated_at) {
-      todayChats.push(chat)
+    const raw = chat.updated_at || chat.created_at
+    const chatTimestamp = raw ? new Date(raw).getTime() : Number.NaN
+
+    if (Number.isNaN(chatTimestamp)) {
+      // A row with no usable timestamp is not "today"; keep it in its own
+      // bucket so it cannot jump above genuinely recent chats.
+      undatedChats.push(chat)
       return
     }
-
-    const chatTimestamp = new Date(chat.updated_at).getTime()
 
     if (chatTimestamp >= today) {
       todayChats.push(chat)
@@ -48,7 +56,7 @@ export function groupChatsByDate(
     } else if (chatTimestamp >= yearStart) {
       thisYearChats.push(chat)
     } else {
-      const year = new Date(chat.updated_at).getFullYear()
+      const year = new Date(chatTimestamp).getFullYear()
       if (!olderChats[year]) {
         olderChats[year] = []
       }
@@ -80,6 +88,10 @@ export function groupChatsByDate(
       result.push({ name: year, chats: yearChats })
     })
 
+  if (undatedChats.length > 0) {
+    result.push({ name: "Undated", chats: undatedChats })
+  }
+
   return result
 }
 
@@ -88,6 +100,7 @@ export function formatDate(dateString?: string | null): string {
   if (!dateString) return "No date"
 
   const date = new Date(dateString)
+  if (Number.isNaN(date.getTime())) return "No date"
   const now = new Date()
   const diffMs = now.getTime() - date.getTime()
   const diffMinutes = Math.floor(diffMs / (1000 * 60))

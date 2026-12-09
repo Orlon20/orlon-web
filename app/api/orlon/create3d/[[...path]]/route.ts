@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 300
 
 /**
- * Create 3D lives in Orlon's web worker: it validates every streamed part,
+ * 3D Creator lives in Orlon's web worker: it validates every streamed part,
  * enforces the plan's 3D allowance with Orlon's API, and keeps each person's
  * saved models. This route forwards only those endpoints with the person's
  * session and device cookies; it never builds, stores or trusts model data
@@ -77,7 +77,7 @@ async function forward(request: Request, parts: string[]) {
         headers: {
           Accept: streaming ? "text/event-stream" : "application/json",
           ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-          Cookie: `orlon_device=${device}; ${SESSION_COOKIE}=${token}`,
+          Cookie: `orlon_device=${device}; ${SESSION_COOKIE}=${encodeURIComponent(token)}`,
           "X-Orlon-Client": "web",
           "User-Agent": "Orlon-Web",
         },
@@ -91,7 +91,7 @@ async function forward(request: Request, parts: string[]) {
     )
   } catch {
     logFailure(503)
-    return fail(503, "Create 3D can't be reached right now. Try again.")
+    return fail(503, "3D Creator can't be reached right now. Try again.")
   }
 
   const headers = new Headers({
@@ -102,7 +102,7 @@ async function forward(request: Request, parts: string[]) {
   if (streaming && reply.ok) {
     if (!reply.body || !reply.headers.get("content-type")?.includes("text/event-stream")) {
       logFailure(502)
-      return fail(502, "Create 3D did not return a build stream. Try again.")
+      return fail(502, "3D Creator did not return a build stream. Try again.")
     }
     headers.set("Content-Type", "text/event-stream")
     headers.set("X-Accel-Buffering", "no")

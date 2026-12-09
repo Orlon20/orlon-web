@@ -62,9 +62,34 @@ test("a change to an earlier picture is an edit", () => {
   assert.equal(kindOf("Redesign it with a flatter style", context), "edit")
 })
 
+test("colouring an attached picture is an edit", () => {
+  for (const text of [
+    "Add color to this",
+    "Add colour to this",
+    "Colour it in",
+    "Color this in",
+    "Colorize this",
+    "Paint it blue",
+    "Fill the body with dark wood",
+  ]) {
+    assert.equal(kindOf(text, { hasAttachment: true }), "edit", text)
+  }
+})
+
+test("asking about a picture's colour is not an edit", () => {
+  for (const text of [
+    "What color is this?",
+    "Which colors are in this image?",
+    "How many colors does this use?",
+  ]) {
+    assert.equal(kindOf(text, { hasAttachment: true }), "none", text)
+  }
+})
+
 test("an edit with no picture to change does not invent one", () => {
   assert.equal(kindOf("Make it cleaner"), "none")
   assert.equal(kindOf("Generate another version"), "none")
+  assert.equal(kindOf("Color this in"), "none")
 })
 
 test("an edit prompt keeps the earlier subject when there is no image", () => {
@@ -74,6 +99,19 @@ test("an edit prompt keeps the earlier subject when there is no image", () => {
   assert.equal(intent.kind, "edit")
   assert.match(intent.prompt, /watercolour fox/)
   assert.match(intent.prompt, /cleaner/)
+})
+
+test("a normal text follow-up after a plain-text turn is never an image edit", () => {
+  const context = { previousUser: "why did u say that" }
+  for (const text of [
+    "improve: Orlon is soon gonna offer 10$ a month api that offers plenty of ai models :thumbsup:",
+    "Make it simpler",
+    "Tell me more",
+    "Try again",
+    "Can you refine that explanation?",
+  ]) {
+    assert.equal(kindOf(text, context), "none", text)
+  }
 })
 
 /* ── Not making a picture ───────────────────────────────────────────────── */
@@ -198,4 +236,12 @@ test("a real drawing request still draws", () => {
 test("a diagram is a structured piece, not an image", () => {
   assert.equal(kindOf("Draw a flowchart of the signup process"), "none")
   assert.equal(kindOf("Sketch a wireframe for the settings page"), "none")
+})
+
+test("a described scene with no image word is still a picture", async () => {
+  const { imageIntent } = await import("../lib/create-image/intent.ts")
+  for (const q of ["Create a snowy mountain cabin under the northern lights", "generate a sunset over the ocean", "make a cyberpunk city at night"])
+    assert.equal(imageIntent(q).kind, "generate", q)
+  for (const q of ["create a study plan", "make a dragon story", "Create a website for my bakery", "create a list of fantasy names", "generate a function that renders stars", "write a shader that makes stars"])
+    assert.equal(imageIntent(q).kind, "none", q)
 })

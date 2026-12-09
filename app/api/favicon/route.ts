@@ -12,6 +12,9 @@ const HOST =
 const BLOCKED =
   /(?:^|\.)(?:localhost|local|internal|home|lan|test|invalid|example)$/i
 const MAX_BYTES = 256 * 1024
+// Raster only. An SVG relayed from this origin would be a scriptable document.
+const RASTER =
+  /^image\/(?:png|x-icon|vnd\.microsoft\.icon|webp|jpeg|gif|avif|bmp)$/i
 const TTL = 24 * 60 * 60 * 1000
 const MAX_ENTRIES = 500
 
@@ -34,7 +37,9 @@ function fallback(host: string) {
   return new Response(svg, {
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
-      "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+      // The tile stands in for a missing icon, so it may be replaced once the
+      // real one appears; don't hold it for a day like a real icon.
+      "Cache-Control": "public, max-age=300",
       "X-Content-Type-Options": "nosniff",
     },
   })
@@ -62,6 +67,7 @@ export async function GET(request: Request) {
         "Content-Type": hit.type,
         "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
       },
     })
   }
@@ -76,11 +82,12 @@ export async function GET(request: Request) {
     )
     const type = response.headers.get("content-type") || "image/x-icon"
     const body = response.ok ? await response.arrayBuffer() : null
+    // Raster only: an SVG served from this origin would be an XSS document.
     if (
       !body ||
       body.byteLength === 0 ||
       body.byteLength > MAX_BYTES ||
-      !/^image\//i.test(type)
+      !RASTER.test(type)
     ) {
       return fallback(host)
     }
@@ -94,6 +101,7 @@ export async function GET(request: Request) {
         "Content-Type": type,
         "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
       },
     })
   } catch {

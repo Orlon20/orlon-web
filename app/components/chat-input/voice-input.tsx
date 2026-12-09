@@ -1,16 +1,18 @@
 "use client"
 
+import { COMPOSER_VOICE_BUTTON } from "@/app/components/chat-input/composer-styles"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { Loader2, Mic } from "lucide-react"
+import { useEffect } from "react"
 import { useDictation } from "./use-dictation"
 
 /**
  * Voice typing for a plain text field.
  *
  * The chat composer has its own copy of this control, wired into its prompt
- * input. Create image, Create 3D and Discover's search are ordinary inputs, so
+ * input. Create image, 3D Creator and Discover's search are ordinary inputs, so
  * they get this: the same hook, the same states, and the same behaviour, so
  * dictation works identically wherever a person types.
  *
@@ -24,6 +26,7 @@ export function VoiceInput({
   className,
   label = "Voice typing",
   disabled = false,
+  onActiveChange,
 }: {
   value: string
   onChange: (next: string) => void
@@ -32,6 +35,8 @@ export function VoiceInput({
   className?: string
   label?: string
   disabled?: boolean
+  /** Listening or transcribing, so the composer keeps the mic on screen. */
+  onActiveChange?: (active: boolean) => void
 }) {
   const { account } = useOrlonAccount()
   const dictation = useDictation({
@@ -42,6 +47,10 @@ export function VoiceInput({
   })
   const { isListening, isTranscribing, toggle } = dictation
   const active = isListening || isTranscribing
+  useEffect(() => {
+    onActiveChange?.(active)
+  }, [active, onActiveChange])
+  useEffect(() => () => onActiveChange?.(false), [onActiveChange])
 
   return (
     <Button
@@ -53,10 +62,7 @@ export function VoiceInput({
       aria-label={isListening ? "Finish voice typing" : label}
       aria-pressed={isListening}
       data-recording={active ? "true" : "false"}
-      className={cn(
-        "text-muted-icon hover:bg-accent hover:text-foreground active:bg-selected size-9 shrink-0 rounded-full bg-transparent p-0 shadow-none transition-[background-color,color,scale] duration-(--duration-hover) active:scale-95 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive motion-reduce:transition-none",
-        className
-      )}
+      className={cn(COMPOSER_VOICE_BUTTON, className)}
     >
       {isTranscribing ? (
         <Loader2 className="size-4 animate-spin" strokeWidth={1.8} />

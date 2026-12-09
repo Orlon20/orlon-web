@@ -1,12 +1,12 @@
 "use client"
 
 import { SETTINGS_CARD } from "../account/shared"
+import { ModelIcon } from "@/components/common/model-icon"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { useModel } from "@/lib/model-store/provider"
 import { ModelConfig } from "@/lib/models/types"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
-import { PROVIDERS } from "@/lib/providers"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import {
   DotsSixVerticalIcon,
@@ -114,11 +114,6 @@ export function ModelsSettings() {
     updateFavoriteModels(newIds)
   }
 
-  const getProviderIcon = (model: ModelConfig) => {
-    const provider = PROVIDERS.find((p) => p.id === model.baseProviderId)
-    return provider?.icon
-  }
-
   return (
     <div className="space-y-6 pb-8">
       <section>
@@ -133,10 +128,7 @@ export function ModelsSettings() {
               onReorder={handleReorder}
               className="space-y-2"
             >
-              {favoriteModels.map((model) => {
-                const ProviderIcon = getProviderIcon(model)
-
-                return (
+              {favoriteModels.map((model) => (
                   <Reorder.Item key={model.id} value={model} className="group">
                     <div className={cn(SETTINGS_CARD, "flex items-center gap-3 p-3")}>
                       {/* Drag Handle */}
@@ -145,9 +137,7 @@ export function ModelsSettings() {
                       </div>
 
                       {/* Provider Icon */}
-                      {ProviderIcon && (
-                        <ProviderIcon className="size-5 shrink-0" />
-                      )}
+                      <ModelIcon model={model} className="size-5 shrink-0" />
 
                       {/* Model Info */}
                       <div className="min-w-0 flex-1">
@@ -183,8 +173,7 @@ export function ModelsSettings() {
                       </button>
                     </div>
                   </Reorder.Item>
-                )
-              })}
+              ))}
             </Reorder.Group>
           ) : (
             <motion.div
@@ -217,59 +206,55 @@ export function ModelsSettings() {
           {Object.entries(availableModelsByProvider).map(
             ([iconKey, modelsGroup]) => {
               const firstModel = modelsGroup[0]
-              const provider = PROVIDERS.find((p) => p.id === firstModel.icon)
 
               return (
                 <div key={iconKey} className="space-y-3">
                   <div className="flex items-center gap-2">
-                    {provider?.icon && <provider.icon className="size-5" />}
-                    <h4 className="font-medium">{provider?.name || iconKey}</h4>
+                    <ModelIcon model={firstModel} className="size-5" />
+                    <h4 className="font-medium">
+                      {firstModel.provider || iconKey}
+                    </h4>
                     <span className="text-muted-foreground text-sm">
-                      ({modelsGroup.length} models)
+                      ({modelsGroup.length}{" "}
+                      {modelsGroup.length === 1 ? "model" : "models"})
                     </span>
                   </div>
 
                   <div className={cn(SETTINGS_CARD, "divide-border/55 divide-y overflow-hidden")}>
-                    {modelsGroup.map((model) => {
-                      const modelProvider = PROVIDERS.find(
-                        (p) => p.id === model.provider
-                      )
-
-                      return (
-                        <motion.div
-                          key={model.id}
-                          layout
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -10 }}
-                          transition={{ duration: 0.2 }}
-                          className="flex items-center justify-between gap-3 p-3"
-                        >
-                          <div className="flex min-w-0 flex-col">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                              <span className="text-sm">{model.name}</span>
-                              <span className="text-muted-foreground text-xs">
-                                via {modelProvider?.name || model.provider}
-                              </span>
-                            </div>
-                            {model.description && (
-                              <span className="text-muted-foreground text-xs">
-                                {model.description}
-                              </span>
-                            )}
+                    {modelsGroup.map((model) => (
+                      <motion.div
+                        key={model.id}
+                        layout
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        transition={{ duration: 0.2 }}
+                        className="flex items-center justify-between gap-3 p-3"
+                      >
+                        <div className="flex min-w-0 flex-col">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm">{model.name}</span>
+                            <span className="text-muted-foreground text-xs">
+                              {model.provider}
+                            </span>
                           </div>
-                          <button
-                            onClick={() => toggleFavorite(model.id)}
-                            type="button"
-                            className="text-muted-icon hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2"
-                            aria-label={`Add ${model.name} to favorites`}
-                            title="Add to favorites"
-                          >
-                            <PlusIcon className="size-4" />
-                          </button>
-                        </motion.div>
-                      )
-                    })}
+                          {model.description && (
+                            <span className="text-muted-foreground text-xs">
+                              {model.description}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          onClick={() => toggleFavorite(model.id)}
+                          type="button"
+                          className="text-muted-icon hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2"
+                          aria-label={`Add ${model.name} to favorites`}
+                          title="Add to favorites"
+                        >
+                          <PlusIcon className="size-4" />
+                        </button>
+                      </motion.div>
+                    ))}
                   </div>
                 </div>
               )

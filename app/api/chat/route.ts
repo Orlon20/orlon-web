@@ -1,4 +1,5 @@
 import { NON_AUTH_ALLOWED_MODELS, SYSTEM_PROMPT_DEFAULT } from "@/lib/config"
+import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { CHAT_IMAGE, IMAGE_DATA_URL, IMAGE_ID } from "@/lib/create-image/chat"
 import { imageIntent } from "@/lib/create-image/intent"
 import { errorReference } from "@/lib/errors"
@@ -11,14 +12,30 @@ import {
   prepareModelMessages,
 } from "@/lib/orlon/capabilities"
 import { analyzeConversation } from "@/lib/orlon/context"
+import {
+  ANSWER_PREFERENCE,
+  answerPreferencesIn,
+  isStandingAnswerPreference,
+} from "@/lib/orlon/answer-preference"
 import { classifyIntent, effortForTurn } from "@/lib/orlon/intent"
-import { readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
+import { imageSubject, polishImagePrompt } from "@/lib/create-image/polish"
+import { mergeAndSelectMemories, readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
 import { readBoundedText } from "@/lib/orlon/route-utils"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { getSession, sessionToken } from "@/lib/orlon/session"
+import { annotateTruncation } from "@/lib/orlon/stream-parts"
 import { createTimer, serverTimingHeader, type Timer } from "@/lib/orlon/timing"
 import { cleanProjectInstructions } from "@/lib/projects/model"
 import { adaptiveDecision } from "@/lib/orlon-ui/adaptive-router"
 import { buildOrlonInstructions, buildSystemPrompt } from "@/lib/prompt/build"
+import { keepAlive } from "@/lib/server/background"
+import { shouldRefuseUntrackedChat } from "@/lib/server/usage-availability"
+import {
+  recordTotalMessages,
+  releaseUsage,
+  type UsageReservation,
+} from "@/lib/usage"
+import type { SupabaseClientType } from "@/app/types/api.types"
 import {
   localThinkingOptions,
   parseThinkingEffort,
@@ -27,16 +44,30 @@ import type { ProviderWithoutOllama } from "@/lib/user-keys"
 import { Attachment } from "@ai-sdk/ui-utils"
 import { createDataStreamResponse, Message as MessageAISDK, streamText, ToolSet } from "ai"
 import {
-  incrementMessageCount,
   logUserMessage,
   storeAssistantMessage,
   validateAndTrackUsage,
 } from "./api"
 import { shouldUseDirectChat } from "./direct-fallback"
 import { chatImage } from "./image"
+import {
+  buildComposioAiSdkTools,
+  buildComposioSessionInstructions,
+  buildInstalledAppsSummary,
+  orlonComposioStream,
+  wantsComposioTools,
+} from "./composio-stream"
 import { orlonChatStream } from "./orlon"
 import { orlonPipelineStream, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
+import {
+  composioUserIdFor,
+  ensureToolRouterSession,
+  isComposioConfigured,
+  isValidToolkitSlug,
+  listConnectedApps,
+  type ConnectedAppSummary,
+} from "@/lib/integrations/composio"
 
 /**
  * The title of the last picture in this conversation, if any.
@@ -83,6 +114,8 @@ type ChatRequest = {
   remixId?: string
   referenceId?: string
   localMemories: string[]
+  enableApps: boolean | null
+  selectedApps: string[]
 }
 
 // Everything a caller sends is untrusted: it is forwarded to a provider, used
@@ -181,8 +214,14 @@ function parseChatRequest(
       thinkingEffort: smallString(body.thinkingEffort, 20) || undefined,
       timeZone: smallString(body.timeZone, 64) || undefined,
       message_group_id: smallString(body.message_group_id, 120) || undefined,
-      editCutoffTimestamp:
-        smallString(body.editCutoffTimestamp, 40) || undefined,
+      editCutoffTimestamp: (() => {
+        // Used for a delete: accept only a real ISO timestamp, never a
+        // client number like "0" that would wipe the whole chat.
+        const raw = smallString(body.editCutoffTimestamp, 40)
+        if (!raw) return undefined
+        const parsed = Date.parse(raw)
+        return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString()
+      })(),
       project: projectOf(body.project),
       searchDepth: DEPTHS.has(body.searchDepth as string)
         ? (body.searchDepth as ResearchDepth)
@@ -196,8 +235,14 @@ function parseChatRequest(
       localMemories: Array.isArray(body.localMemories)
         ? body.localMemories
             .filter((x: unknown): x is string => typeof x === "string")
-            .map((x: string) => x.replace(/\s+/g, " ").trim().slice(0, 140))
+            .map((x: string) => x.replace(/\s+/g, " ").trim().slice(0, 180))
             .filter(Boolean)
+            .slice(0, 40)
+        : [],
+      enableApps: typeof body.enableApps === "boolean" ? body.enableApps : null,
+      selectedApps: Array.isArray(body.selectedApps)
+        ? body.selectedApps
+            .filter((x: unknown): x is string => isValidToolkitSlug(x))
             .slice(0, 25)
         : [],
     },
@@ -236,9 +281,42 @@ function projectOf(value: unknown) {
 }
 
 export async function POST(req: Request) {
+  if (process.env.ORLON_EMERGENCY_PAUSE_AI === "1") {
+    return new Response(
+      JSON.stringify({
+        error: "AI responses are temporarily paused. Try again shortly.",
+        code: "ai_paused",
+      }),
+      { status: 503, headers: { "Content-Type": "application/json", "Retry-After": "60" } }
+    )
+  }
+  const rl = await checkRateLimit("RATE_CHAT", `chat:${clientNetworkKey(req)}`)
+  if (!rl.success) {
+    return new Response(
+      JSON.stringify({
+        error: "Too many messages sent too quickly. Wait a moment and try again.",
+        code: "rate_limited",
+      }),
+      { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "30" } }
+    )
+  }
+
   let requestId = ""
   let requestModel = ""
   let attachmentCount = 0
+  // A message taken from the allowance before inference. If the request fails
+  // before a reply is streamed, the slot is handed back; once streaming starts
+  // it stays spent, because the tokens may already have been produced.
+  let reserved: UsageReservation | null = null
+  let reservedOn: SupabaseClientType | null = null
+  const refundReservation = async () => {
+    if (!reserved || !reservedOn) return
+    const reservation = reserved
+    reserved = null
+    await releaseUsage(reservedOn, reservation).catch((error) => {
+      console.error("Failed to return the reserved message:", error)
+    })
+  }
   const logChatFailure = (
     where: string,
     code: string | undefined,
@@ -314,6 +392,8 @@ export async function POST(req: Request) {
       remixId,
       referenceId,
       localMemories,
+      enableApps,
+      selectedApps,
     } = parsed.value
 
     // The default persona is now part of the standing prompt; only a
@@ -374,23 +454,28 @@ export async function POST(req: Request) {
             ? `${previousPicture}. ${lastUserText}`
             : detected.prompt
           : lastUserText
+      // The generator gets a clean description (request wrapper gone, a few
+      // cues when no style was named); the picture keeps the person's subject
+      // as its title, which is also what a later "make it warmer" builds on.
+      const changesAPicture = canEditPicture && detected.kind === "edit"
       return await chatImage(
         req,
-        prompt,
+        polishImagePrompt(prompt, { edit: changesAPicture }),
         imageJobId || requestId,
         image,
         remixId,
-        referenceId
+        referenceId,
+        imageSubject(prompt)
       )
     }
     const token = sessionToken(req)
     const finishRoute = timer.stage("route")
 
-    // Orlon's own ids are never provider models, so the catalog is not read for
-    // them. That keeps a cold-cache model lookup (a disk read, or an Ollama
-    // probe that can hang) off the path to the first token.
-    const isOrlonModel = model.startsWith("orlon/")
-    const allModels = isOrlonModel ? [] : await getAllModels()
+    // Hosted models all route through Orlon's pipeline, so only explicit local
+    // Ollama models ever need the local catalog. Skipping getAllModels() for
+    // hosted models keeps cold catalog reads and Ollama probes off first-token.
+    const isLocalOllama = model.startsWith("ollama:")
+    const allModels = isLocalOllama ? await getAllModels() : []
     const modelConfig = allModels.find((m) => m.id === model)
     const capabilities = normalizeCapabilities(modelConfig)
     const thinkingEffort = parseThinkingEffort(requestedThinkingEffort)
@@ -435,38 +520,125 @@ export async function POST(req: Request) {
             complexity: intent.complexity,
           })
         : []
-      return [...new Set([...serverNotes, ...selectedLocalMemories])].slice(0, 6)
+      return mergeAndSelectMemories(serverNotes, localMemories, lastUserText, {
+        complexity: intent.complexity,
+      })
     }
+
+    // Answer preferences ("keep your answers short") are rules for every
+    // reply, so they are taken from all saved notes rather than ranked
+    // against the question, and sent as instructions, not as background.
+    const trivialTurn = /^(?:hi|hey|hello|yo|thanks|thank you|thx|ok|okay|cool|nice)[\s!.?]*$/i.test(lastUserText.trim())
+    const standingPreferences = trivialTurn ? [] : answerPreferencesIn(localMemories)
+    const savedFacts = selectedLocalMemories.filter(
+      (note) => !note.startsWith(ANSWER_PREFERENCE)
+    )
 
     const allowWeb = intent.tools.webSearch
     finishRoute()
 
-    // Orlon model ids use the worker's research, sources, and Smart UI.
-    if (!modelConfig || !modelConfig.apiSdk) {
+    let signedInUsername: string | null = null
+    let allConnectedApps: ConnectedAppSummary[] = []
+    let activeConnectedApps: ConnectedAppSummary[] = []
+    const appsExplicitlyOn = enableApps === true || selectedApps.length > 0
+    if (token && enableApps !== false && (await isComposioConfigured())) {
+      const accountSession = await getSession(req)
+      if (accountSession.state === "signedIn") {
+        signedInUsername = accountSession.user.username
+        // Keep automatic app detection from stalling normal chat TTFT on cold cache misses;
+        // explicit app-enabled turns keep the full lookup timeout.
+        allConnectedApps = await listConnectedApps(signedInUsername, {
+          timeoutMs: appsExplicitlyOn ? undefined : 1200,
+        }).catch(() => [] as ConnectedAppSummary[])
+        const selectedSet = selectedApps.length > 0 ? new Set(selectedApps) : null
+        activeConnectedApps = allConnectedApps.filter(
+          (app) => app.enabled && (!selectedSet || selectedSet.has(app.toolkitSlug))
+        )
+      }
+    }
+
+    const installedAppsNote = buildInstalledAppsSummary(allConnectedApps, enableApps)
+    const contextBriefWithApps = [contextAnalysis.contextBrief, installedAppsNote]
+      .filter(Boolean)
+      .join("\n")
+
+    const useComposioForTurn = Boolean(
+      signedInUsername &&
+        activeConnectedApps.length > 0 &&
+        wantsComposioTools(lastUserText, activeConnectedApps, enableApps, messages)
+    )
+
+    // Route all hosted models through the Orlon API pipeline (sources, research, Smart UI, unified billing);
+    // only explicit local Ollama models use a direct local SDK adapter.
+    if (modelConfig?.providerId !== "ollama" || !modelConfig.apiSdk) {
+      if (useComposioForTurn && signedInUsername) {
+        const composioResponse = await orlonComposioStream({
+          request: req,
+          username: signedInUsername,
+          model,
+          messages,
+          instructions,
+          memories: await directMemories(),
+          project,
+          contextBrief: contextAnalysis.contextBrief,
+          complexity: intent.complexity,
+          timeZone,
+          thinkingEffort: effortForTurn(thinkingEffort, intent) ?? null,
+          adultConfirmed,
+          allConnectedApps,
+          connectedApps: activeConnectedApps,
+          explicitAppsChoice: enableApps,
+        })
+        withTiming(composioResponse, timer)
+        return composioResponse
+      }
+
       const finishPipeline = timer.stage("pipeline")
       const lastAssistantMessage = messages.slice(0, Math.max(0, lastUserIndex)).findLast((m) => m.role === "assistant")
       const previousAnswer =
         typeof lastAssistantMessage?.content === "string"
           ? lastAssistantMessage.content
           : ""
+      const pureOpeningGreeting =
+        messages.length === 1 &&
+        /^(?:hi|hey|hello|yo|sup|hi there|hey there|hello there|good morning|good afternoon|good evening|how are you)[\s!.?]*$/i.test(
+          lastUserText.trim()
+        ) &&
+        !instructions &&
+        !project?.instructions &&
+        !hasFileAttachment &&
+        !standingPreferences.length &&
+        !savedFacts.length &&
+        allConnectedApps.length === 0 &&
+        !allowWeb
       const result = await orlonPipelineStream({
         request: req,
         model,
         messages,
-        instructions: buildOrlonInstructions({
-          search: allowWeb,
-          instructions,
-          project,
-          adaptive: adaptiveDecision(lastUserText).offered || intent.tools.adaptiveUi,
-          contextBrief: [
-            contextAnalysis.contextBrief,
-            selectedLocalMemories.length
-              ? `Saved context about the person (use quietly, defer to latest request): ${JSON.stringify(selectedLocalMemories)}`
-              : "",
-          ].filter(Boolean).join("\n"),
-          latest: lastUserText,
-          previousAnswer,
-        }),
+        customInstructions: Boolean(instructions || project?.instructions),
+        instructions: pureOpeningGreeting
+          ? undefined
+          : buildOrlonInstructions({
+              search: allowWeb,
+              instructions,
+              project,
+              adaptive: adaptiveDecision(lastUserText).offered,
+              contextBrief: [
+                contextBriefWithApps,
+                isStandingAnswerPreference(lastUserText)
+                  ? "The person just set a lasting preference for how you answer. Confirm in one short sentence that you will, then follow it in every later reply. Do not search, explain how, or add anything else."
+                  : "",
+                standingPreferences.length
+                  ? `How this person wants every answer (their own words; follow these over the default length and format unless the latest message asks otherwise):\n${standingPreferences.map((p) => `- ${p}`).join("\n")}`
+                  : "",
+                savedFacts.length
+                  ? `Saved context about the person (use quietly, defer to latest request): ${JSON.stringify(savedFacts)}`
+                  : "",
+              ].filter(Boolean).join("\n"),
+              latest: lastUserText,
+              previousAnswer,
+              complexity: intent.complexity,
+            }),
         timeZone,
         effort: effortForTurn(thinkingEffort, intent),
         conversationId: conversationOf(messages) ?? undefined,
@@ -493,9 +665,10 @@ export async function POST(req: Request) {
             instructions,
             memories: await directMemories(),
             project,
-            contextBrief: contextAnalysis.contextBrief,
+            contextBrief: contextBriefWithApps,
+            complexity: intent.complexity,
             timeZone,
-            thinkingEffort,
+            thinkingEffort: effortForTurn(thinkingEffort, intent) ?? null,
             adultConfirmed,
           })
           if (direct.type === "response") {
@@ -522,12 +695,36 @@ export async function POST(req: Request) {
     }
 
     const finishAuth = timer.stage("auth")
-    const supabase = await validateAndTrackUsage({
+    const { supabase, reservation } = await validateAndTrackUsage({
       userId,
       model,
       isAuthenticated,
+      unlimited: Boolean(modelConfig?.unlimited),
     })
     finishAuth()
+    reserved = reservation
+    reservedOn = supabase
+
+    // Fail closed when usage tracking is expected but unavailable: without it
+    // the daily allowance cannot be enforced at all. Development on a machine
+    // with no Supabase configured keeps a narrow local fallback.
+    if (!supabase && shouldRefuseUntrackedChat({
+      isSupabaseEnabled,
+      nodeEnv: process.env.NODE_ENV,
+    })) {
+      logChatFailure("usage-tracking-unavailable", "USAGE_TRACKING_UNAVAILABLE", 503)
+      return new Response(
+        JSON.stringify({ error: "Service temporarily unavailable" }),
+        { status: 503 }
+      )
+    }
+    if (!supabase) {
+      console.warn("Chat continuing without Supabase usage tracking.", {
+        model,
+        hasUserId: Boolean(userId),
+        isSupabaseEnabled,
+      })
+    }
 
     // The body flag selects a legacy auth path. Only a verified session can
     // unlock a provider model or bypass the guest allowance.
@@ -539,6 +736,7 @@ export async function POST(req: Request) {
       !NON_AUTH_ALLOWED_MODELS.includes(model) &&
       modelConfig.providerId !== "ollama"
     ) {
+      await refundReservation()
       return createErrorResponse({
         statusCode: 401,
         code: "sign_in_required",
@@ -546,31 +744,26 @@ export async function POST(req: Request) {
       })
     }
 
-    // Increment message count for successful validation (skip for Unlimited models).
-    // Usage accounting never blocks the answer: the stream starts now and the
-    // write finishes in the background.
-    if (supabase && !modelConfig?.unlimited) {
-      void incrementMessageCount({ supabase, userId })
-    }
-
+    // The allowance was already taken atomically inside
+    // `validateAndTrackUsage`, before any model was contacted. Unlimited
+    // models never reserve, so nothing is refunded for them.
     const userMessage = messages[messages.length - 1]
 
     // Saving the person's message is bookkeeping, not part of the answer. The
     // edit cutoff still has to be cleared before the new message is written, so
     // the two run as one ordered chain while the stream starts.
-    const persistUserMessage = (async () => {
+    const persistUserMessage = keepAlive((async () => {
       if (!supabase) return
       // If editing, delete messages from cutoff BEFORE saving the new user message
       if (editCutoffTimestamp) {
-        try {
-          await supabase
-            .from("messages")
-            .delete()
-            .eq("chat_id", chatId)
-            .eq("user_id", userId)
-            .gte("created_at", editCutoffTimestamp)
-        } catch (err) {
-          console.error("Failed to delete messages from cutoff:", err)
+        const { error: cutoffError } = await supabase
+          .from("messages")
+          .delete()
+          .eq("chat_id", chatId)
+          .eq("user_id", userId)
+          .gte("created_at", editCutoffTimestamp)
+        if (cutoffError) {
+          console.error("Failed to delete messages from cutoff:", cutoffError)
         }
       }
 
@@ -586,9 +779,18 @@ export async function POST(req: Request) {
           message_group_id,
         })
       }
-    })().catch((err) => {
-      console.error("Failed to save the person's message:", err)
-    })
+    })())
+
+    // The lifetime total is a statistic, not an allowance: nothing reads it to
+    // decide whether a request may run. It is still recorded, in the
+    // background, so the account pages do not quietly stop counting.
+    if (reservation && supabase) {
+      void keepAlive(
+        recordTotalMessages(supabase, userId).catch((error) => {
+          console.error("Failed to record the lifetime message total:", error)
+        })
+      )
+    }
 
     const finishPrepare = timer.stage("prepare")
     // The key and the saved notes are independent reads. Both are needed for
@@ -620,11 +822,24 @@ export async function POST(req: Request) {
       instructions,
       memories,
       project,
-      contextBrief: contextAnalysis.contextBrief,
+      contextBrief: contextBriefWithApps,
       search: searching,
       timeZone,
+      complexity: intent.complexity,
     })
     const provider = modelConfig.apiSdk(apiKey, { enableSearch: searching })
+    let localTools: ToolSet = {}
+    let localComposioNote = ""
+    if (useComposioForTurn && signedInUsername && activeConnectedApps.length > 0) {
+      const enabledSlugs = activeConnectedApps.map((a) => a.toolkitSlug)
+      const sessionId = await ensureToolRouterSession(composioUserIdFor(signedInUsername), {
+        enableToolkits: enabledSlugs,
+      }).catch(() => null)
+      if (sessionId) {
+        localTools = buildComposioAiSdkTools(sessionId)
+        localComposioNote = buildComposioSessionInstructions(allConnectedApps, enableApps)
+      }
+    }
     finishPrepare()
     const finishStream = timer.stage("stream")
     const streamResponse = createDataStreamResponse({
@@ -635,7 +850,54 @@ export async function POST(req: Request) {
       },
       onError: extractErrorMessage,
       execute(writer) {
+        // The reply is starting: the reserved message is now spent, even if
+        // the person stops the answer a moment later.
+        reserved = null
         finishStream()
+        // The reply is saved exactly once, whichever way the stream ends: a
+        // normal finish, a provider error, or the person closing the tab. The
+        // write is registered with the runtime (see `keepAlive`) so it is not
+        // cut off when the response closes.
+        let saved = false
+        let streamedText = ""
+        const saveReply = (reply: import("@/app/types/api.types").Message[]) => {
+          if (saved || !supabase || reply.length === 0) return
+          saved = true
+          void keepAlive(
+            storeAssistantMessage({
+              supabase,
+              chatId,
+              messages: reply,
+              message_group_id,
+              model,
+            }).catch((error) => {
+              // The write failed: let the partial-save fallback try instead.
+              saved = false
+              console.error("Failed to save assistant reply:", error)
+            })
+          )
+        }
+        // A client that disconnects mid-answer, or a provider that fails after
+        // some text, still deserves the part of the reply it already paid for,
+        // and history must not show a question with no answer at all. The
+        // normal `onFinish` usually still runs; this waits briefly and only
+        // fills the gap when it does not, so a later complete save always wins.
+        const schedulePartialSave = () => {
+          void keepAlive(
+            (async () => {
+              await new Promise((resolve) => setTimeout(resolve, 1_500))
+              if (saved || !streamedText.trim()) return
+              saveReply([
+                {
+                  role: "assistant",
+                  content: [{ type: "text", text: streamedText }],
+                },
+              ])
+            })()
+          )
+        }
+        const onAbort = () => schedulePartialSave()
+        req.signal.addEventListener("abort", onAbort, { once: true })
         const files = preparedMessages.findLast((message) => message.role === "user")?.experimental_attachments ?? []
         const phase = files.some((file) => file.contentType?.startsWith("image/"))
           ? "image"
@@ -648,13 +910,18 @@ export async function POST(req: Request) {
         let preparing = true
         const result = streamText({
           model: provider,
-          system: `${prompt.standing}\n\n${prompt.turn}`,
+          system: [prompt.standing, prompt.turn, localComposioNote].filter(Boolean).join("\n\n"),
           messages: preparedMessages,
-          tools: {} as ToolSet,
+          tools: localTools,
           maxSteps: 10,
+          // The Anthropic SDK defaults to 4096 output tokens while Orlon's own
+          // pipeline allows 8192, so a long answer was silently cut in half on
+          // this path. Thinking options below set their own larger budget.
+          ...(modelConfig?.providerId === "anthropic" ? { maxTokens: 8192 } : {}),
           ...localThinkingOptions(modelConfig, resolvedEffort ?? null),
           abortSignal: req.signal,
           onChunk: ({ chunk }) => {
+            if (chunk.type === "text-delta") streamedText += chunk.textDelta
             if (preparing && chunk.type === "text-delta") {
               preparing = false
               writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "completed" } })
@@ -665,6 +932,9 @@ export async function POST(req: Request) {
               preparing = false
               writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "failed" } })
             }
+            // Keep whatever was already produced instead of leaving the
+            // question unanswered in history.
+            if (!req.signal.aborted) schedulePartialSave()
             const statusCode =
               typeof (err as { statusCode?: unknown })?.statusCode === "number"
                 ? (err as { statusCode: number }).statusCode
@@ -680,28 +950,35 @@ export async function POST(req: Request) {
             // Don't set streamError anymore - let the AI SDK handle it through the stream
           },
 
-          onFinish: async ({ response }) => {
-            if (supabase) {
-              try {
-                await storeAssistantMessage({
-                  supabase,
-                  chatId,
-                  messages:
-                    response.messages as unknown as import("@/app/types/api.types").Message[],
-                  message_group_id,
-                  model,
-                })
-              } catch (saveError) {
-                console.error(
-                  "Failed to store assistant message; response was streamed to client:",
-                  saveError
-                )
-              }
-            }
+          onFinish: ({ response }) => {
+            // The reply is already on screen. Persisting it is bookkeeping,
+            // and it must survive the request ending: `keepAlive` holds the
+            // invocation open until the write settles, without delaying the
+            // close of the stream the person is reading.
+            saveReply(
+              response.messages as unknown as import("@/app/types/api.types").Message[]
+            )
           },
         })
         writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.activity, step: { id: stepId, phase, state: "active" } })
-        result.mergeIntoDataStream(writer, { sendSources: true, sendReasoning: false })
+        // The turn needed current information, but this model has no web
+        // search: say so, rather than letting a training-data answer look
+        // current. The model itself is already told (see NO_SEARCH).
+        if (allowWeb && !searching) {
+          writer.writeMessageAnnotation({ type: ORLON_ANNOTATION.noSearch, noSearch: true })
+        }
+        // A reply that stops at the model's output limit is reported from
+        // inside the stream: the SDK closes the writer before `onFinish`, so an
+        // annotation written there would never arrive.
+        writer.merge(
+          annotateTruncation(
+            result.toDataStream({
+              sendSources: true,
+              sendReasoning: false,
+              experimental_sendFinish: true,
+            })
+          ) as Parameters<typeof writer.merge>[0]
+        )
       },
     })
     // Bookkeeping finishes on its own; a failed write is logged, not surfaced.
@@ -713,6 +990,8 @@ export async function POST(req: Request) {
       message?: string
       statusCode?: number
     }
+    // Nothing was streamed, so the message is not spent.
+    await refundReservation()
     logChatFailure(
       "route",
       error.code,
@@ -722,7 +1001,10 @@ export async function POST(req: Request) {
     return createErrorResponse({
       code: error.code,
       statusCode: error.statusCode,
-      message: error.code === "DAILY_LIMIT_REACHED" ? error.message : extractErrorMessage(err),
+      message:
+        error.code === "DAILY_LIMIT_REACHED" || error.code === "USAGE_BUSY"
+          ? error.message
+          : extractErrorMessage(err),
     })
   }
 }

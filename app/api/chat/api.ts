@@ -9,16 +9,32 @@ import { FREE_MODELS_IDS, NON_AUTH_ALLOWED_MODELS } from "@/lib/config"
 import { getProviderForModel } from "@/lib/openproviders/provider-map"
 import { sanitizeUserInput } from "@/lib/sanitize"
 import { validateUserIdentity } from "@/lib/server/api"
-import { checkUsageByModel, incrementUsage } from "@/lib/usage"
+import { reserveUsage, type UsageReservation } from "@/lib/usage"
 import { getUserKey, type ProviderWithoutOllama } from "@/lib/user-keys"
 
+export type ChatAuthorization = {
+  supabase: SupabaseClientType | null
+  /** The message this request already paid for, if any. */
+  reservation: UsageReservation | null
+}
+
+/**
+ * Verify the request may run, then take its message from the allowance.
+ *
+ * The allowance is reserved here, before any model is called, and the slot is
+ * consumed even if the answer is later cancelled: the tokens may already have
+ * been generated, and a refund on abort would let a script spend a day's
+ * allowance by cancelling in a loop. A failure before the reply starts hands
+ * the slot back (see `releaseUsage` in the route).
+ */
 export async function validateAndTrackUsage({
   userId,
   model,
   isAuthenticated,
-}: ChatApiParams): Promise<SupabaseClientType | null> {
+  unlimited,
+}: ChatApiParams & { unlimited?: boolean }): Promise<ChatAuthorization> {
   const supabase = await validateUserIdentity(userId, isAuthenticated)
-  if (!supabase) return null
+  if (!supabase) return { supabase: null, reservation: null }
 
   // Check if user is authenticated
   if (!isAuthenticated) {
@@ -47,27 +63,13 @@ export async function validateAndTrackUsage({
     }
   }
 
-  // Check usage limits for the model
-  await checkUsageByModel(supabase, userId, model, isAuthenticated)
+  // One message is taken atomically, so concurrent sends cannot both spend the
+  // last message of the day. Unlimited models are not metered at all.
+  const reservation = unlimited
+    ? null
+    : await reserveUsage(supabase, userId, model, isAuthenticated)
 
-  return supabase
-}
-
-export async function incrementMessageCount({
-  supabase,
-  userId,
-}: {
-  supabase: SupabaseClientType
-  userId: string
-}): Promise<void> {
-  if (!supabase) return
-
-  try {
-    await incrementUsage(supabase, userId)
-  } catch (err) {
-    console.error("Failed to increment message count:", err)
-    // Don't throw error as this shouldn't block the chat
-  }
+  return { supabase, reservation }
 }
 
 export async function logUserMessage({

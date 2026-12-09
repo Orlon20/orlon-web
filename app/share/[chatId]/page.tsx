@@ -1,11 +1,10 @@
 import { APP_DOMAIN } from "@/lib/config"
+import { SOCIAL_IMAGE } from "@/lib/seo"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { createClient } from "@/lib/supabase/server"
 import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 import Article from "./article"
-
-export const dynamic = "force-static"
 
 export async function generateMetadata({
   params,
@@ -27,6 +26,7 @@ export async function generateMetadata({
     .from("chats")
     .select("title, created_at")
     .eq("id", chatId)
+    .eq("public", true)
     .single()
 
   const title = chat?.title || "Chat"
@@ -40,13 +40,13 @@ export async function generateMetadata({
       description,
       type: "article",
       url: `${APP_DOMAIN}/share/${chatId}`,
-      images: ["/og-orlon.png?v=brand-20261128"],
+      images: [SOCIAL_IMAGE],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: ["/og-orlon.png?v=brand-20261128"],
+      images: [SOCIAL_IMAGE],
     },
     robots: { index: false, follow: false, nocache: true },
   }
@@ -68,10 +68,13 @@ export default async function ShareChat({
     return notFound()
   }
 
+  // The public filter is deliberate: never rely on row-level security alone to
+  // hide a private or taken-down chat.
   const { data: chatData, error: chatError } = await supabase
     .from("chats")
     .select("id, title, created_at")
     .eq("id", chatId)
+    .eq("public", true)
     .single()
 
   if (chatError || !chatData) {

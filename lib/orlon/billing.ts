@@ -38,3 +38,19 @@ export function koFiBillingOf(user: PlanFields): KoFiBilling | null {
     until: user.planUntil ?? null,
   })
 }
+
+/** Orlon timestamps arrive as epoch seconds or milliseconds. */
+export function timestampMs(value: number): number {
+  return value < 1e12 ? value * 1000 : value
+}
+
+export function hasActiveKoFiMembership(
+  user: PlanFields | null,
+  now = Date.now()
+): boolean {
+  const billing = user ? koFiBillingOf(user) : null
+  return (
+    billing?.status === "active" &&
+    (billing.until === null || timestampMs(billing.until) > now)
+  )
+}

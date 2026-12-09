@@ -12,6 +12,7 @@ import { ExtendedMessageAISDK } from "@/lib/chat-store/messages/api"
 import type { NormalizedError } from "@/lib/errors"
 import { initialActivityLabel } from "@/lib/orlon/chat-activity"
 import { cn } from "@/lib/utils"
+import { dismissKeyboard, isTouchUI } from "@/lib/viewport"
 import { Message as MessageType } from "@ai-sdk/react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useStickToBottomContext } from "use-stick-to-bottom"
@@ -93,6 +94,11 @@ export function Conversation({
   // Captured once: removing or adding the animation class later would replay
   // it, and a fresh send must show its message immediately.
   const [animateOnMount] = useState(animateIn)
+  // Remember IDs already loaded when opening an existing chat so historical
+  // messages don't individually pop in while newly sent turns glide in.
+  const [initialIds] = useState(
+    () => new Set(animateIn ? messages.map((m) => m.id) : [])
+  )
   const last = messages[messages.length - 1]
   // A failed reply with no words is replaced by the inline error, not shown
   // beside it as an empty assistant bubble.
@@ -118,8 +124,15 @@ export function Conversation({
           only scroll container; the wrapper above must stay clipped so mobile
           scrolling cannot bounce between two nested scrollers. */}
       <ChatContainerRoot
+        onClick={(event) => {
+          if (!isTouchUI() || document.documentElement.dataset.keyboard !== "open") return
+          const target = event.target as HTMLElement | null
+          if (target?.closest("button, a, input, textarea, [role='button'], pre, code")) return
+          if (window.getSelection()?.toString()) return
+          dismissKeyboard()
+        }}
         className={cn(
-          "orlon-conversation-fade relative min-h-0 w-full flex-1",
+          "orlon-conversation-fade relative min-h-0 w-full flex-1 overscroll-y-contain max-md:mt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))]",
           animateOnMount &&
             "animate-in fade-in-0 duration-200 motion-reduce:animate-none"
         )}
@@ -129,7 +142,7 @@ export function Conversation({
           <ScrollStateReporter onChange={onScrollStateChange} />
         )}
         <ChatContainerContent
-          className="flex w-full flex-col items-center pt-20 pb-14 md:pb-16"
+          className="flex w-full flex-col items-center pt-3 pb-6 md:pt-14 md:pb-10"
           style={{
             scrollbarGutter: "stable both-edges",
             scrollbarWidth: "none",
@@ -145,6 +158,7 @@ export function Conversation({
                 variant={message.role}
                 attachments={message.experimental_attachments}
                 isLast={isLast}
+                animateIn={!initialIds.has(message.id)}
                 reply={
                   shown[index + 1]?.role === "user"
                     ? shown[index + 1].content
@@ -168,7 +182,7 @@ export function Conversation({
           {waitingForReply && (
             <div
               className={cn(
-                "group flex w-full flex-col items-start px-3 pb-2 md:px-6",
+                "orlon-msg-status-in group flex w-full flex-col items-start px-3 pb-2 motion-reduce:animate-none md:px-6",
                 COMPOSER_MAX_WIDTH
               )}
             >
@@ -180,7 +194,12 @@ export function Conversation({
             </div>
           )}
           {error && (
-            <div className={cn("w-full px-3 pb-2 md:px-6", COMPOSER_MAX_WIDTH)}>
+            <div
+              className={cn(
+                "orlon-msg-status-in w-full px-3 pb-2 motion-reduce:animate-none md:px-6",
+                COMPOSER_MAX_WIDTH
+              )}
+            >
               <ErrorNotice
                 error={error}
                 onRetry={onRetryError}

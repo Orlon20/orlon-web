@@ -4,9 +4,11 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://orlon.org"
 ).replace(/\/$/, "")
 export const SITE_NAME = "Orlon"
-export const SOCIAL_IMAGE = "/og-orlon.png?v=brand-20261128"
+export const SOCIAL_IMAGE = "/og-orlon.jpg?v=orbit-1"
 export const IS_STAGING = SITE_URL.includes("staging.")
 export const SUPPORT_EMAIL = "support@orlon.org"
+/** Where people report bugs and get help. */
+export const DISCORD_URL = "https://discord.gg/etYm7JRXSy"
 
 export type PublicPage = {
   path: string
@@ -25,6 +27,14 @@ export const PUBLIC_PAGES: PublicPage[] = [
       "Research with sources, write, code, generate images, build in 3D, and find opportunities in one app.",
     priority: 1,
     changeFrequency: "daily",
+  },
+  {
+    path: "/landing",
+    title: "Download Orlon",
+    description:
+      "Get Orlon Chat for the web and Android, and Orlon Code for Windows and Linux.",
+    priority: 0.7,
+    changeFrequency: "weekly",
   },
   {
     path: "/upgrade",
@@ -156,9 +166,9 @@ export const organizationJsonLd = {
   "@id": `${SITE_URL}/#organization`,
   name: SITE_NAME,
   url: `${SITE_URL}/`,
-  logo: `${SITE_URL}/icon-512.png`,
+  logo: `${SITE_URL}/icon-512.png?v=ribbon-1`,
   email: SUPPORT_EMAIL,
-  sameAs: ["https://discord.gg/etYm7JRXSy"],
+  sameAs: [DISCORD_URL],
 }
 
 export const websiteJsonLd = {
@@ -180,11 +190,10 @@ export const softwareJsonLd = {
   operatingSystem: "Web, Android",
   url: `${SITE_URL}/`,
   description:
-    "Orlon brings web research with citations, Discover listings, image generation, a 3D builder, projects, and saved chats into one app.",
+    "Orlon brings web research with citations, image generation, a 3D builder, projects, and saved chats into one app.",
   featureList: [
     "Chat with multiple AI models",
     "Web research with cited sources",
-    "Discover jobs, internships, grants and events",
     "Create images and 3D models",
     "Projects and saved conversations",
     "Light, dark and AMOLED themes",

@@ -15,6 +15,7 @@ import {
   sessionCookie,
   throttled,
 } from "@/lib/orlon/session"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { termsCookie } from "@/lib/orlon/terms"
 
 const USERNAME = /^[A-Za-z0-9._]{3,24}$/
@@ -25,6 +26,10 @@ export async function enter(request: Request, kind: "login" | "signup") {
   const origin = assertSameOrigin(request)
   if (origin) return fail(403, origin)
   if (throttled(request)) {
+    return fail(429, "Too many tries. Wait a few minutes and try again.")
+  }
+  const rl = await checkRateLimit("RATE_AUTH", `auth:${kind}:${clientNetworkKey(request)}`)
+  if (!rl.success) {
     return fail(429, "Too many tries. Wait a few minutes and try again.")
   }
 

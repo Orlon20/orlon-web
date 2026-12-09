@@ -40,19 +40,38 @@ const isObject = (value: unknown): value is Json =>
 const text = (value: unknown, limit: number) =>
   typeof value === "string" ? value.trim().slice(0, limit) : ""
 
+const MESSAGE_CONTENT_LIMIT = 200_000
+
+/** Saved sources as the annotation the chat already reads, or nothing. */
+function sourcesOf(value: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) return []
+  const sources = value
+    .filter(isObject)
+    .map((source) => ({
+      url: text(source.url, 2_000),
+      title: text(source.title, 300),
+    }))
+    .filter((source) => /^https?:\/\//i.test(source.url))
+    .slice(0, 20)
+  return sources.length ? [{ type: "orlon-sources", sources }] : []
+}
+
 const idOf = (value: unknown) =>
   typeof value === "string" && /^[A-Za-z0-9._:-]{3,120}$/.test(value)
     ? value
     : ""
 
 const dateOf = (value: unknown): string | null => {
-  const parsed =
+  const raw =
     typeof value === "number"
       ? value
       : typeof value === "string"
         ? Date.parse(value)
         : NaN
-  if (!Number.isFinite(parsed)) return null
+  // Sync records sometimes carry epoch seconds, not milliseconds. Values
+  // below 1e12 can only be seconds, so normalize before making a date.
+  const parsed = Number.isFinite(raw) && raw > 0 && raw < 1e12 ? raw * 1000 : raw
+  if (!Number.isFinite(parsed) || parsed <= 0) return null
   const date = new Date(parsed)
   return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
@@ -89,10 +108,17 @@ function messageOf(
   if (!isObject(value)) return null
   const role = roleOf(value.role)
   if (!role) return null
-  const content = text(value.content, 50_000)
+  // The same ceiling the live stream keeps for a final reply: a long research
+  // report restored on another device must not come back shorter than it was.
+  const content = text(value.content, MESSAGE_CONTENT_LIMIT)
   if (!content) return null
 
   const metadata = isObject(value.metadata) ? value.metadata : {}
+  const model3d = isObject(metadata.model3d) ? metadata.model3d : null
+  const model3dId =
+    model3d && typeof model3d.id === "string" && /^[a-z0-9_-]{4,64}$/i.test(model3d.id.trim())
+      ? model3d.id.trim()
+      : null
   const messageId =
     idOf(value.id) || `legacy-${conversationId.slice(0, 80)}-${index}`
   const createdAt =
@@ -118,6 +144,24 @@ function messageOf(
               sources: [],
               steps: [],
             },
+            // The reply's citations point at these; without them a restored
+            // answer shows numbers that lead nowhere.
+            ...sourcesOf(metadata.sources),
+            ...(model3dId
+              ? [
+                  {
+                    type: "orlon-generated-model3d",
+                    id: model3dId,
+                    name:
+                      typeof model3d?.name === "string" && model3d.name.trim()
+                        ? model3d.name.trim().slice(0, 80)
+                        : "3D Model",
+                    ...(typeof model3d?.parts === "number" && Number.isFinite(model3d.parts)
+                      ? { partCount: Math.round(model3d.parts) }
+                      : {}),
+                  },
+                ]
+              : []),
           ],
         }
       : {}),

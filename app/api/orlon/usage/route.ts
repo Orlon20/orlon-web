@@ -48,19 +48,46 @@ function period(raw: unknown): Period {
   }
 }
 
+/** Today's 3D builds as count meters: used = limit − left. */
+function models3d(raw: unknown) {
+  const value =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+  const count = (limit: unknown, left: unknown) =>
+    typeof limit === "number" && typeof left === "number"
+      ? period({ limit, spent: Math.max(0, limit - left), resetsAt: value.resetsAt })
+      : period(null)
+  return {
+    high: count(value.limit, value.left),
+    drafts: count(value.draftLimit, value.draftLeft),
+  }
+}
+
 /** How much of this person's (or guest's) allowance is used. */
 export async function GET(request: Request) {
   const session = await getSession(request)
   const token = session.state === "signedIn" ? session.token : null
-  const { reply, data, cookies } = await orlonFetch(request, "/v1/usage", {
-    token,
-  })
+  // 3D Creator has its own daily allowance (signed-in only), separate from
+  // chat. Without it here, a refused build looked like a bug: the chat meters
+  // showed plenty left.
+  const [{ reply, data, cookies }, builds] = await Promise.all([
+    orlonFetch(request, "/v1/usage", { token }),
+    token
+      ? orlonFetch(request, "/v1/model3d", { token }).catch(() => null)
+      : Promise.resolve(null),
+  ])
   if (!reply?.ok) return json({ available: false }, 200, cookies)
   const images =
     data.images && typeof data.images === "object"
       ? (data.images as Record<string, unknown>)
       : {}
   const banked = data.banked_resets_count
+  const activity = data.streak as { current?: unknown; best?: unknown } | null | undefined
+  const current = activity?.current
+  const best = activity?.best
+  const streak = token && typeof current === "number" && typeof best === "number" &&
+    Number.isSafeInteger(current) && Number.isSafeInteger(best) && current >= 0 && best >= current
+    ? { current, best }
+    : null
   return json(
     {
       available: true,
@@ -69,6 +96,8 @@ export async function GET(request: Request) {
       week: period(data.week),
       month: period(data.month),
       images: { day: period(images.day), week: period(images.week) },
+      models3d: builds?.reply?.ok ? models3d(builds.data) : null,
+      streak,
       bankedResets:
         Number.isInteger(banked) && (banked as number) >= 0
           ? (banked as number)

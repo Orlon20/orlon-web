@@ -4,6 +4,7 @@ import { getAdminGate } from "@/lib/admin/identity"
 import { adminPath } from "@/lib/admin/paths"
 import { sameOrigin } from "@/lib/admin/request"
 import { ADMIN_API_ORIGIN, ownerApiKey } from "@/lib/admin/server"
+import { apiFetch } from "@/lib/orlon/api-client"
 import { isRecentAdminAuth } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
 import {
@@ -141,20 +142,21 @@ async function forward(
 
   let upstream: Response
   try {
-    upstream = await fetch(
-      `${ADMIN_API_ORIGIN}/v1/console${path}${request.nextUrl.search}`,
-      {
-        method,
-        headers: {
-          Accept: "application/json",
-          Authorization: `Bearer ${serverKey}`,
-          ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        },
-        body,
-        cache: "no-store",
-        signal: AbortSignal.timeout(20_000),
-      }
-    )
+    const reqInit: RequestInit = {
+      method,
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${serverKey}`,
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body,
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    }
+    const targetPath = `/v1/console${path}${request.nextUrl.search}`
+    upstream = process.env.ORLON_ADMIN_API_ORIGIN
+      ? await fetch(`${ADMIN_API_ORIGIN}${targetPath}`, reqInit)
+      : await apiFetch(targetPath, reqInit)
   } catch {
     await appendAudit({
       actorId: String(gate.user.created),

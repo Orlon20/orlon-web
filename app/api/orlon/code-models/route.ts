@@ -1,5 +1,6 @@
 import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
-import { ORLON_API_BASE_URL } from "@/lib/orlon/catalog"
+import { apiFetch } from "@/lib/orlon/api-client"
+import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -12,6 +13,20 @@ const FORWARD_HEADERS = [
 ] as const
 
 export async function GET(request: Request) {
+  const rl = await checkRateLimit(
+    "RATE_API",
+    `code-models:${clientNetworkKey(request)}`
+  )
+  if (!rl.success) {
+    return NextResponse.json(
+      { code: "rate_limited", error: "Too many requests. Try again shortly." },
+      {
+        status: 429,
+        headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+      }
+    )
+  }
+
   const headers = new Headers({ Accept: "application/json" })
   for (const name of FORWARD_HEADERS) {
     const value = request.headers.get(name)
@@ -20,7 +35,7 @@ export async function GET(request: Request) {
 
   let upstream: Response
   try {
-    upstream = await fetch(`${ORLON_API_BASE_URL}/v1/code/models`, {
+    upstream = await apiFetch("/v1/code/models", {
       method: "GET",
       headers,
       cache: "no-store",
@@ -68,6 +83,8 @@ export async function GET(request: Request) {
     {
       status: 200,
       headers: {
+        // The upstream catalog is plan-aware (`locked` per plan), so it is
+        // per-account and must never be shared by a public cache.
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

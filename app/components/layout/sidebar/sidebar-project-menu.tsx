@@ -31,20 +31,30 @@ export function SidebarProjectMenu({
 }: SidebarProjectMenuProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const isMobile = useBreakpoint(768)
+  // Controlled, so Rename and Delete close the menu before the edit or the
+  // confirmation opens (see sidebar-item-menu.tsx).
+  const [menuOpen, setMenuOpen] = useState(false)
+  const changeMenu = (open: boolean) => {
+    setMenuOpen(open)
+    onMenuOpenChange?.(open)
+  }
 
   return (
     <>
       <DropdownMenu
         // shadcn/ui / radix pointer-events-none issue
         modal={isMobile ? true : false}
-        onOpenChange={onMenuOpenChange}
+        open={menuOpen}
+        onOpenChange={changeMenu}
       >
         <DropdownMenuTrigger asChild>
           <button
-            className="hover:bg-secondary flex size-7 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover)"
+            type="button"
+            className="text-muted-icon hover:text-foreground focus-visible:text-foreground flex size-8 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) outline-none max-md:size-10"
             onClick={(e) => e.stopPropagation()}
+            aria-label="Project options"
           >
-            <DotsThree size={18} className="text-primary" weight="bold" />
+            <DotsThree className="size-4" weight="bold" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40">
@@ -53,6 +63,7 @@ export function SidebarProjectMenu({
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              changeMenu(false)
               onStartEditing()
             }}
           >
@@ -65,6 +76,7 @@ export function SidebarProjectMenu({
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              changeMenu(false)
               setIsDeleteDialogOpen(true)
             }}
           >

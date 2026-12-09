@@ -1,9 +1,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { readFileSync } from "node:fs"
 
 process.env.CSRF_SECRET = "memory-route-test-secret"
 const { generateCsrfToken } = await import("../lib/csrf.ts")
 const { GET, PATCH, DELETE } = await import("../app/api/orlon/memories/route.ts")
+const { GET: getProfile } = await import("../app/api/orlon/profile/route.ts")
 const { readDirectMemories } = await import("../lib/orlon/memory-server.ts")
 const { buildSystemPrompt } = await import("../lib/prompt/build.ts")
 
@@ -71,6 +73,22 @@ test("memory controls preserve account identity and keep responses private", asy
   ])
 })
 
+test("adaptive profile distinguishes an older worker from a temporary outage", async (t) => {
+  let status = 404
+  t.mock.method(globalThis, "fetch", async (input) => {
+    assert.equal(new URL(input).pathname, "/api/profile")
+    return Response.json({}, { status })
+  })
+
+  assert.equal((await getProfile(request("GET", { guest: true }))).status, 401)
+  const unsupported = await getProfile(request())
+  assert.equal(unsupported.status, 501)
+  assert.equal(unsupported.headers.get("cache-control"), "no-store")
+
+  status = 502
+  assert.equal((await getProfile(request())).status, 503)
+})
+
 test("direct chat uses bounded account-wide context only while memory is enabled", async (t) => {
   const state = {
     enabled: true,
@@ -84,7 +102,9 @@ test("direct chat uses bounded account-wide context only while memory is enabled
   t.mock.method(globalThis, "fetch", async () => Response.json(state))
   const memories = await readDirectMemories(request(), token, "Can you use metric units?")
   assert.equal(memories[0], example.text)
-  assert.equal(memories.length, 4)
+  // The budget is a maximum, not a target. Notes with no overlap, no shared
+  // concept and no style role are left out rather than padding the prompt.
+  assert.deepEqual(memories, [example.text])
   assert.ok(memories.every((note) => note.length <= 140 && !note.includes("Project-only")))
   const prompt = buildSystemPrompt({ messages: [], memories })
   assert.match(prompt.turn, /reference data/)
@@ -92,4 +112,46 @@ test("direct chat uses bounded account-wide context only while memory is enabled
   assert.doesNotMatch(prompt.standing, /prefers metric units/)
   state.enabled = false
   assert.deepEqual(await readDirectMemories(request(), token, "metric units"), [])
+})
+
+test("About you reads and edits the signed-in profile without caching it", async (t) => {
+  const about = await import("../app/api/orlon/about/route.ts")
+  const calls = []
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const headers = new Headers(init.headers)
+    assert.ok(headers.get("cookie").includes(`orlon_session=${token}`))
+    calls.push([new URL(input).pathname, init.method, JSON.parse(init.body || "null")])
+    return Response.json({ sections: [] })
+  })
+  assert.equal((await about.GET(request("GET", { guest: true }))).status, 401)
+  assert.equal((await about.POST(request("POST", { noCsrf: true }))).status, 403)
+  assert.equal((await about.POST(request("POST", { body: { text: "hi" } }))).status, 422)
+  assert.equal((await about.DELETE(request("DELETE", { id: "unknown" }))).status, 422)
+  assert.deepEqual(calls, [])
+  const profile = await about.GET(request())
+  assert.equal(profile.headers.get("cache-control"), "no-store")
+  assert.deepEqual(await profile.json(), { sections: [] })
+  assert.equal((await about.POST(request("POST", { body: { text: " I like hiking " } }))).status, 200)
+  assert.equal((await about.DELETE(request("DELETE", { id: "interests:abc123" }))).status, 200)
+  assert.equal((await about.DELETE(request("DELETE"))).status, 200)
+  assert.deepEqual(calls, [
+    ["/api/about", "GET", null],
+    ["/api/about/lines", "POST", { text: "I like hiking" }],
+    ["/api/about/lines/interests%3Aabc123", "DELETE", null],
+    ["/api/about", "DELETE", null],
+  ])
+})
+
+test("About you tells an older worker apart from an outage, and the panel has an empty state", async (t) => {
+  const about = await import("../app/api/orlon/about/route.ts")
+  t.mock.method(globalThis, "fetch", async () => new Response("Not found", { status: 404 }))
+  const response = await about.GET(request())
+  assert.equal(response.status, 501)
+  const panel = readFileSync(new URL("../app/components/layout/settings/account/about-you-settings.tsx", import.meta.url), "utf8")
+  assert.match(panel, /Orlon learns useful details as you chat\. Add anything you’d like it to remember\./)
+  assert.match(panel, /Memory is paused\. You can still review and remove details here\./)
+  assert.match(panel, /<AlertDialog>/)
+  assert.doesNotMatch(panel, /\bconfirm\(/)
+  const adaptive = readFileSync(new URL("../app/components/layout/settings/account/adaptive-profile-settings.tsx", import.meta.url), "utf8")
+  assert.doesNotMatch(adaptive, /location and logins are excluded/)
 })

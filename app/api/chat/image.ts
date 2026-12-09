@@ -1,7 +1,7 @@
 import { GET as galleryImage } from "@/app/api/orlon/gallery/[[...path]]/route"
 import { startImageJob } from "@/lib/orlon/image-service"
 import { ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
-import { CHAT_IMAGE, IMAGE_DATA_URL, IMAGE_ID } from "@/lib/create-image/chat"
+import { CHAT_IMAGE, extractChatImage } from "@/lib/create-image/chat"
 import { createDataStreamResponse, formatDataStreamPart } from "ai"
 import { createErrorResponse } from "./utils"
 
@@ -11,7 +11,9 @@ export async function chatImage(
   job: string,
   image?: string,
   remixId?: string,
-  referenceId?: string
+  referenceId?: string,
+  /** The person's own subject, shown under the picture. */
+  title?: string
 ) {
   if (!prompt.trim())
     return createErrorResponse({
@@ -72,31 +74,27 @@ export async function chatImage(
         })))
         return
       }
-      const id =
-        typeof result?.id === "string" && IMAGE_ID.test(result.id)
-          ? result.id
-          : null
-      const src =
-        typeof result?.src === "string" &&
-        result.src.length <= 4_000_000 &&
-        IMAGE_DATA_URL.test(result.src)
-          ? result.src
-          : null
+      const extracted = extractChatImage(result, title)
       writer.writeMessageAnnotation({
         type: ORLON_ANNOTATION.activity,
-        step: { id: "image", phase: "creation", state: result?.stopped ? "cancelled" : id || src ? "completed" : "failed" },
+        step: {
+          id: "image",
+          phase: "creation",
+          state: result?.stopped
+            ? "cancelled"
+            : extracted
+              ? "completed"
+              : "failed",
+        },
       })
       if (result?.stopped) {
         writer.write(formatDataStreamPart("text", "Image generation stopped."))
-      } else if (id || src) {
+      } else if (extracted) {
         writer.writeMessageAnnotation({
           type: CHAT_IMAGE,
-          id,
-          src,
-          title:
-            typeof result.title === "string"
-              ? result.title.slice(0, 160)
-              : "Generated image",
+          id: extracted.id,
+          src: extracted.src,
+          title: extracted.title,
         })
         writer.write(formatDataStreamPart("text", "Image generated."))
       } else {
