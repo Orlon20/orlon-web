@@ -214,7 +214,7 @@ export function ModelSelector({
         size="sm"
         type="button"
         onClick={() => refreshModels()}
-        className="border border-black/[0.08] bg-black/[0.04] hover:bg-black/[0.07] dark:border-white/[0.11] dark:bg-white/[0.055] dark:hover:bg-white/[0.1] h-8 rounded-full px-4 text-xs font-medium"
+        className="border border-black/[0.08] bg-black/[0.04] hover:bg-black/[0.07] dark:border-white/[0.11] dark:bg-white/[0.055] dark:hover:bg-white/[0.1] h-8 min-h-11 rounded-full px-4 text-xs font-medium"
       >
         Try again
       </Button>
@@ -305,7 +305,7 @@ export function ModelSelector({
       data-icon-motion="chevron-down"
       data-icon-target="last"
       className={cn(
-        "border border-transparent bg-black/[0.022] text-foreground/85 hover:bg-black/[0.05] hover:text-foreground active:bg-black/[0.075] dark:bg-white/[0.03] dark:hover:bg-white/[0.06] dark:active:bg-white/[0.09] justify-between shadow-none disabled:opacity-100 md:h-[34px]",
+        "min-h-11 border border-transparent bg-black/[0.022] text-foreground/85 hover:bg-black/[0.05] hover:text-foreground active:bg-black/[0.075] dark:bg-white/[0.03] dark:hover:bg-white/[0.06] dark:active:bg-white/[0.09] justify-between shadow-none disabled:opacity-100 md:min-h-0 md:h-[34px] pointer-coarse:min-h-11",
         className
       )}
       disabled={isLoadingModels}
@@ -355,19 +355,19 @@ export function ModelSelector({
           }}
         >
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-          <DrawerContent>
+          <DrawerContent className="max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)]">
             <DrawerHeader className="px-4 pt-1 pb-2.5 text-left">
               <DrawerTitle className="text-[15px] font-medium">
                 Choose a model
               </DrawerTitle>
             </DrawerHeader>
             <div className="px-4 pb-1.5">
-              <div className="bg-muted/65 focus-within:bg-muted focus-within:ring-ring/40 ease-standard relative h-10 rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-1">
+              <div className="bg-muted/65 focus-within:bg-muted focus-within:ring-ring/40 ease-standard relative h-11 rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-1">
                 <MagnifyingGlassIcon className="text-muted-icon absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                 <Input
                   ref={searchInputRef}
                   placeholder="Search models"
-                  className="h-full rounded-xl border-0 bg-transparent pl-9 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+                  className="h-full rounded-xl border-0 bg-transparent pl-9 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
                   value={searchQuery}
                   onChange={handleSearchChange}
                   onClick={(e) => e.stopPropagation()}
@@ -449,14 +449,16 @@ export function ModelSelector({
             Switch model {shortcutLabel(["mod", "shift", "P"])}
           </TooltipContent>
           <DropdownMenuContent
-            // Always opens above the composer, like chat, shrinking to the
-            // room there instead of flipping underneath it.
-            className="flex max-h-[min(420px,calc(var(--radix-dropdown-menu-content-available-height)-8px))] min-h-0 w-[308px] flex-col space-y-0.5 overflow-visible p-0"
+            // Opens above the composer, like chat, but shrinks to the room:
+            // capped by both viewport width and available height so short
+            // landscape viewports never clip the list or push it off-screen.
+            // Radix flips below only as a last resort when there is no room
+            // above at all.
+            className="flex max-h-[min(420px,calc(100dvh-6rem))] min-h-0 w-[308px] max-w-[calc(100vw-1.5rem)] flex-col space-y-0.5 overflow-visible p-0 sm:max-w-[308px]"
             align={menuAlign}
             sideOffset={6}
-            forceMount
+            collisionPadding={12}
             side="top"
-            avoidCollisions={false}
             onCloseAutoFocus={onCloseAutoFocus}
           >
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(1rem-1px)]">
@@ -505,7 +507,7 @@ export function ModelSelector({
                         <DropdownMenuItem
                           key={model.id}
                           className={cn(
-                            "flex w-full items-center justify-between rounded-xl px-3 py-2",
+                            "flex w-full items-center justify-between rounded-xl px-3 py-2 pointer-coarse:min-h-11 [@media(pointer:coarse)]:min-h-11",
                             selectedModelId === model.id && "bg-selected"
                           )}
                           onSelect={() => {
@@ -560,11 +562,15 @@ export function ModelSelector({
               </div>
             </div>
 
-            {/* Submenu positioned absolutely */}
+            {/* Submenu beside the list. Hidden below 860px (it would cover
+                the list without room to sit beside it) and on coarse
+                pointers, where hover doesn't exist — tap still selects.
+                Keyboard focus also reveals it (onFocus above). */}
             {hoveredModelData && (
               <div
+                aria-hidden
                 className={cn(
-                  "absolute top-0 hidden min-[860px]:block",
+                  "pointer-events-none absolute top-0 hidden min-[860px]:block [@media(pointer:coarse)]:hidden",
                   // Beside the list on whichever side has room.
                   menuAlign === "end" ? "right-[calc(100%+8px)]" : "left-[calc(100%+8px)]"
                 )}

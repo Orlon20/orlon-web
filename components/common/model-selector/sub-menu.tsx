@@ -103,7 +103,7 @@ export function SubMenu({ hoveredModelData: model }: SubMenuProps) {
               href={addUTM(link.href)}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-0.5 rounded px-1 transition-colors outline-none focus-visible:ring-[3px]"
             >
               {link.label}
               <ArrowSquareOutIcon className="size-3" />

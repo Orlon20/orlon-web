@@ -16,7 +16,7 @@ const PILL =
  * starting one from a project (with a way out), the project's name inside
  * one of its chats (back to the project). Nothing outside projects.
  */
-export function ProjectPill() {
+export function ProjectPill({ className }: { className?: string }) {
   const pathname = usePathname()
   const params = useSearchParams()
   const { chatId } = useChatSession()
@@ -39,7 +39,7 @@ export function ProjectPill() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.2 }}
-          className="min-w-0"
+          className={`min-w-0 ${className ?? ""}`}
         >
           {starting ? (
             <div className={`${PILL} pr-1 pl-3`}>
@@ -56,7 +56,7 @@ export function ProjectPill() {
               <Link
                 href="/"
                 aria-label="Start a chat outside this project"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-6 shrink-0 place-items-center rounded-full transition-colors"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-11 shrink-0 place-items-center rounded-full transition-colors md:size-6"
               >
                 <X className="size-3.5" strokeWidth={2} />
               </Link>

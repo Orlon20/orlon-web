@@ -201,7 +201,7 @@ function Sidebar({
           data-mobile="true"
           className={cn(
             // Phones: clean rounded drawer with a hairline edge and safe-area insets.
-            "bg-sidebar text-sidebar-foreground shadow-dialog w-(--sidebar-width) max-w-[calc(100vw-3.25rem)] touch-pan-y gap-0 overflow-hidden rounded-r-[20px] border-y-0 border-l-0 border-r border-border/45 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] outline-none [&>button]:hidden",
+            "bg-sidebar text-sidebar-foreground shadow-dialog w-(--sidebar-width) max-w-[calc(100vw-3.25rem)] touch-pan-y gap-0 overflow-hidden rounded-r-[20px] border-y-0 border-l-0 border-r border-border/45 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] outline-none [&>button]:hidden",
             "data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=closed]:duration-(--duration-dialog) data-[state=open]:duration-(--duration-drawer) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none",
             className
           )}
@@ -213,10 +213,15 @@ function Sidebar({
           }
           side={side}
           onOpenAutoFocus={(e) => {
-            // Keep focus inside the drawer without flashing a focus ring on
-            // the first row when it was opened by touch.
+            // Land keyboard/SR focus on the first real control (close button
+            // or first row), not the container.
             e.preventDefault()
-            ;(e.currentTarget as HTMLElement | null)?.focus()
+            const root = e.currentTarget as HTMLElement | null
+            const target =
+              root?.querySelector<HTMLElement>(
+                'button:not([disabled]), [href], input:not([disabled])'
+              ) ?? root
+            target?.focus()
           }}
         >
           <SheetHeader className="sr-only">
@@ -293,7 +298,7 @@ function SidebarTrigger({
       data-slot="sidebar-trigger"
       variant="ghost"
       size="icon"
-      className={cn("size-7", className)}
+      className={cn("size-7 max-md:size-11", className)}
       onClick={(event) => {
         onClick?.(event)
         toggleSidebar()
@@ -432,7 +437,7 @@ function SidebarGroupLabel({
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        "text-sidebar-foreground/70 ring-sidebar-ring flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-hidden transition-[margin,opacity] duration-200 ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "text-sidebar-foreground/70 ring-sidebar-ring flex h-8 min-h-11 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-hidden transition-[margin,opacity] duration-200 ease-linear focus-visible:ring-2 md:min-h-8 [&>svg]:size-4 [&>svg]:shrink-0",
         "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
         className
       )}
@@ -454,8 +459,8 @@ function SidebarGroupAction({
       data-sidebar="group-action"
       className={cn(
         "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-0 outline-hidden transition-transform focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-        // Increases the hit area of the button on mobile.
-        "after:absolute after:-inset-2 md:after:hidden",
+        // 44px hit area on touch; the visible 20px box stays.
+        "after:absolute after:-inset-3 max-md:size-11 max-md:after:inset-0",
         "group-data-[collapsible=icon]:hidden",
         className
       )}
@@ -510,8 +515,8 @@ const sidebarMenuButtonVariants = cva(
           "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
       },
       size: {
-        default: "h-8 text-sm",
-        sm: "h-7 text-xs",
+        default: "h-8 text-sm max-md:min-h-11",
+        sm: "h-7 text-xs max-md:min-h-11",
         lg: "h-12 text-sm group-data-[collapsible=icon]:p-0!",
       },
     },
@@ -589,8 +594,8 @@ function SidebarMenuAction({
       data-sidebar="menu-action"
       className={cn(
         "text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground peer-hover/menu-button:text-sidebar-accent-foreground absolute top-1.5 right-1 flex aspect-square w-5 items-center justify-center rounded-md p-0 outline-hidden transition-transform focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
-        // Increases the hit area of the button on mobile.
-        "after:absolute after:-inset-2 md:after:hidden",
+        // 44px hit area on touch; the visible 20px box stays.
+        "after:absolute after:-inset-3 max-md:size-11 max-md:after:inset-0",
         "peer-data-[size=sm]/menu-button:top-1",
         "peer-data-[size=default]/menu-button:top-1.5",
         "peer-data-[size=lg]/menu-button:top-2.5",

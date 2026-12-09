@@ -174,6 +174,9 @@ const CodeBody = memo(function CodeBody({
 
   return (
     <pre
+      tabIndex={wrap ? undefined : 0}
+      role="region"
+      aria-label={wrap ? undefined : "Code, scrollable"}
       className={cn(
         "m-0 min-w-0 max-w-full bg-transparent px-4 py-3.5 font-mono text-[13px] leading-[1.65] [tab-size:2]",
         wrap

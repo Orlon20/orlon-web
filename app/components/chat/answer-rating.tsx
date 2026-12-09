@@ -98,7 +98,7 @@ export function AnswerRating({
         disabled={sending}
         onClick={() => void send(on ? null : value)}
         className={cn(
-          "ease-standard text-muted-icon hover:text-foreground hover:bg-accent active:bg-selected focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg bg-transparent outline-none transition-[color,background-color,scale] duration-(--duration-hover) focus-visible:ring-[3px] active:scale-[0.96] disabled:pointer-events-none max-sm:size-9",
+          "ease-standard text-muted-icon hover:text-foreground hover:bg-accent active:bg-selected focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg bg-transparent outline-none transition-[color,background-color,scale] duration-(--duration-hover) focus-visible:ring-[3px] active:scale-[0.96] disabled:pointer-events-none pointer-coarse:size-11 max-sm:size-11",
           on && value === "up" && "text-success hover:text-success",
           on && value === "down" && "text-destructive hover:text-destructive"
         )}

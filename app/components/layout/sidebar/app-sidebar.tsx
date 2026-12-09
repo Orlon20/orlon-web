@@ -68,7 +68,7 @@ import { useSidebarToggle } from "./use-sidebar-toggle"
 // and selected surfaces match the composer's quiet controls: a flat fill, a
 // small radius, no outline. Rows are 36px with 14px labels on desktop, the
 // density people know from other assistants, and stay 44px on touch.
-const SIDEBAR_ROW = `group/row text-foreground/80 hover:bg-accent hover:text-foreground active:bg-selected active:scale-[0.985] focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-9 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.875rem] leading-5 outline-none focus-visible:ring-[3px] max-md:h-[42px] max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-5 ${NAV_TRANSITION}`
+const SIDEBAR_ROW = `group/row text-foreground/80 hover:bg-accent hover:text-foreground active:bg-selected active:scale-[0.985] focus-visible:bg-accent focus-visible:ring-ring focus-visible:ring-inset ${NAV_ICON_COLOR} flex h-9 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.875rem] leading-5 outline-none focus-visible:ring-[3px] max-md:min-h-11 max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-5 ${NAV_TRANSITION}`
 const SIDEBAR_ROW_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] ring-1 ring-foreground/12 ring-inset ${NAV_ICON_ACTIVE}`
 const SIDEBAR_LABEL =
   "text-text-subtle px-3 pt-4 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3.5 max-md:text-[0.75rem]"
@@ -451,7 +451,7 @@ export function AppSidebar() {
               <button
                 type="button"
                 onClick={handleClose}
-                className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-9 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+                className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
                 aria-label="Close sidebar"
               >
                 <X className="size-[18px]" strokeWidth={1.8} />

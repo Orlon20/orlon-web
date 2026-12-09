@@ -223,7 +223,7 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
   const menuClassName = useMemo(
     () =>
       cn(
-        "absolute top-0 right-1 flex h-full items-center justify-center opacity-0 transition-opacity group-hover/project:opacity-100",
+        "absolute top-0 right-1 flex h-full items-center justify-center opacity-0 transition-opacity group-hover/project:opacity-100 group-focus-within/project:opacity-100 pointer-coarse:opacity-100",
         isMobile && "opacity-100 group-hover/project:opacity-100"
       ),
     [isMobile]

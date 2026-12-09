@@ -125,7 +125,8 @@ export function MessageUser({
         >
           <textarea
             ref={textareaRef}
-            className="w-full resize-none bg-transparent outline-none"
+            aria-label="Edit message"
+            className="w-full resize-none bg-transparent text-base outline-none md:text-sm"
             value={editInput}
             onChange={(e) => setEditInput(e.target.value)}
             onKeyDown={(e) => {
@@ -144,10 +145,10 @@ export function MessageUser({
             }}
           />
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={handleEditCancel}>
+            <Button size="sm" variant="ghost" className="min-h-11 md:min-h-8" onClick={handleEditCancel}>
               Cancel
             </Button>
-            <Button size="sm" onClick={handleSave} disabled={!editInput.trim()}>
+            <Button size="sm" className="min-h-11 md:min-h-8" onClick={handleSave} disabled={!editInput.trim()}>
               Save
             </Button>
           </div>
@@ -178,7 +179,7 @@ export function MessageUser({
           {children}
         </MessageContent>
       ) : null}
-      <MessageActions className="flex gap-0.5 transition-opacity duration-150 max-md:opacity-75 max-md:active:opacity-100 md:opacity-0 md:duration-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+      <MessageActions className="flex gap-0.5 transition-opacity duration-150 max-md:opacity-75 max-md:active:opacity-100 [@media(hover:hover)_and(pointer:fine)]:opacity-0 [@media(hover:hover)_and(pointer:fine)]:duration-0 [@media(hover:hover)_and(pointer:fine)]:group-focus-within:opacity-100 [@media(hover:hover)_and(pointer:fine)]:group-hover:opacity-100">
         <MessageAction tooltip={copied ? "Copied!" : "Copy text"} side="bottom">
           <button
             className={MESSAGE_ACTION_BUTTON}

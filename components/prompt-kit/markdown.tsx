@@ -404,7 +404,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
         loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}
-        className={cn("my-3 max-h-96 rounded-xl object-contain", className)}
+        className={cn("my-3 h-auto max-h-96 w-auto max-w-full rounded-xl object-contain", className)}
         {...props}
       />
     )
@@ -418,7 +418,12 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   table: function TableComponent({ children, node, ...props }) {
     return (
-      <div className="orlon-table not-prose border-border my-5 overflow-x-auto overscroll-x-contain rounded-xl border">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Table, scrollable"
+        className="orlon-table not-prose border-border my-5 overflow-x-auto overscroll-x-contain rounded-xl border focus-visible:outline-2 focus-visible:outline-ring"
+      >
         <table
           {...props}
           style={{ display: "table" }}

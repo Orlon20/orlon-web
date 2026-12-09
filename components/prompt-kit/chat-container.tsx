@@ -73,6 +73,8 @@ function ChatContainerRoot({
       mass={0.8}
       initial="instant"
       role="log"
+      aria-live="off"
+      aria-atomic="false"
       {...props}
     >
       <SameFramePin />

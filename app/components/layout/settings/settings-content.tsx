@@ -281,7 +281,7 @@ export function SettingsDesktop({
             type="button"
             onClick={onClose}
             aria-label="Back to Orlon"
-            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard -ml-1 grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard -ml-1 grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
           >
             <ChevronLeft className="size-4.5" strokeWidth={1.8} />
           </button>
@@ -307,7 +307,7 @@ export function SettingsDesktop({
                           onClick={() => select(s.id)}
                           aria-current={on ? "page" : undefined}
                           className={cn(
-                            "focus-visible:ring-ring ease-standard relative isolate flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+                            "focus-visible:ring-ring ease-standard relative isolate flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11",
                             on
                               ? "bg-selected text-foreground font-medium"
                               : "text-foreground/75 hover:text-foreground hover:bg-accent"
@@ -334,7 +334,7 @@ export function SettingsDesktop({
           type="button"
           onClick={onClose}
           aria-label="Close settings"
-          className="bg-background/80 text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard absolute end-4 top-4 z-10 hidden size-9 place-items-center rounded-full backdrop-blur-sm transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:grid"
+          className="bg-background/80 text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard absolute end-4 top-4 z-10 hidden size-9 place-items-center rounded-full backdrop-blur-sm transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:size-11 md:grid"
         >
           <X className="size-4" strokeWidth={1.8} />
         </button>
@@ -397,7 +397,7 @@ export function SettingsMobile({
       }
 
   const header = (
-    <div className="flex h-14 shrink-0 items-center justify-between gap-1 px-2">
+    <div className="flex h-14 shrink-0 items-center justify-between gap-1 px-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]">
       {page ? (
         <button
           type="button"
@@ -432,7 +432,7 @@ export function SettingsMobile({
               {...slide}
               {...backSwipe}
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
-              className="absolute inset-0 z-20 touch-pan-y overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
+              className="absolute inset-0 z-20 touch-pan-y overflow-y-auto overscroll-contain bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
               <h2 className="px-1 pt-1 text-[22px] leading-7 font-medium tracking-tight">
                 {page.label}
@@ -447,7 +447,7 @@ export function SettingsMobile({
               key="list"
               {...slide}
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
-              className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
+              className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
               <p className="mb-4 px-1 text-[24px] leading-8 font-medium tracking-tight">
                 Settings

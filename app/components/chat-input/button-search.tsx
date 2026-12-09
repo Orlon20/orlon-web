@@ -29,7 +29,7 @@ export function ButtonSearch({
         <PopoverTrigger asChild>
           <Button
             variant="secondary"
-            className={cn(COMPOSER_CONTROL, "size-9 p-0")}
+            className={cn(COMPOSER_CONTROL, "size-9 p-0 max-md:size-11")}
             aria-label="Search"
           >
             <GlobeIcon className="size-4" />
@@ -45,7 +45,7 @@ export function ButtonSearch({
       variant="secondary"
       className={cn(
         COMPOSER_CONTROL,
-        "has-[>svg]:px-2.5 md:has-[>svg]:px-3",
+        "max-md:h-11 has-[>svg]:px-2.5 md:has-[>svg]:px-3",
         isSelected &&
           "bg-info/10 text-info hover:bg-info/15 hover:text-info dark:bg-info/12 dark:hover:bg-info/18"
       )}

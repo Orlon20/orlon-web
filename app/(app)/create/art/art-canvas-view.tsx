@@ -82,7 +82,7 @@ type GeneratedResult = {
 
 const CANVAS_W = 1024
 const CANVAS_H = 1024
-const MAX_HISTORY = 30
+const MAX_HISTORY = 12
 
 function exportScaledJpeg(canvas: HTMLCanvasElement, maxSide: number, quality = 0.9): string {
   const scale = Math.min(1, maxSide / Math.max(canvas.width, canvas.height))
@@ -278,6 +278,9 @@ export function ArtCanvasView() {
   const historyIdxRef = useRef(-1)
   const shapeSnapshotRef = useRef<ImageData | null>(null)
   const drawingRef = useRef(false)
+  const activePointerRef = useRef<number | null>(null)
+  const rafRef = useRef(0)
+  const pendingPtsRef = useRef<Array<{ x: number; y: number; w: number }>>([])
   const startPtRef = useRef<{ x: number; y: number } | null>(null)
   const lastPtRef = useRef<{ x: number; y: number } | null>(null)
   const midPtRef = useRef<{ x: number; y: number } | null>(null)
@@ -454,6 +457,8 @@ export function ArtCanvasView() {
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (drawingRef.current || !e.isPrimary) return
+    if (e.pointerType === "mouse" && e.button !== 0) return
     const canvas = canvasRef.current
     const ctx = canvas?.getContext("2d", { willReadFrequently: true })
     if (!canvas || !ctx) return
@@ -482,9 +487,11 @@ export function ArtCanvasView() {
 
     canvas.setPointerCapture(e.pointerId)
     drawingRef.current = true
+    activePointerRef.current = e.pointerId
     startPtRef.current = pt
     lastPtRef.current = pt
     midPtRef.current = pt
+    pendingPtsRef.current = []
 
     if (tool === "line" || tool === "rect" || tool === "circle") {
       shapeSnapshotRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height)
@@ -502,49 +509,98 @@ export function ArtCanvasView() {
     ctx.restore()
   }
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return
+  const flushPending = useCallback(() => {
+    rafRef.current = 0
     const canvas = canvasRef.current
     const ctx = canvas?.getContext("2d", { willReadFrequently: true })
-    if (!canvas || !ctx || !lastPtRef.current || !midPtRef.current) return
-
-    const pt = canvasCoords(e)
-    if (tool === "line" || tool === "rect" || tool === "circle") {
-      if (shapeSnapshotRef.current) {
-        ctx.putImageData(shapeSnapshotRef.current, 0, 0)
-      }
-      if (startPtRef.current) {
-        drawShape(ctx, startPtRef.current, pt, tool)
-      }
+    if (!canvas || !ctx || !lastPtRef.current || !midPtRef.current) {
+      pendingPtsRef.current = []
       return
     }
-
-    const mid = {
-      x: (lastPtRef.current.x + pt.x) / 2,
-      y: (lastPtRef.current.y + pt.y) / 2,
-    }
-    const pressure =
-      e.pointerType === "pen" && e.pressure > 0 ? 0.5 + e.pressure * 0.9 : 1
-
+    const pts = pendingPtsRef.current
+    pendingPtsRef.current = []
     ctx.save()
     ctx.strokeStyle = tool === "eraser" ? paper.hex : color
-    ctx.lineWidth = brushSize * pressure
     ctx.lineCap = "round"
     ctx.lineJoin = "round"
     ctx.globalAlpha = tool === "eraser" ? 1 : opacity
     ctx.beginPath()
-    ctx.moveTo(midPtRef.current.x, midPtRef.current.y)
-    ctx.quadraticCurveTo(lastPtRef.current.x, lastPtRef.current.y, mid.x, mid.y)
-    ctx.stroke()
+    for (const pt of pts) {
+      const mid = {
+        x: (lastPtRef.current.x + pt.x) / 2,
+        y: (lastPtRef.current.y + pt.y) / 2,
+      }
+      ctx.lineWidth = pt.w
+      ctx.moveTo(midPtRef.current.x, midPtRef.current.y)
+      ctx.quadraticCurveTo(lastPtRef.current.x, lastPtRef.current.y, mid.x, mid.y)
+      ctx.stroke()
+      ctx.beginPath()
+      lastPtRef.current = pt
+      midPtRef.current = mid
+    }
     ctx.restore()
+  }, [color, opacity, paper.hex, tool])
 
-    lastPtRef.current = pt
-    midPtRef.current = mid
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current || e.pointerId !== activePointerRef.current) return
+    const canvas = canvasRef.current
+    if (!canvas || !lastPtRef.current || !midPtRef.current) return
+
+    const rect = canvas.getBoundingClientRect()
+    const toPt = (ev: PointerEvent | React.PointerEvent<HTMLCanvasElement>) => ({
+      x: ((ev.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((ev.clientY - rect.top) / rect.height) * canvas.height,
+    })
+    const widthFor = (ev: PointerEvent | React.PointerEvent<HTMLCanvasElement>) => {
+      const p =
+        ev.pointerType === "pen" && "pressure" in ev && ev.pressure > 0
+          ? 0.5 + ev.pressure * 0.9
+          : 1
+      return brushSize * p
+    }
+
+    if (tool === "line" || tool === "rect" || tool === "circle") {
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })
+      if (!ctx) return
+      if (shapeSnapshotRef.current) ctx.putImageData(shapeSnapshotRef.current, 0, 0)
+      if (startPtRef.current) drawShape(ctx, startPtRef.current, toPt(e), tool)
+      return
+    }
+
+    const native = e.nativeEvent
+    const events =
+      typeof native.getCoalescedEvents === "function"
+        ? native.getCoalescedEvents()
+        : [native]
+    for (const ev of events.length > 0 ? events : [native]) {
+      pendingPtsRef.current.push({ ...toPt(ev), w: widthFor(ev) })
+    }
+    if (!rafRef.current) rafRef.current = requestAnimationFrame(flushPending)
   }
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e && activePointerRef.current !== null && e.pointerId !== activePointerRef.current) return
     if (!drawingRef.current) return
+    if (rafRef.current) cancelAnimationFrame(rafRef.current)
+    flushPending()
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext("2d", { willReadFrequently: true })
+    // Flush the tail so fast flicks don't lose their last segment.
+    if (canvas && ctx && lastPtRef.current && midPtRef.current && tool !== "line" && tool !== "rect" && tool !== "circle") {
+      ctx.save()
+      ctx.strokeStyle = tool === "eraser" ? paper.hex : color
+      ctx.lineWidth = brushSize
+      ctx.lineCap = "round"
+      ctx.lineJoin = "round"
+      ctx.globalAlpha = tool === "eraser" ? 1 : opacity
+      ctx.beginPath()
+      ctx.moveTo(midPtRef.current.x, midPtRef.current.y)
+      ctx.lineTo(lastPtRef.current.x, lastPtRef.current.y)
+      ctx.stroke()
+      ctx.restore()
+    }
     drawingRef.current = false
+    activePointerRef.current = null
     shapeSnapshotRef.current = null
     startPtRef.current = null
     lastPtRef.current = null

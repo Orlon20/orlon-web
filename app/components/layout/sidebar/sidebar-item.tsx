@@ -133,7 +133,7 @@ export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProp
   const menuClassName = useMemo(
     () =>
       cn(
-        "absolute top-0 right-0 flex h-full w-10 items-center justify-center opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 pointer-coarse:opacity-45",
+        "absolute top-0 right-0 flex h-full w-10 items-center justify-center opacity-0 transition-opacity group-focus-within/chat:opacity-100 group-hover/chat:opacity-100 pointer-coarse:opacity-100",
         isActive && "opacity-100 pointer-coarse:opacity-100"
       ),
     [isActive]
@@ -159,7 +159,7 @@ export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProp
           <div className="flex gap-0.5">
             <button
               onClick={handleSaveClick}
-              className="text-muted-icon hover:text-foreground hover:bg-accent ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-9"
+              className="text-muted-icon hover:text-foreground hover:bg-accent ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-11"
               type="button"
               aria-label="Save title"
             >
@@ -167,7 +167,7 @@ export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProp
             </button>
             <button
               onClick={handleCancelClick}
-              className="text-muted-icon hover:text-foreground hover:bg-accent ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-9"
+              className="text-muted-icon hover:text-foreground hover:bg-accent ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-11"
               type="button"
               aria-label="Cancel rename"
             >

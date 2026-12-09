@@ -115,7 +115,10 @@ export function UserMenu({
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
-              <DropdownMenuTrigger aria-label="Account menu">
+              <DropdownMenuTrigger
+                aria-label="Account menu"
+                className="focus-visible:ring-ring grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px] md:size-8"
+              >
                 <Avatar className="bg-background hover:bg-muted">
                   <AvatarImage src={user.profile_image || undefined} alt="" />
                   <AvatarFallback className="text-xs font-medium">
@@ -138,7 +141,13 @@ export function UserMenu({
           sideOffset={6}
           collisionPadding={8}
           forceMount
-          onCloseAutoFocus={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => {
+            if (isSettingsOpen) return
+            e.preventDefault()
+            document
+              .querySelector<HTMLElement>('[data-slot="dropdown-menu-trigger"][aria-haspopup="menu"]')
+              ?.focus()
+          }}
           onInteractOutside={(e) => {
             if (isSettingsOpen) {
               e.preventDefault()

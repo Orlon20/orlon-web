@@ -28,7 +28,7 @@ import {
   Square,
   Volume2,
 } from "lucide-react"
-import { AnimatePresence, motion } from "motion/react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { GeneratedImage } from "./generated-image"
@@ -80,6 +80,7 @@ export function MessageAssistant({
   messageId,
 }: MessageAssistantProps) {
   const { preferences } = useUserPreferences()
+  const reduceMotion = useReducedMotion()
   const image = useMemo(() => chatImageOf(annotations), [annotations])
   const model3d = useMemo(() => chatModel3dOf(annotations), [annotations])
   // What Orlon's pipeline said about this reply: search steps, sources, and
@@ -385,7 +386,7 @@ export function MessageAssistant({
                 <button
                   type="button"
                   onClick={onReload}
-                  className="text-foreground/85 hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
+                  className="text-foreground/85 hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 rounded-full px-3 py-2 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
                 >
                   <RotateCcw className="size-3" strokeWidth={1.8} />
                   <span>Try again</span>
@@ -491,10 +492,10 @@ export function MessageAssistant({
                     {copied ? (
                       <motion.span
                         key="copied"
-                        initial={{ opacity: 0, scale: 0.6, rotate: -20 }}
-                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                        exit={{ opacity: 0, scale: 0.6 }}
-                        transition={{ duration: 0.15, ease: EASE_STANDARD }}
+                        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, rotate: -20 }}
+                        animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, rotate: 0 }}
+                        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
+                        transition={{ duration: reduceMotion ? 0.01 : 0.15, ease: EASE_STANDARD }}
                         className="grid place-items-center"
                       >
                         <Check className="size-4" strokeWidth={1.8} />
@@ -502,10 +503,10 @@ export function MessageAssistant({
                     ) : (
                       <motion.span
                         key="copy"
-                        initial={{ opacity: 0, scale: 0.7 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.7 }}
-                        transition={{ duration: 0.12, ease: EASE_STANDARD }}
+                        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.7 }}
+                        animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+                        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.7 }}
+                        transition={{ duration: reduceMotion ? 0.01 : 0.12, ease: EASE_STANDARD }}
                         className="grid place-items-center"
                       >
                         <Copy className="size-4" strokeWidth={1.8} />

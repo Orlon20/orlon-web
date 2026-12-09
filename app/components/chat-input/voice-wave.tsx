@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { Loader2, X } from "lucide-react"
-import { motion } from "motion/react"
+import { motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 
 const BAR = 3
@@ -28,6 +28,7 @@ export function VoiceWave({
   className?: string
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const reduceMotion = useReducedMotion()
   const [elapsed, setElapsed] = useState(0)
 
   useEffect(() => {
@@ -43,7 +44,12 @@ export function VoiceWave({
     if (!canvas) return
     const ctx = canvas.getContext("2d")
     if (!ctx) return
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const reduced = reduceMotion === true
+    const mq = matchMedia("(prefers-reduced-motion: reduce)")
+    const onMq = () => {
+      if (mq.matches) cancelAnimationFrame(frame)
+    }
+    mq.addEventListener?.("change", onMq)
     const samples = new Uint8Array(analyser?.fftSize ?? 512)
     let levels: number[] = []
     let frame = 0
@@ -94,32 +100,33 @@ export function VoiceWave({
       if (reduced && !analyser) cancelAnimationFrame(frame)
     }
     frame = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(frame)
-  }, [analyser, transcribing])
+    return () => {
+      cancelAnimationFrame(frame)
+      mq.removeEventListener?.("change", onMq)
+    }
+  }, [analyser, transcribing, reduceMotion])
 
   const seconds = Math.floor(elapsed / 1000)
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 
   return (
     <motion.div
-      initial={{ opacity: 0, scaleX: 0.92 }}
-      animate={{ opacity: 1, scaleX: 1 }}
-      exit={{ opacity: 0, scaleX: 0.92 }}
-      transition={{ duration: 0.18 }}
+      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scaleX: 0.92 }}
+      animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scaleX: 1 }}
+      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scaleX: 0.92 }}
+      transition={{ duration: reduceMotion ? 0.01 : 0.18 }}
       className={cn(
         "border-border/40 bg-muted/45 flex min-w-0 flex-1 origin-right items-center gap-2 rounded-full border px-2",
         className
       )}
-      role="status"
-      aria-live="polite"
-      aria-label={transcribing ? "Transcribing" : `Listening, ${time}`}
+      aria-label={transcribing ? "Transcribing voice typing" : "Listening"}
     >
       {!transcribing && (
         <button
           type="button"
           onClick={onCancel}
           aria-label="Cancel voice typing"
-          className="text-muted-icon hover:text-foreground hover:bg-accent grid size-8 shrink-0 place-items-center rounded-full transition-colors"
+          className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px] md:size-8"
         >
           <X className="size-4" strokeWidth={1.8} />
         </button>
@@ -132,7 +139,10 @@ export function VoiceWave({
           transcribing && "opacity-40"
         )}
       />
-      <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
+      <span
+        aria-hidden
+        className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs tabular-nums"
+      >
         {transcribing ? (
           <>
             <Loader2 className="size-3.5 animate-spin" strokeWidth={2} />

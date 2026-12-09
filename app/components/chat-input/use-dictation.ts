@@ -147,6 +147,21 @@ export function useDictation({
     [onValueChange]
   )
 
+  // Only refocus the field after async work (permission prompt, transcription)
+  // if it held focus when dictation started, or the pointer is precise.
+  // Otherwise a late focus() steals focus and re-raises the phone keyboard.
+  const hadFocusRef = useRef(false)
+  const focusCaretRef = useRef(focusCaret)
+  useEffect(() => {
+    focusCaretRef.current = focusCaret
+  }, [focusCaret])
+  const refocus = useCallback(() => {
+    const precise =
+      typeof window !== "undefined" &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    if (hadFocusRef.current || precise) focusCaretRef.current?.()
+  }, [])
+
   /** Releases the microphone and the meter. */
   const release = useCallback(() => {
     if (limitRef.current) clearTimeout(limitRef.current)
@@ -157,6 +172,8 @@ export function useDictation({
     audioRef.current = null
     setAnalyser(null)
   }, [])
+
+
 
   useEffect(
     () => () => {
@@ -183,7 +200,7 @@ export function useDictation({
           throw new Error(data?.error || "Voice typing didn't work.")
         if (!cancelledRef.current) {
           append(String(data?.text || ""))
-          focusCaret?.()
+          refocus()
         }
       } catch (error) {
         toast({
@@ -197,7 +214,7 @@ export function useDictation({
         setState("idle")
       }
     },
-    [append, focusCaret]
+    [append, refocus]
   )
 
   const stop = useCallback(() => {
@@ -210,6 +227,13 @@ export function useDictation({
 
   const start = useCallback(async () => {
     if (state !== "idle") return
+    // Remember whether the field held focus, so a late refocus after the
+    // permission prompt doesn't steal it from wherever the person has moved.
+    const active = document.activeElement
+    hadFocusRef.current =
+      !!active &&
+      active !== document.body &&
+      (active.tagName === "TEXTAREA" || active.tagName === "INPUT")
     // Put the caret in the field before the permission prompt, so dictated
     // words land where the person expects even if the prompt takes a moment.
     focusCaret?.()
@@ -330,8 +354,11 @@ export function useDictation({
     }
     setStartedAt(Date.now())
     setState("listening")
-    focusCaret?.()
-  }, [state, signedIn, append, focusCaret, release, transcribe])
+    refocus()
+    // focusCaret changes identity each render in callers; refocus reads it
+    // through a ref, so this dep is intentionally omitted.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, signedIn, append, refocus, release, transcribe])
 
   const toggle = useCallback(() => {
     if (state === "listening") stop()

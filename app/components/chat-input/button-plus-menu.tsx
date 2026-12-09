@@ -145,7 +145,7 @@ export function ButtonPlusMenu({
             {onCreateImage && (
               <>
                 <DropdownMenuItem
-                  className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
+                  className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] max-md:min-h-11"
                   onSelect={onCreateImage}
                 >
                   <Sparkles className="size-4" strokeWidth={1.8} />
@@ -156,7 +156,7 @@ export function ButtonPlusMenu({
             )}
             {!imagesOnly && (
               <DropdownMenuItem
-                className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
+                className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] max-md:min-h-11"
                 onSelect={() => pick(filesInputRef)}
                 data-icon-motion="upload"
               >
@@ -165,7 +165,7 @@ export function ButtonPlusMenu({
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
-              className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
+              className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] max-md:min-h-11"
               onSelect={() => pick(imagesInputRef)}
               data-icon-motion="image-ph"
             >
@@ -174,7 +174,7 @@ export function ButtonPlusMenu({
             </DropdownMenuItem>
             {isMobile && (
               <DropdownMenuItem
-                className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
+                className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] max-md:min-h-11"
                 onSelect={() => pick(cameraInputRef)}
                 data-icon-motion="camera"
               >
@@ -186,7 +186,7 @@ export function ButtonPlusMenu({
               <>
                 <DropdownMenuSeparator className="my-1" />
                 <DropdownMenuItem
-                  className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
+                  className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] max-md:min-h-11"
                   onSelect={onImageLibrary}
                 >
                   <Images className="size-4" strokeWidth={1.8} />
@@ -209,7 +209,7 @@ export function ButtonPlusMenu({
                       <Link
                         href="/apps"
                         onClick={() => onApps()}
-                        className="text-muted-foreground hover:text-foreground text-[11px] font-medium transition-colors"
+                        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-full px-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-[3px]"
                       >
                         Manage
                       </Link>
@@ -218,7 +218,7 @@ export function ButtonPlusMenu({
                       {installedApps.map((app) => (
                         <div
                           key={app.id}
-                          className="hover:bg-accent/60 flex items-center justify-between gap-2 rounded-xl px-1.5 py-1.5"
+                          className="hover:bg-accent/60 flex min-h-11 items-center justify-between gap-2 rounded-xl px-1.5 py-1.5"
                         >
                           <div className="flex min-w-0 flex-1 items-center gap-2">
                             <AppLogo name={app.name} logo={app.logo} size="sm" />
@@ -242,7 +242,7 @@ export function ButtonPlusMenu({
                     </div>
                   </div>
                 ) : (
-                  <DropdownMenuItem asChild className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]">
+                  <DropdownMenuItem asChild className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] max-md:min-h-11">
                     <Link href="/apps" onClick={onApps}>
                       <Blocks className="size-4" strokeWidth={1.8} />
                       <span>Apps</span>
@@ -255,7 +255,7 @@ export function ButtonPlusMenu({
               <>
                 <DropdownMenuSeparator className="my-1" />
                 <DropdownMenuItem
-                  className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px]"
+                  className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] max-md:min-h-11"
                   disabled={isImproving}
                   onSelect={onImprove}
                   data-icon-motion="improve"
