@@ -1,3 +1,27 @@
+# Latest app deploy — 2026-12-09 (third)
+
+`orlon-v3-prod` is now version `ddc57602-9286-4395-b11e-33c9bbceb1c3`, built from
+`chat-polish` @ `1e78160`: drawer no-flicker and easier pull-out, better image
+intent detection, Canvas full-page preview and pane fixes, instant navigation
+(intent prefetch + staleTimes + loading state), Sketch result scroll on phones,
+and a CSP fix so Cloudflare Web Analytics can load.
+
+Roll back to the second deploy of the day (`fe17f2d1`):
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback fe17f2d1-e303-46c3-adbf-a01c7a273ae2 --name orlon-v3-prod
+```
+
+Note: one deploy attempt (217643c) was rejected with "Script startup exceeded CPU
+time limit"; an unchanged retry passed (startup 661ms), and this deploy reported
+408ms. Startup is close to Cloudflare's limit, so a deploy may need one retry.
+
+After deploy: smoke 14/14. Navigation on orlon.org with hover-before-click:
+12-16ms for most switches (was 250-510ms first visit, 76-137ms repeat).
+
+---
+
 # Latest app deploy — 2026-12-09 (second)
 
 `orlon-v3-prod` is now version `fe17f2d1-e303-46c3-adbf-a01c7a273ae2`, built from
