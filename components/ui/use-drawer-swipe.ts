@@ -376,10 +376,18 @@ export function useEdgeSwipeOpen({
 // the backdrop fades in step. On release it settles open past a third of its
 // width or on a flick, and slides back closed otherwise.
 
-const OPEN_RATIO = 0.33
+// Easy to pull out: it engages after 6px, takes swipes up to 45 degrees off
+// horizontal, opens past a quarter of its width, and a light flick is enough.
+const OPEN_START_PX = 6
+const OPEN_MAX_SLOPE = 1
+const OPEN_RATIO = 0.25
+const OPEN_FLING_PX_PER_MS = 0.3
 const OPEN_SETTLE_MS = 240
+// Only what needs the finger for itself. Code and tables that actually scroll
+// sideways are caught by hasHorizontalScrollableParent; inline code in a
+// sentence no longer blocks the swipe.
 const NO_SWIPE =
-  "input, textarea, select, [contenteditable='true'], pre, code, table, canvas, [role='slider'], [role='dialog'], [data-no-swipe], [data-radix-popper-content-wrapper]"
+  "input, textarea, select, [contenteditable='true'], canvas, [role='slider'], [role='dialog'], [data-no-swipe], [data-radix-popper-content-wrapper]"
 
 const drawerEl = () =>
   document.querySelector<HTMLElement>('[data-slot="sidebar"][data-mobile="true"]')
@@ -480,13 +488,21 @@ export function useFollowSwipeOpen({
       ghost.scrim.style.opacity = progress
     }
 
-    const clearInline = () => {
+    // Hand the settled drawer back to its own styles. Dropping the drag
+    // flag re-enables the open slide-in, which the browser would replay (a
+    // visible flicker), so when the drawer stays open its animations are
+    // jumped straight to their end, in the same task, before a frame paints.
+    // Nothing stays pinned, so a later close still animates normally.
+    const clearInline = (settledOpen = false) => {
+      const panel = drawerEl()
+      const overlay = overlayEl()
       delete root.dataset.drawerDrag
-      for (const node of [drawerEl(), overlayEl()]) {
+      for (const node of [panel, overlay]) {
         if (!node) continue
         node.style.transition = ""
         node.style.translate = ""
         node.style.opacity = ""
+        if (settledOpen) for (const animation of node.getAnimations()) animation.finish()
       }
     }
 
@@ -512,7 +528,7 @@ export function useFollowSwipeOpen({
           handlers.current.onClose()
           dropGhost()
           // Let the closed drawer unmount before animations come back.
-          requestAnimationFrame(clearInline)
+          requestAnimationFrame(() => clearInline(false))
           return
         }
         // Open: hand over from the stand-in once the real drawer exists,
@@ -533,7 +549,7 @@ export function useFollowSwipeOpen({
             }
           }
           dropGhost()
-          requestAnimationFrame(clearInline)
+          requestAnimationFrame(() => clearInline(true))
         }
         handOver(0)
       }, duration + 20)
@@ -589,7 +605,9 @@ export function useFollowSwipeOpen({
         lastT: e.timeStamp,
         velocity: 0,
         offset: 0,
-        width: Math.min(window.innerWidth - 52, 320),
+        // The real drawer's width (sidebar.tsx: min(84vw, 22rem), leaving
+        // 3.25rem of page), so the stand-in and the drawer never differ.
+        width: Math.min(window.innerWidth * 0.84, 352, window.innerWidth - 52),
         target,
       }
     }
@@ -601,8 +619,8 @@ export function useFollowSwipeOpen({
       const dx = touch.clientX - g.x
       const dy = touch.clientY - g.y
       if (!g.locked) {
-        if (Math.abs(dx) < DRAG_START_PX && Math.abs(dy) < DRAG_START_PX) return
-        if (dx <= 0 || Math.abs(dy) > Math.abs(dx) * 0.7) {
+        if (Math.abs(dx) < OPEN_START_PX && Math.abs(dy) < OPEN_START_PX) return
+        if (dx <= 0 || Math.abs(dy) > Math.abs(dx) * OPEN_MAX_SLOPE) {
           g = null
           return
         }
@@ -636,9 +654,9 @@ export function useFollowSwipeOpen({
       const open =
         e.type === "touchcancel"
           ? progress > 0.5
-          : velocity < -FLING_PX_PER_MS
+          : velocity < -OPEN_FLING_PX_PER_MS
             ? false
-            : progress > OPEN_RATIO || velocity > FLING_PX_PER_MS
+            : progress > OPEN_RATIO || velocity > OPEN_FLING_PX_PER_MS
       finish(open)
     }
 
