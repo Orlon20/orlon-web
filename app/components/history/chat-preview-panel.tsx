@@ -226,7 +226,7 @@ export function ChatPreviewPanel({
       onMouseLeave={() => onHover?.(false)}
       key={chatId}
     >
-      <div className="h-[480px]">
+      <div className="h-[min(480px,calc(100dvh-3rem))]">
         {!chatId && <DefaultState />}
         {chatId && isLoading && <LoadingState />}
         {chatId && error && !isLoading && (

@@ -146,7 +146,7 @@ export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProp
       ref={containerRef}
     >
       {isEditing ? (
-        <div className="bg-selected flex h-9 items-center rounded-[10px] pr-1 pl-3 max-md:h-11 max-md:rounded-xl">
+        <div className="bg-selected flex h-9 items-center rounded-[10px] pr-1 pl-3 max-md:h-11 pointer-coarse:h-11 max-md:rounded-xl">
           <input
             ref={inputRef}
             value={editTitle}
@@ -159,7 +159,7 @@ export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProp
           <div className="flex gap-0.5">
             <button
               onClick={handleSaveClick}
-              className="text-muted-icon hover:text-foreground hover:bg-accent ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-11"
+              className="text-muted-icon hover:text-foreground hover:bg-accent ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-11 pointer-coarse:size-11"
               type="button"
               aria-label="Save title"
             >
@@ -167,7 +167,7 @@ export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProp
             </button>
             <button
               onClick={handleCancelClick}
-              className="text-muted-icon hover:text-foreground hover:bg-accent ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-11"
+              className="text-muted-icon hover:text-foreground hover:bg-accent ease-standard flex size-7 items-center justify-center rounded-md p-1 transition-colors duration-(--duration-hover) max-md:size-11 pointer-coarse:size-11"
               type="button"
               aria-label="Cancel rename"
             >

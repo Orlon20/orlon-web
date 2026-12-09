@@ -71,9 +71,12 @@ export default function AuthErrorPage() {
       <footer className="text-muted-foreground py-6 text-center text-sm">
         <p>
           Need help? {/* @todo */}
-          <Link href="/" className="text-foreground/80 hover:underline">
+          <a
+            href="mailto:support@orlon.org"
+            className="text-foreground/80 hover:underline"
+          >
             Contact Support
-          </Link>
+          </a>
         </p>
       </footer>
     </div>

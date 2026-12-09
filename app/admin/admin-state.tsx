@@ -51,7 +51,7 @@ export function AdminQueryError({
 
   return (
     <div className="border-border/60 bg-card flex items-start gap-3 rounded-xl border p-4">
-      <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
+      <span className="bg-muted text-muted-foreground grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg">
         <CircleAlert className="size-4" strokeWidth={1.8} />
       </span>
       <div className="min-w-0 flex-1">
@@ -69,7 +69,7 @@ export function AdminQueryError({
           {status === 401 ? (
             <Button
               size="sm"
-              className="h-8 rounded-lg px-3 text-xs"
+              className="h-8 pointer-coarse:min-h-11 rounded-lg px-3 text-xs"
               onClick={verifyAgain}
               disabled={busy}
             >
@@ -80,7 +80,7 @@ export function AdminQueryError({
             <Button
               size="sm"
               variant="outline"
-              className="h-8 rounded-lg px-3 text-xs"
+              className="h-8 pointer-coarse:min-h-11 rounded-lg px-3 text-xs"
               onClick={onRetry}
             >
               <RefreshCw className="size-3.5" strokeWidth={1.8} />

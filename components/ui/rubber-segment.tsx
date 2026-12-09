@@ -434,7 +434,19 @@ const RubberSegment: React.FC<RubberSegmentProps> = ({
     itemRefs.current[next]?.focus()
   }
 
-  const preset = SIZES[size] || SIZES.md
+  const basePreset = SIZES[size] || SIZES.md
+  // Touch devices get a 44px track (the small presets are 28/36px tall).
+  const [coarse, setCoarse] = useState(false)
+  useEffect(() => {
+    const mql = window.matchMedia("(pointer: coarse)")
+    setCoarse(mql.matches)
+    const onChange = (e: MediaQueryListEvent) => setCoarse(e.matches)
+    mql.addEventListener("change", onChange)
+    return () => mql.removeEventListener("change", onChange)
+  }, [])
+  const preset = coarse
+    ? { ...basePreset, height: Math.max(basePreset.height, 44) }
+    : basePreset
 
   return (
     <div

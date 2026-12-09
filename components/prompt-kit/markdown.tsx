@@ -187,7 +187,7 @@ function OrlonImagesFromContext({ source }: { source: string }) {
           onClick={() =>
             void submitToChat(`Generate an image of ${parsed.query}`)
           }
-          className="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex h-8 shrink-0 items-center rounded-xl px-3 text-xs font-medium transition-opacity outline-none hover:opacity-90 focus-visible:ring-[3px]"
+          className="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex h-8 shrink-0 items-center rounded-xl px-3 text-xs font-medium transition-opacity outline-none hover:opacity-90 focus-visible:ring-[3px] pointer-coarse:min-h-11"
         >
           Generate image
         </button>

@@ -816,7 +816,7 @@ function formatPerk(perk: string): string {
         )}
 
         {plans.length > 0 && comparison.length > 0 && (
-          <section id="compare-plans" className="scroll-mt-16 mt-8 md:mt-10">
+          <section id="compare-plans" className="scroll-mt-24 mt-8 md:mt-10">
             <h2 className="text-base font-semibold tracking-tight">
               Compare plans
             </h2>
@@ -826,7 +826,7 @@ function formatPerk(perk: string): string {
                 aria-expanded={compareOpen}
                 aria-controls="plan-comparison"
                 onClick={() => setCompareOpen((v) => !v)}
-                className="hover:bg-accent active:bg-selected focus-visible:ring-ring flex w-full items-center gap-2 px-4 py-3 text-left text-[13px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                className="hover:bg-accent active:bg-selected focus-visible:ring-ring flex w-full items-center gap-2 px-4 py-3 text-left text-[13px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset pointer-coarse:min-h-11"
               >
                 {compareOpen ? "Hide full comparison" : "Show full comparison"}
                 <ChevronDown
@@ -979,7 +979,7 @@ function formatPerk(perk: string): string {
                   aria-expanded={faqOpen === i}
                   aria-controls={`faq-panel-${i}`}
                   onClick={() => setFaqOpen(faqOpen === i ? null : i)}
-                  className="hover:bg-accent focus-visible:ring-ring flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-[13px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                  className="hover:bg-accent focus-visible:ring-ring flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-[13px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset pointer-coarse:min-h-11"
                 >
                   {item.q}
                   <ChevronDown

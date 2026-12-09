@@ -115,8 +115,8 @@ export default function AuditPage() {
         >
           {security.isPending ? (
             <div className="space-y-2 p-3.5">
-              <div className="bg-muted/40 h-8 animate-pulse rounded-md" />
-              <div className="bg-muted/40 h-8 animate-pulse rounded-md" />
+              <div className="bg-muted/40 h-8 pointer-coarse:min-h-11 animate-pulse rounded-md" />
+              <div className="bg-muted/40 h-8 pointer-coarse:min-h-11 animate-pulse rounded-md" />
             </div>
           ) : security.isError ? (
             <div className="p-3.5">

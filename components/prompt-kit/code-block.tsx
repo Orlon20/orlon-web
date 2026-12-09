@@ -202,7 +202,7 @@ const CodeBody = memo(function CodeBody({
 
 const COLLAPSE_AFTER = 24
 const HEADER_BTN =
-  "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] focus-visible:ring-ring inline-flex h-10 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset sm:h-7"
+  "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] focus-visible:ring-ring inline-flex h-10 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 [@media(hover:hover)_and(pointer:fine)]:h-7"
 
 export function CodeBlockView({
   code,
@@ -292,7 +292,7 @@ export function CodeBlockView({
             title={wrap ? "Disable line wrap" : "Wrap lines"}
             className={cn(
               HEADER_BTN,
-              "w-10 active:scale-[0.95] sm:w-7",
+              "w-10 active:scale-[0.95] pointer-coarse:w-11 [@media(hover:hover)_and(pointer:fine)]:w-7",
               wrap && "bg-foreground/[0.08] text-foreground"
             )}
           >
@@ -319,7 +319,7 @@ export function CodeBlockView({
                 aria-label="More code actions"
                 className={cn(
                   HEADER_BTN,
-                  "data-[state=open]:bg-foreground/[0.08] w-10 sm:w-7"
+                  "data-[state=open]:bg-foreground/[0.08] w-10 pointer-coarse:w-11 [@media(hover:hover)_and(pointer:fine)]:w-7"
                 )}
               >
                 <Ellipsis className="size-3.5" strokeWidth={1.8} />
@@ -381,7 +381,7 @@ export function CodeBlockView({
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
-          className="text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04] border-border/50 flex h-8 w-full items-center justify-center gap-1.5 border-t text-xs transition-colors"
+          className="text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04] border-border/50 flex h-8 w-full items-center justify-center gap-1.5 border-t text-xs transition-colors pointer-coarse:min-h-11"
         >
           {expanded ? "Show less" : `Show all ${lineCount} lines`}
           <ChevronDown

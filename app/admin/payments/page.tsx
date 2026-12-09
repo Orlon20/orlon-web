@@ -116,7 +116,7 @@ export default function PaymentsPage() {
         description="Ko-fi memberships as they arrive, the ones whose email matches no account yet, and a way to assign them by hand."
       >
         {kofi.data?.page && (
-          <Button asChild size="sm" variant="outline" className="h-8 rounded-full px-3 text-xs">
+          <Button asChild size="sm" variant="outline" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs">
             <a href={kofi.data.page} target="_blank" rel="noopener noreferrer">
               Open Ko-fi page
             </a>
@@ -182,7 +182,7 @@ export default function PaymentsPage() {
                           onChange={(e) => setAssign({ email: w.email, username: e.target.value })}
                           placeholder="@username"
                           aria-label="Username to assign"
-                          className="h-8 w-40 text-sm"
+                          className="h-8 pointer-coarse:min-h-11 w-40 text-sm"
                         />
                         <AdminConfirm
                           title={`Give @${assign.username.replace(/^@/, "") || "…"} these payments?`}
@@ -196,12 +196,12 @@ export default function PaymentsPage() {
                             )
                           }
                         >
-                          <Button size="sm" className="h-8 rounded-full px-3 text-xs" disabled={!assign.username.trim() || action.isPending}>
+                          <Button size="sm" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" disabled={!assign.username.trim() || action.isPending}>
                             {action.isPending && <Loader2 className="size-3.5 animate-spin" />}
                             Assign
                           </Button>
                         </AdminConfirm>
-                        <Button size="sm" variant="ghost" className="h-8 rounded-full px-3 text-xs" onClick={() => setAssign(null)}>
+                        <Button size="sm" variant="ghost" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" onClick={() => setAssign(null)}>
                           Cancel
                         </Button>
                       </form>
@@ -209,7 +209,7 @@ export default function PaymentsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-8 rounded-full px-3 text-xs"
+                        className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
                         onClick={() => setAssign({ email: w.email, username: "" })}
                       >
                         Assign to an account
@@ -292,7 +292,7 @@ export default function PaymentsPage() {
                 onChange={(e) => setTest((t) => ({ ...t, username: e.target.value }))}
                 placeholder="@username"
                 aria-label="Test username"
-                className="h-8 w-44 text-sm"
+                className="h-8 pointer-coarse:min-h-11 w-44 text-sm"
               />
               <AdminSelect
                 aria-label="Plan"
@@ -304,7 +304,7 @@ export default function PaymentsPage() {
                   { value: "pro", label: "Pro" },
                 ]}
               />
-              <Button type="submit" size="sm" variant="outline" className="h-8 rounded-full px-3 text-xs" disabled={!test.username.trim() || action.isPending}>
+              <Button type="submit" size="sm" variant="outline" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" disabled={!test.username.trim() || action.isPending}>
                 Run test
               </Button>
             </form>

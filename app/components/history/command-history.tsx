@@ -607,7 +607,7 @@ export function CommandHistory({
                 "flex-1 [&>[cmdk-list-sizer]]:space-y-6 [&>[cmdk-list-sizer]]:py-2",
                 filteredChat.length === 0
                   ? "max-h-[260px] min-h-[260px]"
-                  : "max-h-[480px] min-h-[480px]"
+                  : "max-h-[min(480px,calc(100dvh-3rem))] min-h-[min(480px,calc(100dvh-3rem))]"
               )}
             >
               {filteredChat.length === 0 && (

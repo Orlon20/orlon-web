@@ -295,7 +295,7 @@ function AnalyticsContent() {
         <button
           type="button"
           onClick={() => stats.refetch()}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-8 items-center rounded-full px-2 text-xs font-medium outline-none focus-visible:ring-[3px] max-md:min-h-11"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-8 items-center rounded-full px-2 text-xs font-medium outline-none focus-visible:ring-[3px] max-md:min-h-11 pointer-coarse:min-h-11"
         >
           Refresh
         </button>
@@ -309,7 +309,7 @@ function AnalyticsContent() {
           <a
             key={id}
             href={`#analytics-${id}`}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex h-7 pointer-coarse:min-h-11 shrink-0 items-center rounded-full px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
           >
             {label}
           </a>
@@ -734,7 +734,7 @@ function AnalyticsContent() {
                   value={modelQuery}
                   onChange={(event) => setModelQuery(event.target.value)}
                   placeholder="Search"
-                  className="h-7 w-32 rounded-full pl-6 text-xs sm:w-44"
+                  className="h-7 pointer-coarse:min-h-11 w-32 rounded-full pl-6 text-xs sm:w-44"
                 />
               </label>
               <AdminSelect
@@ -747,7 +747,7 @@ function AnalyticsContent() {
                   { value: "latency", label: "Reply time" },
                 ]}
                 aria-label="Sort models"
-                className="h-7 w-auto rounded-full px-2.5 text-xs"
+                className="h-7 pointer-coarse:min-h-11 w-auto rounded-full px-2.5 text-xs"
               />
             </div>
           }

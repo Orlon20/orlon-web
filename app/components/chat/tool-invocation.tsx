@@ -210,7 +210,7 @@ export function ToolInvocation({
             setIsExpanded(!isExpanded)
           }}
           type="button"
-          className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-0.5 py-1.5 transition-colors"
+          className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-0.5 py-1.5 transition-colors pointer-coarse:min-h-11"
         >
           <div className="flex flex-1 flex-row items-center gap-2 text-left text-sm">
             <Nut className="text-muted-foreground size-4" />
@@ -500,7 +500,7 @@ function SingleToolCard({
           setIsExpanded(!isExpanded)
         }}
         type="button"
-        className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-0.5 py-1.5 transition-colors"
+        className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-0.5 py-1.5 transition-colors pointer-coarse:min-h-11"
       >
         <div className="flex min-w-0 flex-1 flex-row items-center gap-2 text-left text-sm">
           <Wrench className="text-muted-foreground size-4 shrink-0" />

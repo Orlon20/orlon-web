@@ -460,7 +460,7 @@ function Denied({ gate }: { gate: AdminGateView }) {
                   type="button"
                   onClick={copyId}
                   aria-label="Copy account ID"
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-7 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-7 pointer-coarse:size-11 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
                 >
                   {copied ? (
                     <Check className="size-3.5" strokeWidth={2} />
@@ -687,7 +687,7 @@ function MfaSetup({ home }: { username: string; home: string }) {
                   type="button"
                   onClick={() => copy(setup.secret, "secret")}
                   aria-label="Copy setup key"
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-7 shrink-0 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-7 pointer-coarse:size-11 shrink-0 place-items-center rounded-md outline-none focus-visible:ring-[3px]"
                 >
                   {copied === "secret" ? (
                     <Check className="size-3.5" strokeWidth={2} />

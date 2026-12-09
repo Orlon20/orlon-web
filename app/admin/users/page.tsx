@@ -62,7 +62,7 @@ type PlanFilter = "all" | AdminPlan
 type StatusFilter = "all" | "active" | "suspended"
 
 const selectClass =
-  "border-input bg-background text-foreground focus-visible:ring-ring h-8 rounded-full border px-2.5 text-xs outline-none focus-visible:ring-[3px]"
+  "border-input bg-background text-foreground focus-visible:ring-ring h-8 pointer-coarse:min-h-11 rounded-full border px-2.5 text-xs outline-none focus-visible:ring-[3px]"
 
 function BulkPlanDialog({
   open,
@@ -153,14 +153,14 @@ function BulkPlanDialog({
                 onChange={(e) => setFilterText(e.target.value)}
                 placeholder="Filter accounts..."
                 aria-label="Filter accounts"
-                className="h-8 text-[12px]"
+                className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
                 disabled={action.isPending}
               />
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-8 shrink-0 px-2.5 text-xs"
+                className="h-8 pointer-coarse:min-h-11 shrink-0 px-2.5 text-xs"
                 onClick={() =>
                   setPicked(new Set(visibleAccounts.map((a) => a.username)))
                 }
@@ -172,7 +172,7 @@ function BulkPlanDialog({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-8 shrink-0 px-2 text-xs"
+                className="h-8 pointer-coarse:min-h-11 shrink-0 px-2 text-xs"
                 onClick={() => setPicked(new Set())}
                 disabled={action.isPending || picked.size === 0}
               >
@@ -232,7 +232,7 @@ function BulkPlanDialog({
               rows={2}
               placeholder="alex, sam, taylor"
               aria-label="Usernames to grant"
-              className="min-h-14 text-[12px]"
+              className="min-h-14 text-[12px] pointer-coarse:text-base"
               disabled={action.isPending}
             />
           )}
@@ -273,7 +273,7 @@ function BulkPlanDialog({
           <div className="flex items-center gap-2">
             <Button
               size="sm"
-              className="h-8 rounded-full px-4 text-xs"
+              className="h-8 pointer-coarse:min-h-11 rounded-full px-4 text-xs"
               onClick={apply}
               disabled={targetUsers.length === 0 || action.isPending}
             >
@@ -285,7 +285,7 @@ function BulkPlanDialog({
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 rounded-full px-3 text-xs"
+              className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
               onClick={() => onOpenChange(false)}
               disabled={action.isPending}
             >
@@ -366,7 +366,7 @@ export default function AccountsPage() {
               setVisible(20)
             }}
             placeholder="Search accounts"
-            className="h-8 rounded-full pl-8 text-[12px]"
+            className="h-8 pointer-coarse:min-h-11 rounded-full pl-8 text-[12px] pointer-coarse:text-base"
           />
         </label>
         <AdminSelect
@@ -408,7 +408,7 @@ export default function AccountsPage() {
             }}
             aria-pressed={adminsOnly}
             className={cn(
-              "focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+              "focus-visible:ring-ring inline-flex h-8 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
               adminsOnly
                 ? "border-foreground/20 bg-accent text-foreground"
                 : "border-border/60 text-muted-foreground hover:text-foreground"
@@ -422,7 +422,7 @@ export default function AccountsPage() {
           <Button
             size="sm"
             variant={selectedUsers.size > 0 ? "default" : "outline"}
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
             onClick={() => setBulkOpen(true)}
           >
             <Users className="size-3.5" strokeWidth={1.8} />
@@ -674,7 +674,7 @@ export default function AccountsPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-full px-3 text-xs"
+                className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
                 onClick={() => setVisible((value) => value + 20)}
               >
                 Show {Math.min(20, remaining)} more

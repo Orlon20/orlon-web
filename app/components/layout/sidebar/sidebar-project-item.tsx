@@ -245,7 +245,7 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
             ref={inputRef}
             value={editName}
             onChange={handleInputChange}
-            className="text-sidebar-foreground max-h-full w-full bg-transparent text-sm focus:outline-none"
+            className="text-sidebar-foreground max-h-full w-full bg-transparent text-sm focus:outline-none pointer-coarse:text-base"
             onKeyDown={handleKeyDown}
             aria-label="Project name"
             autoFocus
@@ -253,7 +253,7 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
           <div className="flex gap-0.5">
             <button
               onClick={handleSaveClick}
-              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-7 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover)"
+              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-7 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11"
               type="button"
               aria-label="Save name"
             >
@@ -261,7 +261,7 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
             </button>
             <button
               onClick={handleCancelClick}
-              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-7 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover)"
+              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-7 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11"
               type="button"
               aria-label="Cancel rename"
             >

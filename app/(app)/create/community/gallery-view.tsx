@@ -669,12 +669,29 @@ function Skeletons() {
   )
 }
 
-function Message({ title, body }: { title: string; body?: string }) {
+function Message({
+  title,
+  body,
+  onRetry,
+}: {
+  title: string
+  body?: string
+  onRetry?: () => void
+}) {
   return (
     <div className="flex flex-col items-center py-20 text-center">
       <p className="text-sm font-medium">{title}</p>
       {body && (
         <p className="text-muted-foreground mt-1 max-w-sm text-sm">{body}</p>
+      )}
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="border-border bg-background hover:bg-accent focus-visible:ring-ring mt-4 inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-medium outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
+        >
+          Try again
+        </button>
       )}
     </div>
   )
@@ -800,6 +817,7 @@ export function GalleryView() {
           <Message
             title="The gallery couldn't load"
             body={feed.error.message}
+            onRetry={() => void feed.refetch()}
           />
         ) : closed ? (
           <Message

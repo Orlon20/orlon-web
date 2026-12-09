@@ -204,7 +204,7 @@ function ControlsPanel({
           />
           {!readOnly && (
             <SpecularButton
-              className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring ease-standard mt-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring ease-standard mt-3 inline-flex h-8 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50"
               onClick={savePauseMessage}
               disabled={action.isPending}
             >
@@ -238,7 +238,7 @@ function ControlsPanel({
                 { value: "info", label: "Info" },
                 { value: "warn", label: "Heads-up" },
               ]}
-              className="w-auto rounded-full px-3 text-xs"
+              className="w-auto rounded-full px-3 text-xs pointer-coarse:text-base"
               aria-label="Announcement style"
               disabled={readOnly}
             />
@@ -261,7 +261,7 @@ function ControlsPanel({
               >
                 <Button
                   size="sm"
-                  className="h-8 rounded-full px-3"
+                  className="h-8 pointer-coarse:min-h-11 rounded-full px-3"
                   disabled={action.isPending}
                 >
                   {announcement ? "Publish" : "Clear"}
@@ -313,7 +313,7 @@ function MaintenancePanel() {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
             disabled={action.isPending}
           >
             <Users className="size-3.5" strokeWidth={1.8} />
@@ -329,7 +329,7 @@ function MaintenancePanel() {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
             disabled={action.isPending}
           >
             <RefreshCw className="size-3.5" strokeWidth={1.8} />

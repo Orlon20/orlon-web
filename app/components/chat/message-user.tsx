@@ -145,10 +145,10 @@ export function MessageUser({
             }}
           />
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" className="min-h-11 md:min-h-8" onClick={handleEditCancel}>
+            <Button size="sm" variant="ghost" className="min-h-11 pointer-coarse:min-h-11 [@media(hover:hover)_and(pointer:fine)]:min-h-8" onClick={handleEditCancel}>
               Cancel
             </Button>
-            <Button size="sm" className="min-h-11 md:min-h-8" onClick={handleSave} disabled={!editInput.trim()}>
+            <Button size="sm" className="min-h-11 pointer-coarse:min-h-11 [@media(hover:hover)_and(pointer:fine)]:min-h-8" onClick={handleSave} disabled={!editInput.trim()}>
               Save
             </Button>
           </div>

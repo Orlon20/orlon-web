@@ -182,7 +182,7 @@ export default function AdminOverviewPage() {
         detail="Ask the owner to add Overview to your admin access. You can still use any section that is already assigned."
       >
         {can("analytics.view") && (
-          <Button asChild size="sm" className="h-8 rounded-full px-3">
+          <Button asChild size="sm" className="h-8 pointer-coarse:min-h-11 rounded-full px-3">
             <Link href="/admin/analytics">Open Analytics</Link>
           </Button>
         )}
@@ -432,7 +432,7 @@ export default function AdminOverviewPage() {
         hint={`Reported usage over the last ${range} days`}
         action={
           can("analytics.view") && (
-            <Button asChild size="sm" variant="ghost" className="h-8 gap-1.5">
+            <Button asChild size="sm" variant="ghost" className="h-8 pointer-coarse:min-h-11 gap-1.5">
               <Link href={goAnalytics("tokens")}>
                 Token analytics
                 <ArrowRight className="size-3.5" strokeWidth={1.8} />

@@ -213,7 +213,7 @@ export function RangePicker({
 }) {
   return (
     <div
-      className="border-border/65 bg-muted/40 inline-flex h-9 items-center rounded-full border p-0.5 max-md:h-auto"
+      className="border-border/65 bg-muted/40 inline-flex h-9 items-center rounded-full border p-0.5 max-md:h-auto pointer-coarse:h-auto"
       role="group"
       aria-label="Date range"
     >
@@ -224,7 +224,7 @@ export function RangePicker({
           onClick={() => onChange(range)}
           aria-pressed={value === range}
           className={cn(
-            "focus-visible:ring-ring h-7.5 rounded-full px-3 text-xs font-medium tabular-nums transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11",
+            "focus-visible:ring-ring h-7.5 rounded-full px-3 text-xs font-medium tabular-nums transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11 pointer-coarse:min-h-11",
             value === range
               ? "bg-selected text-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground"
@@ -344,7 +344,7 @@ export function UserAvatar({
   return (
     <Avatar
       className={cn(
-        size === "xs" ? "size-6" : size === "lg" ? "size-12" : "size-8",
+        size === "xs" ? "size-6" : size === "lg" ? "size-12" : "size-8 pointer-coarse:size-11",
         className
       )}
     >
@@ -435,7 +435,7 @@ export function AdminSelect({
         size="sm"
         aria-label={ariaLabel}
         className={cn(
-          "border-border/70 bg-background h-8 w-full rounded-lg px-2.5 text-[12px] shadow-none max-md:min-h-11",
+          "border-border/70 bg-background h-8 w-full rounded-lg px-2.5 text-[12px] shadow-none max-md:min-h-11 pointer-coarse:min-h-11 pointer-coarse:text-base",
           className
         )}
       >
@@ -446,7 +446,7 @@ export function AdminSelect({
           <SelectItem
             key={option.value || EMPTY_SELECT}
             value={option.value === "" ? EMPTY_SELECT : option.value}
-            className="text-[12px]"
+            className="text-[12px] pointer-coarse:text-base"
           >
             {option.label}
           </SelectItem>

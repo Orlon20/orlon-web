@@ -485,7 +485,7 @@ export function ChatInput({
           aria-label={`Accept suggestion: ${suggestion.trim()}`}
           onPointerDown={(event) => event.preventDefault()}
           onClick={acceptPrediction}
-          className="border-border/70 bg-popover text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring animate-in fade-in-0 slide-in-from-bottom-1 absolute bottom-full left-3 z-20 mb-2 flex h-8 max-w-[calc(100%-4rem)] min-w-0 items-center gap-2 rounded-lg border px-2.5 text-left text-xs outline-none duration-150 focus-visible:ring-[3px] motion-reduce:animate-none max-md:min-h-11"
+          className="border-border/70 bg-popover text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring animate-in fade-in-0 slide-in-from-bottom-1 absolute bottom-full left-3 z-20 mb-2 flex h-8 max-w-[calc(100%-4rem)] min-w-0 items-center gap-2 rounded-lg border px-2.5 text-left text-xs outline-none duration-150 focus-visible:ring-[3px] motion-reduce:animate-none max-md:min-h-11 pointer-coarse:min-h-11"
         >
           <span className="truncate">{suggestion.trim()}</span>
           <kbd className="bg-muted border-border/70 hidden shrink-0 rounded border px-1 py-px font-sans text-[10px] [@media(pointer:fine)]:inline">
@@ -530,7 +530,7 @@ export function ChatInput({
                 type="button"
                 onClick={() => onRemoveQueued?.(item.id)}
                 aria-label="Cancel queued message"
-                className="text-muted-icon hover:text-foreground focus-visible:ring-ring grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none hover:bg-(--chip-hover) focus-visible:ring-2 max-md:size-11"
+                className="text-muted-icon hover:text-foreground focus-visible:ring-ring grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none hover:bg-(--chip-hover) focus-visible:ring-2 max-md:size-11 pointer-coarse:size-11"
               >
                 <X className="size-3.5" strokeWidth={1.8} />
               </button>
@@ -554,7 +554,7 @@ export function ChatInput({
               {/* eslint-disable-next-line @next/next/no-img-element -- proxied reference */}
               <img src={imageReference.src} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
               <span className="text-sm">{imageReference.label}</span>
-              <Button type="button" variant="ghost" size="icon" className="size-8 rounded-lg max-md:size-11" aria-label="Remove reference image" onClick={onRemoveImageReference}>
+              <Button type="button" variant="ghost" size="icon" className="size-8 rounded-lg max-md:size-11 pointer-coarse:size-11" aria-label="Remove reference image" onClick={onRemoveImageReference}>
                 <X className="size-4" />
               </Button>
             </div>
@@ -582,7 +582,7 @@ export function ChatInput({
           onPaste={handlePaste}
           className={cn(
             COMPOSER_TEXTAREA,
-            "max-md:min-h-12 max-md:px-4",
+            "max-md:min-h-12 pointer-coarse:min-h-12 max-md:px-4",
             compact && "md:col-start-2 md:row-start-1 md:min-h-9 md:min-w-0 md:px-4 md:py-1.5 md:placeholder:truncate",
             // Still mounted, still focused, just hidden behind the wave.
             compact && voiceActive && "md:opacity-0"
@@ -639,7 +639,7 @@ export function ChatInput({
                   className={cn(
                     "h-9 rounded-full transition-[background-color,color,scale] duration-(--duration-hover) active:scale-[0.97]",
                     COMPOSER_MODEL,
-                    "max-md:h-11 max-md:max-w-full",
+                    "max-md:h-11 pointer-coarse:h-11 max-md:max-w-full",
                     compact && "md:max-w-40"
                   )}
                 />

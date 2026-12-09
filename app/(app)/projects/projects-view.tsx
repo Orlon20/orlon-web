@@ -112,7 +112,7 @@ function ProjectCard({
           <button
             type="button"
             aria-label={`${project.name} options`}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground ease-standard focus-visible:ring-ring absolute top-2.5 right-2.5 grid size-11 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:top-3 md:right-3 md:size-8 md:rounded-lg md:opacity-0 md:group-focus-within/card:opacity-100 md:group-hover/card:opacity-100 md:data-[state=open]:opacity-100"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground ease-standard focus-visible:ring-ring absolute top-2.5 right-2.5 grid size-11 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:size-11 [@media(hover:hover)_and(pointer:fine)]:top-3 [@media(hover:hover)_and(pointer:fine)]:right-3 [@media(hover:hover)_and(pointer:fine)]:size-8 [@media(hover:hover)_and(pointer:fine)]:rounded-lg [@media(hover:hover)_and(pointer:fine)]:opacity-0 [@media(hover:hover)_and(pointer:fine)]:group-focus-within/card:opacity-100 [@media(hover:hover)_and(pointer:fine)]:group-hover/card:opacity-100 [@media(hover:hover)_and(pointer:fine)]:data-[state=open]:opacity-100"
           >
             <MoreHorizontal className="size-4" strokeWidth={1.8} />
           </button>
@@ -266,7 +266,7 @@ export function ProjectsView() {
             }}
             placeholder="Search projects..."
             aria-label="Search projects"
-            className="bg-card border-border/60 placeholder:text-muted-foreground focus:border-border focus:ring-ring/30 h-11 w-full rounded-full border pr-10 pl-10 text-[15px] transition-[border-color,box-shadow] outline-none focus:ring-[3px] md:h-10 md:text-sm"
+            className="bg-card border-border/60 placeholder:text-muted-foreground focus:border-border focus:ring-ring/30 h-11 w-full rounded-full border pr-10 pl-10 text-[15px] transition-[border-color,box-shadow] outline-none focus:ring-[3px] pointer-coarse:h-11 pointer-coarse:text-base [@media(hover:hover)_and(pointer:fine)]:h-10 [@media(hover:hover)_and(pointer:fine)]:text-sm"
           />
           {query && (
             <button

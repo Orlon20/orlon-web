@@ -89,11 +89,11 @@ export default function LoginPage() {
         {/* @todo */}
         <p>
           By continuing, you agree to our{" "}
-          <Link href="/" className="text-foreground hover:underline">
+          <Link href="/terms" className="text-foreground hover:underline">
             Terms of Service
           </Link>{" "}
           and{" "}
-          <Link href="/" className="text-foreground hover:underline">
+          <Link href="/privacy" className="text-foreground hover:underline">
             Privacy Policy
           </Link>
         </p>

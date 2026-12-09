@@ -8,7 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState } from "react"
 
 const FOOTER_LINK =
-  "ease-standard inline-flex py-1.5 text-[13.5px] text-white/64 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 max-sm:py-2"
+  "ease-standard inline-flex min-h-11 items-center py-1.5 text-[13.5px] text-white/64 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 max-sm:py-2 [@media(hover:hover)_and(pointer:fine)]:min-h-6"
 const FOOTER_HEADING = "text-xs font-medium text-white/80"
 
 export type SiteAnchor = { href: string; label: string }
@@ -57,7 +57,7 @@ export function SiteHeader({
           <a
             href="/"
             className={cn(
-              "ease-standard group h-8 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.07] px-3.5 text-[13px] font-medium whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,border-color,transform] duration-150 hover:border-white/[0.24] hover:bg-white/[0.12] active:scale-[0.97]",
+              "ease-standard group h-8 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.07] px-3.5 text-[13px] font-medium whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,border-color,transform] duration-150 hover:border-white/[0.24] hover:bg-white/[0.12] active:scale-[0.97] pointer-coarse:min-h-11",
               hideMobileChatAction ? "hidden md:inline-flex" : "inline-flex"
             )}
           >

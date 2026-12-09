@@ -260,7 +260,7 @@ export default function CodeModelsPage() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search models"
-            className="h-8 rounded-full pl-8 text-[12px]"
+            className="h-8 pointer-coarse:min-h-11 rounded-full pl-8 text-[12px] pointer-coarse:text-base"
           />
         </label>
         <AdminSelect
@@ -331,7 +331,7 @@ export default function CodeModelsPage() {
                   className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors xl:flex-row xl:items-center"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="bg-muted/50 border-border/50 grid size-8 shrink-0 place-items-center rounded-lg border">
+                    <div className="bg-muted/50 border-border/50 grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border">
                       <AdminModelIcon model={model} className="size-4.5" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -398,7 +398,7 @@ export default function CodeModelsPage() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <div
                           className={cn(
-                            "border-border/60 bg-background flex h-7 items-center gap-1.5 rounded-full border px-2",
+                            "border-border/60 bg-background flex h-7 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full border px-2",
                             model.unlimited && "opacity-50"
                           )}
                           title={
@@ -448,7 +448,7 @@ export default function CodeModelsPage() {
                                 void setWeight(model, tier, w)
                               }
                             }}
-                            className="accent-foreground h-1 w-20 cursor-pointer disabled:cursor-not-allowed"
+                            className="accent-foreground h-1 w-20 cursor-pointer disabled:cursor-not-allowed pointer-coarse:h-2 pointer-coarse:w-28"
                           />
                           <input
                             type="number"
@@ -491,7 +491,7 @@ export default function CodeModelsPage() {
                                 ;(e.target as HTMLInputElement).blur()
                               }
                             }}
-                            className="text-foreground w-12 bg-transparent text-right text-xs tabular-nums outline-none disabled:cursor-not-allowed"
+                            className="text-foreground w-12 bg-transparent text-right text-xs tabular-nums outline-none disabled:cursor-not-allowed pointer-coarse:w-16 pointer-coarse:text-base"
                           />
                           <span className="text-muted-foreground text-[11px]">
                             ×
@@ -503,7 +503,7 @@ export default function CodeModelsPage() {
                                 disabled={action.isPending}
                                 onClick={() => void setWeight(model, tier, 1)}
                                 title="Reset weight to 1×"
-                                className="text-muted-foreground hover:text-foreground ml-0.5 text-[11px] font-medium transition-colors disabled:opacity-50"
+                                className="text-muted-foreground hover:text-foreground ml-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:px-2"
                               >
                                 Reset
                               </button>
@@ -516,7 +516,7 @@ export default function CodeModelsPage() {
                           onClick={() => void toggleUnlimited(model, tier)}
                           title="Exclude this model from usage limits in Orlon Code"
                           className={cn(
-                            "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                            "focus-visible:ring-ring inline-flex h-7 pointer-coarse:min-h-11 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                             model.unlimited
                               ? "border-success/35 bg-success/12 text-success"
                               : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
@@ -533,7 +533,7 @@ export default function CodeModelsPage() {
                           }))}
                           disabled={action.isPending}
                           aria-label={`Access for ${model.name} in Orlon Code`}
-                          className="h-7 w-auto rounded-full px-2.5 text-xs"
+                          className="h-7 pointer-coarse:min-h-11 w-auto rounded-full px-2.5 text-xs pointer-coarse:text-base"
                         />
                       </div>
                     )}

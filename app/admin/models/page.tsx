@@ -132,21 +132,21 @@ function ModelEditDialog({
               value={name}
               onChange={(event) => setName(event.target.value)}
               maxLength={60}
-              className="h-8 text-[12px]"
+              className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
               required
             />
           </label>
-          <label className="grid gap-1.5 text-xs">
+          <label className="grid gap-1.5 text-xs pointer-coarse:text-base">
             <span className="text-muted-foreground">Description</span>
             <Input
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               maxLength={160}
-              className="h-8 text-[12px]"
+              className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
             />
           </label>
           <div className="grid grid-cols-2 gap-2.5">
-            <label className="grid gap-1.5 text-xs">
+            <label className="grid gap-1.5 text-xs pointer-coarse:text-base">
               <span className="text-muted-foreground">Input $ / 1M</span>
               <Input
                 type="number"
@@ -154,7 +154,7 @@ function ModelEditDialog({
                 step="0.01"
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
-                className="h-8 text-[12px]"
+                className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
                 required
               />
             </label>
@@ -166,7 +166,7 @@ function ModelEditDialog({
                 step="0.01"
                 value={output}
                 onChange={(event) => setOutput(event.target.value)}
-                className="h-8 text-[12px]"
+                className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
                 required
               />
             </label>
@@ -208,7 +208,7 @@ function ModelEditDialog({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 rounded-full px-3"
+              className="h-8 pointer-coarse:min-h-11 rounded-full px-3"
               onClick={onClose}
             >
               Cancel
@@ -216,7 +216,7 @@ function ModelEditDialog({
             <Button
               type="submit"
               size="sm"
-              className="h-8 rounded-full px-3"
+              className="h-8 pointer-coarse:min-h-11 rounded-full px-3"
               disabled={action.isPending}
             >
               {action.isPending && (
@@ -272,7 +272,7 @@ function PendingModels({
           <Button
             variant="outline"
             size="sm"
-            className="h-7 rounded-full px-2 text-xs"
+            className="h-7 pointer-coarse:min-h-11 rounded-full px-2 text-xs"
             onClick={onCheck}
             disabled={checking}
           >
@@ -298,7 +298,7 @@ function PendingModels({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search discovered models"
-            className="h-7 rounded-full pl-7 text-xs"
+            className="h-7 pointer-coarse:min-h-11 rounded-full pl-7 text-xs pointer-coarse:text-base"
           />
         </label>
         <span className="text-muted-foreground text-xs tabular-nums">
@@ -323,7 +323,7 @@ function PendingModels({
           <Button
             variant="outline"
             size="sm"
-            className="h-7 rounded-full px-2 text-xs"
+            className="h-7 pointer-coarse:min-h-11 rounded-full px-2 text-xs"
             onClick={onCheck}
           >
             Try again
@@ -355,7 +355,7 @@ function PendingModels({
                 className="flex flex-col gap-2 px-3.5 py-2.5 xl:flex-row xl:items-center"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <div className="bg-muted/50 border-border/50 mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border">
+                  <div className="bg-muted/50 border-border/50 mt-0.5 grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border">
                     <AdminModelIcon model={model} className="size-4.5" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -401,7 +401,7 @@ function PendingModels({
                       }))
                     }
                     className={cn(
-                      "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2",
+                      "focus-visible:ring-ring inline-flex h-7 pointer-coarse:min-h-11 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2",
                       (unlimitedMap[model.id] ?? model.unlimited)
                         ? "border-success/35 bg-success/12 text-success"
                         : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
@@ -427,11 +427,11 @@ function PendingModels({
                       label: TIER_LABEL[option],
                     }))}
                     aria-label={`Plan for ${model.name}`}
-                    className="h-7 w-auto rounded-full px-2.5 text-xs"
+                    className="h-7 pointer-coarse:min-h-11 w-auto rounded-full px-2.5 text-xs"
                   />
                   <Button
                     size="sm"
-                    className="h-7 rounded-full px-2.5 text-xs"
+                    className="h-7 pointer-coarse:min-h-11 rounded-full px-2.5 text-xs"
                     onClick={() =>
                       void onApprove(
                         model,
@@ -448,7 +448,7 @@ function PendingModels({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="text-muted-foreground hover:text-destructive h-7 rounded-full px-2 text-xs"
+                    className="text-muted-foreground hover:text-destructive h-7 pointer-coarse:min-h-11 rounded-full px-2 text-xs"
                     onClick={() => void onDismiss(model)}
                     disabled={busy}
                     aria-label={`Dismiss ${model.name}`}
@@ -683,7 +683,7 @@ export default function ModelsPage() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search models"
-            className="h-8 rounded-full pl-8 text-[12px]"
+            className="h-8 pointer-coarse:min-h-11 rounded-full pl-8 text-[12px] pointer-coarse:text-base"
           />
         </label>
         <AdminSelect
@@ -770,7 +770,7 @@ export default function ModelsPage() {
                   className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors xl:flex-row xl:items-center"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="bg-muted/50 border-border/50 grid size-8 shrink-0 place-items-center rounded-lg border">
+                    <div className="bg-muted/50 border-border/50 grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border">
                       <AdminModelIcon model={model} className="size-4.5" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -817,7 +817,7 @@ export default function ModelsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 rounded-full px-2.5 text-xs"
+                        className="h-7 pointer-coarse:min-h-11 rounded-full px-2.5 text-xs"
                         onClick={() => restore(model)}
                         disabled={action.isPending}
                       >
@@ -832,7 +832,7 @@ export default function ModelsPage() {
                           onClick={() => void toggleUnlimited(model)}
                           title="Exclude this model from usage limits"
                           className={cn(
-                            "focus-visible:ring-ring inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                            "focus-visible:ring-ring inline-flex h-7 pointer-coarse:min-h-11 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                             unlimited
                               ? "border-success/35 bg-success/12 text-success"
                               : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
@@ -849,12 +849,12 @@ export default function ModelsPage() {
                           }))}
                           disabled={action.isPending}
                           aria-label={`Access for ${model.name}`}
-                          className="h-7 w-auto rounded-full px-2.5 text-xs"
+                          className="h-7 pointer-coarse:min-h-11 w-auto rounded-full px-2.5 text-xs"
                         />
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 rounded-full px-2.5 text-xs"
+                          className="h-7 pointer-coarse:min-h-11 rounded-full px-2.5 text-xs"
                           onClick={() => setEditing(model)}
                           disabled={action.isPending}
                         >
@@ -876,7 +876,7 @@ export default function ModelsPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="text-muted-foreground hover:text-destructive h-7 rounded-full px-2 text-xs"
+                            className="text-muted-foreground hover:text-destructive h-7 pointer-coarse:min-h-11 rounded-full px-2 text-xs"
                             disabled={action.isPending}
                           >
                             Remove

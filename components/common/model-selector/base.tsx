@@ -231,7 +231,7 @@ export function ModelSelector({
         aria-pressed={selectedModelId === model.id}
         data-selected={selectedModelId === model.id}
         className={cn(
-          "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors duration-(--duration-hover) max-md:min-h-11",
+          "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors duration-(--duration-hover) max-md:min-h-11 pointer-coarse:min-h-11",
           "hover:bg-accent/50 hover:text-accent-foreground",
           "focus-visible:bg-accent/50 focus-visible:text-accent-foreground focus-visible:outline-hidden",
           "active:bg-accent/75",
@@ -468,7 +468,7 @@ export function ModelSelector({
                   <Input
                     ref={searchInputRef}
                     placeholder="Search models"
-                    className="h-8.5 rounded-xl border-0 bg-transparent pl-8 text-[13px] shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    className="h-8.5 rounded-xl border-0 bg-transparent pl-8 text-[13px] shadow-none focus-visible:ring-0 dark:bg-transparent pointer-coarse:min-h-11 pointer-coarse:text-base"
                     value={searchQuery}
                     onChange={handleSearchChange}
                     onClick={(e) => e.stopPropagation()}

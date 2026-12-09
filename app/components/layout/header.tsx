@@ -86,14 +86,14 @@ export function Header() {
             <button
               type="button"
               onClick={() => setAuthMode("login")}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.97] focus-visible:ring-ring inline-flex h-8.5 items-center rounded-full px-3.5 text-[13px] font-medium shadow-xs transition-[background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.97] focus-visible:ring-ring inline-flex h-8.5 items-center rounded-full px-3.5 text-[13px] font-medium shadow-xs transition-[background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11 pointer-coarse:min-h-11"
             >
               Log in
             </button>
             <button
               type="button"
               onClick={() => setAuthMode("signup")}
-              className="text-foreground/90 hover:text-foreground active:scale-[0.97] focus-visible:ring-ring hidden h-8.5 items-center rounded-full border border-black/[0.08] bg-black/[0.03] px-3.5 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-(--duration-hover) hover:bg-black/[0.06] sm:inline-flex dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.09] outline-none focus-visible:ring-[3px] max-md:min-h-11"
+              className="text-foreground/90 hover:text-foreground active:scale-[0.97] focus-visible:ring-ring hidden h-8.5 items-center rounded-full border border-black/[0.08] bg-black/[0.03] px-3.5 text-[13px] font-medium transition-[background-color,border-color,color,transform] duration-(--duration-hover) hover:bg-black/[0.06] sm:inline-flex dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.09] outline-none focus-visible:ring-[3px] max-md:min-h-11 pointer-coarse:min-h-11"
             >
               Sign up
             </button>

@@ -461,7 +461,7 @@ function BuildDrop({
 
       {file ? (
         <div className="flex items-center gap-2.5">
-          <span className="bg-foreground text-background grid size-8 shrink-0 place-items-center rounded-lg">
+          <span className="bg-foreground text-background grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg">
             <FileUp className="size-4" strokeWidth={1.8} />
           </span>
           <span className="min-w-0 flex-1">
@@ -478,7 +478,7 @@ function BuildDrop({
               if (input.current) input.current.value = ""
             }}
             aria-label={`Remove the ${meta.label} build`}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-7 shrink-0 place-items-center rounded-md transition-colors"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-7 pointer-coarse:size-11 shrink-0 place-items-center rounded-md transition-colors"
           >
             <X className="size-3.5" strokeWidth={2} />
           </button>

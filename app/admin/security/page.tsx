@@ -169,7 +169,7 @@ export default function SecurityPage() {
             <Button
               size="sm"
               variant="outline"
-              className="mt-3 h-8 rounded-full px-3 text-xs"
+              className="mt-3 h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
               onClick={rotate}
               disabled={busy !== null}
             >
@@ -207,7 +207,7 @@ export default function SecurityPage() {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 rounded-full px-2.5 text-xs"
+                className="h-8 pointer-coarse:min-h-11 rounded-full px-2.5 text-xs"
                 disabled={busy !== null}
               >
                 {busy === "mine" ? (
@@ -235,7 +235,7 @@ export default function SecurityPage() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-muted-foreground hover:text-destructive h-8 rounded-full px-2.5 text-xs"
+                  className="text-muted-foreground hover:text-destructive h-8 pointer-coarse:min-h-11 rounded-full px-2.5 text-xs"
                   disabled={busy !== null}
                 >
                   {busy === "all" && (
@@ -260,7 +260,7 @@ export default function SecurityPage() {
             <Button
               size="sm"
               variant="outline"
-              className="h-7 rounded-full px-2.5 text-xs"
+              className="h-7 pointer-coarse:min-h-11 rounded-full px-2.5 text-xs"
               onClick={copyCodes}
             >
               {copied ? (

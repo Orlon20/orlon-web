@@ -109,7 +109,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
     <section className="border-border/60 bg-card rounded-lg border p-3.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5">
-          <span className="bg-accent text-foreground grid size-8 shrink-0 place-items-center rounded-full">
+          <span className="bg-accent text-foreground grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-full">
             <UserRoundCog className="size-4" strokeWidth={1.8} />
           </span>
           <div>
@@ -146,8 +146,8 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
         </p>
       ) : grant.isPending ? (
         <div className="mt-3 space-y-2" aria-busy="true">
-          <div className="bg-muted/40 h-8 animate-pulse rounded-md" />
-          <div className="bg-muted/40 h-8 animate-pulse rounded-md" />
+          <div className="bg-muted/40 h-8 pointer-coarse:min-h-11 animate-pulse rounded-md" />
+          <div className="bg-muted/40 h-8 pointer-coarse:min-h-11 animate-pulse rounded-md" />
         </div>
       ) : grant.isError ? (
         <div className="mt-3 flex items-center gap-2">
@@ -157,7 +157,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="outline"
-            className="h-7 rounded-full px-2 text-xs"
+            className="h-7 pointer-coarse:min-h-11 rounded-full px-2 text-xs"
             onClick={() => grant.refetch()}
           >
             Try again
@@ -220,7 +220,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
           <div className="border-border/50 mt-3 flex flex-wrap items-center gap-2 border-t pt-2.5">
             <Button
               size="sm"
-              className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
+              className="h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
               onClick={save}
               disabled={busy || selected.size === 0}
             >
@@ -245,7 +245,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="text-muted-foreground hover:text-destructive h-8 rounded-full px-3 text-xs max-md:min-h-11"
+                  className="text-muted-foreground hover:text-destructive h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
                   disabled={busy}
                 >
                   Remove access
@@ -256,7 +256,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-muted-foreground h-8 rounded-full px-3 text-xs max-md:min-h-11"
+                className="text-muted-foreground h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
                 onClick={() => {
                   setDraft(null)
                   setMessage(null)
@@ -276,7 +276,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
+            className="h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
             onClick={() => {
               setDraft(new Set(["overview.view"]))
               setMessage(null)

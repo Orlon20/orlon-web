@@ -154,7 +154,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
             ref={inputRef}
             value={editTitle}
             onChange={handleInputChange}
-            className="text-primary flex-1 bg-transparent text-[0.9375rem] font-medium focus:outline-none"
+            className="text-primary flex-1 bg-transparent text-[0.9375rem] font-medium focus:outline-none pointer-coarse:text-base"
             onKeyDown={handleKeyDown}
             aria-label="Chat title"
             autoFocus
@@ -162,7 +162,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
           <div className="ml-2 flex gap-1">
             <button
               onClick={handleSaveClick}
-              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-11 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) md:size-6"
+              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-11 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11 [@media(hover:hover)_and(pointer:fine)]:size-6"
               type="button"
               aria-label="Save name"
             >
@@ -170,7 +170,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
             </button>
             <button
               onClick={handleCancelClick}
-              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-11 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) md:size-6"
+              className="hover:bg-secondary text-muted-foreground hover:text-primary flex size-11 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11 [@media(hover:hover)_and(pointer:fine)]:size-6"
               type="button"
               aria-label="Cancel rename"
             >

@@ -342,7 +342,7 @@ export function Create3DComposer({
           onPaste={handlePaste}
           className={cn(
             COMPOSER_TEXTAREA,
-            "max-md:min-h-12 max-md:px-4",
+            "max-md:min-h-12 pointer-coarse:min-h-12 max-md:px-4",
             compact && "md:col-start-2 md:row-start-1 md:min-h-9 md:min-w-0 md:px-4 md:py-1.5 md:placeholder:truncate",
             compact && voiceActive && "md:opacity-0"
           )}
@@ -408,7 +408,7 @@ export function Create3DComposer({
                   className={cn(
                     "h-9 rounded-full transition-[background-color,color,scale] duration-(--duration-hover) active:scale-[0.97]",
                     COMPOSER_MODEL,
-                    "max-md:h-11 max-md:max-w-full",
+                    "max-md:h-11 pointer-coarse:h-11 max-md:max-w-full",
                     compact && "md:max-w-40"
                   )}
                 />

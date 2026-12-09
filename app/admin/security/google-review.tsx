@@ -30,7 +30,7 @@ export function GoogleSignInReview() {
         <Button
           size="sm"
           variant="outline"
-          className="h-7 rounded-full px-3 text-xs"
+          className="h-7 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
           disabled={audit.isFetching}
           onClick={() => (run ? void audit.refetch() : setRun(true))}
         >

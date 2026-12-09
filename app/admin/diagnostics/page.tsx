@@ -233,7 +233,7 @@ export default function DiagnosticsPage() {
                 onBlur={() => setSearch(query)}
                 placeholder="Search errors, versions, devices"
                 aria-label="Search issues"
-                className="h-8 w-56 text-sm"
+                className="h-8 pointer-coarse:min-h-11 w-56 text-sm"
               />
             </form>
           </div>

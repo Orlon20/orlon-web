@@ -50,7 +50,7 @@ export function SidebarProjectMenu({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="text-muted-icon hover:text-foreground focus-visible:text-foreground flex size-8 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) outline-none max-md:size-11"
+            className="text-muted-icon hover:text-foreground focus-visible:text-foreground flex size-8 items-center justify-center rounded-md p-1 ease-standard transition-colors duration-(--duration-hover) outline-none max-md:size-11 pointer-coarse:size-11"
             onClick={(e) => e.stopPropagation()}
             aria-label={`Options for project ${project.name || "this project"}`}
           >

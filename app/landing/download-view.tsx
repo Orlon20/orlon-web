@@ -47,7 +47,7 @@ const ICON = "size-[18px] shrink-0"
 const PRIMARY =
   "ease-standard inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-6 text-[14.5px] font-medium text-[#09090b] shadow-[0_1px_2px_rgba(0,0,0,0.45),0_0_28px_-6px_rgba(255,255,255,0.35)] transition-[background-color,transform,box-shadow] duration-150 outline-none hover:bg-white hover:shadow-[0_4px_16px_-2px_rgba(255,255,255,0.28)] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b] active:scale-[0.975]"
 const SECONDARY =
-  "ease-standard inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/[0.11] bg-[#16161a] px-4 text-sm font-medium text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-[background-color,border-color,transform] duration-150 outline-none hover:border-white/[0.2] hover:bg-[#222228] focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.97]"
+  "ease-standard inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/[0.11] bg-[#16161a] px-4 text-sm font-medium text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-[background-color,border-color,transform] duration-150 outline-none hover:border-white/[0.2] hover:bg-[#222228] focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.97] pointer-coarse:h-11"
 const QUIET_LINK =
   "ease-standard inline-flex h-11 items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-5 text-[14px] font-medium text-white/80 backdrop-blur-sm transition-[background-color,border-color,color,transform] duration-150 outline-none hover:border-white/[0.18] hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
 
@@ -226,7 +226,7 @@ function CopyCommand({ command }: { command: string }) {
           window.setTimeout(() => setCopied(false), 1600)
         }}
         aria-label={copied ? "Copied" : "Copy command"}
-        className="ease-standard inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-white/60 transition-colors duration-150 outline-none hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
+        className="ease-standard inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-white/60 transition-colors duration-150 outline-none hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 pointer-coarse:min-h-11"
       >
         {copied ? (
           <>
@@ -358,7 +358,7 @@ export function DownloadView() {
                       aria-selected={active}
                       onClick={() => setPickedPlatform(tab.id)}
                       className={cn(
-                        "ease-standard flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150",
+                        "ease-standard flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 pointer-coarse:h-11",
                         active
                           ? "bg-[#f4f4f5] text-[#09090b] shadow-sm"
                           : "text-white/65 hover:bg-white/[0.06] hover:text-white"

@@ -154,7 +154,7 @@ function PlanForm({ user }: { user: AdminUser }) {
           requireText={user.username}
           onConfirm={save}
         >
-          <Button size="sm" className="h-8 rounded-full px-3 max-md:min-h-11">
+          <Button size="sm" className="h-8 rounded-full px-3 max-md:min-h-11 pointer-coarse:min-h-11">
             Save access
           </Button>
         </AdminConfirm>
@@ -247,7 +247,7 @@ function AllowanceForm({ user }: { user: AdminUser }) {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          className="h-8 rounded-full px-3 max-md:min-h-11"
+          className="h-8 rounded-full px-3 max-md:min-h-11 pointer-coarse:min-h-11"
           onClick={save}
           disabled={action.isPending}
         >
@@ -326,7 +326,7 @@ function BankedResetsCard({ user }: { user: AdminUser }) {
               confirmLabel={label}
               onConfirm={apply}
             >
-              <Button size="sm" variant="outline" disabled={!valid} className="h-9 rounded-full max-md:min-h-11">
+              <Button size="sm" variant="outline" disabled={!valid} className="h-9 rounded-full max-md:min-h-11 pointer-coarse:min-h-11">
                 {label} resets
               </Button>
             </AdminConfirm>
@@ -400,7 +400,7 @@ function AccessCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 max-md:min-h-11"
+            className="h-8 rounded-full px-3 max-md:min-h-11 pointer-coarse:min-h-11"
             onClick={restore}
             disabled={action.isPending}
           >
@@ -476,7 +476,7 @@ function AccessCard({ user }: { user: AdminUser }) {
           requireText={user.username}
           onConfirm={signOut}
         >
-          <Button size="sm" variant="outline" className="h-8 rounded-full px-3 max-md:min-h-11">
+          <Button size="sm" variant="outline" className="h-8 rounded-full px-3 max-md:min-h-11 pointer-coarse:min-h-11">
             <KeyRound className="size-3.5" strokeWidth={1.8} />
             Sign out devices
           </Button>
@@ -494,7 +494,7 @@ function AccessCard({ user }: { user: AdminUser }) {
           requireText={user.username}
           onConfirm={resetUsage}
         >
-          <Button size="sm" variant="outline" className="h-8 rounded-full px-3 max-md:min-h-11">
+          <Button size="sm" variant="outline" className="h-8 rounded-full px-3 max-md:min-h-11 pointer-coarse:min-h-11">
             <RotateCcw className="size-3.5" strokeWidth={1.8} />
             Reset usage
           </Button>
@@ -589,13 +589,13 @@ function SupportCard({ user }: { user: AdminUser }) {
               maxLength={240}
               placeholder="Reason shown to them"
               aria-label="Warning reason"
-              className="h-8 text-xs"
+              className="h-8 pointer-coarse:min-h-11 text-xs pointer-coarse:text-base"
               disabled={action.isPending}
             />
             <Button
               size="sm"
               variant="outline"
-              className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
+              className="h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
               disabled={!warning.trim() || action.isPending}
               onClick={() =>
                 run(
@@ -623,7 +623,7 @@ function SupportCard({ user }: { user: AdminUser }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 rounded-full px-2 text-xs max-md:min-h-11"
+                  className="h-8 rounded-full px-2 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
                   disabled={action.isPending}
                 >
                   Clear
@@ -651,7 +651,7 @@ function SupportCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
+            className="h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
             disabled={action.isPending}
             onClick={() =>
               run(
@@ -676,7 +676,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               onChange={(event) => setRename(event.target.value)}
               maxLength={24}
               aria-label="New username"
-              className="h-8 text-xs"
+              className="h-8 pointer-coarse:min-h-11 text-xs pointer-coarse:text-base"
               disabled={action.isPending}
             />
             <AdminConfirm
@@ -695,7 +695,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
+                className="h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
                 disabled={
                   action.isPending ||
                   !rename.trim() ||
@@ -722,7 +722,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               maxLength={128}
               placeholder="8–128 characters"
               aria-label="New password"
-              className="h-8 text-xs"
+              className="h-8 pointer-coarse:min-h-11 text-xs pointer-coarse:text-base"
               disabled={action.isPending}
             />
             <AdminConfirm
@@ -746,7 +746,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
+                className="h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
                 disabled={action.isPending || password.length < 8}
               >
                 Set
@@ -768,7 +768,7 @@ function SupportCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="outline"
-            className="h-8 rounded-full px-3 text-xs max-md:min-h-11"
+            className="h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
             disabled={action.isPending}
           >
             <Unlock className="size-3.5" strokeWidth={1.8} />
@@ -792,7 +792,7 @@ function SupportCard({ user }: { user: AdminUser }) {
           <Button
             size="sm"
             variant="destructive"
-            className="ml-auto h-8 rounded-full px-3 text-xs max-md:min-h-11"
+            className="ml-auto h-8 rounded-full px-3 text-xs max-md:min-h-11 pointer-coarse:min-h-11"
             disabled={action.isPending}
           >
             <Trash2 className="size-3.5" strokeWidth={1.8} />

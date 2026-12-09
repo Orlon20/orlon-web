@@ -285,7 +285,7 @@ export function Stage({
           role="dialog"
           aria-label="Dimensions and print readiness"
           className={cn(
-            "bg-popover/92 border-border/75 shadow-elevated absolute left-1/2 z-20 w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-2xl border p-3.5 text-xs backdrop-blur-xl",
+            "bg-popover/92 border-border/75 shadow-elevated absolute left-1/2 z-20 max-h-[calc(100dvh-8rem)] w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-y-auto rounded-2xl border p-3.5 text-xs backdrop-blur-xl",
             expanded
               ? explodeOpen || explode > 0
                 ? "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+6.75rem)]"

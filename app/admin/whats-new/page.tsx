@@ -201,14 +201,14 @@ export default function WhatsNewPage() {
                       maxLength={LIMITS.heading}
                       onChange={(e) => setItem(i, 0, e.target.value)}
                       placeholder="Heading"
-                      className="h-8 text-sm font-medium"
+                      className="h-8 pointer-coarse:min-h-11 text-sm font-medium"
                     />
                     <Input
                       value={text}
                       maxLength={LIMITS.text}
                       onChange={(e) => setItem(i, 1, e.target.value)}
                       placeholder="One sentence on what it means for people"
-                      className="h-8 text-sm"
+                      className="h-8 pointer-coarse:min-h-11 text-sm"
                     />
                   </div>
                   <Button
@@ -216,7 +216,7 @@ export default function WhatsNewPage() {
                     size="icon"
                     variant="ghost"
                     aria-label="Remove item"
-                    className="size-8 shrink-0"
+                    className="size-8 pointer-coarse:size-11 shrink-0"
                     disabled={draft.items.length === 1}
                     onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}
                   >
@@ -229,7 +229,7 @@ export default function WhatsNewPage() {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-8 w-fit rounded-full px-3 text-xs"
+                  className="h-8 pointer-coarse:min-h-11 w-fit rounded-full px-3 text-xs"
                   onClick={() => setDraft((d) => ({ ...d, items: [...d.items, ["", ""]] }))}
                 >
                   <Plus className="size-3.5" />
@@ -239,12 +239,12 @@ export default function WhatsNewPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" size="sm" className="h-8 rounded-full px-4 text-xs" disabled={Boolean(problem) || action.isPending}>
+              <Button type="submit" size="sm" className="h-8 pointer-coarse:min-h-11 rounded-full px-4 text-xs" disabled={Boolean(problem) || action.isPending}>
                 {action.isPending && <Loader2 className="size-3.5 animate-spin" />}
                 {editing ? "Update" : "Publish"}
               </Button>
               {draft !== EMPTY && (
-                <Button type="button" size="sm" variant="ghost" className="h-8 rounded-full px-3 text-xs" onClick={() => setDraft(EMPTY)}>
+                <Button type="button" size="sm" variant="ghost" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" onClick={() => setDraft(EMPTY)}>
                   Start over
                 </Button>
               )}
@@ -287,7 +287,7 @@ export default function WhatsNewPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 rounded-full px-3 text-xs"
+                    className="h-7 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
                     onClick={() => {
                       setMessage(null)
                       setDraft({ version: entry.version, title: entry.title, items: entry.items.map((it) => [...it] as [string, string]) })
@@ -303,7 +303,7 @@ export default function WhatsNewPage() {
                     confirmLabel="Remove"
                     onConfirm={() => remove(entry)}
                   >
-                    <Button size="sm" variant="ghost" className="text-destructive h-7 rounded-full px-3 text-xs" disabled={action.isPending}>
+                    <Button size="sm" variant="ghost" className="text-destructive h-7 pointer-coarse:min-h-11 rounded-full px-3 text-xs" disabled={action.isPending}>
                       Remove
                     </Button>
                   </AdminConfirm>
