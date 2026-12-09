@@ -230,11 +230,11 @@ function CommandItemRow({
       </div>
 
       <div className="relative flex min-w-[140px] flex-shrink-0 items-center justify-end">
-        <div className="text-muted-foreground ease-standard mr-2 text-xs transition-opacity duration-(--duration-hover) [@media(hover:hover)_and(pointer:fine)]:group-hover:opacity-0">
+        <div className="text-muted-foreground ease-standard mr-2 text-xs transition-opacity duration-(--duration-hover) [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-0">
           {formatDate(chat.updated_at || chat.created_at)}
         </div>
 
-        <div className="ease-standard absolute right-0 flex translate-x-1 gap-1 opacity-100 transition-[opacity,transform] duration-(--duration-select) [@media(hover:hover)_and(pointer:fine)]:translate-x-1 [@media(hover:hover)_and(pointer:fine)]:opacity-0 [@media(hover:hover)_and(pointer:fine)]:group-hover:translate-x-0 [@media(hover:hover)_and(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and(pointer:fine)]:group-focus-within:translate-x-0 [@media(hover:hover)_and(pointer:fine)]:group-focus-within:opacity-100">
+        <div className="ease-standard absolute right-0 flex translate-x-1 gap-1 opacity-100 transition-[opacity,transform] duration-(--duration-select) [@media(hover:hover)_and_(pointer:fine)]:translate-x-1 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:translate-x-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

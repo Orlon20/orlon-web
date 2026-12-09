@@ -372,7 +372,7 @@ function CanvasSession({
             onClick={() => setWide((w) => !w)}
             aria-label={wide ? "Restore pane width" : "Widen canvas pane"}
             title={wide ? "Standard width" : "Wide canvas"}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring hidden size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:flex pointer-coarse:size-11 [@media(hover:hover)_and(pointer:fine)]:flex"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring hidden size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:flex pointer-coarse:size-11 [@media(hover:hover)_and_(pointer:fine)]:flex"
           >
             {wide ? (
               <Minimize2 className="size-3.5" strokeWidth={1.8} />

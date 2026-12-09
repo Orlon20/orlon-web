@@ -834,9 +834,9 @@ export function ArtCanvasView() {
   )
 
   const TOOL_BUTTON =
-    "ease-standard focus-visible:ring-ring relative grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-35 pointer-coarse:size-11 [@media(hover:hover)_and(pointer:fine)]:size-8"
+    "ease-standard focus-visible:ring-ring relative grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-35 pointer-coarse:size-11 [@media(hover:hover)_and_(pointer:fine)]:size-8"
   const HEADER_BUTTON =
-    "text-muted-foreground hover:text-foreground hover:bg-accent h-11 gap-1.5 rounded-full px-3 text-[13px] font-normal pointer-coarse:h-11 [@media(hover:hover)_and(pointer:fine)]:h-8"
+    "text-muted-foreground hover:text-foreground hover:bg-accent h-11 gap-1.5 rounded-full px-3 text-[13px] font-normal pointer-coarse:h-11 [@media(hover:hover)_and_(pointer:fine)]:h-8"
 
   const startCompareDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     if (compareMode !== "split") return
@@ -960,7 +960,7 @@ export function ArtCanvasView() {
                   setColor(hex)
                   if (tool === "eraser" || tool === "eyedropper") setTool("brush")
                 }}
-                className="hover:bg-accent size-11 w-11 shrink-0 justify-center rounded-full border-0 p-0 pointer-coarse:size-11 pointer-coarse:w-11 [@media(hover:hover)_and(pointer:fine)]:size-8 [@media(hover:hover)_and(pointer:fine)]:w-8 [&>span]:size-[18px] [&>span]:ring-1 [&>span]:ring-black/15 dark:[&>span]:ring-white/25"
+                className="hover:bg-accent size-11 w-11 shrink-0 justify-center rounded-full border-0 p-0 pointer-coarse:size-11 pointer-coarse:w-11 [@media(hover:hover)_and_(pointer:fine)]:size-8 [@media(hover:hover)_and_(pointer:fine)]:w-8 [&>span]:size-[18px] [&>span]:ring-1 [&>span]:ring-black/15 dark:[&>span]:ring-white/25"
               />
 
               <Popover>
@@ -1253,7 +1253,7 @@ export function ArtCanvasView() {
                     type="button"
                     onClick={() => setResultDismissed(true)}
                     aria-label="Close result"
-                    className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-11 place-items-center rounded-full transition-colors pointer-coarse:size-11 [@media(hover:hover)_and(pointer:fine)]:size-8"
+                    className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-11 place-items-center rounded-full transition-colors pointer-coarse:size-11 [@media(hover:hover)_and_(pointer:fine)]:size-8"
                   >
                     <X className="size-4" strokeWidth={1.8} />
                   </button>

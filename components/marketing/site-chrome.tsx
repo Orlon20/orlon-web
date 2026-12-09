@@ -8,7 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState } from "react"
 
 const FOOTER_LINK =
-  "ease-standard inline-flex min-h-11 items-center py-1.5 text-[13.5px] text-white/64 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 max-sm:py-2 [@media(hover:hover)_and(pointer:fine)]:min-h-6"
+  "ease-standard inline-flex min-h-11 items-center py-1.5 text-[13.5px] text-white/64 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 max-sm:py-2 [@media(hover:hover)_and_(pointer:fine)]:min-h-6"
 const FOOTER_HEADING = "text-xs font-medium text-white/80"
 
 export type SiteAnchor = { href: string; label: string }

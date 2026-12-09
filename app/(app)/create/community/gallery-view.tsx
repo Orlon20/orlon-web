@@ -254,7 +254,7 @@ function GalleryCard({
             loaded ? "opacity-100" : "absolute inset-0 opacity-0"
           )}
         />
-        <span className="ease-standard pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/75 via-black/35 to-transparent p-3 pt-10 text-white opacity-100 transition-opacity duration-(--duration-select) [@media(hover:hover)_and(pointer:fine)]:opacity-0 [@media(hover:hover)_and(pointer:fine)]:group-focus-within/card:opacity-100 [@media(hover:hover)_and(pointer:fine)]:group-hover/card:opacity-100">
+        <span className="ease-standard pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/75 via-black/35 to-transparent p-3 pt-10 text-white opacity-100 transition-opacity duration-(--duration-select) [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within/card:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover/card:opacity-100">
           <span className="line-clamp-2 text-[13px] leading-5 font-medium">
             {item.title}
           </span>

@@ -202,7 +202,7 @@ const CodeBody = memo(function CodeBody({
 
 const COLLAPSE_AFTER = 24
 const HEADER_BTN =
-  "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] focus-visible:ring-ring inline-flex h-10 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 [@media(hover:hover)_and(pointer:fine)]:h-7"
+  "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] focus-visible:ring-ring inline-flex h-10 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 [@media(hover:hover)_and_(pointer:fine)]:h-7"
 
 export function CodeBlockView({
   code,
@@ -292,7 +292,7 @@ export function CodeBlockView({
             title={wrap ? "Disable line wrap" : "Wrap lines"}
             className={cn(
               HEADER_BTN,
-              "w-10 active:scale-[0.95] pointer-coarse:w-11 [@media(hover:hover)_and(pointer:fine)]:w-7",
+              "w-10 active:scale-[0.95] pointer-coarse:w-11 [@media(hover:hover)_and_(pointer:fine)]:w-7",
               wrap && "bg-foreground/[0.08] text-foreground"
             )}
           >
@@ -319,7 +319,7 @@ export function CodeBlockView({
                 aria-label="More code actions"
                 className={cn(
                   HEADER_BTN,
-                  "data-[state=open]:bg-foreground/[0.08] w-10 pointer-coarse:w-11 [@media(hover:hover)_and(pointer:fine)]:w-7"
+                  "data-[state=open]:bg-foreground/[0.08] w-10 pointer-coarse:w-11 [@media(hover:hover)_and_(pointer:fine)]:w-7"
                 )}
               >
                 <Ellipsis className="size-3.5" strokeWidth={1.8} />

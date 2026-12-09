@@ -377,7 +377,7 @@ export function SourcesRow({ sources }: { sources: OrlonSource[] }) {
                   </span>
                   <ArrowUpRight
                     aria-hidden
-                    className="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-60 transition-opacity duration-(--duration-hover) group-hover/source:opacity-100 group-focus-visible/source:opacity-100 [@media(hover:hover)_and(pointer:fine)]:opacity-0"
+                    className="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-60 transition-opacity duration-(--duration-hover) group-hover/source:opacity-100 group-focus-visible/source:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0"
                     strokeWidth={1.8}
                   />
                 </a>
