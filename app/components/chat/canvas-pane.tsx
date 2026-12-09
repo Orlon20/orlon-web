@@ -268,7 +268,10 @@ function CanvasSession({
       transition={{ duration: 0.22, ease: EASE_STANDARD }}
       aria-label={artifact.title}
       className={cn(
-        "border-border/60 bg-background fixed inset-0 z-(--z-dialog) flex flex-col md:static md:z-auto md:h-full md:shrink-0 md:border-l",
+        // Phones: sized to the visible viewport (lib/viewport.ts), like the app
+        // shell, so the edit box stays above Safari's toolbar and the
+        // keyboard instead of sliding under them.
+        "border-border/60 bg-background fixed inset-x-0 top-(--app-top,0px) z-(--z-dialog) flex h-(--app-height,100dvh) flex-col pt-[env(safe-area-inset-top)] md:static md:z-auto md:h-full md:shrink-0 md:border-l md:pt-0",
         wide || viewMode === "split"
           ? "md:w-[58%] md:max-w-[920px] md:min-w-[420px]"
           : "md:w-[46%] md:max-w-[660px] md:min-w-[360px]"
@@ -486,13 +489,15 @@ function CanvasSession({
                 ) : (
                   <div
                     className={cn(
-                      "w-full transition-[max-width] duration-200",
+                      "flex w-full flex-col self-stretch transition-[max-width] duration-200",
                       viewport !== "full" &&
                         "border-border/70 bg-card/40 rounded-2xl border p-2 shadow-xs"
                     )}
                     style={{ maxWidth: VIEWPORT_WIDTHS[viewport].width }}
                   >
                     <AdaptiveFrame
+                      fill
+                      className="min-h-[240px] flex-1"
                       html={framePayload.html}
                       css={framePayload.css}
                       js={framePayload.js}
@@ -509,7 +514,7 @@ function CanvasSession({
 
       <form
         onSubmit={sendCanvasEdit}
-        className="border-border/60 flex shrink-0 items-center gap-2 border-t p-3"
+        className="border-border/60 flex shrink-0 items-center gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3"
       >
         <input
           type="text"
@@ -534,6 +539,18 @@ function CanvasSession({
 
 export function CanvasPane() {
   const { artifact, closeCanvas } = useCanvas()
+
+  // While the pane is open, mark the page so the app header steps aside on
+  // wide screens: its title and account controls otherwise sat on top of the
+  // pane's own header, covering its close button.
+  useEffect(() => {
+    if (!artifact) return
+    const root = document.documentElement
+    root.dataset.canvasOpen = "true"
+    return () => {
+      delete root.dataset.canvasOpen
+    }
+  }, [artifact])
 
   useEffect(() => {
     if (!artifact) return

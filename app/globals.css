@@ -1633,6 +1633,29 @@ code {
   animation: orlon-msg-status-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* With the Canvas pane open beside the chat, the pane's own header owns the
+   top edge: the app header's title and account controls step aside so they
+   don't cover the pane's buttons. On phones the pane covers the whole screen. */
+@media (width >= 48rem) {
+  html[data-canvas-open] .orlon-header-account,
+  html[data-canvas-open] .orlon-header-title {
+    visibility: hidden;
+  }
+}
+
+/* Route loading placeholder: invisible for a quick load, then a soft fade. */
+@keyframes orlon-route-loading-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.orlon-route-loading {
+  animation: orlon-route-loading-in 240ms ease-out 180ms both;
+}
+
 /* Streaming: each newly arrived word settles in from a soft blur. Words
    already on screen keep their spans, so only fresh ones play this. */
 @keyframes orlon-word-in {

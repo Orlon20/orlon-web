@@ -35,6 +35,7 @@ export function AdaptiveFrame({
   className,
   label,
   framed = false,
+  fill = false,
 }: {
   html: string
   css?: string
@@ -47,6 +48,8 @@ export function AdaptiveFrame({
   label?: string
   /** Whether the frame draws its own outer card border. */
   framed?: boolean
+  /** A whole page: fill the container like a browser window (Canvas pane). */
+  fill?: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -88,8 +91,8 @@ export function AdaptiveFrame({
     html.length + (css?.length ?? 0) + (js?.length ?? 0) >
     FRAME_LIMITS.maxDocumentChars
   const documentSrc = useMemo(
-    () => streaming || tooLarge ? "" : buildFrameDocument({ html, css, js, themeVars: initialThemeVars }),
-    [html, css, js, initialThemeVars, streaming, tooLarge]
+    () => streaming || tooLarge ? "" : buildFrameDocument({ html, css, js, themeVars: initialThemeVars, fill }),
+    [html, css, js, initialThemeVars, streaming, tooLarge, fill]
   )
   const pendingText = onPrompt && pending?.document === documentSrc ? pending.text : null
 
@@ -140,7 +143,7 @@ export function AdaptiveFrame({
   }
 
   return (
-    <div ref={host} className={cn("relative w-full overflow-hidden", className)}>
+    <div ref={host} className={cn("relative w-full overflow-hidden", fill && "h-full", className)}>
       <iframe
         ref={frame}
         title={label ?? "Interactive answer"}
@@ -152,7 +155,7 @@ export function AdaptiveFrame({
         srcDoc={documentSrc}
         onLoad={() => setReady(true)}
         style={{
-          height: `${height}px`,
+          height: fill ? "100%" : `${height}px`,
           colorScheme: "normal",
           backgroundColor: "transparent",
         }}
@@ -190,7 +193,7 @@ export function AdaptiveFrame({
             "bg-card/30 pointer-events-none absolute inset-x-0 top-0 flex items-center justify-center gap-2 rounded-xl text-xs text-muted-foreground",
             framed && "border-border/65 border"
           )}
-          style={{ height: `${height}px` }}
+          style={{ height: fill ? "100%" : `${height}px` }}
         >
           <Loader2 className="size-3.5 animate-spin opacity-60" strokeWidth={2} />
         </div>

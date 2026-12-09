@@ -63,14 +63,14 @@ export function Header() {
             </Suspense>
           )}
           {/* The open chat's title; project chats show the project pill. */}
-          <ChatTitleMenu className="max-w-[calc(100vw-11rem)] md:max-w-[28rem]" />
+          <ChatTitleMenu className="orlon-header-title max-w-[calc(100vw-11rem)] md:max-w-[28rem]" />
         </div>
         {/* Balances the left group so the project pill stays centred. */}
         <div className="hidden flex-1 md:block" aria-hidden />
       </div>
       {/* Account controls sit in the corner of the window, not at the edge of
           the centred composer column, which left them floating mid-screen. */}
-      <div className="pointer-events-none absolute top-[env(safe-area-inset-top)] right-3 bottom-0 flex items-center sm:right-4 md:right-3">
+      <div className="orlon-header-account pointer-events-none absolute top-[env(safe-area-inset-top)] right-3 bottom-0 flex items-center sm:right-4 md:right-3">
         {isLoggedIn ? (
           <div className="pointer-events-auto flex items-center gap-2">
             {user && !user.anonymous && <DialogPublish />}

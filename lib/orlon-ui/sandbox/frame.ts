@@ -78,12 +78,20 @@ export function buildFrameDocument({
   css,
   js,
   themeVars,
+  fill = false,
 }: {
   html: string
   css?: string
   js?: string
   /** The theme's custom properties, already serialised. */
   themeVars: string
+  /**
+   * A whole page in the Canvas pane rather than a widget in a reply: its
+   * content goes straight into <body> so its own body styles lay it out (a
+   * centred button stays centred), and the frame fills its container and
+   * scrolls like a browser window instead of measuring itself.
+   */
+  fill?: boolean
 }): string {
   // Generated markup may try to close its own head or body early. The document
   // is rebuilt around its body content, so those tags cannot break the shell.
@@ -124,7 +132,7 @@ html[data-clamped="true"]::-webkit-scrollbar-track{background:transparent}
 html[data-clamped="true"]::-webkit-scrollbar-thumb{
   background:var(--border);border-radius:4px}
 html[data-clamped="true"]::-webkit-scrollbar-thumb:hover{background:var(--muted-foreground)}
-
+${fill ? "html,body{height:100%;overflow:auto}" : ""}
 /* The frame's own design system.
    A generated interface inherits Orlon's colours but no component styling of
    its own, so unstyled markup renders as browser defaults: system-blue buttons,
@@ -248,7 +256,7 @@ ${safeCss}
 </style>
 </head>
 <body>
-<div id="root">${body}</div>
+${fill ? body : `<div id="root">${body}</div>`}
 <script>
 (function(){
   "use strict";
@@ -337,8 +345,10 @@ ${safeCss}
   // callback is enough for the stylesheet; fonts get their own signal; the
   // timers are a backstop for a document with no fonts at all, and for a tab
   // whose animation frames are throttled.
-  if(typeof ResizeObserver!=="undefined"){
-    new ResizeObserver(measure).observe(document.getElementById("root"));
+  // A filling frame has no wrapper to measure; nothing to observe.
+  var rootEl=document.getElementById("root");
+  if(rootEl&&typeof ResizeObserver!=="undefined"){
+    new ResizeObserver(measure).observe(rootEl);
   }
   if(typeof requestAnimationFrame==="function"){
     requestAnimationFrame(function(){ requestAnimationFrame(measure); });
