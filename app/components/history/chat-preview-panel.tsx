@@ -147,7 +147,7 @@ function ErrorState({
             variant="outline"
             size="sm"
             onClick={onRetry}
-            className="h-8 text-xs"
+            className="min-h-8 text-xs pointer-coarse:min-h-11"
           >
             <ArrowClockwiseIcon className="size-3.5" />
             Try again

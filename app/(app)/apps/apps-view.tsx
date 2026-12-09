@@ -199,7 +199,7 @@ export function AppsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] px-4 pb-16 md:px-6">
+    <div className="mx-auto w-full max-w-[1080px] px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-16 md:px-6 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
       <div
         aria-hidden
         className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
@@ -224,7 +224,7 @@ export function AppsView() {
                 variant="secondary"
                 size="icon"
                 aria-label="Refresh apps"
-                className="size-9 rounded-full"
+                className="size-9 rounded-full pointer-coarse:size-11"
                 onClick={() => void refresh()}
                 disabled={query.isFetching}
               >
@@ -232,7 +232,7 @@ export function AppsView() {
                   className={cn("size-3.5", query.isFetching && "animate-spin")}
                 />
               </Button>
-              <Link href="/" className={cn(EMPTY_PRIMARY, "h-9 px-3.5 text-xs")}>
+              <Link href="/" className={cn(EMPTY_PRIMARY, "min-h-9 px-3.5 text-xs pointer-coarse:min-h-11")}>
                 <SquarePen className="size-3.5 shrink-0" strokeWidth={1.8} />
                 Use in chat
               </Link>
@@ -248,7 +248,7 @@ export function AppsView() {
             type="button"
             variant="secondary"
             size="sm"
-            className="h-9 rounded-full px-3.5 text-xs font-medium"
+            className="h-9 rounded-full px-3.5 text-xs font-medium pointer-coarse:min-h-11"
             onClick={() => void refresh()}
             disabled={query.isFetching}
           >
@@ -257,7 +257,7 @@ export function AppsView() {
             />
             Refresh
           </Button>
-          <Link href="/" className={cn(EMPTY_PRIMARY, "h-9 px-3.5 text-xs")}>
+          <Link href="/" className={cn(EMPTY_PRIMARY, "min-h-9 px-3.5 text-xs pointer-coarse:min-h-11")}>
             <SquarePen className="size-3.5 shrink-0" strokeWidth={1.8} />
             Use in chat
           </Link>
@@ -323,7 +323,7 @@ export function AppsView() {
                         variant="ghost"
                         size="sm"
                         disabled={disconnectingId === item.id}
-                        className="text-muted-foreground hover:text-destructive h-7 rounded-lg px-2 text-xs max-md:h-9 max-md:px-3"
+                        className="text-muted-foreground hover:text-destructive min-h-7 rounded-lg px-2 text-xs pointer-coarse:min-h-11 pointer-coarse:px-3"
                       >
                         {disconnectingId === item.id ? (
                           <Loader2 className="size-3.5 animate-spin" />
@@ -379,7 +379,7 @@ export function AppsView() {
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Filter apps…"
               aria-label="Search apps"
-              className="h-9.5 rounded-full pl-9 text-sm"
+              className="h-9.5 rounded-full pl-9 text-base pointer-coarse:min-h-11 md:text-sm"
             />
           </div>
         </div>
@@ -420,7 +420,7 @@ export function AppsView() {
                       size="sm"
                       variant="secondary"
                       disabled={connecting}
-                      className="h-8 shrink-0 rounded-full px-3 text-xs font-medium"
+                      className="min-h-8 shrink-0 rounded-full px-3 text-xs font-medium pointer-coarse:min-h-11"
                       onClick={() => void handleConnect(app.slug, app.name)}
                     >
                       {connecting ? (

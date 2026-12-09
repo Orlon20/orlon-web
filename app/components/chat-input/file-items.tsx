@@ -148,7 +148,7 @@ function RemoveButton({
           onClick={onClick}
           aria-label={label}
           className={cn(
-            "bg-background/85 text-muted-foreground hover:text-foreground border-border/70 focus-visible:ring-ring absolute top-1 right-1 z-10 grid size-5 place-items-center rounded-full border backdrop-blur-sm outline-none focus-visible:ring-[3px]",
+            "bg-background/85 text-muted-foreground hover:text-foreground border-border/70 focus-visible:ring-ring absolute top-1 right-1 z-10 grid size-8 place-items-center rounded-full border backdrop-blur-sm outline-none focus-visible:ring-[3px] pointer-coarse:size-11",
             "ease-standard transition-[opacity,scale,color] duration-(--duration-hover) [@media(hover:hover)]:scale-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/file:scale-100 [@media(hover:hover)]:group-hover/file:opacity-100 [@media(hover:hover)]:focus-visible:scale-100 [@media(hover:hover)]:focus-visible:opacity-100"
           )}
         >

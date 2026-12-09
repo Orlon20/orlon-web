@@ -83,7 +83,7 @@ export function AdaptiveBlock({
             })
           }
           aria-label="Open in Canvas"
-          className="text-muted-foreground hover:text-foreground hover:bg-accent inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11px] opacity-0 transition-opacity duration-150 group-hover/adaptive:opacity-100 focus-visible:opacity-100"
+          className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring inline-flex min-h-6 items-center gap-1 rounded-md px-2 text-[11px] opacity-0 transition-opacity duration-150 outline-none group-hover/adaptive:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] pointer-coarse:min-h-11 [@media(hover:none)]:opacity-100"
         >
           <PanelRight className="size-3" strokeWidth={1.8} />
           Canvas

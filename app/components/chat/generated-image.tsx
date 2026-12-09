@@ -18,7 +18,7 @@ import { ImageDeveloping } from "./image-developing"
 type ImageResult = NonNullable<ReturnType<typeof chatImageOf>>
 
 const IMAGE_ACTION =
-  "focus-visible:ring-ring grid size-9 place-items-center rounded-full bg-black/60 text-white outline-none backdrop-blur-sm transition-colors hover:bg-black/80 focus-visible:ring-[3px] disabled:opacity-60"
+  "focus-visible:ring-ring grid size-9 place-items-center rounded-full bg-black/60 text-white outline-none backdrop-blur-sm transition-colors hover:bg-black/80 focus-visible:ring-[3px] pointer-coarse:size-11 disabled:opacity-60"
 
 function extension(type: string) {
   if (type === "image/png") return ".png"

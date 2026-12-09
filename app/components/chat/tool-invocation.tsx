@@ -553,7 +553,7 @@ function SingleToolCard({
                 key={item.url}
                 type="button"
                 size="sm"
-                className="h-7 gap-1 rounded-full px-3 text-xs"
+                className="min-h-7 gap-1 rounded-full px-3 text-xs pointer-coarse:min-h-11"
                 onClick={() => {
                   openConnectWindow(item.url, () => {
                     void queryClient.invalidateQueries({

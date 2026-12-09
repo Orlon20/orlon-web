@@ -696,7 +696,7 @@ export function Chat({
       <button
         type="button"
         onClick={focusComposer}
-        className="text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-1.5 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
+        className="text-foreground focus-visible:ring-ring inline-flex min-h-7 items-center rounded-full px-1.5 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
       >
         Edit message
       </button>

@@ -184,7 +184,7 @@ export function MoveToProjectDialog({
               <button
                 type="submit"
                 disabled={!name.trim() || !!busy}
-                className="bg-foreground text-background hover:bg-foreground/90 ease-standard inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-[background-color,opacity] duration-(--duration-hover) disabled:opacity-35"
+                className="bg-foreground text-background hover:bg-foreground/90 ease-standard focus-visible:ring-ring inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-[background-color,opacity] duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11 disabled:opacity-35"
               >
                 {busy === "new" && (
                   <Loader2 className="size-3.5 animate-spin" />

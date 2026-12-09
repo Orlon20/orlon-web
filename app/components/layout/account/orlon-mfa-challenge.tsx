@@ -202,7 +202,7 @@ export function OrlonMfaChallenge() {
                 setCode("")
                 setError(null)
               }}
-              className="text-muted-foreground hover:text-foreground shrink-0 text-xs underline-offset-4 transition-colors hover:underline"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-6 shrink-0 items-center rounded-full px-1 text-xs underline-offset-4 transition-colors outline-none hover:underline focus-visible:ring-[3px] pointer-coarse:min-h-11"
             >
               {recovery ? "Use authenticator" : "Use a recovery code"}
             </button>
@@ -216,7 +216,7 @@ export function OrlonMfaChallenge() {
 
           <Button
             type="submit"
-            className="h-9 w-full rounded-full"
+            className="min-h-9 w-full rounded-full pointer-coarse:min-h-11"
             disabled={!canSubmit || busy}
           >
             {busy ? (

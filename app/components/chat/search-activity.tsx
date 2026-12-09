@@ -240,7 +240,7 @@ export function SearchActivity({
       </AnimatePresence>
       {history && history.length > 0 && (
         <details className="group/activity text-muted-foreground text-[13px]">
-          <summary className="hover:text-foreground hover:bg-muted/50 focus-visible:ring-ring -ml-2 inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] max-md:min-h-10 [&::-webkit-details-marker]:hidden">
+          <summary className="hover:text-foreground hover:bg-muted/50 focus-visible:ring-ring -ml-2 inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1 outline-none transition-colors duration-(--duration-hover) focus-visible:ring-[3px] pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
             <span>{activitySummary(history, sites)}</span>
             <ChevronRight
               aria-hidden
@@ -306,7 +306,7 @@ export function SourcesRow({ sources }: { sources: OrlonSource[] }) {
         <button
           type="button"
           aria-label={`${items.length} ${items.length === 1 ? "source" : "sources"}. Open sources`}
-          className="text-muted-foreground hover:text-foreground hover:bg-muted/50 group/sources focus-visible:ring-ring -ml-2 inline-flex h-8 items-center gap-2 rounded-lg px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-10"
+          className="text-muted-foreground hover:text-foreground hover:bg-muted/50 group/sources focus-visible:ring-ring -ml-2 inline-flex min-h-8 items-center gap-2 rounded-lg px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
         >
           <span aria-hidden className="flex items-center">
             {items.slice(0, 3).map(({ source }, index) => (
@@ -377,7 +377,7 @@ export function SourcesRow({ sources }: { sources: OrlonSource[] }) {
                   </span>
                   <ArrowUpRight
                     aria-hidden
-                    className="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-0 transition-opacity duration-(--duration-hover) group-hover/source:opacity-100 group-focus-visible/source:opacity-100 max-md:opacity-60"
+                    className="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-60 transition-opacity duration-(--duration-hover) group-hover/source:opacity-100 group-focus-visible/source:opacity-100 [@media(hover:hover)_and(pointer:fine)]:opacity-0"
                     strokeWidth={1.8}
                   />
                 </a>

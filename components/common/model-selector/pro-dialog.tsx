@@ -105,19 +105,19 @@ export function ProModelDialog({
       )}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-        <Button type="button" variant="ghost" className="h-10 rounded-xl" onClick={() => {
+        <Button type="button" variant="ghost" className="min-h-10 rounded-xl pointer-coarse:min-h-11" onClick={() => {
           close(false)
           onChooseAnother()
         }}>
           Choose another model
         </Button>
         {signedOut || pending ? (
-          <Button type="button" className="h-10 rounded-xl" onClick={signIn}>
+          <Button type="button" className="min-h-10 rounded-xl pointer-coarse:min-h-11" onClick={signIn}>
             {pending ? "Verify email" : "Sign in"}
             <ArrowRight aria-hidden="true" className="size-4" />
           </Button>
         ) : needsUpgrade ? (
-          <Button asChild className="h-10 rounded-xl">
+          <Button asChild className="min-h-10 rounded-xl pointer-coarse:min-h-11">
             <Link href="/upgrade" onNavigate={() => {
               close(false)
               onLeavePicker()
@@ -127,7 +127,7 @@ export function ProModelDialog({
             </Link>
           </Button>
         ) : (
-          <Button type="button" className="h-10 rounded-xl" disabled={checking} onClick={
+          <Button type="button" className="min-h-10 rounded-xl pointer-coarse:min-h-11" disabled={checking} onClick={
             hasAccess ? () => { close(false); onChooseAnother() } : checkAccess
           }>
             {checking ? "Checking…" : hasAccess ? "Back to models" : "Check access"}

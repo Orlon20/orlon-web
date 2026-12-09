@@ -122,7 +122,7 @@ export function InlineModel3D({ model }: { model: ChatModel3d }) {
             variant="outline"
             size="sm"
             onClick={openInCreator}
-            className="h-7.5 gap-1 rounded-full px-2.5 text-xs"
+            className="min-h-7.5 gap-1 rounded-full px-2.5 text-xs pointer-coarse:min-h-11"
           >
             <span>Open in 3D Studio</span>
             <ArrowUpRight className="size-3.5" strokeWidth={1.8} />
@@ -139,7 +139,7 @@ export function InlineModel3D({ model }: { model: ChatModel3d }) {
               variant="secondary"
               size="sm"
               onClick={openInCreator}
-              className="h-7 rounded-full text-xs"
+              className="min-h-7 rounded-full text-xs pointer-coarse:min-h-11"
             >
               Open studio
             </Button>

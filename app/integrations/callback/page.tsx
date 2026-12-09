@@ -111,7 +111,7 @@ function CallbackContent() {
         </p>
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Button asChild className="h-10 rounded-full px-5 font-medium sm:h-9">
+          <Button asChild className="min-h-10 rounded-full px-5 font-medium pointer-coarse:min-h-11 sm:min-h-9">
             <Link href="/">
               <ArrowLeft className="mr-1.5 size-4" strokeWidth={1.8} />
               Back to Orlon
@@ -120,7 +120,7 @@ function CallbackContent() {
           <Button
             asChild
             variant="secondary"
-            className="h-10 rounded-full px-4 font-medium sm:h-9"
+            className="min-h-10 rounded-full px-4 font-medium pointer-coarse:min-h-11 sm:min-h-9"
           >
             <Link href="/apps">
               <Blocks className="mr-1.5 size-4" strokeWidth={1.8} />

@@ -92,7 +92,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pb-20 md:px-6">
+    <div className="mx-auto w-full max-w-[760px] px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-20 md:px-6 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
       <div
         aria-hidden
         className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
@@ -101,7 +101,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
       <header className="flex flex-col gap-3.5">
         <Link
           href="/projects"
-          className="text-muted-foreground hover:text-foreground hover:bg-accent/60 -ml-2 inline-flex min-h-10 w-fit items-center gap-1 rounded-full px-2.5 text-[0.875rem] transition-colors md:min-h-8"
+          className="text-muted-foreground hover:text-foreground hover:bg-accent/60 focus-visible:ring-ring -ml-2 inline-flex min-h-10 w-fit items-center gap-1 rounded-full px-2.5 text-[0.875rem] transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11 md:min-h-8"
         >
           <ChevronLeft className="size-4" strokeWidth={1.8} />
           Projects
@@ -128,7 +128,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 aria-label="Project options"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent ease-standard focus-visible:ring-ring grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:size-9"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent ease-standard focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:size-9"
               >
                 <MoreHorizontal className="size-[18px]" strokeWidth={1.8} />
               </button>
@@ -182,7 +182,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
           <button
             type="button"
             onClick={() => setForm({ focus: "instructions", n: Date.now() })}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent ease-standard -mr-1.5 inline-flex h-8 items-center rounded-full px-3 text-xs font-medium transition-colors duration-(--duration-hover)"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard -mr-1.5 inline-flex min-h-8 items-center rounded-full px-3 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
           >
             {project.instructions ? "Edit" : "Add"}
           </button>
@@ -202,7 +202,8 @@ export function ProjectView({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 onClick={() => setExpandedInstructions((v) => !v)}
-                className="text-muted-foreground hover:text-foreground mt-1.5 text-xs font-medium transition-colors"
+                aria-expanded={expandedInstructions}
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex min-h-8 items-center rounded-full px-1 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11 pointer-coarse:px-2"
               >
                 {expandedInstructions ? "Show less" : "Show more"}
               </button>
@@ -245,14 +246,14 @@ export function ProjectView({ projectId }: { projectId: string }) {
               }}
               placeholder="Search chats in this project..."
               aria-label="Search chats in this project"
-              className="bg-card border-border/60 placeholder:text-muted-foreground focus:border-border focus:ring-ring/30 h-10 w-full rounded-full border pr-9 pl-9 text-sm transition-[border-color,box-shadow] outline-none focus:ring-[3px]"
+              className="bg-card border-border/60 placeholder:text-muted-foreground focus:border-border focus:ring-ring/30 h-10 w-full rounded-full border pr-10 pl-9 text-base transition-[border-color,box-shadow] outline-none focus:ring-[3px] pointer-coarse:min-h-11 md:text-sm"
             />
             {chatQuery && (
               <button
                 type="button"
                 onClick={() => setChatQuery("")}
                 aria-label="Clear search"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-full transition-colors"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
               >
                 <X className="size-3.5" strokeWidth={2} />
               </button>
@@ -287,7 +288,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 onClick={() => setChatQuery("")}
-                className="text-muted-foreground hover:text-foreground text-xs font-medium transition-colors"
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-8 items-center rounded-full px-2 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
               >
                 Clear search
               </button>

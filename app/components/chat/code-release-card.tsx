@@ -95,7 +95,7 @@ export function CodeReleaseCard({ className }: { className?: string }) {
           <a
             href={build.href}
             download={build.filename}
-            className="bg-foreground text-background hover:bg-foreground/90 focus-visible:ring-ring ease-standard inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.98]"
+            className="bg-foreground text-background hover:bg-foreground/90 focus-visible:ring-ring ease-standard inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.98] pointer-coarse:min-h-11"
           >
             <ArrowDownToLine className="size-3.5" strokeWidth={2} />
             Download
@@ -106,7 +106,7 @@ export function CodeReleaseCard({ className }: { className?: string }) {
           type="button"
           onClick={dismiss}
           aria-label="Hide Orlon Code"
-          className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+          className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
         >
           <X className="size-3.5" strokeWidth={1.8} />
         </button>

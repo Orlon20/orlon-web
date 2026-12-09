@@ -304,7 +304,7 @@ export function Recipe({ spec }: { spec: RecipeSpec }) {
               aria-label="Fewer servings"
               disabled={servings <= 1}
               onClick={() => setServings((s) => Math.max(1, s - 1))}
-              className="hover:bg-accent focus-visible:ring-ring grid size-7 place-items-center rounded-md outline-none transition-colors focus-visible:ring-[3px] disabled:opacity-40"
+              className="hover:bg-accent focus-visible:ring-ring grid size-7 place-items-center rounded-md outline-none transition-colors focus-visible:ring-[3px] pointer-coarse:size-11 disabled:opacity-40"
             >
               <Minus className="size-3.5" strokeWidth={2} />
             </button>
@@ -316,7 +316,7 @@ export function Recipe({ spec }: { spec: RecipeSpec }) {
               aria-label="More servings"
               disabled={servings >= 24}
               onClick={() => setServings((s) => Math.min(24, s + 1))}
-              className="hover:bg-accent focus-visible:ring-ring grid size-7 place-items-center rounded-md outline-none transition-colors focus-visible:ring-[3px] disabled:opacity-40"
+              className="hover:bg-accent focus-visible:ring-ring grid size-7 place-items-center rounded-md outline-none transition-colors focus-visible:ring-[3px] pointer-coarse:size-11 disabled:opacity-40"
             >
               <Plus className="size-3.5" strokeWidth={2} />
             </button>

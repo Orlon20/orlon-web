@@ -72,7 +72,7 @@ function ScrollButton({ visible, onClick }: ScrollButtonProps) {
               variant="outline"
               size="icon"
               aria-label="Scroll to bottom"
-              className="bg-popover/90 border-black/[0.08] text-foreground/85 hover:bg-accent hover:text-foreground size-8.5 rounded-full shadow-[0_6px_18px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-[background-color,color,transform] hover:scale-105 active:scale-95 max-md:size-10 dark:border-white/[0.12] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_8px_24px_-4px_rgba(0,0,0,0.65)]"
+              className="bg-popover/90 border-black/[0.08] text-foreground/85 hover:bg-accent hover:text-foreground focus-visible:ring-ring size-8.5 rounded-full shadow-[0_6px_18px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-[background-color,color,transform] outline-none hover:scale-105 focus-visible:ring-[3px] active:scale-95 pointer-coarse:size-11 dark:border-white/[0.12] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_8px_24px_-4px_rgba(0,0,0,0.65)]"
               onClick={onClick}
             >
               <ArrowDownIcon className="size-4" />

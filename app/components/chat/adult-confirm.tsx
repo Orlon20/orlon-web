@@ -72,10 +72,10 @@ export function AdultConfirm({
         </p>
 
         <DialogFooter className="mt-5 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="outline" className="h-9 rounded-full" onClick={decline}>
+          <Button variant="outline" className="min-h-9 rounded-full pointer-coarse:min-h-11" onClick={decline}>
             Choose another model
           </Button>
-          <Button className="h-9 rounded-full" onClick={accept}>
+          <Button className="min-h-9 rounded-full pointer-coarse:min-h-11" onClick={accept}>
             I am 18 or older
           </Button>
         </DialogFooter>

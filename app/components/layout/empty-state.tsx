@@ -59,7 +59,7 @@ export function EmptyState({
 
 /** Pill buttons that sit under an empty state. */
 export const EMPTY_ACTION =
-  "focus-visible:ring-ring ease-standard inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-[background-color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97]"
+  "focus-visible:ring-ring ease-standard inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-[background-color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97] pointer-coarse:min-h-11"
 export const EMPTY_PRIMARY = cn(
   EMPTY_ACTION,
   "bg-primary text-primary-foreground hover:bg-primary/90"

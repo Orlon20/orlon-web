@@ -95,14 +95,14 @@ function DraftCanvas({
             type="text"
             value={subject}
             onChange={(e) => onSubjectChange(e.target.value)}
-            className="border-border/70 bg-card text-foreground focus:border-ring rounded-xl border px-3 py-2 text-sm outline-none"
+            className="border-border/70 bg-card text-foreground focus:border-ring rounded-xl border px-3 py-2 text-base outline-none pointer-coarse:min-h-11 md:text-sm"
           />
         </label>
       )}
       <textarea
         value={body}
         onChange={(e) => onBodyChange(e.target.value)}
-        className="border-border/70 bg-card text-foreground focus:border-ring min-h-0 flex-1 resize-none rounded-xl border p-3.5 text-sm leading-relaxed outline-none"
+        className="border-border/70 bg-card text-foreground focus:border-ring min-h-0 flex-1 resize-none rounded-xl border p-3.5 text-base leading-relaxed outline-none md:text-sm"
         aria-label="Draft content"
       />
     </div>
@@ -301,8 +301,8 @@ function CanvasSession({
                     onClick={() => setViewMode(tab.id)}
                     className={
                       active
-                        ? "bg-background text-foreground h-6 rounded-md px-2.5 font-medium shadow-sm"
-                        : "text-muted-foreground hover:text-foreground h-6 rounded-md px-2.5 transition-colors"
+                        ? "bg-background text-foreground inline-flex min-h-6 items-center rounded-md px-2.5 font-medium shadow-sm pointer-coarse:min-h-11"
+                        : "text-muted-foreground hover:text-foreground inline-flex min-h-6 items-center rounded-md px-2.5 transition-colors pointer-coarse:min-h-11"
                     }
                   >
                     {tab.label}
@@ -317,7 +317,7 @@ function CanvasSession({
               onClick={handleReset}
               aria-label="Reset edits"
               title="Reset to original"
-              className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px]"
+              className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
             >
               <RotateCcw className="size-3.5" strokeWidth={1.8} />
             </button>
@@ -327,7 +327,7 @@ function CanvasSession({
             onClick={() => void handleCopy()}
             aria-label={copied ? "Copied" : "Copy content"}
             title={copied ? "Copied" : "Copy"}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
           >
             {copied ? (
               <Check className="text-success size-4" strokeWidth={2} />
@@ -346,7 +346,7 @@ function CanvasSession({
             }
             aria-label={`Download ${downloadSpec.filename}`}
             title={`Download ${downloadSpec.filename}`}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
           >
             <Download className="size-3.5" strokeWidth={1.8} />
           </button>
@@ -363,7 +363,7 @@ function CanvasSession({
             }
             aria-label="Open in Orlon Code"
             title="Open in Orlon Code"
-            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
           >
             <SquareTerminal className="size-4" strokeWidth={1.8} />
           </button>
@@ -372,7 +372,7 @@ function CanvasSession({
             onClick={() => setWide((w) => !w)}
             aria-label={wide ? "Restore pane width" : "Widen canvas pane"}
             title={wide ? "Standard width" : "Wide canvas"}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring hidden size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] md:flex"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring hidden size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11 md:flex"
           >
             {wide ? (
               <Minimize2 className="size-3.5" strokeWidth={1.8} />
@@ -384,7 +384,7 @@ function CanvasSession({
             type="button"
             onClick={closeCanvas}
             aria-label="Close canvas"
-            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px]"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
           >
             <X className="size-4" strokeWidth={1.8} />
           </button>
@@ -406,7 +406,7 @@ function CanvasSession({
                   aria-pressed={active}
                   title={label}
                   className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-md px-2 transition-colors",
+                    "inline-flex min-h-6 items-center gap-1 rounded-md px-2 transition-colors pointer-coarse:min-h-11",
                     active
                       ? "bg-background text-foreground font-medium shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -517,13 +517,13 @@ function CanvasSession({
           onChange={(e) => setEditPrompt(e.target.value)}
           placeholder="Ask Orlon to edit this…"
           aria-label="Ask Orlon to edit this"
-          className="border-border/70 bg-card text-foreground placeholder:text-muted-foreground focus:border-ring h-9 min-w-0 flex-1 rounded-xl border px-3 text-xs outline-none"
+          className="border-border/70 bg-card text-foreground placeholder:text-muted-foreground focus:border-ring min-h-9 min-w-0 flex-1 rounded-xl border px-3 text-base outline-none pointer-coarse:min-h-11 md:text-xs"
         />
         <button
           type="submit"
           disabled={!editPrompt.trim()}
           aria-label="Send edit request"
-          className="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-xl transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="bg-primary text-primary-foreground focus-visible:ring-ring flex size-9 shrink-0 items-center justify-center rounded-xl transition-opacity outline-none hover:opacity-90 focus-visible:ring-[3px] pointer-coarse:size-11 disabled:opacity-40"
         >
           <ArrowUp className="size-4" strokeWidth={2} />
         </button>

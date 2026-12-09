@@ -121,7 +121,7 @@ function Calculator({ spec }: { spec: CalculatorSpec }) {
                       aria-pressed={value === o.value}
                       onClick={() => set(o.value)}
                       className={cn(
-                        "focus-visible:ring-ring relative min-h-8 min-w-0 rounded-lg px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-[3px] max-sm:min-h-9 max-sm:text-[13px]",
+                        "focus-visible:ring-ring relative min-h-8 min-w-0 rounded-lg px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11",
                         value === o.value
                           ? "text-foreground"
                           : "text-muted-foreground hover:text-foreground"
@@ -157,7 +157,7 @@ function Calculator({ spec }: { spec: CalculatorSpec }) {
                     max={max}
                     step={input.step ?? "any"}
                     onChange={(e) => set(Number(e.target.value))}
-                    className="text-foreground bg-muted/50 dark:bg-muted/40 h-8 w-20 border-transparent px-2 text-right text-sm font-medium shadow-none sm:w-24"
+                    className="text-foreground bg-muted/50 dark:bg-muted/40 min-h-8 w-20 border-transparent px-2 text-right text-base font-medium shadow-none pointer-coarse:min-h-11 sm:w-24 md:text-sm"
                     aria-label={input.label}
                   />
                   {input.suffix}
@@ -1053,7 +1053,7 @@ function Choices({ spec }: { spec: ChoicesSpec }) {
             type="button"
             disabled={locked || picked.length === 0}
             onClick={() => send(picked)}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 ease-standard focus-visible:ring-ring inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-[background-color,opacity,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 max-sm:h-11 max-sm:w-full max-sm:text-[15px]"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 ease-standard focus-visible:ring-ring inline-flex min-h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-[background-color,opacity,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97] pointer-coarse:min-h-11 disabled:pointer-events-none disabled:opacity-40 max-sm:w-full max-sm:text-[15px]"
           >
             {pending ? (
               <Loader2 className="size-3.5 animate-spin" strokeWidth={2} />
@@ -1569,7 +1569,7 @@ function Gallery({ spec }: { spec: GallerySpec }) {
                 type="button"
                 onClick={() => setActive(null)}
                 aria-label="Close preview"
-                className="bg-card/90 text-foreground hover:bg-card absolute -top-2 -right-2 z-10 flex size-8 items-center justify-center rounded-full shadow-md backdrop-blur-sm transition-colors"
+                className="bg-card/90 text-foreground hover:bg-card focus-visible:ring-ring absolute -top-2 -right-2 z-10 flex size-8 items-center justify-center rounded-full shadow-md backdrop-blur-sm transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
               >
                 <X className="size-4" strokeWidth={1.8} />
               </button>
@@ -1602,7 +1602,7 @@ function Gallery({ spec }: { spec: GallerySpec }) {
                           type="button"
                           onClick={() => setActive((active - 1 + count) % count)}
                           aria-label="Previous image"
-                          className="bg-card/80 hover:bg-card text-foreground flex size-7 items-center justify-center rounded-lg transition-colors"
+                          className="bg-card/80 hover:bg-card text-foreground focus-visible:ring-ring flex size-7 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
                         >
                           <ChevronLeft className="size-4" strokeWidth={1.8} />
                         </button>
@@ -1613,7 +1613,7 @@ function Gallery({ spec }: { spec: GallerySpec }) {
                           type="button"
                           onClick={() => setActive((active + 1) % count)}
                           aria-label="Next image"
-                          className="bg-card/80 hover:bg-card text-foreground flex size-7 items-center justify-center rounded-lg transition-colors"
+                          className="bg-card/80 hover:bg-card text-foreground focus-visible:ring-ring flex size-7 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
                         >
                           <ChevronRight className="size-4" strokeWidth={1.8} />
                         </button>

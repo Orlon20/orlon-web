@@ -137,7 +137,7 @@ export function ImageLibrary({
                         type="button"
                         variant="secondary"
                         size="icon"
-                        className="absolute top-1.5 right-1.5 size-8 rounded-full"
+                        className="absolute top-1.5 right-1.5 size-8 rounded-full pointer-coarse:size-11"
                         aria-label={`Options for ${image.title}`}
                       >
                         <MoreHorizontal className="size-4" />

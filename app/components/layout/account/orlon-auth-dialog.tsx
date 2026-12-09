@@ -283,7 +283,7 @@ export function OrlonAuthDialog({
               New to Orlon?{" "}
               <button
                 type="button"
-                className="text-foreground underline-offset-4 hover:underline"
+                className="text-foreground focus-visible:ring-ring inline-flex min-h-6 items-center rounded-full underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] pointer-coarse:min-h-11"
                 onClick={() => switchMode("signup")}
               >
                 Create an account
@@ -298,7 +298,7 @@ export function OrlonAuthDialog({
               Already have an account?{" "}
               <button
                 type="button"
-                className="text-foreground underline-offset-4 hover:underline"
+                className="text-foreground focus-visible:ring-ring inline-flex min-h-6 items-center rounded-full underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] pointer-coarse:min-h-11"
                 onClick={() => switchMode("login")}
               >
                 Sign in
@@ -308,7 +308,7 @@ export function OrlonAuthDialog({
           {mode === "verify" && (
             <button
               type="button"
-              className="text-foreground underline-offset-4 hover:underline disabled:opacity-50"
+              className="text-foreground focus-visible:ring-ring inline-flex min-h-6 items-center rounded-full underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] pointer-coarse:min-h-11 disabled:opacity-50"
               onClick={resend}
               disabled={isBusy}
             >
@@ -392,7 +392,7 @@ function GoogleButton({ open, label }: { open: boolean; label: string }) {
           onClick={start}
           disabled={!available || busy}
           aria-busy={busy || undefined}
-          className="h-10 w-full gap-2.5 rounded-lg shadow-none"
+          className="min-h-10 w-full gap-2.5 rounded-lg shadow-none pointer-coarse:min-h-11"
         >
           {busy || status.isLoading ? (
             <SpinnerGapIcon className="size-4 animate-spin" />

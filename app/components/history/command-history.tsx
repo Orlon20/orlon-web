@@ -98,7 +98,7 @@ function CommandItemEdit({
       <Input
         value={editTitle}
         onChange={(e) => setEditTitle(e.target.value)}
-        className="border-input h-8 flex-1 rounded border bg-transparent px-3 py-1 text-sm"
+        className="border-input min-h-8 flex-1 rounded border bg-transparent px-3 py-1 text-base pointer-coarse:min-h-11 md:text-sm" aria-label={`Rename: ${chat.title || "Untitled Chat"}`}
         autoFocus
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -113,7 +113,7 @@ function CommandItemEdit({
             <Button
               size="icon"
               variant="ghost"
-              className="group/edit-confirm text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
+              className="group/edit-confirm text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11"
               type="submit"
               aria-label="Confirm"
             >
@@ -127,7 +127,7 @@ function CommandItemEdit({
             <Button
               size="icon"
               variant="ghost"
-              className="group/edit-cancel text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
+              className="group/edit-cancel text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11"
               type="button"
               onClick={onCancel}
               aria-label="Cancel"
@@ -179,7 +179,7 @@ function CommandItemDelete({
             <Button
               size="icon"
               variant="ghost"
-              className="group/delete-confirm text-muted-foreground hover:text-destructive-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
+              className="group/delete-confirm text-muted-foreground hover:text-destructive-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11"
               type="submit"
               aria-label="Confirm"
             >
@@ -193,7 +193,7 @@ function CommandItemDelete({
             <Button
               size="icon"
               variant="ghost"
-              className="group/delete-cancel text-muted-foreground hover:text-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
+              className="group/delete-cancel text-muted-foreground hover:text-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11"
               onClick={onCancel}
               type="button"
               aria-label="Cancel"
@@ -230,17 +230,17 @@ function CommandItemRow({
       </div>
 
       <div className="relative flex min-w-[140px] flex-shrink-0 items-center justify-end">
-        <div className="text-muted-foreground ease-standard mr-2 text-xs transition-opacity duration-(--duration-hover) group-hover:opacity-0">
+        <div className="text-muted-foreground ease-standard mr-2 text-xs transition-opacity duration-(--duration-hover) [@media(hover:hover)_and(pointer:fine)]:group-hover:opacity-0">
           {formatDate(chat.updated_at || chat.created_at)}
         </div>
 
-        <div className="ease-standard absolute right-0 flex translate-x-1 gap-1 opacity-0 transition-[opacity,transform] duration-(--duration-select) group-hover:translate-x-0 group-hover:opacity-100">
+        <div className="ease-standard absolute right-0 flex translate-x-1 gap-1 opacity-100 transition-[opacity,transform] duration-(--duration-select) [@media(hover:hover)_and(pointer:fine)]:translate-x-1 [@media(hover:hover)_and(pointer:fine)]:opacity-0 [@media(hover:hover)_and(pointer:fine)]:group-hover:translate-x-0 [@media(hover:hover)_and(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and(pointer:fine)]:group-focus-within:translate-x-0 [@media(hover:hover)_and(pointer:fine)]:group-focus-within:opacity-100">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 size="icon"
                 variant="ghost"
-                className="group/edit text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
+                className="group/edit text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11"
                 onClick={(e) => {
                   e.stopPropagation()
                   togglePinned(chat.id, !chat.pinned)
@@ -263,7 +263,7 @@ function CommandItemRow({
               <Button
                 size="icon"
                 variant="ghost"
-                className="group/edit text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
+                className="group/edit text-muted-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11"
                 onClick={(e) => {
                   e.stopPropagation()
                   onEdit(chat)
@@ -282,7 +282,7 @@ function CommandItemRow({
               <Button
                 size="icon"
                 variant="ghost"
-                className="group/delete text-muted-foreground hover:text-destructive-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover)"
+                className="group/delete text-muted-foreground hover:text-destructive-foreground hover:bg-primary/10 size-8 ease-standard transition-colors duration-(--duration-hover) pointer-coarse:size-11"
                 onClick={(e) => {
                   e.stopPropagation()
                   onDelete(chat.id)
@@ -325,7 +325,7 @@ function CustomCommandDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent
-        className={cn("overflow-hidden border-none p-0", className)}
+        className={cn("max-h-[calc(100dvh-2rem)] overflow-hidden border-none p-0", className)}
       >
         <Command className="[&_[cmdk-group-heading]]:text-muted-foreground border-none **:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5 [&_[cmdk-item]_svg]:border-none">
           {children}

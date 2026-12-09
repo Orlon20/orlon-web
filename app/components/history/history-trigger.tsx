@@ -67,7 +67,7 @@ export function HistoryTrigger({
   const defaultTrigger = shortcutOnly ? null : (
     <button
       className={cn(
-        "text-muted-icon hover:text-foreground hover:bg-muted bg-background focus-visible:ring-ring pointer-events-auto rounded-full p-1.5 transition-colors outline-none focus-visible:ring-[3px]",
+        "text-muted-icon hover:text-foreground hover:bg-muted bg-background focus-visible:ring-ring pointer-events-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1.5 transition-colors outline-none focus-visible:ring-[3px] md:min-h-0 md:min-w-0",
         hasSidebar ? "hidden" : "block",
         classNameTrigger
       )}
