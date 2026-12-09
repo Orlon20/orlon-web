@@ -8,7 +8,7 @@ export async function POST(request: Request) {
     if (!supabase) {
       return new Response(
         JSON.stringify({ error: "Supabase not available in this deployment." }),
-        { status: 200 }
+        { status: 503 }
       )
     }
 
@@ -62,7 +62,7 @@ export async function GET() {
     if (!supabase) {
       return new Response(
         JSON.stringify({ error: "Supabase not available in this deployment." }),
-        { status: 200 }
+        { status: 503 }
       )
     }
 

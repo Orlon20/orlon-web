@@ -943,12 +943,17 @@ export function useChatCore({
         setMessages([...trimmedMessages, optimisticEditedMessage])
 
         try {
-          const { writeToIndexedDB } = await import("@/lib/chat-store/persist")
-          await writeToIndexedDB("messages", {
+          const { writeToIndexedDBStrict } = await import(
+            "@/lib/chat-store/persist"
+          )
+          await writeToIndexedDBStrict("messages", {
             id: chatId,
             messages: trimmedMessages,
           })
-        } catch {}
+        } catch {
+          setMessages(originalMessages)
+          throw new Error("Failed to save edit")
+        }
 
         // Get user validation
         const uid = await getOrCreateGuestUserId(user)

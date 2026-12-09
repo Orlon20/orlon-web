@@ -1,7 +1,7 @@
 import {
   deleteFromIndexedDB,
   readFromIndexedDB,
-  writeToIndexedDB,
+  writeToIndexedDBStrict,
 } from "@/lib/chat-store/persist"
 import type { Chat, Chats } from "@/lib/chat-store/types"
 import { cleanChatTitle } from "@/lib/chat-title"
@@ -105,7 +105,7 @@ export async function fetchAndCacheChats(userId: string): Promise<Chats[]> {
     return await getCachedChats()
   }
 
-  await writeToIndexedDB("chats", data)
+  await writeToIndexedDBStrict("chats", data)
 
   // Prune cached chats the server no longer has, so a chat deleted in another
   // tab/device (or never confirmed by the server) does not resurrect forever.
@@ -139,17 +139,17 @@ export async function updateChatTitle(
   const updated = (all as Chats[]).map((c) =>
     c.id === id ? { ...c, title } : c
   )
-  await writeToIndexedDB("chats", updated)
+  await writeToIndexedDBStrict("chats", updated)
 }
 
 export async function deleteChat(id: string): Promise<void> {
   await deleteChatInDb(id)
   const all = await getCachedChats()
-  await writeToIndexedDB(
+  await writeToIndexedDBStrict(
     "chats",
     (all as Chats[]).filter((c) => c.id !== id)
   )
-  // `writeToIndexedDB` only puts the remaining rows; without an explicit
+  // The strict write above only puts the remaining rows; without an explicit
   // delete the removed chat stays in IndexedDB and reappears on reload.
   await deleteFromIndexedDB("chats", id)
   await deleteFromIndexedDB("messages", id).catch(() => {})
@@ -168,7 +168,7 @@ export async function getUserChats(userId: string): Promise<Chat[]> {
     console.error("Falling back to cached chats:", error)
     return (await getCachedChats()) as Chat[]
   }
-  await writeToIndexedDB("chats", data)
+  await writeToIndexedDBStrict("chats", data)
   return data
 }
 
@@ -181,7 +181,7 @@ export async function createChat(
   const id = await createChatInDb(userId, title, model, systemPrompt)
   const finalId = id ?? generateUUID()
 
-  await writeToIndexedDB("chats", {
+  await writeToIndexedDBStrict("chats", {
     id: finalId,
     title,
     model,
@@ -200,7 +200,10 @@ export async function updateChatModel(chatId: string, model: string) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chatId, model }),
     })
-    const responseData = await res.json()
+    const responseData = (await res.json().catch(() => ({}))) as {
+      error?: string
+      [key: string]: unknown
+    }
 
     if (!res.ok) {
       throw new Error(
@@ -213,7 +216,7 @@ export async function updateChatModel(chatId: string, model: string) {
     const updated = (all as Chats[]).map((c) =>
       c.id === chatId ? { ...c, model } : c
     )
-    await writeToIndexedDB("chats", updated)
+    await writeToIndexedDBStrict("chats", updated)
 
     return responseData
   } catch (error) {
@@ -231,16 +234,19 @@ export async function updateChatProject(
   const updated = (all as Chats[]).map((c) =>
     c.id === chatId ? { ...c, project_id: projectId } : c
   )
-  await writeToIndexedDB("chats", updated)
+  await writeToIndexedDBStrict("chats", updated)
 }
 
 /** Takes every chat out of a project (the chats themselves are kept). */
 export async function clearProjectFromChats(projectId: string) {
+  // Write the full mapped array (not just the affected subset): a subset put
+  // races with concurrent cache rewrites, and on reload a chat whose row
+  // was rewritten after our read would resurrect in the deleted project.
   const all = await getCachedChats()
-  const updated = (all as Chats[])
-    .filter((c) => c.project_id === projectId)
-    .map((c) => ({ ...c, project_id: null }))
-  if (updated.length) await writeToIndexedDB("chats", updated)
+  const updated = (all as Chats[]).map((c) =>
+    c.project_id === projectId ? { ...c, project_id: null } : c
+  )
+  await writeToIndexedDBStrict("chats", updated)
 }
 
 export async function toggleChatPin(chatId: string, pinned: boolean) {
@@ -250,7 +256,10 @@ export async function toggleChatPin(chatId: string, pinned: boolean) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chatId, pinned }),
     })
-    const responseData = await res.json()
+    const responseData = (await res.json().catch(() => ({}))) as {
+      error?: string
+      [key: string]: unknown
+    }
     if (!res.ok) {
       throw new Error(
         responseData.error ||
@@ -262,7 +271,7 @@ export async function toggleChatPin(chatId: string, pinned: boolean) {
     const updated = (all as Chats[]).map((c) =>
       c.id === chatId ? { ...c, pinned, pinned_at: pinned ? now : null } : c
     )
-    await writeToIndexedDB("chats", updated)
+    await writeToIndexedDBStrict("chats", updated)
     return responseData
   } catch (error) {
     console.error("Error updating chat pinned:", error)
@@ -294,7 +303,7 @@ export async function createNewChat(
       pinned: false,
       pinned_at: null,
     }
-    await writeToIndexedDB("chats", chat)
+    await writeToIndexedDBStrict("chats", chat)
     return chat
   }
 
@@ -324,7 +333,22 @@ export async function createNewChat(
       body: JSON.stringify(payload),
     })
 
-    const responseData = await res.json()
+    const responseData = (await res.json().catch(() => ({}))) as {
+      error?: string
+      chat?: {
+        id: string
+        title: string
+        created_at: string
+        model: string
+        user_id: string
+        public: boolean
+        updated_at: string
+        project_id?: string | null
+        pinned?: boolean
+        pinned_at?: string | null
+      }
+      [key: string]: unknown
+    }
 
     if (!res.ok || !responseData.chat) {
       throw new Error(responseData.error || "Failed to create chat")
@@ -344,7 +368,7 @@ export async function createNewChat(
       pinned_at: responseData.chat.pinned_at ?? null,
     }
 
-    await writeToIndexedDB("chats", chat)
+    await writeToIndexedDBStrict("chats", chat)
     return chat
   } catch (error) {
     // The conversation shows the reason and keeps the draft; a second copy

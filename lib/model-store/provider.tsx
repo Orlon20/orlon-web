@@ -8,6 +8,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react"
 
@@ -29,18 +30,24 @@ export function ModelProvider({ children }: { children: React.ReactNode }) {
   const [favoriteModels, setFavoriteModels] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // A slow guest-catalog fetch must not overwrite the signed-in catalog that
+  // a later refresh already applied: only the newest request may commit.
+  const modelsGeneration = useRef(0)
 
   const fetchModels = useCallback(async () => {
+    const generation = ++modelsGeneration.current
     try {
       const response = await fetchClient("/api/models")
       if (!response.ok) {
         throw new Error("Failed to fetch models")
       }
 
-      const data = await response.json()
+      const data = await response.json().catch(() => ({}))
+      if (generation !== modelsGeneration.current) return
       setModels(Array.isArray(data.models) ? data.models : [])
       setError(typeof data.error === "string" && data.error ? data.error : null)
     } catch (fetchError) {
+      if (generation !== modelsGeneration.current) return
       console.error("Failed to fetch models:", fetchError)
       setModels([])
       setError("Couldn't load the Orlon model catalog.")
@@ -56,12 +63,15 @@ export function ModelProvider({ children }: { children: React.ReactNode }) {
         "/api/user-preferences/favorite-models"
       )
       if (response.ok) {
-        const data = await response.json()
-        setFavoriteModels(data.favorite_models || [])
+        const data = await response.json().catch(() => ({}))
+        setFavoriteModels(
+          Array.isArray(data.favorite_models) ? data.favorite_models : []
+        )
       }
+      // On failure keep the last known favorites: a transient error must not
+      // silently un-favorite everything the person picked.
     } catch (error) {
       console.error("Failed to fetch favorite models:", error)
-      setFavoriteModels([])
     }
   }, [])
 

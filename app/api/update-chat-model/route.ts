@@ -18,10 +18,11 @@ export async function POST(request: Request) {
       )
     }
 
-    // If Supabase is not available, we still return success
     if (!supabase) {
-      console.log("Supabase not enabled, skipping DB update")
-      return new Response(JSON.stringify({ success: true }), { status: 200 })
+      return new Response(
+        JSON.stringify({ error: "Supabase not available in this deployment." }),
+        { status: 503 }
+      )
     }
 
     const { data: authData } = await supabase.auth.getUser()

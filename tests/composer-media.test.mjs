@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+// The CSRF secret is read lazily and fail-closed now: tests must set one.
+process.env.CSRF_SECRET ||= "test-secret-for-composer-media-32chars"
 import { chatImage } from "../app/api/chat/image.ts"
 import { streamBuild } from "../lib/create3d/api.ts"
 import { wantsImage } from "../lib/create-image/intent.ts"

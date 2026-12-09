@@ -18,14 +18,8 @@ export async function createChatInDb({
 }: CreateChatInput) {
   const supabase = await validateUserIdentity(userId, isAuthenticated)
   if (!supabase) {
-    return {
-      id: crypto.randomUUID(),
-      user_id: userId,
-      title,
-      model,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }
+    // No backend: never fabricate a chat row the server does not have.
+    throw new Error("SUPABASE_UNAVAILABLE")
   }
 
   await checkUsageByModel(supabase, userId, model, isAuthenticated)

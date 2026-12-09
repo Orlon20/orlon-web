@@ -50,6 +50,13 @@ export async function POST(request: Request) {
       )
     }
 
+    if (err instanceof Error && err.message === "SUPABASE_UNAVAILABLE") {
+      return new Response(
+        JSON.stringify({ error: "Supabase not available in this deployment." }),
+        { status: 503 }
+      )
+    }
+
     return new Response(
       JSON.stringify({
         error: (err as Error).message || "Internal server error",

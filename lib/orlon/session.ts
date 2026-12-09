@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "crypto"
-import { validateCsrfToken } from "@/lib/csrf"
+import { sameSecret, validateCsrfToken } from "@/lib/csrf"
 import { parseKoFiBilling, type KoFiBilling } from "./billing"
 import { apiFetch } from "./api-client"
 
@@ -293,7 +293,7 @@ export function assertSameOrigin(request: Request): string | null {
   }
   const header = request.headers.get("x-csrf-token") || ""
   const cookie = readCookie(request, "csrf_token") || ""
-  if (!header || header !== cookie || !validateCsrfToken(header)) {
+  if (!header || !sameSecret(header, cookie) || !validateCsrfToken(header)) {
     return "Your session expired. Refresh the page and try again."
   }
   return null

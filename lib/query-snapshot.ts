@@ -3,7 +3,7 @@
 import {
   deleteFromIndexedDB,
   readFromIndexedDB,
-  writeToIndexedDB,
+  writeToIndexedDBLenient,
 } from "@/lib/chat-store/persist"
 import { useEffect, useState } from "react"
 
@@ -45,7 +45,7 @@ export function useSnapshot<T>(key: string, enabled = true) {
 export function useSaveSnapshot<T>(key: string, data: T | undefined, fresh: boolean) {
   useEffect(() => {
     if (!fresh || data === undefined) return
-    void writeToIndexedDB("sync", { id: idOf(key), value: data }).catch(() => {})
+    void writeToIndexedDBLenient("sync", { id: idOf(key), value: data })
   }, [key, data, fresh])
 }
 

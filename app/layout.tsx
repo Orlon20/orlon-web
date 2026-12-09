@@ -123,14 +123,45 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
 }
 
-/** Guest preferences mirrored into a cookie by the preferences provider. */
+/** Guest preferences mirrored into a cookie by the preferences provider.
+ * The cookie is untrusted input: rebuild the object field by field (same
+ * sanitization as the API format) instead of spreading whatever JSON came
+ * back — a wrong-shaped value like `hiddenModels: 123` would otherwise
+ * reach the provider and throw during render. */
 function guestPreferences(raw: string | undefined): UserPreferences {
   if (!raw) return defaultPreferences
   try {
-    const value = JSON.parse(decodeURIComponent(raw))
-    return value && typeof value === "object"
-      ? { ...defaultPreferences, ...value }
-      : defaultPreferences
+    const value = JSON.parse(decodeURIComponent(raw)) as Record<
+      string,
+      unknown
+    > | null
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      return defaultPreferences
+    return {
+      layout: value.layout === "sidebar" ? "sidebar" : "fullscreen",
+      promptSuggestions:
+        typeof value.promptSuggestions === "boolean"
+          ? value.promptSuggestions
+          : true,
+      showToolInvocations:
+        typeof value.showToolInvocations === "boolean"
+          ? value.showToolInvocations
+          : true,
+      showConversationPreviews:
+        typeof value.showConversationPreviews === "boolean"
+          ? value.showConversationPreviews
+          : true,
+      dismissKeyboardAfterSend: value.dismissKeyboardAfterSend !== false,
+      multiModelEnabled:
+        typeof value.multiModelEnabled === "boolean"
+          ? value.multiModelEnabled
+          : false,
+      hiddenModels: Array.isArray(value.hiddenModels)
+        ? value.hiddenModels.filter((m): m is string => typeof m === "string")
+        : [],
+      ...(isThemeId(value.theme) ? { theme: value.theme } : {}),
+      ...(isAccentId(value.accent) ? { accent: value.accent } : {}),
+    }
   } catch {
     return defaultPreferences
   }
@@ -279,7 +310,7 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `(function(){try{
 var oldTheme=localStorage.getItem("orlon-theme");
-var valid=["system","light","dark","amoled","midnight","nord","forest","mocha","paper"];
+var valid=${JSON.stringify(THEME_IDS)};
 if(!localStorage.getItem("theme")&&oldTheme&&valid.indexOf(oldTheme)>=0)localStorage.setItem("theme",oldTheme);
 if(!localStorage.getItem("user-preferences")){
 var side=localStorage.getItem("orlon-sidebar");

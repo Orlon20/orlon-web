@@ -53,7 +53,7 @@ test("every write to the message store is deduplicated", () => {
 
 test("adding a message that is already stored replaces it instead of appending", () => {
   const start = provider.indexOf("const cacheAndAddMessage")
-  const body = provider.slice(start, start + 1200)
+  const body = provider.slice(start, start + 1600)
   assert.match(body, /findIndex/)
   // An unchanged message short-circuits: no write, no new array.
   assert.match(body, /prev\[at\] === message/)

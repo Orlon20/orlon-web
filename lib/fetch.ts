@@ -33,14 +33,22 @@ function ensureCsrfToken() {
   return csrfBootstrap
 }
 
+const DEFAULT_TIMEOUT_MS = 60_000
+
 export async function fetchClient(input: RequestInfo, init?: RequestInit) {
   if (!csrfToken()) await ensureCsrfToken()
+  const headers = new Headers(init?.headers)
+  headers.set("x-csrf-token", csrfToken())
+  // Only default to JSON when the caller didn't pick a content type, so a
+  // FormData/multipart caller keeps its boundary instead of being broken.
+  if (!headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
   return fetch(input, {
     ...init,
-    headers: {
-      ...(init?.headers || {}),
-      "x-csrf-token": csrfToken(),
-      "Content-Type": "application/json",
-    },
+    headers,
+    // A hung request must not hang the caller forever. A caller-supplied
+    // signal wins; the timeout only applies when none was given.
+    signal: init?.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
   })
 }

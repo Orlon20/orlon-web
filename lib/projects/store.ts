@@ -1,4 +1,7 @@
-import { readFromIndexedDB, writeToIndexedDB } from "@/lib/chat-store/persist"
+import {
+  readFromIndexedDB,
+  writeToIndexedDBStrict,
+} from "@/lib/chat-store/persist"
 import { parseProjects, type LocalProject } from "./model"
 
 // Kept in the existing "sync" store under one key. The account vault moves
@@ -17,7 +20,9 @@ export async function readProjects(): Promise<LocalProject[]> {
 }
 
 export async function writeProjects(items: LocalProject[]) {
-  await writeToIndexedDB<Row>("sync", {
+  // Strict so a failed save rolls back the optimistic UI in the provider
+  // instead of silently losing the change on reload.
+  await writeToIndexedDBStrict<Row>("sync", {
     id: PROJECTS_STORAGE_KEY,
     items,
   })

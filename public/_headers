@@ -3,7 +3,7 @@
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
 
-/og-orlon.png
+/og-orlon.jpg
   Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
 /icon-192.png
   Cache-Control: public,max-age=31536000,immutable

@@ -14,7 +14,10 @@ export async function POST(request: Request) {
     }
 
     if (!supabase) {
-      return NextResponse.json({ success: true }, { status: 200 })
+      return NextResponse.json(
+        { error: "Supabase not available in this deployment." },
+        { status: 503 }
+      )
     }
 
     const { data: authData } = await supabase.auth.getUser()

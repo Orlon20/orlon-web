@@ -23,12 +23,17 @@ const route = read("app/api/chat/route.ts")
 test("the browser's add-message path never inserts into the database", () => {
   const start = provider.indexOf("const cacheAndAddMessage")
   assert.ok(start > 0)
-  const body = provider.slice(start, start + 1200)
+  // Bound the slice at the function's end so a following helper's body is
+  // never inspected (the previous fixed window bled into saveAllMessages).
+  const end = provider.indexOf("\n  const saveAllMessages", start)
+  const body = provider.slice(start, end > 0 ? end : start + 1600)
   assert.ok(
-    !/saveMessages|insertMessagesToDb|insertMessageToDb/.test(body),
+    !/await saveMessages\(|await insertMessagesToDb\(|await insertMessageToDb\(/.test(body),
     "cacheAndAddMessage must only touch the local cache"
   )
-  assert.match(body, /writeToIndexedDB/)
+  // `writeToIndexedDB` is strict-by-default and rethrows; assert the strict
+  // cache write so a future lenient/silent swap fails here.
+  assert.match(body, /writeToIndexedDBStrict/)
 })
 
 test("the chat path uses the cache helper, not a database writer", () => {

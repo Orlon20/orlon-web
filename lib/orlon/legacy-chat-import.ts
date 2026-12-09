@@ -3,7 +3,7 @@
 import { getCachedChats, getChat } from "@/lib/chat-store/chats/api"
 import { linkConversation } from "@/lib/chat-store/chats/links"
 import { cacheMessages, getCachedMessages } from "@/lib/chat-store/messages/api"
-import { writeToIndexedDB } from "@/lib/chat-store/persist"
+import { writeToIndexedDBStrict } from "@/lib/chat-store/persist"
 import type { Chats } from "@/lib/chat-store/types"
 import { fetchClient } from "@/lib/fetch"
 import { conversationOf } from "@/lib/orlon/chat-annotations"
@@ -185,7 +185,7 @@ export async function importLegacyChats(
         }) as Message
     )
 
-    if (!here) await writeToIndexedDB("chats", chat)
+    if (!here) await writeToIndexedDBStrict("chats", chat)
     await cacheMessages(chat.id, turns)
     await linkConversation(chat.id, source.id)
     existing.set(chat.id, chat)
@@ -206,7 +206,7 @@ export async function importLegacyChats(
         updated_at: new Date().toISOString(),
       })
     }
-    await writeToIndexedDB("sync", {
+    await writeToIndexedDBStrict("sync", {
       id: PROJECTS_STORAGE_KEY,
       items: [...byId.values()],
     })

@@ -3,6 +3,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        # NEXT_PUBLIC_* are baked in at build time (see Dockerfile ARG/ENV).
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+        NEXT_PUBLIC_ORLON_CODE_LINUX_URL: ${NEXT_PUBLIC_ORLON_CODE_LINUX_URL:-}
+        NEXT_PUBLIC_ORLON_CODE_WINDOWS_URL: ${NEXT_PUBLIC_ORLON_CODE_WINDOWS_URL:-}
     ports:
       - "3000:3000"
     environment:

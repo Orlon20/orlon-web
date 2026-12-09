@@ -1,7 +1,10 @@
 import { createClient } from "@/lib/supabase/client"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import type { Message as MessageAISDK } from "ai"
-import { readFromIndexedDB, writeToIndexedDB } from "../persist"
+import {
+  readFromIndexedDB,
+  writeToIndexedDBStrict,
+} from "../persist"
 import { onePerId } from "./dedupe"
 
 export interface ExtendedMessageAISDK extends MessageAISDK {
@@ -177,7 +180,17 @@ export async function cacheMessages(
   chatId: string,
   messages: MessageAISDK[]
 ): Promise<void> {
-  await writeToIndexedDB("messages", { id: chatId, messages: onePerId(messages) })
+  // Strict like every other cache write, but callers invoke this
+  // fire-and-forget (the server copy is the source of truth, the cache is
+  // not), so swallow the rejection here instead of leaking an unhandled one.
+  try {
+    await writeToIndexedDBStrict("messages", {
+      id: chatId,
+      messages: onePerId(messages),
+    })
+  } catch (error) {
+    console.warn("cacheMessages write failed:", error)
+  }
 }
 
 export async function addMessage(
@@ -188,7 +201,7 @@ export async function addMessage(
   const current = await getCachedMessages(chatId)
   const updated = onePerId([...current, message])
 
-  await writeToIndexedDB("messages", { id: chatId, messages: updated })
+  await writeToIndexedDBStrict("messages", { id: chatId, messages: updated })
 }
 
 export async function setMessages(
@@ -197,11 +210,11 @@ export async function setMessages(
 ): Promise<void> {
   const unique = onePerId(messages)
   await insertMessagesToDb(chatId, unique)
-  await writeToIndexedDB("messages", { id: chatId, messages: unique })
+  await writeToIndexedDBStrict("messages", { id: chatId, messages: unique })
 }
 
 export async function clearMessagesCache(chatId: string): Promise<void> {
-  await writeToIndexedDB("messages", { id: chatId, messages: [] })
+  await writeToIndexedDBStrict("messages", { id: chatId, messages: [] })
 }
 
 export async function clearMessagesForChat(chatId: string): Promise<void> {

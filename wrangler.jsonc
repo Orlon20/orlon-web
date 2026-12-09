@@ -84,7 +84,6 @@
   },
   "vars": {
     "ORLON_API_BASE_URL": "https://api.orlon.org",
-    "ORLON_PUBLIC_ORIGIN": "https://legacy.orlon.org",
     "ORLON_WEB_ORIGIN": "https://legacy.orlon.org",
     "ORLON_GOOGLE_WEB_ORIGIN": "https://orlon.org",
     "ORLON_CODE_PUBLIC_BASE_URL": "https://pub-e5eba020502b4c37bd31ad242a5d69a9.r2.dev",

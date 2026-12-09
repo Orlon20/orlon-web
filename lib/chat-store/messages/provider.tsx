@@ -6,13 +6,14 @@ import { isSupabaseEnabled } from "@/lib/supabase/config"
 import type { Message as MessageAISDK } from "ai"
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react"
-import { writeToIndexedDB } from "../persist"
+import { writeToIndexedDBStrict } from "../persist"
 import {
   cacheMessages,
   clearMessagesForChat,
@@ -62,6 +63,22 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
   const { chatId } = useChatSession()
   const lastChatIdRef = useRef<string | null>(null)
   const shownChatIdRef = useRef<string | null>(null)
+  // Mirror of `messages` for imperative reads (cache writes): state updaters
+  // must stay pure, so callers that need the current list read this instead
+  // of computing inside setMessages.
+  const messagesRef = useRef<MessageAISDK[]>([])
+  const setMessagesAndRef = useCallback<
+    React.Dispatch<React.SetStateAction<MessageAISDK[]>>
+  >((action) => {
+    setMessages((prev) => {
+      const next =
+        typeof action === "function"
+          ? (action as (p: MessageAISDK[]) => MessageAISDK[])(prev)
+          : action
+      messagesRef.current = next
+      return next
+    })
+  }, [])
 
   // Clear a previous conversation before the browser paints the next route.
   // The one exception is the first send: null -> the new chat id keeps the
@@ -71,12 +88,14 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
     shownChatIdRef.current = chatId
     if (previous === chatId) return
     if (previous === null && chatId !== null) return
+    messagesRef.current = []
     setMessages([])
     setIsLoading(chatId !== null)
   }, [chatId])
 
   useEffect(() => {
     if (chatId === null) {
+      messagesRef.current = []
       setMessages([])
       setIsLoading(false)
     }
@@ -89,6 +108,7 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
   // load. Never leave the previous person's messages on screen.
   useEffect(() => {
     const reset = () => {
+      messagesRef.current = []
       setMessages([])
       setIsLoading(false)
     }
@@ -103,8 +123,12 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
       const ids = (event as CustomEvent<{ ids?: unknown }>).detail?.ids
       if (Array.isArray(ids) && ids.length > 0 && !ids.includes(chatId)) return
       void getCachedMessages(chatId).then((cached) => {
-        if (alive && cached.length > 0)
-          setMessages((current) => uniqueIds([...current, ...cached]))
+        if (!alive || cached.length === 0) return
+        const next = uniqueIds([...messagesRef.current, ...cached]).sort(
+          (a, b) => +new Date(a.createdAt || 0) - +new Date(b.createdAt || 0)
+        )
+        messagesRef.current = next
+        setMessages(next)
       })
     }
     window.addEventListener("orlon:legacy-chats-imported", restored)
@@ -126,18 +150,22 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
         setIsLoading(true)
         // Moving between saved chats never leaves the previous conversation
         // behind for a frame.
-        if (previous !== null && previous !== chatId) setMessages([])
+        if (previous !== null && previous !== chatId) {
+          messagesRef.current = []
+          setMessages([])
+        }
         const cached = uniqueIds(await getCachedMessages(chatId))
         if (!alive) return
 
-        setMessages((current) => {
-          // A first send changes `/` into `/c/<id>` before its IndexedDB copy
-          // exists. The message is already on screen; an empty cache must not
-          // blink it away.
-          if (previous === null && current.length > 0 && cached.length === 0)
-            return current
-          return cached
-        })
+        // A first send changes `/` into `/c/<id>` before its IndexedDB copy
+        // exists. The message is already on screen; an empty cache must not
+        // blink it away.
+        if (previous === null && messagesRef.current.length > 0 && cached.length === 0) {
+          // keep current
+        } else {
+          messagesRef.current = cached
+          setMessages(cached)
+        }
 
         // Without a server the cache is the only copy: never overwrite it
         // with what was just read from it (or with an empty list while a
@@ -147,13 +175,20 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
           if (!alive) return
           // Merge instead of replacing: a send that landed while this fetch
           // was in flight is not in the server copy yet, and replacing would
-          // drop it from view (and then from the cache).
-          setMessages((current) => {
-            const byId = new Map(current.map((m) => [m.id, m]))
-            for (const m of fresh) byId.set(m.id, m)
-            const merged = uniqueIds([...current, ...fresh])
-            return merged.length > 0 || current.length === 0 ? merged : current
-          })
+          // drop it from view (and then from the cache). Order by createdAt
+          // (as getCachedMessages does) so an older server message never
+          // renders after a newer optimistic local one.
+          const byId = new Map(messagesRef.current.map((m) => [m.id, m]))
+          for (const m of fresh) byId.set(m.id, m)
+          const merged = [...byId.values()].sort(
+            (a, b) => +new Date(a.createdAt || 0) - +new Date(b.createdAt || 0)
+          )
+          const next =
+            merged.length > 0 || messagesRef.current.length === 0
+              ? merged
+              : messagesRef.current
+          messagesRef.current = next
+          setMessages(next)
           if (fresh.length > 0) cacheMessages(chatId, fresh)
         }
       } catch (error) {
@@ -176,6 +211,7 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const fresh = await getMessagesFromDb(chatId)
+      messagesRef.current = fresh
       setMessages(fresh)
     } catch {
       toast({ title: "Failed to refresh messages", status: "error" })
@@ -185,27 +221,29 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
   const cacheAndAddMessage = async (message: MessageAISDK) => {
     if (!chatId) return
 
+    // Adding a message that is already here is a no-op: the composer shows its
+    // own preview of the sent turn while the SDK creates the real one, and both
+    // paths can reach this within the same frame. A changed one (a streamed
+    // reply) is replaced in place. The write runs outside the state updater
+    // (updaters must be pure) and is strict, so a quota failure is surfaced
+    // instead of silently losing the turn on reload.
+    const prev = messagesRef.current
+    const at = prev.findIndex((m) => m.id === message.id)
+    let updated: MessageAISDK[] | null = null
+    if (at >= 0) {
+      if (prev[at] === message) return
+      updated = prev.slice()
+      updated[at] = message
+    } else {
+      updated = [...prev, message]
+    }
+    if (!updated) return
+    setMessagesAndRef(updated)
+
     try {
-      setMessages((prev) => {
-        // Adding a message that is already here is a no-op.
-        //
-        // The composer shows its own preview of the sent turn while the SDK
-        // creates the real one, and both paths can reach this function within
-        // the same frame. Appending unconditionally wrote the turn twice under
-        // one id, which is what made a single Enter press look like two
-        // messages. If the message is present but has changed (a streamed
-        // reply), it is replaced in place instead of added again.
-        const at = prev.findIndex((m) => m.id === message.id)
-        if (at >= 0) {
-          if (prev[at] === message) return prev
-          const updated = prev.slice()
-          updated[at] = message
-          writeToIndexedDB("messages", { id: chatId, messages: updated })
-          return updated
-        }
-        const updated = [...prev, message]
-        writeToIndexedDB("messages", { id: chatId, messages: updated })
-        return updated
+      await writeToIndexedDBStrict("messages", {
+        id: chatId,
+        messages: updated,
       })
     } catch {
       toast({ title: "Failed to save message", status: "error" })
@@ -218,6 +256,7 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
 
     try {
       await saveMessages(chatId, newMessages)
+      messagesRef.current = newMessages
       setMessages(newMessages)
     } catch {
       toast({ title: "Failed to save messages", status: "error" })
@@ -229,11 +268,15 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
   const deleteMessages = async (id?: string) => {
     const target = id ?? chatId
     if (!target) return
-    if (target === chatId) setMessages([])
+    if (target === chatId) {
+      messagesRef.current = []
+      setMessages([])
+    }
     await clearMessagesForChat(target)
   }
 
   const resetMessages = async () => {
+    messagesRef.current = []
     setMessages([])
   }
 

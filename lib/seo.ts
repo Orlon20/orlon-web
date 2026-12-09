@@ -1,11 +1,34 @@
 import type { Metadata } from "next"
 
-export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://orlon.org"
-).replace(/\/$/, "")
+const DEFAULT_SITE_URL = "https://orlon.org"
+
+/** Normalized to scheme + host: stray whitespace, paths, and duplicate
+ * trailing slashes in the env value can never corrupt canonicals, and a
+ * malformed value falls back instead of crashing `new URL()` callers. */
+function normalizeSiteUrl(raw: string | undefined): string {
+  try {
+    return new URL((raw || DEFAULT_SITE_URL).trim()).origin
+  } catch {
+    return DEFAULT_SITE_URL
+  }
+}
+
+export const SITE_URL = normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL)
 export const SITE_NAME = "Orlon"
 export const SOCIAL_IMAGE = "/og-orlon.jpg?v=earth-1"
-export const IS_STAGING = SITE_URL.includes("staging.")
+export const IS_STAGING = (() => {
+  try {
+    const host = new URL(SITE_URL).hostname
+    return (
+      host === "localhost" ||
+      host.endsWith(".localhost") ||
+      host.split(".").includes("staging") ||
+      host.split(".").includes("preview")
+    )
+  } catch {
+    return false
+  }
+})()
 export const SUPPORT_EMAIL = "support@orlon.org"
 /** Where people report bugs and get help. */
 export const DISCORD_URL = "https://discord.gg/etYm7JRXSy"
@@ -88,6 +111,7 @@ const PRIVATE_PATHS = [
   "/create/",
   "/share/",
   "/chat",
+  "/integrations",
 ]
 
 export function robotsText(): string {
@@ -173,7 +197,7 @@ export const organizationJsonLd = {
   "@id": `${SITE_URL}/#organization`,
   name: SITE_NAME,
   url: `${SITE_URL}/`,
-  logo: `${SITE_URL}/icon-512.png?v=ribbon-1`,
+  logo: `${SITE_URL}/icon-512.png?v=mark-3`,
   email: SUPPORT_EMAIL,
   sameAs: [DISCORD_URL],
 }

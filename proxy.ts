@@ -92,6 +92,8 @@ function privateForRobots(pathname: string): boolean {
     pathname.startsWith("/create/") ||
     pathname === "/share" ||
     pathname.startsWith("/share/") ||
+    pathname === "/integrations" ||
+    pathname.startsWith("/integrations/") ||
     pathname === "/chat"
   )
 }

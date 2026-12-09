@@ -57,6 +57,13 @@ function initDatabase() {
     request.onerror = () => {
       reject(request.error)
     }
+
+    request.onblocked = () => {
+      // Another tab holds an older connection open. Fail fast instead of
+      // hanging every store call forever; a reload reopens cleanly.
+      console.warn("Local chat storage open is blocked by another tab.")
+      reject(new Error("Local chat storage is blocked by another tab."))
+    }
   })
 }
 
@@ -66,15 +73,16 @@ if (isClient) {
   checkRequest.onsuccess = () => {
     const db = checkRequest.result
     if (db.version > DB_VERSION) {
+      // A rollback to an older build: do not wipe chats/vaults wholesale.
+      // Opening at the current version fails, but the data stays put and
+      // stores simply never become ready (surfaced via ensureDbReady).
+      console.warn(
+        "Local chat storage is at a newer version; keeping data untouched."
+      )
       db.close()
-      const deleteRequest = indexedDB.deleteDatabase(DB_NAME)
-      deleteRequest.onsuccess = () => {
-        initDatabaseAndStores()
-      }
-      deleteRequest.onerror = (event) => {
-        console.error("Database deletion failed:", event)
-        initDatabaseAndStores()
-      }
+      markStoresFailed(
+        new Error("Local chat storage was created by a newer version.")
+      )
     } else {
       db.close()
       initDatabaseAndStores()
@@ -179,19 +187,19 @@ export async function readFromIndexedDB<T>(
   table: "chats" | "messages" | "sync" | "vault",
   key?: string
 ): Promise<T | T[]> {
-  await ensureDbReady()
-
   if (!isClient) {
     console.warn("readFromIndexedDB: not client")
     return key ? (null as T) : []
   }
 
-  if (!stores[table]) {
-    console.warn("readFromIndexedDB: store not initialized")
-    return key ? (null as T) : []
-  }
-
   try {
+    // Inside the try so an init failure degrades to "empty" instead of an
+    // unhandled rejection that leaves every provider stuck loading.
+    await ensureDbReady()
+    if (!stores[table]) {
+      console.warn("readFromIndexedDB: store not initialized")
+      return key ? (null as T) : []
+    }
     const store = stores[table]
     if (key) {
       const result = await get<T>(key, store)
@@ -215,27 +223,29 @@ export async function writeToIndexedDB<T extends { id: string | number }>(
   table: "chats" | "messages" | "sync" | "vault",
   data: T | T[]
 ): Promise<void> {
-  await ensureDbReady()
-
   if (!isClient) {
     console.warn("writeToIndexedDB: not client")
     return
   }
-
-  if (!stores[table]) {
-    console.warn("writeToIndexedDB: store not initialized")
-    return
-  }
-
+  // Strict by default: chats, messages, and projects must not silently lose
+  // a write to a quota/blocked error — callers roll back or toast instead.
+  // Only genuinely best-effort callers use writeToIndexedDBLenient.
   try {
-    const store = stores[table]
-    const entries: [IDBValidKey, T][] = Array.isArray(data)
-      ? data.map((item) => [item.id, item])
-      : [[data.id, data]]
-
-    await setMany(entries, store)
+    await writeToIndexedDBStrict(table, data)
   } catch (error) {
     console.warn(`writeToIndexedDB failed (${table}):`, error)
+    throw error
+  }
+}
+
+/** Best-effort write for caches/snapshots whose loss costs nothing. */
+export async function writeToIndexedDBLenient<
+  T extends { id: string | number },
+>(table: "chats" | "messages" | "sync" | "vault", data: T | T[]): Promise<void> {
+  try {
+    await writeToIndexedDBStrict(table, data)
+  } catch (error) {
+    console.warn(`writeToIndexedDBLenient failed (${table}):`, error)
   }
 }
 
@@ -243,20 +253,18 @@ export async function deleteFromIndexedDB(
   table: "chats" | "messages" | "sync" | "vault",
   key?: string
 ): Promise<void> {
-  await ensureDbReady()
-
   if (!isClient) {
     console.warn("deleteFromIndexedDB: not client")
     return
   }
 
-  const store = stores[table]
-  if (!store) {
-    console.warn(`Store '${table}' not initialized.`)
-    return
-  }
-
   try {
+    await ensureDbReady()
+    const store = stores[table]
+    if (!store) {
+      console.warn(`Store '${table}' not initialized.`)
+      return
+    }
     if (key) {
       await del(key, store)
     } else {
@@ -268,7 +276,7 @@ export async function deleteFromIndexedDB(
   }
 }
 
-/** Write that must succeed (the vault cannot silently lose a backup). */
+/** Write that must succeed; throws so callers can roll back or tell the user. */
 export async function writeToIndexedDBStrict<T extends { id: string | number }>(
   table: "chats" | "messages" | "sync" | "vault",
   data: T | T[]

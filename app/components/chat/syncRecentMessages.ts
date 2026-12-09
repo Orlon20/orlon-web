@@ -1,5 +1,5 @@
 import { getLastMessagesFromDb } from "@/lib/chat-store/messages/api"
-import { writeToIndexedDB } from "@/lib/chat-store/persist"
+import { writeToIndexedDBStrict } from "@/lib/chat-store/persist"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import type { Message as MessageAI } from "ai"
 
@@ -50,7 +50,14 @@ export async function syncRecentMessages(
     }
 
     if (changed) {
-      writeToIndexedDB("messages", { id: chatId, messages: updated })
+      // Strict so a failed cache write is visible, not silently dropped;
+      // the in-memory state above still shows the reconciled messages.
+      void writeToIndexedDBStrict("messages", {
+        id: chatId,
+        messages: updated,
+      }).catch((error) =>
+        console.warn("syncRecentMessages cache write failed:", error)
+      )
       return updated
     }
 
