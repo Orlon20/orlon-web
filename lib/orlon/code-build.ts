@@ -3,6 +3,16 @@ export const codeInstallerNames = {
   linux: "orlon-code-linux-x86_64.AppImage",
 } as const
 
+export const RELEASE_VERSION_RE =
+  /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+
+export function bumpPatchVersion(current?: string | null): string {
+  if (!current) return "1.0.0"
+  const m = current.match(/^(\d+)\.(\d+)\.(\d+)/)
+  if (!m) return "1.0.1"
+  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`
+}
+
 export function readCodeBuildManifest(source: string, filename: string) {
   if (source.length > 16_384) return null
   const version = /^version: *(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\r?$/m.exec(

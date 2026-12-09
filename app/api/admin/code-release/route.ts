@@ -14,6 +14,8 @@ import { sameOrigin } from "@/lib/admin/request"
 import { isRecentAdminAuth } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
 import {
+  RELEASE_VERSION_RE,
+  bumpPatchVersion,
   codeArtifactKey,
   codeInstallerNames,
   readCodeBuildManifest,
@@ -75,6 +77,16 @@ export async function POST(request: NextRequest) {
   )
     .trim()
     .slice(0, 2000)
+  if (requestedVersion && !RELEASE_VERSION_RE.test(requestedVersion)) {
+    return authJson(
+      {
+        error: "Enter a valid version like 1.0.1, or leave blank for auto.",
+      },
+      400
+    )
+  }
+  const publishVersion =
+    requestedVersion || bumpPatchVersion(existing?.version)
   const builds: Partial<
     Record<keyof typeof codeInstallerNames, CodeArtifactInfo>
   > = {}
@@ -100,7 +112,22 @@ export async function POST(request: NextRequest) {
         : undefined
     if (!upload && !buffer && !url) continue
 
-    const build = readCodeBuildManifest(manifest, filename)
+    // The manifest is optional: when the client only sends size+sha512 with a
+    // version, the version is taken from the publish request and the manifest
+    // the update feed serves is generated server-side from those values.
+    const manifestBuild = manifest
+      ? readCodeBuildManifest(manifest, filename)
+      : null
+    const uploadBuild =
+      upload &&
+      Number.isSafeInteger(upload.size) &&
+      upload.size > 0 &&
+      typeof upload.sha512 === "string" &&
+      /^[A-Za-z0-9+/]{86}==$/.test(upload.sha512)
+        ? { size: upload.size, sha512: upload.sha512 }
+        : null
+    const build = manifestBuild ??
+      (uploadBuild ? { ...uploadBuild, version: publishVersion } : null)
     if (
       !build ||
       (requestedVersion && requestedVersion !== build.version) ||

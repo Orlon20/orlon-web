@@ -8,8 +8,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { adminFetch } from "@/lib/admin/client"
 import type { CodeReleaseState } from "@/lib/admin/code-release-store"
 import {
+  bumpPatchVersion,
   codeInstallerNames,
-  readCodeBuildManifest,
 } from "@/lib/orlon/code-build"
 import { cn } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -123,10 +123,7 @@ export default function DesktopBuildsPage() {
     enabled: canView,
   })
 
-  const [manifests, setManifests] = useState<Record<Platform, File | null>>({
-    windows: null,
-    linux: null,
-  })
+  const [version, setVersion] = useState("")
   const [releaseNotes, setReleaseNotes] = useState("")
   const [files, setFiles] = useState<Record<Platform, File | null>>({
     windows: null,
@@ -147,6 +144,7 @@ export default function DesktopBuildsPage() {
   }
 
   const current = releaseQuery.data?.release
+  const autoVersion = bumpPatchVersion(current?.version)
   const pushing = progress !== null
   const chosen = (Object.keys(files) as Platform[]).filter(
     (platform) => files[platform]
@@ -155,39 +153,21 @@ export default function DesktopBuildsPage() {
   const push = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!canManage || pushing) return
+    const nextVersion = version.trim() || autoVersion
     setStatus(null)
-    setProgress({ label: "Checking build manifests", percent: 0 })
+    setProgress({ label: "Checking builds", percent: 0 })
     try {
       const uploaded: Partial<
-        Record<Platform, { size: number; sha512: string; manifest: string }>
+        Record<Platform, { size: number; sha512: string }>
       > = {}
-      const versions = new Set<string>()
       for (const platform of chosen) {
         const file = files[platform]
-        const manifest = await manifests[platform]?.text()
-        const build =
-          manifest &&
-          readCodeBuildManifest(manifest, PLATFORMS[platform].filename)
-        if (
-          !file ||
-          !manifest ||
-          !build ||
-          build.size !== file.size ||
-          build.sha512 !== (await sha512Base64Browser(file))
-        ) {
-          throw new Error(
-            `Choose the matching build manifest for ${PLATFORMS[platform].label}.`
-          )
-        }
-        versions.add(build.version)
+        if (!file) continue
         uploaded[platform] = {
-          size: build.size,
-          sha512: build.sha512,
-          manifest,
+          size: file.size,
+          sha512: await sha512Base64Browser(file),
         }
       }
-
-      if (versions.size > 1) throw new Error("The builds must share a version.")
 
       for (const [index, platform] of chosen.entries()) {
         const file = files[platform]
@@ -213,6 +193,7 @@ export default function DesktopBuildsPage() {
         {
           method: "POST",
           body: {
+            ...(version.trim() ? { version: version.trim() } : {}),
             ...(releaseNotes.trim()
               ? { releaseNotes: releaseNotes.trim() }
               : {}),
@@ -222,14 +203,14 @@ export default function DesktopBuildsPage() {
         }
       )
       setFiles({ windows: null, linux: null })
-      setManifests({ windows: null, linux: null })
+      setVersion("")
       setReleaseNotes("")
       await queryClient.invalidateQueries({
         queryKey: ["admin", "code-release"],
       })
       setStatus({
         ok: true,
-        text: `Orlon Code ${data?.release?.version} is live. Installed apps will pick it up on their next check.`,
+        text: `Orlon Code ${data?.release?.version ?? nextVersion} is live. Installed apps will pick it up on their next check.`,
       })
     } catch (error) {
       setStatus({
@@ -288,59 +269,48 @@ export default function DesktopBuildsPage() {
       <Panel
         flush
         title="Publish an update"
-        hint="Add a build and its matching manifest for each platform you want to update."
+        hint="Add one or both builds. The version bumps itself when left blank."
       >
         <form onSubmit={push} className="space-y-4 p-4 sm:p-5">
-          <label className="space-y-1.5">
-            <span className="text-muted-foreground block text-xs font-medium">
-              Release notes
-            </span>
-            <Textarea
-              value={releaseNotes}
-              onChange={(event) => setReleaseNotes(event.target.value)}
-              placeholder="Faster workspace indexing and fixes for long sessions"
-              disabled={!canManage || pushing}
-              rows={2}
-              className="min-h-9 resize-none text-[13px]"
-            />
-          </label>
+          <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
+            <label className="space-y-1.5">
+              <span className="text-muted-foreground block text-xs font-medium">
+                Version
+              </span>
+              <Input
+                value={version}
+                onChange={(event) => setVersion(event.target.value)}
+                placeholder={autoVersion}
+                disabled={!canManage || pushing}
+                className="h-9 font-mono text-[13px]"
+              />
+            </label>
+            <label className="space-y-1.5">
+              <span className="text-muted-foreground block text-xs font-medium">
+                Release notes
+              </span>
+              <Textarea
+                value={releaseNotes}
+                onChange={(event) => setReleaseNotes(event.target.value)}
+                placeholder="Faster workspace indexing and fixes for long sessions"
+                disabled={!canManage || pushing}
+                rows={2}
+                className="min-h-9 resize-none text-[13px]"
+              />
+            </label>
+          </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             {(Object.keys(PLATFORMS) as Platform[]).map((platform) => (
-              <div key={platform} className="space-y-2">
-                <BuildDrop
-                  platform={platform}
-                  file={files[platform]}
-                  disabled={!canManage || pushing}
-                  onFile={(file) =>
-                    setFiles((value) => ({ ...value, [platform]: file }))
-                  }
-                />
-                <label className="block space-y-1 text-xs">
-                  <span className="text-muted-foreground">
-                    {platform === "windows"
-                      ? "Windows manifest (latest.yml)"
-                      : "Linux manifest (latest-linux.yml)"}
-                  </span>
-                  <Input
-                    key={manifests[platform] ? "chosen" : "empty"}
-                    type="file"
-                    accept=".yml,.yaml"
-                    disabled={!canManage || pushing}
-                    onChange={(event) =>
-                      setManifests((value) => ({
-                        ...value,
-                        [platform]: event.target.files?.[0] ?? null,
-                      }))
-                    }
-                  />
-                  {manifests[platform] && (
-                    <span className="block truncate">
-                      {manifests[platform]?.name}
-                    </span>
-                  )}
-                </label>
-              </div>
+              <BuildDrop
+                key={platform}
+                platform={platform}
+                file={files[platform]}
+                disabled={!canManage || pushing}
+                onFile={(file) =>
+                  setFiles((value) => ({ ...value, [platform]: file }))
+                }
+              />
             ))}
           </div>
 
@@ -389,17 +359,13 @@ export default function DesktopBuildsPage() {
               {!canManage
                 ? "Publishing needs permission to manage models."
                 : chosen.length
-                  ? "The selected manifests determine the release version."
-                  : "With no new builds, publishing updates the release notes."}
+                  ? `${chosen.map((platform) => PLATFORMS[platform].label).join(" and ")} ready to publish as ${version.trim() || autoVersion}`
+                  : "No builds added. Publishing only updates the version and notes."}
             </p>
             <Button
               type="submit"
               size="sm"
-              disabled={
-                !canManage ||
-                pushing ||
-                chosen.some((platform) => !manifests[platform])
-              }
+              disabled={!canManage || pushing}
               className="h-9 rounded-full px-4"
             >
               {pushing ? (

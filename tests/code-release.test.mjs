@@ -11,7 +11,11 @@ import {
   sha512Base64,
   writeReleaseArtifact,
 } from "../lib/admin/code-release-store.ts"
-import { codeArtifactKey } from "../lib/orlon/code-build.ts"
+import { buildElectronManifestYaml } from "../lib/admin/code-release-store.ts"
+import {
+  bumpPatchVersion,
+  codeArtifactKey,
+} from "../lib/orlon/code-build.ts"
 
 test("the download dialog and admin use the same release version", async (t) => {
   const folder = await mkdtemp(join(tmpdir(), "orlon-code-release-"))
@@ -99,4 +103,53 @@ test("the download dialog and admin use the same release version", async (t) => 
   })
   assert.equal((await update(file, sha)).status, 404)
   assert.equal(await (await update(file, newSHA)).text(), fresh.toString())
+})
+
+test("a version-only publish still yields a valid electron manifest", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "orlon-code-release-"))
+  t.after(() => rm(folder, { force: true, recursive: true }))
+  process.env.ORLON_CODE_RELEASE_DIR = folder
+  const buf = Buffer.from("fixture")
+  const file = "orlon-code-win-x64.exe"
+  const sha = await sha512Base64(buf)
+  const key = codeArtifactKey(file, sha)
+  await writeReleaseArtifact(key, buf)
+
+  const saved = await saveCodeRelease({
+    version: "2.5.1",
+    publishedAt: new Date().toISOString(),
+    windows: {
+      version: "2.5.1",
+      filename: file,
+      size: buf.length,
+      sha512: sha,
+      storageKey: key,
+      updatedAt: Date.now(),
+    },
+  })
+  const yaml = buildElectronManifestYaml(
+    saved,
+    saved.windows,
+    "https://orlon.org"
+  )
+  assert.ok(yaml, "manifest is generated without an uploaded YAML")
+  assert.match(yaml, /^version: 2\.5\.1$/m)
+  assert.ok(yaml.includes(`sha512: ${sha}`))
+  assert.ok(yaml.includes("size: 7"))
+  const linux = buildElectronManifestYaml(
+    saved,
+    {
+      version: "2.5.1",
+      filename: "orlon-code-linux-x86_64.AppImage",
+      size: 7,
+      sha512: sha,
+      updatedAt: Date.now(),
+    },
+    "https://orlon.org"
+  )
+  assert.ok(linux)
+  assert.match(linux, /orlon-code-linux-x86_64\.AppImage/)
+  assert.equal(bumpPatchVersion(null), "1.0.0")
+  assert.equal(bumpPatchVersion("2.5.1"), "2.5.2")
+  assert.equal(bumpPatchVersion("2.5.1-beta.1"), "2.5.2")
 })
