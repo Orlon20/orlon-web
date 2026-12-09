@@ -768,3 +768,26 @@ async function errorOf(upstream: Response) {
     code,
   }
 }
+
+/**
+ * Drop a turn the main route started but never answered, so Orlon's saved
+ * copy of the conversation has no question left hanging. Used when the
+ * first-words hedge answered from the backup instead. Best effort.
+ */
+export async function trimAbandonedTurn(
+  request: Request,
+  conversationId: string,
+  userMessageId: string
+) {
+  const ID = /^[0-9a-z-]{8,64}$/i
+  if (!ID.test(conversationId) || !ID.test(userMessageId)) return
+  const identity = cookies(request)
+  // A first visit has no device yet; there is no saved copy to tidy.
+  if (identity.fresh) return
+  await webFetch(`/api/conversations/${conversationId}/truncate`, {
+    method: "POST",
+    headers: headers(identity.header),
+    body: JSON.stringify({ message_id: userMessageId }),
+    cache: "no-store",
+  }).catch(() => null)
+}

@@ -58,7 +58,8 @@ import {
   wantsComposioTools,
 } from "./composio-stream"
 import { orlonChatStream } from "./orlon"
-import { orlonPipelineStream, type ResearchDepth } from "./orlon-pipeline"
+import { abandonedTurnOf, FIRST_WORDS_HEDGE_MS, firstResponding, hedgeBackupModel, hedgeFirstText } from "@/lib/orlon/hedge"
+import { orlonPipelineStream, trimAbandonedTurn, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
 import {
   composioUserIdFor,
@@ -611,8 +612,22 @@ export async function POST(req: Request) {
         !savedFacts.length &&
         allConnectedApps.length === 0 &&
         !allowWeb
+      // Plain chat turns are hedged: if the main route has written no text
+      // after FIRST_WORDS_HEDGE_MS, the direct route answers alongside it and
+      // the first to write wins (see lib/orlon/hedge.ts). Searches, research
+      // and files are real work before the first word, so they are left alone.
+      const hedgeEligible =
+        !allowWeb && !deepConfirmed && !hasFileAttachment && !searchDepth
+      const pipelineAbort = new AbortController()
+      const pipelineRequest = hedgeEligible
+        ? new Request(req.url, {
+            method: "POST",
+            headers: req.headers,
+            signal: AbortSignal.any([req.signal, pipelineAbort.signal]),
+          })
+        : req
       const result = await orlonPipelineStream({
-        request: req,
+        request: pipelineRequest,
         model,
         messages,
         customInstructions: Boolean(instructions || project?.instructions),
@@ -658,22 +673,80 @@ export async function POST(req: Request) {
         // connectivity problems and are never bypassed this way.
         if (shouldUseDirectChat(result)) {
           logChatFailure("orlon-pipeline-fallback", result.code, result.status)
-          const direct = await orlonChatStream({
-            request: req,
-            model,
-            messages,
-            instructions,
-            memories: await directMemories(),
-            project,
-            contextBrief: contextBriefWithApps,
-            complexity: intent.complexity,
-            timeZone,
-            thinkingEffort: effortForTurn(thinkingEffort, intent) ?? null,
-            adultConfirmed,
-          })
+          const memories = await directMemories()
+          const askDirect = (request: Request, backup = false) =>
+            orlonChatStream({
+              request,
+              // The backup answers fast: Auto's backup is a separate fast
+              // model, and it starts writing without deliberating first.
+              model: backup ? hedgeBackupModel(model) : model,
+              messages,
+              instructions,
+              memories,
+              project,
+              contextBrief: contextBriefWithApps,
+              complexity: intent.complexity,
+              timeZone,
+              thinkingEffort: backup ? "low" : (effortForTurn(thinkingEffort, intent) ?? null),
+              adultConfirmed,
+            })
+          // Two independent direct requests rarely stall together. The API
+          // only answers once its first token exists, so the deadline runs
+          // from the moment the request is sent, not from the response.
+          const abortOf = new Map<"primary" | "backup", AbortController>()
+          const askHedged = (who: "primary" | "backup") => {
+            const abort = new AbortController()
+            abortOf.set(who, abort)
+            return askDirect(
+              new Request(req.url, {
+                method: "POST",
+                headers: req.headers,
+                signal: AbortSignal.any([req.signal, abort.signal]),
+              }),
+              who === "backup"
+            )
+          }
+          const raced = hedgeEligible
+            ? await firstResponding({
+                primary: askHedged("primary"),
+                startBackup: () => askHedged("backup"),
+                afterMs: FIRST_WORDS_HEDGE_MS,
+                usable: (r) => r.type === "response",
+                onLoser: (loser, pending) => {
+                  abortOf.get(loser)?.abort()
+                  void pending.then((r) => {
+                    if (r.type === "response") void r.response.body?.cancel().catch(() => {})
+                  })
+                  if (loser === "primary")
+                    console.info(JSON.stringify({ t: "chat-hedge", won: "backup", route: "direct", stage: "response" }))
+                },
+              })
+            : { result: await askDirect(req), from: "primary" as const, elapsedMs: 0 }
+          const direct = raced.result
           if (direct.type === "response") {
-            withTiming(direct.response, timer)
-            return direct.response
+            // Still silent at the deadline after its headers came back?
+            // Hedge the first words the same way, with the time left.
+            const remaining = FIRST_WORDS_HEDGE_MS - raced.elapsedMs
+            const shown =
+              hedgeEligible && raced.from === "primary" && !abortOf.has("backup")
+                ? hedgeFirstText({
+                    primary: direct.response,
+                    afterMs: Math.max(0, remaining),
+                    signal: req.signal,
+                    headers: direct.response.headers,
+                    startBackup: async () => {
+                      const again = await askHedged("backup")
+                      return again.type === "response" ? again.response : null
+                    },
+                    onOutcome: (outcome) => {
+                      if (outcome !== "backup") return
+                      abortOf.get("primary")?.abort()
+                      console.info(JSON.stringify({ t: "chat-hedge", won: "backup", route: "direct", stage: "text" }))
+                    },
+                  })
+                : direct.response
+            withTiming(shown, timer)
+            return shown
           }
           logChatFailure("orlon-direct", direct.code, direct.status)
           return createErrorResponse({
@@ -688,6 +761,40 @@ export async function POST(req: Request) {
           statusCode: result.status,
           code: result.code,
         })
+      }
+
+      if (hedgeEligible) {
+        const hedged = hedgeFirstText({
+          primary: result.response,
+          afterMs: FIRST_WORDS_HEDGE_MS,
+          signal: req.signal,
+          headers: result.response.headers,
+          startBackup: async () => {
+            const direct = await orlonChatStream({
+              request: req,
+              model: hedgeBackupModel(model),
+              messages,
+              instructions,
+              memories: await directMemories(),
+              project,
+              contextBrief: contextBriefWithApps,
+              complexity: intent.complexity,
+              timeZone,
+              thinkingEffort: "low",
+              adultConfirmed,
+            })
+            return direct.type === "response" ? direct.response : null
+          },
+          onOutcome: (outcome, held) => {
+            if (outcome !== "backup") return
+            pipelineAbort.abort()
+            console.info(JSON.stringify({ t: "chat-hedge", won: "backup", afterMs: FIRST_WORDS_HEDGE_MS }))
+            const turn = abandonedTurnOf(held)
+            if (turn) void trimAbandonedTurn(req, turn.conversationId, turn.userMessageId)
+          },
+        })
+        withTiming(hedged, timer)
+        return hedged
       }
 
       withTiming(result.response, timer)
