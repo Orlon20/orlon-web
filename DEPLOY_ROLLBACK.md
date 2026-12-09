@@ -1,3 +1,18 @@
+# Latest app deploy — 2026-12-09 (fourth)
+
+`orlon-v3-prod` is now version `e5e947bf-06ea-4d4b-af18-989c5baaf708`, built from
+`chat-polish` @ `ca8f029`: quieter sidebar rail (no divider or edge lines) and a
+28px greeting. Roll back to the third deploy:
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback ddc57602-9286-4395-b11e-33c9bbceb1c3 --name orlon-v3-prod
+```
+
+After deploy: smoke 14/14.
+
+---
+
 # Latest app deploy — 2026-12-09 (third)
 
 `orlon-v3-prod` is now version `ddc57602-9286-4395-b11e-33c9bbceb1c3`, built from
