@@ -111,7 +111,7 @@ async function toJpeg(file: File): Promise<string> {
 
 // Phones: controls that float on the viewer, like its toolbar.
 const GLASS_BUTTON =
-  "bg-popover/85 border-border/60 shadow-elevated text-foreground/90 hover:text-foreground active:scale-95 ease-standard grid size-9 place-items-center rounded-full border backdrop-blur-xl transition-[color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+  "bg-popover/85 border-border/60 shadow-elevated text-foreground/90 hover:text-foreground active:scale-95 ease-standard grid size-11 place-items-center rounded-full border backdrop-blur-xl transition-[color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
 
 export type BuildMode = "fast" | "balanced" | "high"
 const MODE_KEY = "orlon:create3d:mode"
@@ -1187,7 +1187,7 @@ export function Create3DView() {
                         if (e.key === "Enter") void commitRename()
                         if (e.key === "Escape") setRenaming(null)
                       }}
-                      className="h-8 text-sm"
+                      className="h-8 text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
                       aria-label="Model name"
                     />
                   ) : (
@@ -1195,7 +1195,7 @@ export function Create3DView() {
                       type="button"
                       onClick={() => model?.id && setRenaming(model.name)}
                       disabled={!model?.id}
-                      className="hover:bg-accent min-w-0 truncate rounded-md px-2 py-1 text-left text-[15px] font-semibold tracking-tight transition-colors"
+                      className="hover:bg-accent min-w-0 truncate rounded-md px-2 py-1 text-left text-[15px] font-semibold tracking-tight transition-colors pointer-coarse:min-h-11"
                       title={model?.id ? "Rename" : undefined}
                     >
                       {model?.name || "New model"}
@@ -1424,7 +1424,7 @@ function VersionMenu({
           variant="ghost"
           size="sm"
           aria-label="Model versions"
-          className="text-muted-foreground hover:text-foreground data-[state=open]:bg-accent h-8 shrink-0 gap-1 rounded-full px-2.5 text-xs tabular-nums"
+          className="text-muted-foreground hover:text-foreground data-[state=open]:bg-accent h-8 shrink-0 gap-1 rounded-full px-2.5 text-xs tabular-nums pointer-coarse:min-h-11"
         >
           <History className="size-3.5" strokeWidth={1.8} />
           {index >= 0 ? index + 1 : count}
@@ -1473,7 +1473,7 @@ function AddShapeMenu({
           title="Add shape"
           className={
             className ??
-            "text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:opacity-50"
+            "text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:opacity-50 pointer-coarse:size-11"
           }
         >
           <Shapes className="size-4" strokeWidth={1.8} />
@@ -1540,7 +1540,7 @@ function PartChips({
               aria-pressed={on}
               onClick={() => onPick(i)}
               className={cn(
-                "ease-standard focus-visible:ring-ring inline-flex h-7 max-w-[12.5rem] items-center gap-1.5 rounded-full border pr-2.5 pl-1.5 text-xs transition-[background-color,border-color,color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97]",
+                "ease-standard focus-visible:ring-ring inline-flex h-7 min-h-7 max-w-[12.5rem] items-center gap-1.5 rounded-full border pr-2.5 pl-1.5 text-xs transition-[background-color,border-color,color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.97] pointer-coarse:min-h-11",
                 on
                   ? "bg-selected border-foreground/20 text-foreground"
                   : "border-(--edge) bg-(--chip) text-foreground/85 hover:bg-(--chip-hover) hover:text-foreground"

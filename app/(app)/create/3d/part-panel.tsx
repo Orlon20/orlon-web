@@ -68,7 +68,7 @@ function Vec3Row({
                 next[i] = clamped
                 onChange(next)
               }}
-              className="bg-background/70 border-border/60 focus-visible:border-ring h-7 w-full rounded-lg border pr-1 pl-4.5 text-[11.5px] tabular-nums outline-none"
+              className="bg-background/70 border-border/60 focus-visible:border-ring h-7 w-full rounded-lg border pr-1 pl-4.5 text-[11.5px] tabular-nums outline-none pointer-coarse:h-11 pointer-coarse:text-base"
             />
           </label>
         ))}
@@ -125,7 +125,7 @@ export function PartPanel({
               placeholder="Part name"
               aria-label="Part name"
               onChange={(e) => onChange({ name: e.target.value })}
-              className="border-transparent bg-transparent px-1.5 text-sm font-medium shadow-none focus-visible:border-border/70 focus-visible:bg-background/60 h-7"
+              className="border-transparent bg-transparent px-1.5 text-sm font-medium shadow-none focus-visible:border-border/70 focus-visible:bg-background/60 h-7 pointer-coarse:min-h-11 pointer-coarse:text-base"
             />
           ) : (
             <p className="truncate px-1 text-sm font-medium">
@@ -138,7 +138,7 @@ export function PartPanel({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-muted-icon hover:text-foreground size-7 rounded-full"
+                className="text-muted-icon hover:text-foreground size-7 rounded-full pointer-coarse:size-11"
                 onClick={onDuplicate}
                 title="Duplicate"
                 aria-label="Duplicate selected"
@@ -151,7 +151,7 @@ export function PartPanel({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-muted-icon hover:text-foreground size-7 rounded-full"
+                className="text-muted-icon hover:text-foreground size-7 rounded-full pointer-coarse:size-11"
                 onClick={onMirror}
                 title="Mirror across X"
                 aria-label="Mirror selected"
@@ -164,7 +164,7 @@ export function PartPanel({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-muted-icon hover:text-destructive size-7 rounded-full"
+                className="text-muted-icon hover:text-destructive size-7 rounded-full pointer-coarse:size-11"
                 onClick={onDelete}
                 title="Delete part"
                 aria-label="Delete selected"
@@ -175,7 +175,7 @@ export function PartPanel({
             <Button
               variant="ghost"
               size="icon"
-              className="text-muted-icon hover:text-foreground size-7 rounded-full"
+              className="text-muted-icon hover:text-foreground size-7 rounded-full pointer-coarse:size-11"
               onClick={onClear}
               aria-label="Clear selection"
             >
@@ -205,7 +205,7 @@ export function PartPanel({
               })
             }}
           >
-            <SelectTrigger size="sm" className="h-8 w-full">
+            <SelectTrigger size="sm" className="h-8 w-full pointer-coarse:min-h-11">
               <SelectValue placeholder="Mixed" />
             </SelectTrigger>
             <SelectContent>
@@ -233,7 +233,7 @@ export function PartPanel({
                     opacity: preset.opacity,
                   })
                 }
-                className="border-border/80 hover:border-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors outline-none focus-visible:ring-[2px]"
+                className="border-border/80 hover:border-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors outline-none focus-visible:ring-[2px] pointer-coarse:min-h-11 pointer-coarse:py-2"
               >
                 <span
                   className="size-2.5 shrink-0 rounded-full border border-black/15 dark:border-white/20"
@@ -254,7 +254,7 @@ export function PartPanel({
               onClick={() => setTransformOpen((v) => !v)}
               aria-expanded={transformOpen}
               className={cn(
-                "text-muted-foreground hover:text-foreground inline-flex items-center justify-between text-xs font-medium transition-colors"
+                "text-muted-foreground hover:text-foreground inline-flex items-center justify-between text-xs font-medium transition-colors pointer-coarse:min-h-11"
               )}
             >
               <span className="inline-flex items-center gap-1.5">

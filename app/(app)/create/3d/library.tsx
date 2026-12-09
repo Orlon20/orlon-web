@@ -113,7 +113,7 @@ function ModelCard({
         type="button"
         onClick={onDelete}
         aria-label={`Delete ${item.name}`}
-        className="bg-background/85 border-border/70 text-muted-foreground hover:text-destructive absolute top-2 right-2 grid size-7 place-items-center rounded-full border backdrop-blur-sm transition-[opacity,color] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/card:opacity-100 [@media(hover:hover)]:group-hover/card:opacity-100"
+        className="bg-background/85 border-border/70 text-muted-foreground hover:text-destructive focus-visible:ring-ring absolute top-2 right-2 grid size-7 place-items-center rounded-full border backdrop-blur-sm transition-[opacity,color] outline-none focus-visible:ring-[3px] pointer-coarse:size-11 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/card:opacity-100 [@media(hover:hover)]:group-hover/card:opacity-100"
       >
         <Trash2 className="size-3.5" strokeWidth={1.8} />
       </button>

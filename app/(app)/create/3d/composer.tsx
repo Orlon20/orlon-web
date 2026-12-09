@@ -327,7 +327,7 @@ export function Create3DComposer({
                   type="button"
                   onClick={() => onPicture(null)}
                   aria-label="Remove picture"
-                  className="bg-background/85 border-border/70 text-muted-foreground hover:text-foreground absolute top-1 right-1 grid size-5 place-items-center rounded-full border backdrop-blur-sm"
+                  className="bg-background/85 border-border/70 text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1 right-1 grid size-8 place-items-center rounded-full border backdrop-blur-sm outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
                 >
                   <X className="size-2.5" strokeWidth={2.5} />
                 </button>

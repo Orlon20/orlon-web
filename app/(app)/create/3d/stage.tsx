@@ -79,7 +79,7 @@ function ToolButton({
           aria-label={label}
           aria-pressed={pressed}
           className={cn(
-            "text-foreground/75 hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard grid size-9 place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-95 disabled:pointer-events-none disabled:opacity-40",
+            "text-foreground/75 hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard grid size-9 place-items-center rounded-full transition-[background-color,color,scale] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-95 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-11",
             pressed && "bg-selected text-foreground",
             className
           )}
@@ -291,8 +291,8 @@ export function Stage({
                 ? "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+6.75rem)]"
                 : "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.75rem)]"
               : explodeOpen || explode > 0
-                ? "bottom-[6.5rem]"
-                : "bottom-16"
+                ? "bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.75rem)]"
+                : "bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.25rem)]"
           )}
         >
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -308,7 +308,7 @@ export function Stage({
               <button
                 type="button"
                 onClick={cycleUnit}
-                className="bg-muted hover:bg-accent text-foreground rounded-full px-2 py-0.5 text-[11px] font-medium uppercase transition-colors"
+                className="bg-muted hover:bg-accent text-foreground focus-visible:ring-ring inline-flex min-h-8 items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium uppercase transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
                 title="Switch unit (mm / cm / in)"
               >
                 {unit}
@@ -317,7 +317,7 @@ export function Stage({
                 type="button"
                 onClick={() => setInspectorOpen(false)}
                 aria-label="Close specs"
-                className="text-muted-foreground hover:text-foreground grid size-6 place-items-center rounded-full"
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring grid size-8 place-items-center rounded-full outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
               >
                 <X className="size-3.5" strokeWidth={2} />
               </button>
@@ -369,7 +369,7 @@ export function Stage({
             "bg-popover/90 border-border/75 shadow-elevated absolute left-1/2 z-20 flex w-[min(17.5rem,calc(100%-2rem))] -translate-x-1/2 items-center gap-2.5 rounded-full border px-3 py-1.5 text-xs backdrop-blur-xl",
             expanded
               ? "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.5rem)]"
-              : "bottom-[3.6rem]"
+              : "bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+2.85rem)]"
           )}
         >
           <span className="text-muted-foreground shrink-0 font-medium">Explode</span>
@@ -381,7 +381,7 @@ export function Stage({
             value={explode}
             onChange={(e) => handleExplode(Number(e.target.value))}
             aria-label="Explode assembly amount"
-            className="accent-primary h-1.5 w-full cursor-pointer"
+            className="accent-primary h-6 w-full cursor-pointer pointer-coarse:h-11"
           />
           <span className="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums">
             {Math.round(explode * 100)}%
@@ -391,7 +391,7 @@ export function Stage({
               type="button"
               onClick={() => handleExplode(0)}
               aria-label="Reassemble parts"
-              className="text-muted-foreground hover:text-foreground shrink-0 text-[11px] font-medium"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-8 shrink-0 items-center rounded-full px-1.5 text-[11px] font-medium outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
             >
               Reset
             </button>
@@ -405,7 +405,7 @@ export function Stage({
           "bg-popover/85 border-black/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_18px_44px_-14px_rgba(0,0,0,0.4)] absolute left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl dark:border-white/[0.11] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-14px_rgba(0,0,0,0.85)]",
           expanded
             ? "bottom-[max(1rem,env(safe-area-inset-bottom))]"
-            : "bottom-3"
+            : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"
         )}
       >
         <ToolButton
@@ -483,7 +483,7 @@ export function Stage({
                 <button
                   type="button"
                   aria-label="More view options"
-                  className="text-foreground/75 hover:text-foreground hover:bg-accent focus-visible:ring-ring data-[state=open]:bg-selected grid size-9 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+                  className="text-foreground/75 hover:text-foreground hover:bg-accent focus-visible:ring-ring data-[state=open]:bg-selected grid size-9 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
                 >
                   <Ellipsis {...ICON} />
                 </button>
@@ -562,8 +562,8 @@ export function Stage({
                 <Button
                   size="sm"
                   className={cn(
-                    "ml-0.5 h-9 gap-1.5 rounded-full",
-                    narrow ? "w-9 px-0" : "px-3.5"
+                    "ml-0.5 h-9 gap-1.5 rounded-full pointer-coarse:h-11",
+                    narrow ? "w-9 px-0 pointer-coarse:w-11" : "px-3.5"
                   )}
                   aria-busy={exporting || undefined}
                 >

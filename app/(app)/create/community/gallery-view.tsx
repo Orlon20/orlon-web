@@ -188,7 +188,7 @@ function HeartButton({
       aria-pressed={item.hearted}
       aria-label={item.hearted ? "Remove heart" : "Heart this image"}
       className={cn(
-        "focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium tabular-nums outline-none focus-visible:ring-[3px]",
+        "focus-visible:ring-ring inline-flex h-8 min-h-11 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium tabular-nums outline-none focus-visible:ring-[3px] md:min-h-8",
         "ease-standard transition-[background-color,color,scale] duration-(--duration-hover) active:scale-95",
         overlay
           ? "bg-black/45 text-white backdrop-blur-md hover:bg-black/60"
@@ -254,7 +254,7 @@ function GalleryCard({
             loaded ? "opacity-100" : "absolute inset-0 opacity-0"
           )}
         />
-        <span className="ease-standard pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/75 via-black/35 to-transparent p-3 pt-10 text-white opacity-0 transition-opacity duration-(--duration-select) group-focus-within/card:opacity-100 group-hover/card:opacity-100">
+        <span className="ease-standard pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/75 via-black/35 to-transparent p-3 pt-10 text-white opacity-100 transition-opacity duration-(--duration-select) [@media(hover:hover)_and(pointer:fine)]:opacity-0 [@media(hover:hover)_and(pointer:fine)]:group-focus-within/card:opacity-100 [@media(hover:hover)_and(pointer:fine)]:group-hover/card:opacity-100">
           <span className="line-clamp-2 text-[13px] leading-5 font-medium">
             {item.title}
           </span>
@@ -336,7 +336,7 @@ function SortToggle({
 }) {
   return (
     <div
-      role="tablist"
+      role="group"
       aria-label="Order"
       className="bg-muted/50 border-border/50 relative isolate inline-flex rounded-full border p-0.5"
     >
@@ -346,11 +346,10 @@ function SortToggle({
           <button
             key={sort.id}
             type="button"
-            role="tab"
-            aria-selected={selected}
+            aria-pressed={selected}
             onClick={() => onChange(sort.id)}
             className={cn(
-              "focus-visible:ring-ring relative h-8 rounded-full px-3.5 text-sm transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
+              "focus-visible:ring-ring relative h-8 min-h-11 rounded-full px-3.5 text-sm transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px] md:min-h-8",
               selected
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -385,7 +384,7 @@ function CopyButton({ id }: { id: string }) {
           variant="ghost"
           size="icon"
           aria-label="Copy image"
-          className="text-muted-foreground hover:text-foreground size-8 rounded-full"
+          className="text-muted-foreground hover:text-foreground size-11 rounded-full md:size-8"
           onClick={async () => {
             try {
               await copyImage(imageUrl(id))
@@ -440,6 +439,9 @@ function Viewer({
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [clamped, setClamped] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const prevBtnRef = useRef<HTMLButtonElement>(null)
+  const nextBtnRef = useRef<HTMLButtonElement>(null)
+  const closeBtnRef = useRef<HTMLButtonElement>(null)
   const expanded = item !== null && expandedId === item.id
   const go = useCallback(
     (step: number) => {
@@ -451,6 +453,24 @@ function Viewer({
     },
     [index, items.length, onIndex]
   )
+
+  // Keep focus inside the viewer when prev/next disappear at the ends:
+  // if the focused nav button unmounts, focus falls to the dialog.
+  useEffect(() => {
+    const active = document.activeElement
+    if (
+      index === 0 &&
+      active === prevBtnRef.current
+    ) {
+      closeBtnRef.current?.focus({ preventScroll: true })
+    } else if (
+      index !== null &&
+      index >= items.length - 1 &&
+      active === nextBtnRef.current
+    ) {
+      closeBtnRef.current?.focus({ preventScroll: true })
+    }
+  }, [index, items.length])
 
   // The prompt is clamped to two lines; measure whether it actually overflows.
   useLayoutEffect(() => {
@@ -507,9 +527,10 @@ function Viewer({
                 type="button"
                 whileTap={{ scale: 0.9 }}
                 transition={{ type: "spring", stiffness: 600, damping: 30 }}
+                ref={closeBtnRef}
                 onClick={onClose}
                 aria-label="Close"
-                className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 grid size-8 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70 md:top-3"
+                className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-10 grid size-11 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70 focus-visible:ring-[3px] focus-visible:ring-white/70 focus-visible:outline-none md:top-3 md:right-3 md:size-8"
               >
                 <X className="size-4" strokeWidth={2} />
               </motion.button>
@@ -518,9 +539,10 @@ function Viewer({
                   type="button"
                   whileTap={{ scale: 0.9 }}
                   transition={{ type: "spring", stiffness: 600, damping: 30 }}
+                  ref={prevBtnRef}
                   onClick={() => go(-1)}
                   aria-label="Previous image"
-                  className="absolute top-1/2 left-3 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70"
+                  className="absolute top-1/2 left-[max(0.75rem,env(safe-area-inset-left))] z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70 focus-visible:ring-[3px] focus-visible:ring-white/70 focus-visible:outline-none md:left-3 md:size-8"
                 >
                   <ChevronLeft className="size-4" strokeWidth={2} />
                 </motion.button>
@@ -530,9 +552,10 @@ function Viewer({
                   type="button"
                   whileTap={{ scale: 0.9 }}
                   transition={{ type: "spring", stiffness: 600, damping: 30 }}
+                  ref={nextBtnRef}
                   onClick={() => go(1)}
                   aria-label="Next image"
-                  className="absolute top-1/2 right-3 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70"
+                  className="absolute top-1/2 right-[max(0.75rem,env(safe-area-inset-right))] z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70 focus-visible:ring-[3px] focus-visible:ring-white/70 focus-visible:outline-none md:right-3 md:size-8"
                 >
                   <ChevronRight className="size-4" strokeWidth={2} />
                 </motion.button>
@@ -563,7 +586,7 @@ function Viewer({
                     type="button"
                     aria-expanded={expanded}
                     onClick={() => setExpandedId(expanded ? null : item.id)}
-                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-lg text-xs font-medium outline-none focus-visible:ring-[3px]"
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-lg px-1 text-xs font-medium outline-none focus-visible:ring-[3px]"
                   >
                     {expanded ? "Show less" : "Show more"}
                   </button>
@@ -576,7 +599,7 @@ function Viewer({
                 <HeartButton item={item} onHeart={onHeart} />
                 <Button
                   size="sm"
-                  className="h-8 gap-1.5 rounded-full px-3 text-xs"
+                  className="h-8 min-h-11 gap-1.5 rounded-full px-3 text-xs md:min-h-8"
                   onClick={() => onRemix(item)}
                 >
                   <Sparkles {...ICON} className="size-3.5" />
@@ -590,7 +613,7 @@ function Viewer({
                       variant="ghost"
                       size="icon"
                       aria-label="More actions"
-                      className="text-muted-foreground hover:text-foreground size-8 rounded-full"
+                      className="text-muted-foreground hover:text-foreground size-11 rounded-full md:size-8"
                     >
                       <Ellipsis className="size-4" strokeWidth={1.8} />
                     </Button>
@@ -600,6 +623,7 @@ function Viewer({
                       <a
                         href={imageUrl(item.id)}
                         download={`orlon-${item.id.slice(0, 8)}`}
+                        className="flex min-h-11 items-center gap-2"
                       >
                         <Download {...ICON} className="size-4" />
                         Download
@@ -610,6 +634,7 @@ function Viewer({
                         href={imageUrl(item.id)}
                         target="_blank"
                         rel="noreferrer"
+                        className="flex min-h-11 items-center gap-2"
                       >
                         <ExternalLink {...ICON} className="size-4" />
                         Full size
@@ -705,7 +730,7 @@ export function GalleryView() {
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
   return (
-    <div className="@container/gallery mx-auto w-full max-w-[1320px] px-3.5 pb-16 sm:px-6 lg:px-8">
+    <div className="@container/gallery mx-auto w-full max-w-[1320px] px-3.5 pb-16 pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))] sm:px-6 sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:px-8 lg:pl-[max(2rem,env(safe-area-inset-left))] lg:pr-[max(2rem,env(safe-area-inset-right))]">
       <div
         aria-hidden
         className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-3.5 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% sm:-mx-6 md:h-14 lg:-mx-8"
@@ -806,7 +831,7 @@ export function GalleryView() {
           </p>
         ) : isFetchNextPageError ? (
           <div className="flex justify-center py-5">
-            <Button variant="outline" size="sm" onClick={() => void fetchNextPage()}>
+            <Button variant="outline" size="sm" className="min-h-11" onClick={() => void fetchNextPage()}>
               Retry loading images
             </Button>
           </div>
