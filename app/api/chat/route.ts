@@ -59,6 +59,7 @@ import {
 } from "./composio-stream"
 import { orlonChatStream } from "./orlon"
 import { abandonedTurnOf, FIRST_WORDS_HEDGE_MS, firstResponding, hedgeBackupModel, hedgeFirstText } from "@/lib/orlon/hedge"
+import { workersAiBackup } from "@/lib/orlon/workers-ai-backup"
 import { orlonPipelineStream, trimAbandonedTurn, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
 import {
@@ -694,9 +695,17 @@ export async function POST(req: Request) {
           // only answers once its first token exists, so the deadline runs
           // from the moment the request is sent, not from the response.
           const abortOf = new Map<"primary" | "backup", AbortController>()
-          const askHedged = (who: "primary" | "backup") => {
+          const askHedged = async (who: "primary" | "backup") => {
             const abort = new AbortController()
             abortOf.set(who, abort)
+            if (who === "backup" && model === "orlon/auto") {
+              const fast = await workersAiBackup({
+                messages,
+                instructions,
+                signal: AbortSignal.any([req.signal, abort.signal]),
+              })
+              if (fast) return { type: "response" as const, response: fast }
+            }
             return askDirect(
               new Request(req.url, {
                 method: "POST",
@@ -770,6 +779,14 @@ export async function POST(req: Request) {
           signal: req.signal,
           headers: result.response.headers,
           startBackup: async () => {
+            // On Auto, answer from Workers AI directly: it skips quark-proxy,
+            // which the main reply also depends on, so one slow service can't
+            // stall both. Elsewhere, or if Workers AI is unavailable, fall
+            // back to a direct request.
+            if (model === "orlon/auto") {
+              const fast = await workersAiBackup({ messages, instructions, signal: req.signal })
+              if (fast) return fast
+            }
             const direct = await orlonChatStream({
               request: req,
               model: hedgeBackupModel(model),
