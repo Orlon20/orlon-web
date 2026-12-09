@@ -74,7 +74,7 @@ export function BillingEmailDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="gap-0 p-5 sm:max-w-[380px]">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-5 sm:max-w-[380px]">
         <DialogHeader className="mb-4 text-left">
           <DialogTitle className="text-base font-medium tracking-tight">
             Link your Ko-fi email
@@ -122,7 +122,7 @@ export function BillingEmailDialog({
           </p>
           <Button
             type="submit"
-            className="h-9 w-full"
+            className="h-9 w-full pointer-coarse:min-h-11"
             disabled={
               busy || (step === "email" ? !email.trim() : code.length !== 6)
             }

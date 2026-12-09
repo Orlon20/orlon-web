@@ -138,7 +138,7 @@ function Field({
           placeholder={placeholder}
           onChange={(event) => edit(event.target.value)}
           onBlur={commit}
-          className="bg-background min-h-24 resize-y text-sm leading-6"
+          className="bg-background min-h-24 resize-y text-base leading-6 md:text-sm"
         />
       ) : (
         <Input
@@ -152,7 +152,7 @@ function Field({
           onKeyDown={(event) => {
             if (event.key === "Enter") event.currentTarget.blur()
           }}
-          className="bg-background h-10 text-sm"
+          className="bg-background h-10 text-base pointer-coarse:min-h-11 md:text-sm"
         />
       )}
     </div>

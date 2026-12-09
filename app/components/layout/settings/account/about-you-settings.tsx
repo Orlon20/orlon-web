@@ -126,7 +126,7 @@ export function AboutYouSettings({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="text-muted-icon hover:text-destructive size-10 shrink-0"
+                  className="text-muted-icon hover:text-destructive size-10 shrink-0 pointer-coarse:size-11"
                   aria-label={`Remove detail: ${text}`}
                   disabled={change.isPending}
                   onClick={() => change.mutate({ remove: id })}

@@ -9,6 +9,8 @@ import { ModelConfig } from "@/lib/models/types"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import {
+  CaretDownIcon,
+  CaretUpIcon,
   DotsSixVerticalIcon,
   MinusIcon,
   PlusIcon,
@@ -89,6 +91,17 @@ export function ModelsSettings() {
     updateFavoriteModelsDebounced(newOrderIds)
   }
 
+  // Keyboard alternative to dragging: moves a favorite one step.
+  const moveFavorite = (id: string, dir: -1 | 1) => {
+    const index = favoriteModels.findIndex((m) => m.id === id)
+    const next = index + dir
+    if (index < 0 || next < 0 || next >= favoriteModels.length) return
+    const reordered = [...favoriteModels]
+    const [item] = reordered.splice(index, 1)
+    reordered.splice(next, 0, item)
+    handleReorder(reordered)
+  }
+
   const toggleFavorite = (modelId: string) => {
     if (!signedIn || !currentFavoriteModels || !Array.isArray(currentFavoriteModels)) {
       return
@@ -131,9 +144,35 @@ export function ModelsSettings() {
               {favoriteModels.map((model) => (
                   <Reorder.Item key={model.id} value={model} className="group">
                     <div className={cn(SETTINGS_CARD, "flex items-center gap-3 p-3")}>
-                      {/* Drag Handle */}
-                      <div className="text-muted-foreground cursor-grab opacity-60 transition-opacity group-hover:opacity-100 active:cursor-grabbing">
+                      {/* Drag handle; the buttons beside the name move it with
+                          the keyboard too. */}
+                      <div
+                        aria-hidden
+                        className="text-muted-foreground grid shrink-0 place-items-center opacity-60 transition-opacity group-hover:opacity-100"
+                      >
                         <DotsSixVerticalIcon className="size-4" />
+                      </div>
+                      <div className="flex shrink-0 flex-col gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => moveFavorite(model.id, -1)}
+                          disabled={model.id === favoriteModels[0]?.id}
+                          aria-label={`Move ${model.name} up`}
+                          className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-6 place-items-center rounded outline-none focus-visible:ring-2 disabled:opacity-30 pointer-coarse:size-11"
+                        >
+                          <CaretUpIcon className="size-3" aria-hidden />
+
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveFavorite(model.id, 1)}
+                          disabled={model.id === favoriteModels[favoriteModels.length - 1]?.id}
+                          aria-label={`Move ${model.name} down`}
+                          className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-6 place-items-center rounded outline-none focus-visible:ring-2 disabled:opacity-30 pointer-coarse:size-11"
+                        >
+                          <CaretDownIcon className="size-3" aria-hidden />
+
+                        </button>
                       </div>
 
                       {/* Provider Icon */}
@@ -161,7 +200,7 @@ export function ModelsSettings() {
                         onClick={() => removeFavorite(model.id)}
                         type="button"
                         disabled={favoriteModels.length <= 1}
-                        className="text-muted-icon hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2 disabled:opacity-50"
+                        className="text-muted-icon hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2 disabled:opacity-50 pointer-coarse:size-11"
                         aria-label={`Remove ${model.name} from favorites`}
                         title={
                           favoriteModels.length <= 1
@@ -199,7 +238,7 @@ export function ModelsSettings() {
           placeholder="Search models"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="bg-card h-10 rounded-lg shadow-none"
+          className="bg-card h-10 rounded-lg shadow-none pointer-coarse:min-h-11"
         />
         {/* Models grouped by provider */}
         <div className="space-y-6 pb-6">
@@ -247,7 +286,7 @@ export function ModelsSettings() {
                         <button
                           onClick={() => toggleFavorite(model.id)}
                           type="button"
-                          className="text-muted-icon hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2"
+                          className="text-muted-icon hover:bg-accent hover:text-foreground focus-visible:ring-ring grid size-9 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-2 pointer-coarse:size-11"
                           aria-label={`Add ${model.name} to favorites`}
                           title="Add to favorites"
                         >

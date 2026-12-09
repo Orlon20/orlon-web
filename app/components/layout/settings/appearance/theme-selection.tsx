@@ -396,7 +396,7 @@ export function ThemeSelection() {
                   aria-pressed={on}
                   onClick={() => chooseAccent(item.id)}
                   className={cn(
-                    "focus-visible:ring-ring ease-standard flex h-9 w-full items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px]",
+                    "focus-visible:ring-ring ease-standard flex h-9 w-full items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11",
                     on
                       ? "bg-selected text-foreground border-border/70"
                       : "border-border/60 text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -426,7 +426,7 @@ export function ThemeSelection() {
               <button
                 type="button"
                 onClick={() => chooseAccent("neutral")}
-                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ease-standard h-7 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ease-standard inline-flex min-h-8 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
               >
                 Reset accent
               </button>

@@ -118,7 +118,7 @@ export function MfaSettings() {
       type="button"
       size="sm"
       variant="secondary"
-      className="h-8 shrink-0 rounded-full px-3.5 max-sm:h-9"
+      className="h-8 shrink-0 rounded-full px-3.5 pointer-coarse:min-h-11"
       onClick={() => void status.refetch()}
     >
       Retry
@@ -130,7 +130,7 @@ export function MfaSettings() {
       type="button"
       size="sm"
       variant={enabled ? "secondary" : "default"}
-      className="h-8 shrink-0 rounded-full px-3.5 max-sm:h-9"
+      className="h-8 shrink-0 rounded-full px-3.5 pointer-coarse:min-h-11"
       onClick={() => setOpen(true)}
     >
       {enabled ? "Manage" : "Set up"}

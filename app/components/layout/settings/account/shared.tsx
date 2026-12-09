@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { motion, useReducedMotion } from "motion/react"
 
 export const SETTINGS_CARD = "border-(--edge) bg-foreground/[0.03] rounded-xl border"
-export const SETTINGS_ACTION = "min-h-9 rounded-lg px-3.5 shadow-none"
+export const SETTINGS_ACTION = "min-h-9 rounded-lg px-3.5 shadow-none pointer-coarse:min-h-11"
 export const SETTINGS_PLAIN_ROWS = "divide-border border-x-0 border-t-0 rounded-none bg-transparent"
 
 export function Section({

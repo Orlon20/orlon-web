@@ -288,7 +288,7 @@ function EditableLine({
         type="button"
         variant="ghost"
         size="icon"
-        className="text-muted-icon size-10 shrink-0"
+        className="text-muted-icon hover:text-foreground size-10 shrink-0 pointer-coarse:size-11"
         aria-label={`Edit: ${line.text}`}
         disabled={busy}
         onClick={() => setEditing(line.text)}
@@ -299,7 +299,7 @@ function EditableLine({
         type="button"
         variant="ghost"
         size="icon"
-        className="text-muted-icon hover:text-destructive size-10 shrink-0"
+        className="text-muted-icon hover:text-destructive size-10 shrink-0 pointer-coarse:size-11"
         aria-label={`Remove: ${line.text}`}
         disabled={busy}
         onClick={onRemove}

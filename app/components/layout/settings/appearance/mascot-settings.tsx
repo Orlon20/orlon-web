@@ -317,7 +317,7 @@ export function MascotSettings() {
                   title={option.label}
                   onClick={() => oru.setTint(option.value)}
                   className={cn(
-                    "focus-visible:ring-ring relative grid size-7 cursor-pointer touch-manipulation place-items-center rounded-full border transition-transform outline-none focus-visible:ring-[3px] active:scale-95 max-sm:size-9",
+                    "focus-visible:ring-ring relative grid size-7 cursor-pointer touch-manipulation place-items-center rounded-full border transition-transform outline-none focus-visible:ring-[3px] active:scale-95 max-sm:size-11",
                     selected
                       ? "border-foreground ring-foreground/20 ring-2"
                       : "border-(--edge) hover:scale-105"
@@ -347,7 +347,7 @@ export function MascotSettings() {
           <button
             type="button"
             onClick={oru.resetAll}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent ease-standard flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-(--duration-hover)"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
           >
             <RotateCcw className="size-3.5" strokeWidth={1.8} />
             Reset to defaults

@@ -269,7 +269,7 @@ export function MemorySettings() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="text-muted-icon hover:text-destructive size-10 shrink-0"
+                    className="text-muted-icon hover:text-destructive size-10 shrink-0 pointer-coarse:size-11"
                     aria-label={`Delete memory: ${item.text}`}
                     disabled={change.isPending}
                     onClick={() => change.mutate({ deleteId: item.id, text: item.text })}

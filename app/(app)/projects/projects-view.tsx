@@ -112,7 +112,7 @@ function ProjectCard({
           <button
             type="button"
             aria-label={`${project.name} options`}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground ease-standard focus-visible:ring-ring absolute top-2.5 right-2.5 grid size-10 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:top-3 md:right-3 md:size-8 md:rounded-lg md:opacity-0 md:group-focus-within/card:opacity-100 md:group-hover/card:opacity-100 md:data-[state=open]:opacity-100"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground ease-standard focus-visible:ring-ring absolute top-2.5 right-2.5 grid size-11 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:top-3 md:right-3 md:size-8 md:rounded-lg md:opacity-0 md:group-focus-within/card:opacity-100 md:group-hover/card:opacity-100 md:data-[state=open]:opacity-100"
           >
             <MoreHorizontal className="size-4" strokeWidth={1.8} />
           </button>
@@ -222,7 +222,7 @@ export function ProjectsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] px-4 pb-16 md:px-6">
+    <div className="mx-auto w-full max-w-[1080px] px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-16 md:px-6 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
       <div
         aria-hidden
         className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
@@ -273,7 +273,7 @@ export function ProjectsView() {
               type="button"
               onClick={() => setQuery("")}
               aria-label="Clear search"
-              className="text-muted-foreground hover:text-foreground hover:bg-accent absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-full transition-colors"
+              className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
             >
               <X className="size-3.5" strokeWidth={2} />
             </button>

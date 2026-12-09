@@ -127,7 +127,7 @@ function CellValue({
   return <span className={className}>{value}</span>
 }
 
-const BUTTON_BASE = cn(SETTINGS_ACTION, "w-full whitespace-normal max-md:min-h-11")
+const BUTTON_BASE = cn(SETTINGS_ACTION, "w-full whitespace-normal")
 const PLAN_GRID = "mt-6 grid gap-3 @min-[28rem]/upgrade:grid-cols-2 @min-[55rem]/upgrade:grid-cols-4"
 
 function planPrice(plan: OrlonPlanInfo) {
@@ -484,7 +484,7 @@ export function UpgradeView({
         </span>
         <button
           type="button"
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ml-auto shrink-0 rounded-full text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ml-auto inline-flex min-h-8 shrink-0 items-center rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
           onClick={() => setCheckoutState({ state: "idle" })}
         >
           Dismiss
@@ -500,7 +500,7 @@ export function UpgradeView({
         </span>
         <Link
           href="/"
-          className="text-foreground focus-visible:ring-ring ml-auto shrink-0 rounded-full text-xs underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+          className="text-foreground focus-visible:ring-ring ml-auto inline-flex min-h-8 shrink-0 items-center rounded-full px-2 text-xs underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] pointer-coarse:min-h-11"
         >
           Start chatting
         </Link>
@@ -519,7 +519,7 @@ export function UpgradeView({
         </span>
         <button
           type="button"
-          className="text-foreground focus-visible:ring-ring ml-auto shrink-0 rounded-full text-xs underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+          className="text-foreground focus-visible:ring-ring ml-auto inline-flex min-h-8 shrink-0 items-center rounded-full px-2 text-xs underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] pointer-coarse:min-h-11"
           onClick={() => {
             setCheckoutState({
               ...checkout,
@@ -555,7 +555,7 @@ function formatPerk(perk: string): string {
             </p>
           </div>
           {plans.length > 0 && comparison.length > 0 && (
-            <Button variant="outline" className={cn(SETTINGS_ACTION, "max-md:min-h-11")} asChild>
+            <Button variant="outline" className={SETTINGS_ACTION} asChild>
               <a href="#compare-plans" onClick={() => setCompareOpen(true)}>Compare plans</a>
             </Button>
           )}
@@ -640,7 +640,7 @@ function formatPerk(perk: string): string {
             </p>
             <Button
               variant="outline"
-              className={cn(SETTINGS_ACTION, "mt-4 rounded-full px-5 max-md:min-h-11")}
+              className={cn(SETTINGS_ACTION, "mt-4 rounded-full px-5")}
               onClick={() => void refetch()}
               disabled={isFetching}
               aria-busy={isFetching || undefined}
@@ -773,7 +773,7 @@ function formatPerk(perk: string): string {
                 <button
                   type="button"
                   onClick={copyEmail}
-                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
+                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
                 >
                   {copied ? (
                     <Check className="size-3.5" strokeWidth={2} />
@@ -787,7 +787,7 @@ function formatPerk(perk: string): string {
                 <button
                   type="button"
                   onClick={() => setBillingOpen(true)}
-                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
+                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex min-h-8 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
                 >
                   {user.membershipEmailVerified
                     ? "Change linked email"
@@ -799,7 +799,7 @@ function formatPerk(perk: string): string {
                   href={manageUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:min-h-11"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
                 >
                   Manage membership
                   <ArrowUpRight className="size-3.5" strokeWidth={1.8} />
@@ -844,7 +844,7 @@ function formatPerk(perk: string): string {
                 >
                   {/* Phones compare one plan at a time; four narrow columns
                       made the values wrap into unreadable stacks. */}
-                  <div className="@min-[44rem]/upgrade:hidden">
+                  <div className="@min-[56rem]/upgrade:hidden">
                     <div
                       role="group"
                       aria-label="Choose a plan to compare"
@@ -862,7 +862,7 @@ function formatPerk(perk: string): string {
                             aria-pressed={selected}
                             onClick={() => setComparePlan(p.id)}
                             className={cn(
-                              "ease-standard focus-visible:ring-ring h-9 rounded-md text-[13px] font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px] max-md:min-h-11",
+                              "ease-standard focus-visible:ring-ring h-9 rounded-md text-[13px] font-medium transition-colors duration-(--duration-select) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11",
                               selected
                                 ? "bg-background text-foreground dark:bg-selected shadow-xs dark:shadow-none"
                                 : "text-muted-foreground hover:text-foreground"
@@ -911,7 +911,7 @@ function formatPerk(perk: string): string {
                     ))}
                   </div>
 
-                  <div className="hidden @min-[44rem]/upgrade:block">
+                  <div className="hidden @min-[56rem]/upgrade:block">
                     <div
                       className="text-muted-foreground grid gap-2 pb-2.5 text-[11px] font-medium"
                       style={compareColumns}

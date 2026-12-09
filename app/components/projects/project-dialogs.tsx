@@ -27,7 +27,7 @@ import {
 } from "./project-surface"
 
 const FIELD =
-  "bg-muted/50 dark:bg-muted/30 placeholder:text-muted-foreground focus:bg-background focus:border-border focus:ring-ring/30 ease-standard w-full rounded-xl border border-transparent px-3.5 text-[15px] outline-none transition-[background-color,border-color,box-shadow] duration-(--duration-hover) focus:ring-[3px] md:text-sm"
+  "bg-muted/50 dark:bg-muted/30 placeholder:text-muted-foreground focus:bg-background focus:border-border focus:ring-ring/30 ease-standard w-full rounded-xl border border-transparent px-3.5 text-base outline-none transition-[background-color,border-color,box-shadow] duration-(--duration-hover) focus:ring-[3px] md:text-sm"
 
 /**
  * Creates a project, or edits one: a name and optional instructions that
