@@ -1,3 +1,22 @@
+# Latest app deploy — 2026-12-09 (second)
+
+`orlon-v3-prod` is now version `fe17f2d1-e303-46c3-adbf-a01c7a273ae2`, built from
+`chat-polish` @ `b550d46`: on Auto, a stalled reply's backup now runs on Workers AI
+directly (GLM 4.7 Flash, thinking off), skipping quark-proxy. These backup replies
+are not metered by quark-proxy (accepted trade-off).
+
+Roll back to the first deploy of the day (`dda6bf79`):
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback dda6bf79-dccb-4d37-9ba4-a488ecd41b8a --name orlon-v3-prod
+```
+
+After deploy: smoke 14/14. Live first words over 24 guest turns: all under 5s
+(max 3.7s); the Workers AI backup won 4 times at 3.2-3.7s.
+
+---
+
 # Latest app deploy — 2026-12-09
 
 `orlon-v3-prod` (orlon.org app) is now version `dda6bf79-dccb-4d37-9ba4-a488ecd41b8a`,
