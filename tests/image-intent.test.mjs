@@ -245,3 +245,45 @@ test("a described scene with no image word is still a picture", async () => {
   for (const q of ["create a study plan", "make a dragon story", "Create a website for my bakery", "create a list of fantasy names", "generate a function that renders stars", "write a shader that makes stars"])
     assert.equal(imageIntent(q).kind, "none", q)
 })
+
+test("everyday and bare phrasings make a picture", async () => {
+  const { imageIntent } = await import("../lib/create-image/intent.ts")
+  for (const text of [
+    "can u make a pic of a cat astronaut",
+    "picture of a cozy cabin at night",
+    "photo of a golden retriever on a beach",
+    "an image of a samurai in the rain",
+    "make me a pfp of a fox",
+  ]) {
+    assert.equal(imageIntent(text).kind, "generate", text)
+  }
+})
+
+test("drawing requests in other languages make a picture", async () => {
+  const { imageIntent } = await import("../lib/create-image/intent.ts")
+  for (const text of [
+    "dibuja un gato",
+    "dibújame un dragón",
+    "dessine un chat",
+    "dessine-moi un mouton",
+    "zeichne einen Hund",
+    "crea una imagen de un perro en la playa",
+    "génère une image d'un château",
+    "erstelle ein Bild von einem Wald",
+  ]) {
+    assert.equal(imageIntent(text).kind, "generate", text)
+  }
+})
+
+test("word pictures and rendering text are not image requests", async () => {
+  const { imageIntent } = await import("../lib/create-image/intent.ts")
+  for (const text of [
+    "paint me a picture with words of a rainy day",
+    "describe it in prose, paint a picture of the scene",
+    "render this markdown",
+    "render the html below",
+    "can you render that latex equation",
+  ]) {
+    assert.equal(imageIntent(text).kind, "none", text)
+  }
+})

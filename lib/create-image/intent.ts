@@ -88,13 +88,29 @@ const ARTIFACTS = [
   "concept art",
   "key art",
   "photo ?realistic (?:image|render|picture)",
+  // Everyday words for the same thing.
+  "pics?",
+  "pfps?",
+  "selfies?",
+  "paintings?",
+  "cartoons?",
+  // The same nouns in Spanish, French, German, Italian and Portuguese.
+  "imagen(?:es)?",
+  "imagem",
+  "imagens",
+  "bild(?:er)?",
+  "immagin[ei]",
+  "dibujos?",
+  "dessins?",
+  "ilustraci[oó]n",
+  "fotos?",
 ] as const
 
 const ARTIFACT = new RegExp(`\\b(?:${ARTIFACTS.join("|")})\\b`, "i")
 
 /** Verbs that make something new. */
 const CREATE_VERB =
-  /\b(?:generate|create|make|design|produce|craft|mock ?up|come up with|give me|i (?:want|need|would like)|can you (?:make|create|do|draw|generate))\b/i
+  /\b(?:generate|create|make|design|produce|craft|mock ?up|come up with|give me|i (?:want|need|would like)|can you (?:make|create|do|draw|generate)|crea|cr[ée]a(?:me)?|genera(?:me)?|haz(?:me)?|cr[ée]e|cr[ée]ez|fais(?:-moi)?|g[ée]n[èe]re|erstelle|generiere|mach|gera|cria|fai)\b/i
 
 /**
  * Verbs that are inherently visual.
@@ -103,7 +119,8 @@ const CREATE_VERB =
  * other than a picture. Diagram words are excluded, because "draw a flowchart"
  * is a structured piece, not an image.
  */
-const DRAW_VERB = /\b(?:draw|paint|sketch|illustrate|doodle|render|caricature)\b/i
+const DRAW_VERB =
+  /\b(?:draw|paint|sketch|illustrate|doodle|render|caricature|dib[uú]ja(?:me)?|dessine(?:-moi)?|dessinez|zeichne|disegna(?:mi)?|desenh[ae](?:-me)?|pinta(?:me)?)\b/i
 const DIAGRAM_WORD =
   /\b(?:diagrams?|charts?|graphs?|flow ?charts?|wireframes?|sitemaps?|tables?|org charts?|mind ?maps?)\b/i
 /**
@@ -123,6 +140,10 @@ const DRAW_FIGURATIVE = new RegExp(
     // "paint a picture of the future" is a metaphor; "paint a picture of a
     // harbour at dusk" is not.
     String.raw`\b(?:paint|paints|painting|painted)\s+a\s+(?:picture|portrait)\s+of\s+(?!a\b|an\b|the\b)`,
+    // A picture made of words: "paint me a picture with words", "in prose".
+    String.raw`\b(?:with|in|using|through)\s+(?:your\s+|my\s+)?(?:words|prose|text|writing|poetry|a poem)\b`,
+    // Rendering text or markup is formatting, not a picture.
+    String.raw`\brender(?:s|ed|ing)?\s+(?:(?:this|that|the|my|these|those|it|as)\s+)?(?:markdown|html|latex|tex|math|equations?|templates?|pages?|json|text|code|components?|lists?|tables?|output|below|above)\b`,
   ].join("|"),
   "i"
 )
@@ -311,7 +332,10 @@ export function imageIntent(
   if (DRAW_VERB.test(message) && !DIAGRAM_WORD.test(message) && !DRAW_FIGURATIVE.test(message)) {
     return { kind: "generate", prompt: message, reason: "draw-verb" }
   }
-  if (artifact && (create || /^(?:an?|the|some)\s+\w/i.test(message))) {
+  const bareRequest =
+    /^(?:an?|the|some)\s+\w/i.test(message) ||
+    /^(?:pics?|pictures?|photos?|images?|illustrations?|drawings?|paintings?|renders?|portraits?|wallpapers?)\s+of\s+\S/i.test(message)
+  if (artifact && (create || bareRequest)) {
     // "Make an icon for it" names no subject, so the earlier turn supplies it.
     const needsSubject =
       REFERENCE.test(message) && !context.hasAttachment && !context.previousImage
