@@ -44,7 +44,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useParams, usePathname, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, startTransition } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
 import {
@@ -309,9 +309,11 @@ export function AppSidebar() {
   const { open, isMobile, setOpenMobile, setSidebarOpen } =
     useSidebarToggle()
   // Swipe right anywhere on a phone and the drawer follows the finger.
+  // The real drawer builds as a transition, so the gesture's stand-in keeps
+  // moving at full frame rate while React works.
   useFollowSwipeOpen({
     enabled: isMobile,
-    onOpen: () => setOpenMobile(true),
+    onOpen: () => startTransition(() => setOpenMobile(true)),
     onClose: () => setOpenMobile(false),
   })
   // Seeded on the server, so account-only entries never flash on load and

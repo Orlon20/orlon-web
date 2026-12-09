@@ -205,7 +205,7 @@ function Sidebar({
             "data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=closed]:duration-(--duration-dialog) data-[state=open]:duration-(--duration-drawer) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none",
             className
           )}
-          overlayClassName="bg-black/45 backdrop-blur-[2px] data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=open]:duration-(--duration-drawer) data-[state=closed]:duration-(--duration-dialog) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
+          overlayClassName="bg-black/50 data-[state=open]:ease-standard data-[state=closed]:ease-exit data-[state=open]:duration-(--duration-drawer) data-[state=closed]:duration-(--duration-dialog) motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -217,6 +217,12 @@ function Sidebar({
             // or first row), not the container.
             e.preventDefault()
             const root = e.currentTarget as HTMLElement | null
+            // A finger opened it: focus the panel itself, so screen readers
+            // land inside without a keyboard ring flashing on the logo.
+            if (window.matchMedia("(pointer: coarse)").matches) {
+              root?.focus({ preventScroll: true })
+              return
+            }
             const target =
               root?.querySelector<HTMLElement>(
                 'button:not([disabled]), [href], input:not([disabled])'

@@ -416,52 +416,158 @@ export function useFollowSwipeOpen({
     } | null = null
     let timer: number | null = null
 
+    // A stand-in drawer: plain DOM that can follow the finger from the very
+    // first frame, while React builds the real one (that build froze the
+    // page for a third of a second, so the drawer lagged the finger). The
+    // real drawer takes over at the stand-in's exact position once it exists.
+    let ghost: { panel: HTMLElement; scrim: HTMLElement } | null = null
+    const makeGhost = (width: number) => {
+      const scrim = document.createElement("div")
+      scrim.setAttribute("aria-hidden", "true")
+      scrim.style.cssText =
+        "position:fixed;inset:0;z-index:var(--z-overlay,40);background:rgb(0 0 0/0.5);opacity:0;pointer-events:none"
+      const panel = document.createElement("div")
+      panel.setAttribute("aria-hidden", "true")
+      panel.style.cssText = [
+        "position:fixed;top:0;bottom:0;left:0",
+        `width:${width}px`,
+        "z-index:var(--z-sheet,41)",
+        "background:var(--sidebar)",
+        "border-right:1px solid color-mix(in srgb,var(--border) 45%,transparent)",
+        "border-radius:0 20px 20px 0",
+        "box-shadow:var(--dialog-shadow)",
+        `translate:${-width}px 0`,
+        "pointer-events:none",
+        "padding:calc(env(safe-area-inset-top) + 14px) 12px 0",
+      ].join(";")
+      // Quiet rows where the navigation and chats will appear.
+      const rows = [60, 0, 72, 64, 0, 86, 70, 78, 58, 82, 66]
+      panel.innerHTML = rows
+        .map((w) =>
+          w === 0
+            ? '<div style="height:18px"></div>'
+            : `<div style="height:14px;width:${w}%;margin:13px 8px;border-radius:7px;background:color-mix(in srgb,var(--foreground) 7%,transparent)"></div>`
+        )
+        .join("")
+      document.body.append(scrim, panel)
+      return { panel, scrim }
+    }
+    const dropGhost = () => {
+      ghost?.panel.remove()
+      ghost?.scrim.remove()
+      ghost = null
+    }
+
     const place = (dx: number) => {
       if (!g) return
-      const el = drawerEl()
-      if (!el) return
-      g.width = el.offsetWidth || g.width
+      const real = drawerEl()
+      if (real) g.width = real.offsetWidth || g.width
       g.offset = Math.min(0, Math.max(-g.width, dx - g.width))
-      el.style.transition = "none"
-      el.style.translate = `${g.offset}px 0`
-      const overlay = overlayEl()
-      if (overlay) {
-        overlay.style.transition = "none"
-        overlay.style.opacity = String(1 + g.offset / g.width)
+      const progress = String(1 + g.offset / g.width)
+      if (real) {
+        real.style.transition = "none"
+        real.style.translate = `${g.offset}px 0`
+        const overlay = overlayEl()
+        if (overlay) {
+          overlay.style.transition = "none"
+          overlay.style.opacity = progress
+        }
+        dropGhost()
+        return
+      }
+      ghost ??= makeGhost(g.width)
+      ghost.panel.style.translate = `${g.offset}px 0`
+      ghost.scrim.style.opacity = progress
+    }
+
+    const clearInline = () => {
+      delete root.dataset.drawerDrag
+      for (const node of [drawerEl(), overlayEl()]) {
+        if (!node) continue
+        node.style.transition = ""
+        node.style.translate = ""
+        node.style.opacity = ""
       }
     }
 
     const finish = (open: boolean) => {
-      const el = drawerEl()
-      const overlay = overlayEl()
       const duration = prefersReducedMotion() ? 0 : OPEN_SETTLE_MS
       const ease = open ? "cubic-bezier(0.2, 0, 0, 1)" : "cubic-bezier(0.4, 0, 1, 1)"
-      if (el) {
-        el.style.transition = `translate ${duration}ms ${ease}`
-        el.style.translate = open ? "0px 0" : "-100% 0"
+      const real = drawerEl()
+      const overlay = overlayEl()
+      const panel = real ?? ghost?.panel
+      const scrim = real ? overlay : ghost?.scrim
+      if (panel) {
+        panel.style.transition = `translate ${duration}ms ${ease}`
+        panel.style.translate = open ? "0px 0" : `${-(g?.width ?? 320)}px 0`
+        if (!real) panel.style.translate = open ? "0px 0" : `${-panel.offsetWidth}px 0`
       }
-      if (overlay) {
-        overlay.style.transition = `opacity ${duration}ms ${ease}`
-        overlay.style.opacity = open ? "1" : "0"
+      if (scrim) {
+        scrim.style.transition = `opacity ${duration}ms ${ease}`
+        scrim.style.opacity = open ? "1" : "0"
       }
       timer = window.setTimeout(() => {
         timer = null
-        if (!open) handlers.current.onClose()
-        // Let the closed drawer unmount before animations come back.
-        requestAnimationFrame(() => {
-          delete root.dataset.drawerDrag
-          for (const node of [drawerEl(), overlayEl()]) {
-            if (!node) continue
-            node.style.transition = ""
-            node.style.translate = ""
-            node.style.opacity = ""
+        if (!open) {
+          handlers.current.onClose()
+          dropGhost()
+          // Let the closed drawer unmount before animations come back.
+          requestAnimationFrame(clearInline)
+          return
+        }
+        // Open: hand over from the stand-in once the real drawer exists,
+        // placed where the stand-in already is, so nothing jumps.
+        const handOver = (tries: number) => {
+          const ready = drawerEl()
+          if (!ready && tries < 120) {
+            requestAnimationFrame(() => handOver(tries + 1))
+            return
           }
-        })
+          if (ready) {
+            ready.style.transition = "none"
+            ready.style.translate = "0px 0"
+            const o = overlayEl()
+            if (o) {
+              o.style.transition = "none"
+              o.style.opacity = "1"
+            }
+          }
+          dropGhost()
+          requestAnimationFrame(clearInline)
+        }
+        handOver(0)
       }, duration + 20)
     }
 
-    const down = (e: PointerEvent) => {
-      if (e.pointerType !== "touch" || !e.isPrimary || timer !== null) return
+    // Touch events, not pointer events: on a real phone the browser cancels
+    // a pointer stream the moment it decides a finger might be scrolling,
+    // which killed this gesture. Touch events keep coming, and once the swipe
+    // is clearly sideways the page's own scroll is held off (non-passive
+    // touchmove), so the drawer, not the conversation, follows the finger.
+    let frame = 0
+    let pendingDx = 0
+    const schedule = (dx: number) => {
+      pendingDx = dx
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        place(pendingDx)
+      })
+    }
+    const samples: { x: number; t: number }[] = []
+    const velocityOf = () => {
+      // Speed over the last ~80ms, so a flick reads as the finger meant it.
+      const last = samples[samples.length - 1]
+      const first = samples.find((s) => last.t - s.t <= 80) ?? samples[0]
+      const dt = last.t - first.t
+      return dt > 0 ? (last.x - first.x) / dt : 0
+    }
+
+    const down = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || timer !== null) {
+        g = null
+        return
+      }
       // An open drawer handles its own swipe-to-close.
       if (drawerEl() && !root.dataset.drawerDrag) return
       const target = e.target as HTMLElement | null
@@ -471,12 +577,15 @@ export function useFollowSwipeOpen({
         Boolean(window.getSelection()?.toString())
       )
         return
+      const touch = e.touches[0]
+      samples.length = 0
+      samples.push({ x: touch.clientX, t: e.timeStamp })
       g = {
-        id: e.pointerId,
-        x: e.clientX,
-        y: e.clientY,
+        id: touch.identifier,
+        x: touch.clientX,
+        y: touch.clientY,
         locked: false,
-        lastX: e.clientX,
+        lastX: touch.clientX,
         lastT: e.timeStamp,
         velocity: 0,
         offset: 0,
@@ -485,56 +594,66 @@ export function useFollowSwipeOpen({
       }
     }
 
-    const move = (e: PointerEvent) => {
-      if (!g || e.pointerId !== g.id) return
-      const dx = e.clientX - g.x
-      const dy = e.clientY - g.y
+    const move = (e: TouchEvent) => {
+      if (!g) return
+      const touch = Array.from(e.touches).find((t) => t.identifier === g!.id)
+      if (!touch) return
+      const dx = touch.clientX - g.x
+      const dy = touch.clientY - g.y
       if (!g.locked) {
         if (Math.abs(dx) < DRAG_START_PX && Math.abs(dy) < DRAG_START_PX) return
-        if (dx <= 0 || Math.abs(dy) > Math.abs(dx) * 0.6) {
+        if (dx <= 0 || Math.abs(dy) > Math.abs(dx) * 0.7) {
           g = null
           return
         }
         g.locked = true
         g.offset = -g.width
-        try {
-          g.target?.setPointerCapture(e.pointerId)
-        } catch {
-          // Optional: the document listeners still see the moves.
-        }
         root.dataset.drawerDrag = "open"
         handlers.current.onOpen()
       }
-      const dt = e.timeStamp - g.lastT
-      if (dt > 0) g.velocity = (e.clientX - g.lastX) / dt
-      g.lastX = e.clientX
-      g.lastT = e.timeStamp
-      place(dx)
+      // The swipe is ours now: keep the page from scrolling under it.
+      if (e.cancelable) e.preventDefault()
+      samples.push({ x: touch.clientX, t: e.timeStamp })
+      if (samples.length > 12) samples.shift()
+      schedule(dx)
     }
 
-    const up = (e: PointerEvent) => {
-      if (!g || e.pointerId !== g.id) return
-      const { locked, offset, width, velocity } = g
+    const up = (e: TouchEvent) => {
+      if (!g) return
+      const ended = Array.from(e.changedTouches).some((t) => t.identifier === g!.id)
+      if (!ended) return
+      const { locked, width } = g
+      const velocity = samples.length > 1 ? velocityOf() : 0
+      if (frame) {
+        cancelAnimationFrame(frame)
+        frame = 0
+        place(pendingDx)
+      }
+      const offset = g.offset
       g = null
       if (!locked) return
       const progress = 1 + offset / width
       const open =
-        e.type !== "pointercancel" || progress > 0.5
-          ? progress > OPEN_RATIO || velocity > FLING_PX_PER_MS
-          : false
-      finish(velocity < -FLING_PX_PER_MS ? false : open)
+        e.type === "touchcancel"
+          ? progress > 0.5
+          : velocity < -FLING_PX_PER_MS
+            ? false
+            : progress > OPEN_RATIO || velocity > FLING_PX_PER_MS
+      finish(open)
     }
 
-    document.addEventListener("pointerdown", down, { passive: true })
-    document.addEventListener("pointermove", move, { passive: true })
-    document.addEventListener("pointerup", up, { passive: true })
-    document.addEventListener("pointercancel", up, { passive: true })
+    document.addEventListener("touchstart", down, { passive: true })
+    document.addEventListener("touchmove", move, { passive: false })
+    document.addEventListener("touchend", up, { passive: true })
+    document.addEventListener("touchcancel", up, { passive: true })
     return () => {
-      document.removeEventListener("pointerdown", down)
-      document.removeEventListener("pointermove", move)
-      document.removeEventListener("pointerup", up)
-      document.removeEventListener("pointercancel", up)
+      document.removeEventListener("touchstart", down)
+      document.removeEventListener("touchmove", move)
+      document.removeEventListener("touchend", up)
+      document.removeEventListener("touchcancel", up)
+      if (frame) cancelAnimationFrame(frame)
       if (timer !== null) window.clearTimeout(timer)
+      dropGhost()
     }
   }, [enabled])
 }

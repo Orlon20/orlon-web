@@ -1153,6 +1153,14 @@ html[data-reduce-motion="on"] .orlon-holiday-bulb,
   }
 }
 
+/* Inside the mobile drawer nothing scrolls sideways, so every part of it,
+   including its scrolling chat list, leaves sideways moves to the
+   swipe-to-close gesture instead of letting the browser claim them. */
+[data-slot="sidebar"][data-mobile="true"],
+[data-slot="sidebar"][data-mobile="true"] * {
+  touch-action: pan-y pinch-zoom;
+}
+
 /* While a swipe is opening the mobile drawer, the finger moves it: no open
    animation, and it waits off-screen until the first move places it. */
 html[data-drawer-drag] [data-slot="sidebar"][data-mobile="true"],
@@ -1609,20 +1617,20 @@ code {
   }
 }
 
+/* No permanent will-change: the running animation promotes the element
+   on its own, and a hint left on every message kept each one as its own GPU
+   layer for good, which made long chats stutter on phones. */
 .orlon-msg-user-in {
   transform-origin: bottom right;
   animation: orlon-msg-user-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
 }
 
 .orlon-msg-assistant-in {
   animation: orlon-msg-assistant-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
 }
 
 .orlon-msg-status-in {
   animation: orlon-msg-status-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
 }
 
 /* Streaming: each newly arrived word settles in from a soft blur. Words
@@ -1630,15 +1638,15 @@ code {
 @keyframes orlon-word-in {
   from {
     opacity: 0;
-    filter: blur(3px);
   }
   to {
     opacity: 1;
-    filter: blur(0);
   }
 }
+/* Opacity only: a blur on every word repaints each one per frame, which
+   stutters on phones while a reply streams. */
 .orlon-word {
-  animation: orlon-word-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: orlon-word-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 html[data-reduce-motion="on"] .orlon-word {
   animation: none;
@@ -2499,6 +2507,33 @@ html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
   .orlon-conversation-fade {
     -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 3rem), rgb(0 0 0 / 0.55) calc(100% - 1.5rem), rgb(0 0 0 / 0.15) calc(100% - 0.4rem), transparent 100%);
     mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 3rem), rgb(0 0 0 / 0.55) calc(100% - 1.5rem), rgb(0 0 0 / 0.15) calc(100% - 0.4rem), transparent 100%);
+  }
+}
+
+/* On phones with a plain theme, a mask over the scrolling conversation is
+   re-composited on every scroll frame, which made scrolling stutter (iOS
+   Safari especially). A plain theme's background is one flat colour, so a
+   gradient overlay gives the same composer-side fade for free. Animated
+   themes keep the mask: an overlay could not match their moving wash. */
+@media (width < 48rem) {
+  :root:not(:is(.aurora, .nebula, .tide, .christmas)) .orlon-conversation-fade {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  :root:not(:is(.aurora, .nebula, .tide, .christmas)) .orlon-conversation-fade::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 1;
+    height: 3rem;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--background) 0%, transparent),
+      color-mix(in srgb, var(--background) 45%, transparent) 50%,
+      var(--background)
+    );
   }
 }
 
