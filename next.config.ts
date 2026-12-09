@@ -28,6 +28,14 @@ const nextConfig: NextConfig = withBundleAnalyzer({
   turbopack: {},
   experimental: {
     optimizePackageImports: ["@phosphor-icons/react"],
+    // Every page is dynamic (the layout reads the session), and by default
+    // the client keeps none of them, so switching back to a tab waited on
+    // the server again. Recently visited pages are now reused for 30s, and
+    // pages warmed by NavPrefetch (router.prefetch) for 5 minutes.
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
   },
   serverExternalPackages: ["shiki"],
   async headers() {
