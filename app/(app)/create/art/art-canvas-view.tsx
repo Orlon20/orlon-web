@@ -285,6 +285,7 @@ export function ArtCanvasView() {
   const lastPtRef = useRef<{ x: number; y: number } | null>(null)
   const midPtRef = useRef<{ x: number; y: number } | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const resultRef = useRef<HTMLElement>(null)
 
   const [tool, setTool] = useState<DrawTool>("brush")
   const [color, setColor] = useState("#111827")
@@ -306,6 +307,20 @@ export function ArtCanvasView() {
   const [resultDismissed, setResultDismissed] = useState(false)
   const [comparePos, setComparePos] = useState(50)
   const [compareMode, setCompareMode] = useState<"split" | "ai" | "sketch">("split")
+
+  // Below the lg breakpoint the result panel sits under the canvas, out of
+  // view. Bring it on screen when a result starts or arrives, so pressing
+  // Improve on a phone visibly does something.
+  const activeResultId = activeResult?.id
+  useEffect(() => {
+    if (!improving && !activeResultId) return
+    if (!window.matchMedia("(max-width: 1023px)").matches) return
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const id = requestAnimationFrame(() =>
+      resultRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" })
+    )
+    return () => cancelAnimationFrame(id)
+  }, [improving, activeResultId])
 
   const syncHistoryButtons = useCallback(() => {
     setCanUndo(historyIdxRef.current > 0)
@@ -1217,7 +1232,7 @@ export function ArtCanvasView() {
 
           {/* Result: appears once there is something to show. */}
           {showSideResult && (
-            <aside className="bg-card border-border/70 flex w-full max-w-[600px] shrink-0 flex-col gap-3 rounded-[20px] border p-3 max-lg:mt-1 lg:h-full lg:max-h-[720px] lg:w-[400px] lg:self-center">
+            <aside ref={resultRef} className="bg-card border-border/70 flex w-full max-w-[600px] shrink-0 flex-col gap-3 rounded-[20px] border p-3 max-lg:mt-1 lg:h-full lg:max-h-[720px] lg:w-[400px] lg:self-center">
               <div className="flex h-8 items-center justify-between gap-2 pl-1">
                 <span className="text-[13px] font-medium">
                   {improving ? `Improving · ${activeStyle.label}` : "Result"}
