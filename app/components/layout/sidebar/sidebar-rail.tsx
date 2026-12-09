@@ -121,7 +121,7 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
-          <span aria-hidden className="bg-sidebar-border mx-auto my-1.5 h-px w-5 rounded-full" />
+          <span aria-hidden className="h-2 shrink-0" />
           {CREATE_NAV.map(({ href, label, Icon }) => {
             const active = pathname === href
             return (
@@ -142,7 +142,7 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
-          <span aria-hidden className="bg-sidebar-border mx-auto my-1.5 h-px w-5 rounded-full" />
+          <span aria-hidden className="h-2 shrink-0" />
           <Tooltip>
             <TooltipTrigger asChild>
               <Link

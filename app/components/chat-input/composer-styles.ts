@@ -8,7 +8,7 @@ export const COMPOSER_WELCOME_LAYOUT =
   "flex min-h-0 w-full flex-1 items-center justify-center px-4 pt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] pb-4 sm:px-6 md:flex-none md:pt-0 md:pb-0"
 
 export const COMPOSER_WELCOME_HEADING =
-  "max-w-full text-center text-[clamp(1.3125rem,4.8vw,1.625rem)] leading-[1.2] font-medium tracking-[-0.024em] text-balance text-foreground max-md:mb-2 max-md:in-data-[keyboard=open]:invisible sm:max-w-[36rem] sm:text-[28px] md:mb-7 md:text-[34px] md:leading-[1.15] md:tracking-[-0.03em] @min-[80rem]/main:max-w-[40rem] @min-[80rem]/main:text-[36px]"
+  "max-w-full text-center text-[clamp(1.3125rem,4.8vw,1.625rem)] leading-[1.2] font-medium tracking-[-0.024em] text-balance text-foreground max-md:mb-2 max-md:in-data-[keyboard=open]:invisible sm:max-w-[35rem] sm:text-[24px] md:mb-6 md:text-[28px] md:leading-[1.2] md:tracking-[-0.025em] @min-[80rem]/main:max-w-[38rem]"
 
 /**
  * The composer surface — soft Material tonal elevation with subtle focus lift.
