@@ -50,6 +50,7 @@ import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { VoiceWave } from "./voice-wave"
 import { type MascotMood } from "@/components/icons/orlon-mascot"
 import { OruCompanion } from "./oru-companion"
+import { PageDropZone } from "./page-drop-zone"
 
 type ChatInputProps = {
   value: string
@@ -474,11 +475,13 @@ export function ChatInput({
         if (target.closest("button, a, input, textarea, [role='menu']")) return
         textareaRef.current?.focus({ preventScroll: true })
       }}
+      data-composer-drop=""
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <PageDropZone onFiles={handleFilesAdded} />
       {suggestion && (
         <button
           type="button"
