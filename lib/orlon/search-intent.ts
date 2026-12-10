@@ -181,6 +181,22 @@ const TEXTBOOK =
 const PERSONAL_STATEMENT =
   /^(?:please\s+)?(?:remember(?:\s+that)?\s+|note\s+that\s+|fyi[,:]?\s+|for\s+context[,:]?\s+|(?:what(?:'?s|\s+is|\s+did)|who(?:'?s|\s+is)|where(?:'?s|\s+is))\s+(?:my\b|i\b|we\b)|(?:can|do)\s+you\s+(?:remember|know)\s+(?:my\b|what\s+i\b)|my\s+(?:name|friend(?:'s|s)?\s+name|freind(?:'s|s)?\s+name|dog(?:'s|s)?\s+name|cat(?:'s|s)?\s+name|age|job|role|goal|favorite|favourite|preference|timezone|birthday|email|phone)\s+(?:is|are)\b|i(?:'m|\s+am|\s+live|\s+work|\s+use|\s+prefer|\s+like|\s+love|\s+hate|\s+usually|\s+always|\s+never)\b|call\s+me\b)/i
 
+/** Words that only say when. In "I feel sad today" they ask for nothing. */
+const WHEN =
+  /\b(?:today|tonight|nowadays|currently|recently|right now|this (?:week|month|year))\b/gi
+/** Someone telling Orlon about themselves, rather than asking for something. */
+const ABOUT_ME =
+  /^(?:i|i'm|i’m|i've|i’ve|my)\b(?![^.!\n]*\b(?:(?:need|want|wanna|like|have) (?:to )?(?:know|find|see|check|learn|info(?:rmation)?|details)|looking for|wonder(?:ing)?|curious|heard|saw|read)\b)/i
+/** A job for Orlon to do with what it was given, not a question to look up. */
+const COMMAND =
+  /^(?:please\s+|(?:can|could|will|would) you (?:please\s+)?)?(?:reply|respond|answer|say|repeat|plan|help|play|pretend|act|imagine|let['’]?s|role-?play|be|talk|teach|quiz|test|count|guess|sort|organi[sz]e|turn|give me|tell me (?:a|an|something)|motivate|cheer|encourage|walk me through|roast|rate|continue|keep going|go on|use|make|create|come up with|think|choose|pick|invent|complete|finish|simplify)\b/i
+/** A choice only the person's own situation answers: "what should I cook". */
+const PERSONAL_CHOICE =
+  /\b(?:should|shall|could|can|do|would) (?:i|we)\b|\bhelp me\b/i
+/** A proper name or a product-like token ("Tokyo", "GPT-5", "rtx4090"). */
+const NAMED_THING =
+  /(?<![.!?:\n]\s*)(?<=\S\s)(?!I\b|I['’]|OK\b|ASAP\b|AM\b|PM\b|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b)\p{Lu}[\p{L}\d]+|\b[a-z]{2,}-?\d+[a-z]*\b/u
+
 export function needsWebSearch(
   text: string,
   options: { enabled?: boolean; depth?: string } = {}
@@ -209,6 +225,14 @@ export function needsWebSearch(
   // in the message. Words inside it ("today", "latest") describe the text, not
   // an information need, so this is checked before the current-facts signals.
   if (EDITING_PREFIX.test(value) || isFuzzyEditingPrefix(value)) return false
+  if (
+    ABOUT_ME.test(value) &&
+    !value.includes("?") &&
+    !CURRENT.test(value.replace(WHEN, "")) &&
+    !DEVELOPMENTS.test(value) &&
+    !LOOKUP.test(value) &&
+    !DISCOVER.test(value)
+  ) return false
   if (CURRENT.test(value) || DEVELOPMENTS.test(value)) return true
   if (BUILDING.test(value)) return false
   if (GENERAL_ADVICE.test(value) && !ADVICE_SUBJECT_IS_A_PRODUCT.test(value)) return false
@@ -235,6 +259,13 @@ export function needsWebSearch(
   if (value.length < 20 && !/[?]/.test(value)) {
     return false
   }
+  // "Plan a 3 day workout", "reply with one word" and "what should I cook
+  // with eggs" have nothing to find, and searching made people wait for the
+  // first word. Naming a real place or product still allows a lookup.
+  if (
+    (COMMAND.test(value) || PERSONAL_CHOICE.test(value)) &&
+    !NAMED_THING.test(value)
+  ) return false
   // Unfamiliar companies, products, versions and other external facts are
   // exactly what the search layer is for. Leave the final search decision to
   // Orlon's existing intent check rather than suppressing it here.

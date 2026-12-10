@@ -126,3 +126,10 @@ test("general advice answers from knowledge; current or product advice still sea
   const { buildOrlonInstructions } = await import("../lib/prompt/build.ts")
   assert.match(buildOrlonInstructions({ search: true }), /or narrate the search/)
 })
+
+test("everyday messages answer at once; questions about the world may still search", () => {
+  for (const q of ["Reply with just the word pineapple", "I feel sad today", "plan a 3 day workout", "what should I cook with eggs and rice", "help me study for biology", "my dog ate my homework this week", "I had a rough day at work and need to vent right now", "let's play a word game together"])
+    assert.equal(needsWebSearch(q), false, q)
+  for (const q of ["I heard the iphone 17 costs more today", "my flight was cancelled, what are the current rules", "tell me about Anthropic's funding", "Plan a 3 day trip to Tokyo", "how good is the rtx4090 for gaming", "is coffee bad for you?", "i want to know who won the match", "my stocks are down, any news", "population of tokyo by district", "car insurance for new drivers", "i want to find info on local clubs"])
+    assert.equal(needsWebSearch(q), true, q)
+})

@@ -129,3 +129,72 @@ test("a response that is slow to arrive at all is raced against the backup", asy
   })
   assert.equal(bothFail.result.id, "primary-error")
 })
+
+test("a main reply that starts writing while the backup connects is shown", async () => {
+  const began = Date.now()
+  const out = hedgeFirstText({
+    primary: stream([[60, '0:"Main"'], [1, "d:{}"]]),
+    // A backup stuck connecting used to block the main reply entirely.
+    startBackup: () => sleep(1500).then(() => stream([[1, '0:"backup"']])),
+    afterMs: 20,
+  })
+  assert.deepEqual(await read(out), ['0:"Main"', "d:{}"])
+  assert.ok(Date.now() - began < 800)
+})
+
+test("a searched turn's clock starts when it begins writing, and the backup sees what was found", async () => {
+  const { startsWriting } = await import("../lib/orlon/hedge.ts")
+  const searching = '8:[{"type":"orlon-activity","step":{"id":"1","phase":"search","state":"active"}}]'
+  const sources = '8:[{"type":"orlon-sources","sources":[{"url":"https://a.test","title":"A"}]}]'
+  const writing = '8:[{"type":"orlon-activity","step":{"id":"2","phase":"generation","state":"active"}}]'
+  assert.equal(startsWriting(searching), false)
+  assert.equal(startsWriting(writing), true)
+  let seen = null
+  const began = Date.now()
+  const out = hedgeFirstText({
+    primary: stream([[1, searching], [120, sources], [1, writing], [3000, '0:"late"']]),
+    startBackup: async (held) => {
+      seen = { held, at: Date.now() - began }
+      return stream([[1, '0:"From the sources"']])
+    },
+    afterMs: 2500,
+    writing: { seen: startsWriting, afterMs: 40 },
+  })
+  assert.deepEqual(await read(out), ['0:"From the sources"'])
+  assert.ok(seen.at >= 150 && seen.at < 1000, `started at ${seen.at}`)
+  assert.ok(seen.held.includes(sources))
+})
+
+test("a main reply that breaks before any text leaves the backup to answer", async () => {
+  const broken = new Response(new ReadableStream({
+    async start(controller) {
+      await sleep(60)
+      controller.error(new Error("dropped"))
+    },
+  }))
+  const out = hedgeFirstText({
+    primary: broken,
+    startBackup: async () => stream([[80, '0:"Rescued"']]),
+    afterMs: 20,
+  })
+  assert.deepEqual(await read(out), ['0:"Rescued"'])
+})
+
+test("the second backup joins when the first is silent or fails", async () => {
+  const { firstToWrite } = await import("../lib/orlon/hedge.ts")
+  const silent = stream([[2000, '0:"one"']])
+  const slow = await firstToWrite([async () => silent, async () => stream([[5, "8:[]"], [5, '0:"two"'], [5, "d:{}"]])], 30)
+  assert.deepEqual(await read(slow), ["8:[]", '0:"two"', "d:{}"])
+  assert.equal(silent.wasCancelled(), true)
+
+  const began = Date.now()
+  const failed = await firstToWrite([async () => null, async () => stream([[5, '0:"two"']])], 5000)
+  assert.deepEqual(await read(failed), ['0:"two"'])
+  assert.ok(Date.now() - began < 1000, "a failure doesn't wait out the stagger")
+
+  let used = false
+  const quick = await firstToWrite([async () => stream([[5, '0:"one"']]), async () => ((used = true), null)], 200)
+  assert.deepEqual(await read(quick), ['0:"one"'])
+  assert.equal(used, false)
+  assert.equal(await firstToWrite([async () => null, async () => null], 10), null)
+})

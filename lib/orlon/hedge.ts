@@ -63,8 +63,34 @@ export function abandonedTurnOf(
   return null
 }
 
+/**
+ * Once a searched turn starts writing its answer, how long it may stay silent.
+ * Looking things up is real work, so that time isn't counted here.
+ */
+export const SEARCHED_WRITING_HEDGE_MS = 1500
+/** A searched turn that hasn't even started writing by now has stalled. */
+export const SEARCHED_HEDGE_MS = 8000
+
+/** True for the activity line that says the answer itself is being written. */
+export function startsWriting(line: string) {
+  if (!line.startsWith("8:")) return false
+  try {
+    const parts = JSON.parse(line.slice(2)) as unknown
+    return (
+      Array.isArray(parts) &&
+      parts.some((part) => {
+        const step = (part as { step?: { phase?: unknown; state?: unknown } } | null)?.step
+        return step?.phase === "generation" && step.state === "active"
+      })
+    )
+  } catch {
+    return false
+  }
+}
+
 type Source = {
   reader: ReadableStreamDefaultReader<Uint8Array>
+  decoder: TextDecoder
   held: string[]
   partial: string
   done: boolean
@@ -75,11 +101,18 @@ const TEXT_PART = /^0:/
 
 function source(response: Response): Source | null {
   if (!response.ok || !response.body) return null
-  return { reader: response.body.getReader(), held: [], partial: "", done: false, texted: false }
+  return {
+    reader: response.body.getReader(),
+    decoder: new TextDecoder(),
+    held: [],
+    partial: "",
+    done: false,
+    texted: false,
+  }
 }
 
 /** Reads one chunk into complete lines; true once a text line was seen. */
-async function pull(src: Source, decoder: TextDecoder): Promise<boolean> {
+async function pull(src: Source): Promise<boolean> {
   const { value, done } = await src.reader.read()
   if (done) {
     src.done = true
@@ -90,7 +123,7 @@ async function pull(src: Source, decoder: TextDecoder): Promise<boolean> {
     }
     return src.texted
   }
-  src.partial += decoder.decode(value, { stream: true })
+  src.partial += src.decoder.decode(value, { stream: true })
   let nl: number
   while ((nl = src.partial.indexOf("\n")) >= 0) {
     const line = src.partial.slice(0, nl)
@@ -101,23 +134,30 @@ async function pull(src: Source, decoder: TextDecoder): Promise<boolean> {
   return src.texted
 }
 
+const drop = (src: Source | null) => void src?.reader.cancel().catch(() => {})
+
 /**
  * Returns the reply the person should see. `primary` is the response that
  * already arrived; `startBackup` is called at most once, only if the primary
- * is still silent after `afterMs`. `onOutcome` reports which one won, so the
- * caller can clean up after the loser (for example, trim its saved turn).
+ * is still silent after `afterMs`, or `writing.afterMs` after a line that
+ * `writing.seen` recognises, whichever comes first. It is given the main
+ * reply's lines so far. The main reply keeps racing the whole time, including
+ * while the backup is still connecting. `onOutcome` reports which one won, so
+ * the caller can clean up after the loser (for example, trim its saved turn).
  */
 export function hedgeFirstText({
   primary,
   startBackup,
   afterMs,
+  writing,
   signal,
   onOutcome,
   headers,
 }: {
   primary: Response
-  startBackup: () => Promise<Response | null>
+  startBackup: (primaryHeld: readonly string[]) => Promise<Response | null>
   afterMs: number
+  writing?: { seen: (line: string) => boolean; afterMs: number }
   signal?: AbortSignal
   onOutcome?: (outcome: HedgeOutcome, primaryHeld: readonly string[]) => void
   headers?: HeadersInit
@@ -125,97 +165,125 @@ export function hedgeFirstText({
   const main = source(primary)
   if (!main) return primary
   const encoder = new TextEncoder()
+  let backup: Source | null = null
+  let closed = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let writingTimer: ReturnType<typeof setTimeout> | undefined
+  const stopTimers = () => {
+    clearTimeout(timer)
+    clearTimeout(writingTimer)
+  }
+  const dropAll = () => {
+    closed = true
+    stopTimers()
+    drop(main)
+    drop(backup)
+  }
+
+  /** Resolves with whichever source writes text first. */
+  const race = () =>
+    new Promise<Source>((resolve, reject) => {
+      let decided = false
+      let backupPending = false
+      let mainEnded = false
+      let mainError: unknown = null
+      const win = (src: Source) => {
+        if (decided) return
+        decided = true
+        stopTimers()
+        resolve(src)
+      }
+      // The main reply ended without text and no backup is still trying: pass
+      // the main reply's own ending (its error) through.
+      const settle = () => {
+        if (decided || !mainEnded || backupPending) return
+        if (!mainError) return win(main)
+        decided = true
+        stopTimers()
+        reject(mainError)
+      }
+      signal?.addEventListener(
+        "abort",
+        () => {
+          if (decided) return
+          decided = true
+          reject(new Error("aborted"))
+        },
+        { once: true }
+      )
+      if (signal?.aborted) {
+        decided = true
+        return reject(new Error("aborted"))
+      }
+
+      let started = false
+      const launch = async () => {
+        if (started || decided || mainEnded) return
+        started = true
+        stopTimers()
+        backupPending = true
+        try {
+          const response = await startBackup([...main.held])
+          const src = response ? source(response) : null
+          if (decided || closed) return drop(src)
+          backup = src
+          while (src && !src.done && !src.texted) await pull(src)
+          if (src?.texted) return win(src)
+        } catch {
+          /* a failed backup never wins */
+        }
+        backupPending = false
+        settle()
+      }
+      timer = setTimeout(() => void launch(), afterMs)
+
+      void (async () => {
+        let checked = 0
+        try {
+          while (!main.done && !main.texted) {
+            await pull(main)
+            for (; writing && !writingTimer && checked < main.held.length; checked++)
+              if (writing.seen(main.held[checked]))
+                writingTimer = setTimeout(() => void launch(), writing.afterMs)
+          }
+        } catch (error) {
+          mainError = error ?? new Error("The reply was interrupted.")
+        }
+        if (main.texted) return win(main)
+        mainEnded = true
+        settle()
+      })()
+    })
 
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const decoder = new TextDecoder()
-      const backupDecoder = new TextDecoder()
-      let backup: Source | null = null
-      let backupFailed = false
-      let winner: Source | null = null
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const emit = (lines: string[]) => {
-        if (lines.length) controller.enqueue(encoder.encode(lines.join("\n") + "\n"))
+      const emit = (src: Source) => {
+        if (src.held.length)
+          controller.enqueue(encoder.encode(src.held.join("\n") + "\n"))
+        src.held = []
       }
-
       try {
-        // Race the main reply's first text against the deadline, then against
-        // the backup's first text.
-        let mainRead: Promise<boolean> | null = null
-        let backupRead: Promise<boolean> | null = null
-        const deadline = new Promise<"deadline">((resolve) => {
-          timer = setTimeout(() => resolve("deadline"), afterMs)
-        })
-        let deadlinePassed = false
-
-        while (!winner) {
-          if (signal?.aborted) throw new Error("aborted")
-          if (main.done && !main.texted) {
-            // The main reply ended without text: let the backup answer if it
-            // can, otherwise pass the main reply's ending (its error) through.
-            if (backup && !backupFailed && !backup.done) {
-              winner = (await waitForText(backup, backupDecoder)) ? backup : main
-            } else winner = main
-            break
-          }
-          mainRead ??= pull(main, decoder).then((t) => {
-            mainRead = null
-            return t
-          })
-          const racers: Promise<unknown>[] = [mainRead.then((t) => ({ who: "main" as const, t }))]
-          if (!deadlinePassed) racers.push(deadline)
-          if (backup && !backupFailed && !backup.done) {
-            backupRead ??= pull(backup, backupDecoder).then((t) => {
-              backupRead = null
-              return t
-            })
-            racers.push(backupRead.then((t) => ({ who: "backup" as const, t })))
-          }
-          const first = (await Promise.race(racers)) as
-            | "deadline"
-            | { who: "main" | "backup"; t: boolean }
-          if (first === "deadline") {
-            deadlinePassed = true
-            if (main.texted) continue
-            const started = await startBackup().catch(() => null)
-            backup = started ? source(started) : null
-            if (!backup) backupFailed = true
-            continue
-          }
-          if (first.who === "main" && first.t) winner = main
-          else if (first.who === "backup") {
-            if (first.t) winner = backup
-            else if (backup?.done) backupFailed = true
-          }
-        }
-        clearTimeout(timer)
-
-        const loser = winner === main ? backup : main
-        if (loser) void loser.reader.cancel().catch(() => {})
+        const winner = await race()
+        if (closed) return
+        drop(winner === main ? backup : main)
         onOutcome?.(winner === main ? "primary" : "backup", main.held)
 
         // Release the winner's held lines, then stream the rest through.
-        const out = winner as Source
-        const winnerDecoder = out === main ? decoder : backupDecoder
-        emit(out.held)
-        out.held = []
-        while (!out.done) {
+        emit(winner)
+        while (!winner.done) {
           if (signal?.aborted) throw new Error("aborted")
-          await pull(out, winnerDecoder)
-          emit(out.held)
-          out.held = []
+          await pull(winner)
+          if (closed) return
+          emit(winner)
         }
         controller.close()
       } catch (error) {
-        clearTimeout(timer)
-        void main.reader.cancel().catch(() => {})
-        void backup?.reader.cancel().catch(() => {})
+        if (closed) return
+        dropAll()
         controller.error(error)
       }
     },
-    cancel() {
-      void main.reader.cancel().catch(() => {})
-    },
+    cancel: dropAll,
   })
 
   return new Response(body, {
@@ -224,9 +292,75 @@ export function hedgeFirstText({
   })
 }
 
-async function waitForText(src: Source, decoder: TextDecoder) {
-  while (!src.done && !src.texted) await pull(src, decoder)
-  return src.texted
+/**
+ * Starts `attempts` one after another, each `staggerMs` after the last or as
+ * soon as the last one fails, and returns the first response that has written
+ * text. The others are cancelled. Null when none of them writes anything.
+ */
+export function firstToWrite(
+  attempts: readonly (() => Promise<Response | null>)[],
+  staggerMs: number,
+  signal?: AbortSignal
+): Promise<Response | null> {
+  return new Promise((resolve) => {
+    const running = new Set<Source>()
+    const timers: ReturnType<typeof setTimeout>[] = []
+    let next = 0
+    let pending = 0
+    let decided = false
+    const finish = (response: Response | null, keep?: Source) => {
+      if (decided) return
+      decided = true
+      timers.forEach(clearTimeout)
+      for (const src of running) if (src !== keep) drop(src)
+      resolve(response)
+    }
+    const launch = async (index: number) => {
+      if (decided || index !== next || index >= attempts.length) return
+      next++
+      pending++
+      timers.push(setTimeout(() => void launch(index + 1), staggerMs))
+      try {
+        const response = await attempts[index]()
+        const src = response ? source(response) : null
+        if (decided) return drop(src)
+        if (response && src) {
+          running.add(src)
+          while (!src.done && !src.texted) await pull(src)
+          if (src.texted) return finish(new Response(replay(src), { headers: response.headers }), src)
+        }
+      } catch {
+        /* try the next one */
+      }
+      pending--
+      void launch(index + 1)
+      if (!pending && next >= attempts.length) finish(null)
+    }
+    signal?.addEventListener("abort", () => finish(null), { once: true })
+    if (signal?.aborted || !attempts.length) return finish(null)
+    void launch(0)
+  })
+}
+
+/** What was already read from a source, followed by the rest of it. */
+function replay(src: Source): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder()
+  const flush = (controller: ReadableStreamDefaultController<Uint8Array>) => {
+    if (src.held.length) controller.enqueue(encoder.encode(src.held.join("\n") + "\n"))
+    src.held = []
+  }
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      flush(controller)
+      if (src.done) controller.close()
+    },
+    async pull(controller) {
+      while (!src.done && !src.held.length) await pull(src)
+      flush(controller)
+      if (src.done) controller.close()
+    },
+    cancel: () => drop(src),
+  })
 }
 
 const SLOW = Symbol("slow")

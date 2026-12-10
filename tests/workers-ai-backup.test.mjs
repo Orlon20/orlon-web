@@ -49,3 +49,21 @@ test("the stream becomes a data stream: model annotation, text, finish", async (
   assert.deepEqual(lines.slice(1, 3), ['0:"A mutex"', '0:" locks"'])
   assert.ok(lines[3].startsWith("d:"))
 })
+
+test("a searched turn's backup gets the sources and shows them", async () => {
+  const { sourcesIn } = await import("../lib/orlon/workers-ai-backup.ts")
+  const sources = [{ url: "https://a.test", title: "Release notes", site: "a.test", snippet: "Version 9 is out." }]
+  assert.deepEqual(sourcesIn([`8:${JSON.stringify([{ type: "orlon-sources", sources }])}`, "8:oops"]), sources)
+  const ask = [{ role: "user", content: "latest version?" }]
+  assert.match(backupMessages(ask, null, sources)[0].content, /\[1\] Release notes \(a\.test\): Version 9 is out\./)
+  assert.match(backupMessages(ask, null, [])[0].content, /could not check the web/)
+  assert.doesNotMatch(backupMessages(ask, null)[0].content, /web/)
+  const body = new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode('data: {"response":"Nine [1]."}\n'))
+      c.close()
+    },
+  })
+  const text = await new Response(workersAiDataStream(body, "@cf/qwen/qwen3.8-27b", sources)).text()
+  assert.match(text.split("\n")[0], /cloudflare\/@cf\/qwen.*orlon-sources.*a\.test/)
+})

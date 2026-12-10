@@ -58,8 +58,8 @@ import {
   wantsComposioTools,
 } from "./composio-stream"
 import { orlonChatStream } from "./orlon"
-import { abandonedTurnOf, FIRST_WORDS_HEDGE_MS, firstResponding, hedgeBackupModel, hedgeFirstText } from "@/lib/orlon/hedge"
-import { workersAiBackup } from "@/lib/orlon/workers-ai-backup"
+import { abandonedTurnOf, FIRST_WORDS_HEDGE_MS, firstResponding, hedgeBackupModel, hedgeFirstText, SEARCHED_HEDGE_MS, SEARCHED_WRITING_HEDGE_MS, startsWriting } from "@/lib/orlon/hedge"
+import { sourcesIn, workersAiBackup } from "@/lib/orlon/workers-ai-backup"
 import { orlonPipelineStream, trimAbandonedTurn, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
 import {
@@ -615,12 +615,14 @@ export async function POST(req: Request) {
         !allowWeb
       // Plain chat turns are hedged: if the main route has written no text
       // after FIRST_WORDS_HEDGE_MS, the direct route answers alongside it and
-      // the first to write wins (see lib/orlon/hedge.ts). Searches, research
-      // and files are real work before the first word, so they are left alone.
-      const hedgeEligible =
-        !allowWeb && !deepConfirmed && !hasFileAttachment && !searchDepth
+      // the first to write wins (see lib/orlon/hedge.ts). A turn that may
+      // search gets its lookup time first, and the backup is handed what it
+      // found. Research and files are real work before the first word, so they
+      // are left alone.
+      const mayHedge = !deepConfirmed && !hasFileAttachment && !searchDepth
+      const hedgeEligible = mayHedge && !allowWeb
       const pipelineAbort = new AbortController()
-      const pipelineRequest = hedgeEligible
+      const pipelineRequest = mayHedge
         ? new Request(req.url, {
             method: "POST",
             headers: req.headers,
@@ -772,20 +774,32 @@ export async function POST(req: Request) {
         })
       }
 
-      if (hedgeEligible) {
+      // On a model the person chose, the searched backup would be that same
+      // model without its sources, so only Auto hedges searched turns.
+      if (hedgeEligible || (mayHedge && model === "orlon/auto")) {
         const hedged = hedgeFirstText({
           primary: result.response,
-          afterMs: FIRST_WORDS_HEDGE_MS,
+          afterMs: allowWeb ? SEARCHED_HEDGE_MS : FIRST_WORDS_HEDGE_MS,
+          writing: allowWeb
+            ? { seen: startsWriting, afterMs: SEARCHED_WRITING_HEDGE_MS }
+            : undefined,
           signal: req.signal,
           headers: result.response.headers,
-          startBackup: async () => {
+          startBackup: async (held) => {
             // On Auto, answer from Workers AI directly: it skips quark-proxy,
             // which the main reply also depends on, so one slow service can't
             // stall both. Elsewhere, or if Workers AI is unavailable, fall
             // back to a direct request.
             if (model === "orlon/auto") {
-              const fast = await workersAiBackup({ messages, instructions, signal: req.signal })
+              const fast = await workersAiBackup({
+                messages,
+                instructions,
+                sources: allowWeb ? sourcesIn(held) : undefined,
+                signal: req.signal,
+              })
               if (fast) return fast
+              // The other backup can't see what the search found.
+              if (allowWeb) return null
             }
             const direct = await orlonChatStream({
               request: req,
@@ -805,7 +819,7 @@ export async function POST(req: Request) {
           onOutcome: (outcome, held) => {
             if (outcome !== "backup") return
             pipelineAbort.abort()
-            console.info(JSON.stringify({ t: "chat-hedge", won: "backup", afterMs: FIRST_WORDS_HEDGE_MS }))
+            console.info(JSON.stringify({ t: "chat-hedge", won: "backup", searched: allowWeb }))
             const turn = abandonedTurnOf(held)
             if (turn) void trimAbandonedTurn(req, turn.conversationId, turn.userMessageId)
           },
