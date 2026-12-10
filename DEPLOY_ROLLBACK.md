@@ -1,3 +1,19 @@
+# Latest app deploy — 2026-12-09 (fifth)
+
+`orlon-v3-prod` is now version `52b93b3c-dc25-4475-9d4d-dba44f76b6a4`, built from
+`chat-polish` @ `bee47e6`: full-screen image viewer with touch gestures and Add
+to gallery, sidebar More menu, chat search, tighter collapsed rail, and the
+CSRF/chat-persistence hardening in `f3af621`. Roll back to the fourth deploy:
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback e5e947bf-06ea-4d4b-af18-989c5baaf708 --name orlon-v3-prod
+```
+
+After deploy: smoke 14/14.
+
+---
+
 # Latest app deploy — 2026-12-09 (fourth)
 
 `orlon-v3-prod` is now version `e5e947bf-06ea-4d4b-af18-989c5baaf708`, built from
