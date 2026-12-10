@@ -2,6 +2,7 @@ import { canUseAdminApi } from "@/lib/admin/access"
 import { authJson, gateFailure } from "@/lib/admin/auth-response"
 import {
   readCodeRelease,
+  readUploadedArtifactBytes,
   saveCodeRelease,
   sha512Base64,
   uploadedCodeArtifactSize,
@@ -14,12 +15,12 @@ import { sameOrigin } from "@/lib/admin/request"
 import { isRecentAdminAuth } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
 import {
-  RELEASE_VERSION_RE,
-  bumpPatchVersion,
   codeArtifactKey,
   codeInstallerNames,
   readCodeBuildManifest,
+  RELEASE_VERSION_RE,
 } from "@/lib/orlon/code-build"
+import { readInstallerVersion } from "@/lib/orlon/installer-version"
 import { NextRequest } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -80,13 +81,12 @@ export async function POST(request: NextRequest) {
   if (requestedVersion && !RELEASE_VERSION_RE.test(requestedVersion)) {
     return authJson(
       {
-        error: "Enter a valid version like 1.0.1, or leave blank for auto.",
+        error:
+          "Enter a valid version like 1.0.1, or leave it blank to use the build's own.",
       },
       400
     )
   }
-  const publishVersion =
-    requestedVersion || bumpPatchVersion(existing?.version)
   const builds: Partial<
     Record<keyof typeof codeInstallerNames, CodeArtifactInfo>
   > = {}
@@ -112,9 +112,8 @@ export async function POST(request: NextRequest) {
         : undefined
     if (!upload && !buffer && !url) continue
 
-    // The manifest is optional: when the client only sends size+sha512 with a
-    // version, the version is taken from the publish request and the manifest
-    // the update feed serves is generated server-side from those values.
+    // The manifest is optional for a stored file: its version is read from the
+    // installer itself below. Only a build hosted elsewhere relies on one.
     const manifestBuild = manifest
       ? readCodeBuildManifest(manifest, filename)
       : null
@@ -126,11 +125,9 @@ export async function POST(request: NextRequest) {
       /^[A-Za-z0-9+/]{86}==$/.test(upload.sha512)
         ? { size: upload.size, sha512: upload.sha512 }
         : null
-    const build = manifestBuild ??
-      (uploadBuild ? { ...uploadBuild, version: publishVersion } : null)
+    const build = manifestBuild ?? uploadBuild
     if (
       !build ||
-      (requestedVersion && requestedVersion !== build.version) ||
       (url && !/^https:\/\//i.test(url)) ||
       (buffer &&
         (buffer.length !== build.size ||
@@ -139,7 +136,7 @@ export async function POST(request: NextRequest) {
     ) {
       return authJson(
         {
-          error: `The ${platform} installer must match its build manifest and version.`,
+          error: `The ${platform} installer must match its build manifest.`,
         },
         400
       )
@@ -155,8 +152,36 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Installed apps compare the feed with the version compiled into them, so
+    // a release labelled anything else would update to itself forever.
+    const version = url
+      ? (manifestBuild?.version ?? null)
+      : await readInstallerVersion(platform, async (offset, length) =>
+          buffer
+            ? new Uint8Array(buffer.subarray(offset, offset + length))
+            : readUploadedArtifactBytes(storageKey, offset, length)
+        )
+    if (!version) {
+      return authJson(
+        { error: `The ${platform} installer has no readable version.` },
+        400
+      )
+    }
+    const claimed = [requestedVersion, manifestBuild?.version].find(
+      (value) => value && value !== version
+    )
+    if (claimed) {
+      return authJson(
+        {
+          error: `The ${platform} installer is version ${version}, not ${claimed}. Rebuild it as ${claimed}, or publish it as ${version}.`,
+        },
+        400
+      )
+    }
+
     builds[platform] = {
       ...build,
+      version,
       filename,
       ...(url ? { url } : { storageKey }),
       updatedAt: Date.now(),

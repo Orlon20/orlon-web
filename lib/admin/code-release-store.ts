@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto"
 import { createReadStream } from "node:fs"
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises"
+import {
+  mkdir,
+  open,
+  readFile,
+  rename,
+  stat,
+  writeFile,
+} from "node:fs/promises"
 import path from "node:path"
 import { Readable } from "node:stream"
 import { readCodeBuildManifest } from "@/lib/orlon/code-build"
@@ -473,6 +480,31 @@ export async function resolveArtifactFile(
     }
   }
   return null
+}
+
+/** Reads part of a stored installer, so its version can be checked without loading the whole file. */
+export async function readUploadedArtifactBytes(
+  key: string,
+  offset: number,
+  length: number
+): Promise<Uint8Array> {
+  const bucket = await getDownloadsBucket()
+  if (bucket) {
+    const object = await bucket.get(key, { range: { offset, length } })
+    if (!object) throw new Error("The installer is not stored.")
+    return new Uint8Array(await new Response(object.body).arrayBuffer())
+  }
+
+  const file = await open(
+    path.join(/*turbopackIgnore: true*/ releaseStorageDir(), key)
+  )
+  try {
+    const bytes = new Uint8Array(length)
+    const { bytesRead } = await file.read(bytes, 0, length, offset)
+    return bytes.subarray(0, bytesRead)
+  } finally {
+    await file.close()
+  }
 }
 
 export async function uploadedCodeArtifactSize(key: string) {
