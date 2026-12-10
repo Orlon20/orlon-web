@@ -57,7 +57,7 @@ const inFlightConnected = new Map<string, Promise<ConnectedAppSummary[]>>()
 let dashboardSlugsCache: { slugs: string[]; until: number } | null = null
 let inFlightDashboardSlugs: Promise<string[]> | null = null
 
-async function resolveComposioApiKey(): Promise<string> {
+export async function resolveComposioApiKey(): Promise<string> {
   const fromProcess = process.env.COMPOSIO_API_KEY?.trim()
   if (fromProcess) return fromProcess
 
@@ -101,7 +101,16 @@ export function redactIntegrationSecrets(text: string): string {
     .replace(/(["']?(?:x-api-key|apiKey|access_token|refresh_token)["']?\s*[:=]\s*["']?)[^"',\s}]+/gi, "$1[redacted]")
 }
 
-async function composioFetch<T>(
+export class ComposioError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+export async function composioFetch<T>(
   path: string,
   init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; timeoutMs?: number } = {}
 ): Promise<T> {
@@ -134,7 +143,10 @@ async function composioFetch<T>(
     } catch {
       // Ignore unparseable error payloads.
     }
-    throw new Error(redactIntegrationSecrets(detail).slice(0, 240))
+    throw new ComposioError(
+      redactIntegrationSecrets(detail).slice(0, 240),
+      response.status
+    )
   }
 
   if (response.status === 204) return {} as T
