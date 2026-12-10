@@ -1,3 +1,20 @@
+# Latest app deploy — 2026-12-09 (sixth)
+
+`orlon-v3-prod` is now version `359a47bd-5904-4fbe-a1c5-75828cc1a9f5`, built from
+`fix-release-version` @ `5982b87` (`bee47e6` plus the release fix, since merged
+into `chat-polish`): desktop releases take their version from the installer, so
+a build can no longer be published under a number it does not carry. Roll back
+to the fifth deploy:
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 52b93b3c-dc25-4475-9d4d-dba44f76b6a4 --name orlon-v3-prod
+```
+
+After deploy: smoke 14/14.
+
+---
+
 # Latest app deploy — 2026-12-09 (fifth)
 
 `orlon-v3-prod` is now version `52b93b3c-dc25-4475-9d4d-dba44f76b6a4`, built from
