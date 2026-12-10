@@ -1,3 +1,19 @@
+# Latest app deploy — 2026-12-09 (eighth)
+
+`orlon-v3-prod` is now version `cb6a8184-28a5-4fb1-ae66-5ba321df4d8d`, built from
+`code-apps-gateway` @ `b3c57eb` (the seventh deploy plus the connected-apps
+gateway for Orlon Code, since merged into `chat-polish`). Roll back to the
+seventh deploy:
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 34875ef5-62da-4649-a582-a0c434d4f241 --name orlon-v3-prod
+```
+
+After deploy: smoke passed.
+
+---
+
 # Latest app deploy — 2026-12-09 (seventh)
 
 `orlon-v3-prod` is now version `34875ef5-62da-4649-a582-a0c434d4f241`, built from
