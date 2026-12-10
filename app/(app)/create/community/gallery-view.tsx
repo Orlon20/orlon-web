@@ -1,6 +1,7 @@
 "use client"
 
 import { copyImage } from "@/lib/clipboard"
+import { ImageStage } from "@/app/components/images/image-stage"
 import { useDelayedLoading } from "@/app/hooks/use-delayed-loading"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -45,8 +46,6 @@ import {
 import {
   BadgeCheck,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Download,
   Ellipsis,
@@ -136,6 +135,13 @@ function useHeart() {
               ),
             })),
           }
+      )
+      queryClient.setQueryData<{ item: GalleryItem | null }>(
+        ["gallery-spotlight"],
+        (data) =>
+          data?.item?.id === id
+            ? { ...data, item: { ...data.item, ...change } }
+            : data
       )
     },
     [queryClient]
@@ -435,42 +441,20 @@ function Viewer({
   onRemix: (item: GalleryItem) => void
 }) {
   const item = index === null ? null : items[index]
-  const [direction, setDirection] = useState(0)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [clamped, setClamped] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const prevBtnRef = useRef<HTMLButtonElement>(null)
-  const nextBtnRef = useRef<HTMLButtonElement>(null)
-  const closeBtnRef = useRef<HTMLButtonElement>(null)
   const expanded = item !== null && expandedId === item.id
-  const go = useCallback(
-    (step: number) => {
-      if (index === null) return
-      const next = index + step
-      if (next < 0 || next >= items.length) return
-      setDirection(step)
-      onIndex(next)
-    },
-    [index, items.length, onIndex]
+  const stageImages = useMemo(
+    () =>
+      items.map((entry) => ({
+        key: entry.id,
+        src: imageUrl(entry.id),
+        title: entry.title,
+        preview: thumbUrl(entry.id),
+      })),
+    [items]
   )
-
-  // Keep focus inside the viewer when prev/next disappear at the ends:
-  // if the focused nav button unmounts, focus falls to the dialog.
-  useEffect(() => {
-    const active = document.activeElement
-    if (
-      index === 0 &&
-      active === prevBtnRef.current
-    ) {
-      closeBtnRef.current?.focus({ preventScroll: true })
-    } else if (
-      index !== null &&
-      index >= items.length - 1 &&
-      active === nextBtnRef.current
-    ) {
-      closeBtnRef.current?.focus({ preventScroll: true })
-    }
-  }, [index, items.length])
 
   // The prompt is clamped to two lines; measure whether it actually overflows.
   useLayoutEffect(() => {
@@ -488,78 +472,27 @@ function Viewer({
       <DialogContent
         hasCloseButton={false}
         className="flex h-dvh max-h-none w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:max-w-none md:h-auto md:max-h-[92dvh] md:w-[calc(100vw-1.5rem)] md:max-w-[1000px] md:flex-row md:rounded-2xl md:border"
-        onKeyDown={(event) => {
-          if (event.key === "ArrowRight") go(1)
-          if (event.key === "ArrowLeft") go(-1)
-        }}
       >
         {item && (
           <>
             <div className="relative flex min-h-0 flex-1 overflow-hidden bg-black md:min-h-[min(70dvh,640px)]">
-              <div className="absolute inset-3 flex items-center justify-center md:inset-6">
-                <AnimatePresence
-                  initial={false}
-                  custom={direction}
-                  mode="popLayout"
-                >
-                  <motion.img
-                    key={item.id}
-                    src={imageUrl(item.id)}
-                    alt={item.title}
-                    draggable={false}
-                    custom={direction}
-                    initial={{ opacity: 0, x: direction * 24 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: direction * -24 }}
-                    transition={{ duration: 0.22, ease: EASE_STANDARD }}
-                    drag="x"
-                    dragConstraints={{ left: 0, right: 0 }}
-                    dragElastic={0.2}
-                    onDragEnd={(_, { offset, velocity }) => {
-                      if (offset.x < -60 || velocity.x < -400) go(1)
-                      else if (offset.x > 60 || velocity.x > 400) go(-1)
-                    }}
-                    className="max-h-full max-w-full touch-pan-y rounded-xl object-contain select-none md:max-h-full"
-                  />
-                </AnimatePresence>
-              </div>
+              <ImageStage
+                images={stageImages}
+                index={index ?? 0}
+                onIndex={onIndex}
+                onDismiss={onClose}
+                className="m-3 flex-1 overflow-visible md:m-6"
+              />
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.9 }}
                 transition={{ type: "spring", stiffness: 600, damping: 30 }}
-                ref={closeBtnRef}
                 onClick={onClose}
                 aria-label="Close"
                 className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-10 grid size-11 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70 focus-visible:ring-[3px] focus-visible:ring-white/70 focus-visible:outline-none md:top-3 md:right-3 md:size-8"
               >
                 <X className="size-4" strokeWidth={2} />
               </motion.button>
-              {index !== null && index > 0 && (
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.9 }}
-                  transition={{ type: "spring", stiffness: 600, damping: 30 }}
-                  ref={prevBtnRef}
-                  onClick={() => go(-1)}
-                  aria-label="Previous image"
-                  className="absolute top-1/2 left-[max(0.75rem,env(safe-area-inset-left))] z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70 focus-visible:ring-[3px] focus-visible:ring-white/70 focus-visible:outline-none md:left-3 md:size-8"
-                >
-                  <ChevronLeft className="size-4" strokeWidth={2} />
-                </motion.button>
-              )}
-              {index !== null && index < items.length - 1 && (
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.9 }}
-                  transition={{ type: "spring", stiffness: 600, damping: 30 }}
-                  ref={nextBtnRef}
-                  onClick={() => go(1)}
-                  aria-label="Next image"
-                  className="absolute top-1/2 right-[max(0.75rem,env(safe-area-inset-right))] z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70 focus-visible:ring-[3px] focus-visible:ring-white/70 focus-visible:outline-none md:right-3 md:size-8"
-                >
-                  <ChevronRight className="size-4" strokeWidth={2} />
-                </motion.button>
-              )}
             </div>
             <div className="flex max-h-[42dvh] shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:max-h-none md:w-[300px] md:gap-4 md:overflow-visible md:p-5">
               <Author
@@ -700,6 +633,8 @@ function Message({
 export function GalleryView() {
   const [sort, setSort] = useState<GallerySort>("latest")
   const [open, setOpen] = useState<number | null>(null)
+  // Today's pick opens on its own when the feed hasn't reached it yet.
+  const [pickOpen, setPickOpen] = useState(false)
   const onHeart = useHeart()
   const router = useRouter()
   const sentinel = useRef<HTMLDivElement>(null)
@@ -780,7 +715,7 @@ export function GalleryView() {
           onClick={() => {
             const at = items.findIndex((i) => i.id === pick.id)
             if (at >= 0) setOpen(at)
-            else window.open(imageUrl(pick.id), "_blank", "noreferrer")
+            else setPickOpen(true)
           }}
           className="group/pick bg-card border-border/60 hover:bg-accent focus-visible:ring-ring mt-5 flex w-full items-center gap-4 overflow-hidden rounded-2xl border p-2 text-left transition-colors outline-none focus-visible:ring-[3px]"
         >
@@ -857,10 +792,13 @@ export function GalleryView() {
       </div>
 
       <Viewer
-        items={items}
-        index={open}
+        items={pickOpen && pick ? [pick] : items}
+        index={pickOpen ? 0 : open}
         onIndex={setOpen}
-        onClose={() => setOpen(null)}
+        onClose={() => {
+          setOpen(null)
+          setPickOpen(false)
+        }}
         onHeart={onHeart}
         onRemix={(item) =>
           router.push(`/?tool=image&remix=${encodeURIComponent(item.id)}`)

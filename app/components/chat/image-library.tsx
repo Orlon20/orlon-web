@@ -10,6 +10,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { ImageViewer, type ViewerImage } from "@/app/components/images/image-viewer"
+import { downloadNameOf } from "@/app/components/images/share-image"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -33,10 +35,10 @@ import {
   Images,
   MoreHorizontal,
   Pencil,
-  Share2,
   Trash2,
 } from "lucide-react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
+import { FadeImage } from "./attachment-images"
 
 export function ImageLibrary({
   onClose,
@@ -52,25 +54,32 @@ export function ImageLibrary({
     queryKey: ["image-library", signedIn ? account.user.username : null],
     queryFn: imageApi.list,
   })
-  const [action, setAction] = useState<{
-    image: MadeImage
-    type: "share" | "delete"
-  } | null>(null)
+  const items = library.data?.items
+  const [viewing, setViewing] = useState<number | null>(null)
+  const [deleting, setDeleting] = useState<MadeImage | null>(null)
+  const viewable = useMemo<ViewerImage[]>(
+    () =>
+      (items ?? []).map((image) => ({
+        key: image.id,
+        src: imageSrc(image),
+        title: image.title,
+        // Pictures from the backup service can't join the gallery.
+        galleryId: image.fallback ? undefined : image.id,
+      })),
+    [items]
+  )
+  const open = viewing === null ? undefined : items?.[viewing]
 
-  const confirm = async () => {
-    if (!action) return
+  const remove = async () => {
+    if (!deleting) return
     try {
-      if (action.type === "share") {
-        await imageApi.publish(action.image.id)
-        toast({ title: "Shared to Community images", status: "success" })
-      } else {
-        await imageApi.remove(action.image.id)
-        await client.invalidateQueries({ queryKey: ["image-library"] })
-      }
+      await imageApi.remove(deleting.id)
+      setViewing(null)
+      await client.invalidateQueries({ queryKey: ["image-library"] })
     } catch (error) {
       toast({
         title:
-          error instanceof Error ? error.message : "That image action failed.",
+          error instanceof Error ? error.message : "That image couldn't be deleted.",
         status: "error",
       })
     }
@@ -83,16 +92,23 @@ export function ImageLibrary({
           <DialogHeader className="pr-7 text-left">
             <DialogTitle>Your images</DialogTitle>
             <DialogDescription>
-              Open, download, or reuse a picture in chat.
+              Tap a picture to see it full size, share it or add it to the gallery.
             </DialogDescription>
           </DialogHeader>
           {library.isPending ? (
-            <p
-              className="text-muted-foreground py-8 text-center text-sm"
+            <div
               role="status"
+              aria-label="Loading images"
+              className="grid grid-cols-2 gap-2.5 p-1 sm:grid-cols-4"
             >
-              Loading images…
-            </p>
+              {Array.from({ length: 8 }, (_, index) => (
+                <span
+                  key={index}
+                  className="bg-muted skeleton-in aspect-square rounded-xl"
+                  style={{ animationDelay: `${index * 40}ms` }}
+                />
+              ))}
+            </div>
           ) : library.isError ? (
             <div className="flex flex-col items-center gap-3 py-8">
               <p className="text-muted-foreground text-center text-sm">
@@ -110,34 +126,33 @@ export function ImageLibrary({
           ) : !library.data?.items?.length ? (
             <div className="text-muted-foreground flex flex-col items-center gap-2 py-8 text-sm">
               <Images className="size-6" strokeWidth={1.8} aria-hidden />
-              No images yet
+              <p className="text-foreground font-medium">No images yet</p>
+              <p className="text-center">Ask Orlon to make a picture and it will be kept here.</p>
             </div>
           ) : (
             <ul className="grid min-h-0 grid-cols-2 gap-2.5 overflow-y-auto p-1 sm:grid-cols-4">
-              {library.data.items.map((image) => (
+              {library.data.items.map((image, index) => (
                 <li key={image.id} className="group relative min-w-0">
-                  <a
-                    href={imageSrc(image)}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => setViewing(index)}
                     aria-label={`Open ${image.title}`}
-                    className="bg-muted focus-visible:ring-ring block aspect-square overflow-hidden rounded-xl outline-none focus-visible:ring-[3px]"
+                    className="bg-muted focus-visible:ring-ring ease-standard block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl outline-none transition-[scale] duration-(--duration-hover) focus-visible:ring-[3px] active:scale-[0.98]"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- private image */}
-                    <img
+                    <FadeImage
                       src={imageSrc(image)}
-                      alt={image.title}
-                      loading="lazy"
+                      alt=""
+                      lazy
                       className="size-full object-cover"
                     />
-                  </a>
+                  </button>
                   <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
                       <Button
                         type="button"
                         variant="secondary"
                         size="icon"
-                        className="absolute top-1.5 right-1.5 size-8 rounded-full pointer-coarse:size-11"
+                        className="absolute top-1.5 right-1.5 size-8 rounded-full opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 pointer-coarse:hidden"
                         aria-label={`Options for ${image.title}`}
                       >
                         <MoreHorizontal className="size-4" />
@@ -152,27 +167,18 @@ export function ImageLibrary({
                       <DropdownMenuItem asChild>
                         <a
                           href={imageSrc(image)}
-                          download={`orlon-${image.id.slice(0, 8)}`}
+                          download={downloadNameOf({ src: imageSrc(image), galleryId: image.id })}
                         >
                           <Download /> Download
                         </a>
                       </DropdownMenuItem>
                       {signedIn && !image.fallback && (
-                        <>
-                          <DropdownMenuItem
-                            onSelect={() => setAction({ image, type: "share" })}
-                          >
-                            <Share2 /> Share to community
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onSelect={() =>
-                              setAction({ image, type: "delete" })
-                            }
-                          >
-                            <Trash2 /> Delete
-                          </DropdownMenuItem>
-                        </>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onSelect={() => setDeleting(image)}
+                        >
+                          <Trash2 /> Delete
+                        </DropdownMenuItem>
                       )}
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -182,27 +188,32 @@ export function ImageLibrary({
           )}
         </DialogContent>
       </Dialog>
+      <ImageViewer
+        images={viewable}
+        index={viewing}
+        onIndex={setViewing}
+        onClose={() => setViewing(null)}
+        onEdit={open && !open.fallback ? () => onEdit(open) : undefined}
+        onDelete={
+          open && signedIn && !open.fallback ? () => setDeleting(open) : undefined
+        }
+      />
       <AlertDialog
-        open={action !== null}
-        onOpenChange={(open) => !open && setAction(null)}
+        open={deleting !== null}
+        onOpenChange={(next) => !next && setDeleting(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="sm:max-w-sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {action?.type === "share"
-                ? "Share this image?"
-                : "Delete this image?"}
-            </AlertDialogTitle>
+            <AlertDialogTitle>Delete this image?</AlertDialogTitle>
             <AlertDialogDescription>
-              {action?.type === "share"
-                ? "The image will be public in the community gallery."
-                : "The image will be removed from Your images."}
+              It will be removed from Your images. A copy already in the gallery
+              stays there.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void confirm()}>
-              {action?.type === "share" ? "Share" : "Delete"}
+            <AlertDialogAction onClick={() => void remove()}>
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

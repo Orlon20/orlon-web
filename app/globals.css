@@ -1786,6 +1786,52 @@ html[data-reduce-motion="on"] .orlon-image-reveal,
 html[data-reduce-motion="on"] .orlon-image-actions {
   animation: none !important;
 }
+/* Full-screen picture viewer. --viewer-drag (0 to 1) follows a pull-down, so
+   the page shows through and the controls step aside before it closes. */
+@keyframes orlon-viewer-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes orlon-viewer-picture-in {
+  from {
+    transform: scale(0.94);
+  }
+}
+@keyframes orlon-viewer-out {
+  to {
+    opacity: 0;
+  }
+}
+.orlon-viewer[data-state="open"] {
+  animation: orlon-viewer-in 180ms var(--ease-standard);
+}
+.orlon-viewer[data-state="open"] .orlon-viewer-stage {
+  animation: orlon-viewer-picture-in 260ms var(--ease-standard);
+}
+.orlon-viewer[data-state="closed"] {
+  pointer-events: none;
+  animation: orlon-viewer-out 150ms ease-in forwards;
+}
+/* Windows opened from the viewer dim it too, not just the page behind it. */
+.orlon-viewer ~ :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {
+  z-index: var(--z-dialog);
+}
+.orlon-viewer-backdrop {
+  opacity: calc(1 - var(--viewer-drag, 0));
+}
+.orlon-viewer-bar > * {
+  opacity: calc(1 - var(--viewer-drag, 0) * 2);
+}
+html[data-reduce-motion="on"] :is(.orlon-viewer, .orlon-viewer-stage) {
+  animation-duration: 1ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orlon-viewer,
+  .orlon-viewer-stage {
+    animation-duration: 1ms !important;
+  }
+}
 /* One-time cookie sync guard so customized Oru never flashes default colors on load. */
 html[data-oru-pending="1"] .oru-sprite-button,
 html[data-oru-pending="1"] [data-oru-mascot] {

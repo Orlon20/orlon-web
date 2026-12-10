@@ -1,8 +1,8 @@
 "use client"
 
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { ImageViewer } from "@/app/components/images/image-viewer"
 import { cn } from "@/lib/utils"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
 type Picture = { url: string; name?: string }
 
@@ -12,7 +12,16 @@ type Picture = { url: string; name?: string }
  * over a quiet tone, so nothing flashes grey or jumps in size.
  */
 export function AttachmentImages({ pictures }: { pictures: Picture[] }) {
-  const [open, setOpen] = useState<Picture | null>(null)
+  const [open, setOpen] = useState<number | null>(null)
+  const viewable = useMemo(
+    () =>
+      pictures.map((picture, index) => ({
+        key: `${index}-${picture.name ?? "image"}`,
+        src: picture.url,
+        title: picture.name || "Image",
+      })),
+    [pictures]
+  )
   if (pictures.length === 0) return null
   const single = pictures.length === 1
 
@@ -28,7 +37,7 @@ export function AttachmentImages({ pictures }: { pictures: Picture[] }) {
           <button
             key={`${picture.name ?? "image"}-${index}`}
             type="button"
-            onClick={() => setOpen(picture)}
+            onClick={() => setOpen(index)}
             aria-label={`Open ${picture.name || "image"}`}
             className={cn(
               "bg-muted/60 border-border/60 focus-visible:ring-ring relative cursor-zoom-in overflow-hidden rounded-2xl border outline-none focus-visible:ring-[3px]",
@@ -43,19 +52,12 @@ export function AttachmentImages({ pictures }: { pictures: Picture[] }) {
           </button>
         ))}
       </div>
-      <Dialog open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
-        <DialogContent className="max-w-[calc(100vw-2rem)] gap-0 p-2 sm:max-w-3xl">
-          <DialogTitle className="sr-only">{open?.name || "Image"}</DialogTitle>
-          {open && (
-            // eslint-disable-next-line @next/next/no-img-element -- data or private URL
-            <img
-              src={open.url}
-              alt={open.name || ""}
-              className="max-h-[80vh] w-auto max-w-full rounded-lg object-contain"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <ImageViewer
+        images={viewable}
+        index={open}
+        onIndex={setOpen}
+        onClose={() => setOpen(null)}
+      />
     </>
   )
 }
@@ -65,9 +67,11 @@ export function FadeImage({
   src,
   alt,
   className,
+  lazy = false,
 }: {
   src: string
   alt: string
+  lazy?: boolean
   className?: string
 }) {
   const [ready, setReady] = useState(false)
@@ -77,6 +81,7 @@ export function FadeImage({
       src={src}
       alt={alt}
       decoding="async"
+      loading={lazy ? "lazy" : undefined}
       draggable={false}
       ref={(img) => {
         // Cached or already-decoded images never fire onLoad after hydration.
