@@ -16,8 +16,14 @@
  * Then: ORLON_API_BASE_URL=http://127.0.0.1:3300 next start
  */
 import { createServer } from "node:http"
+import { randomBytes } from "node:crypto"
 
 const PORT = Number(process.argv[2] || 3300)
+
+// Override via ORLON_STUB_TOKEN from your secret store/environment for
+// deterministic runs; otherwise use an ephemeral per-process token.
+// Never commit a real token value here.
+const TOKEN = process.env.ORLON_STUB_TOKEN || `stub-${randomBytes(16).toString("hex")}`
 
 // The stub answers at a fixed, plausible pace so streaming speed is stable.
 const TOKENS = "Hello! This is a deterministic reply from the stub upstream, used only to measure the application's own latency.".split(
@@ -39,7 +45,7 @@ const server = createServer((request, response) => {
 
   if (request.method === "POST" && url.pathname === "/v1/auth/guest") {
     return json(response, 200, {
-      token: "stub-token-0000000000000000",
+      token: TOKEN,
       left: 1_000_000,
     })
   }
