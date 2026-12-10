@@ -3,19 +3,18 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
+import { deflateSync } from "node:zlib"
 import { GET } from "../app/api/orlon/code-release/route.ts"
 import { GET as getUpdate } from "../app/api/orlon/code-update/[filename]/route.ts"
 import {
+  buildElectronManifestYaml,
   readCodeRelease,
   saveCodeRelease,
   sha512Base64,
   writeReleaseArtifact,
 } from "../lib/admin/code-release-store.ts"
-import { buildElectronManifestYaml } from "../lib/admin/code-release-store.ts"
-import {
-  bumpPatchVersion,
-  codeArtifactKey,
-} from "../lib/orlon/code-build.ts"
+import { codeArtifactKey } from "../lib/orlon/code-build.ts"
+import { readInstallerVersion } from "../lib/orlon/installer-version.ts"
 
 test("the download dialog and admin use the same release version", async (t) => {
   const folder = await mkdtemp(join(tmpdir(), "orlon-code-release-"))
@@ -149,7 +148,64 @@ test("a version-only publish still yields a valid electron manifest", async (t) 
   )
   assert.ok(linux)
   assert.match(linux, /orlon-code-linux-x86_64\.AppImage/)
-  assert.equal(bumpPatchVersion(null), "1.0.0")
-  assert.equal(bumpPatchVersion("2.5.1"), "2.5.2")
-  assert.equal(bumpPatchVersion("2.5.1-beta.1"), "2.5.2")
+})
+
+const reader = (bytes) => async (offset, length) =>
+  new Uint8Array(bytes.subarray(offset, offset + length))
+
+test("a Windows installer reports the version it was built as", async () => {
+  const resource = Buffer.from("ProductVersion\0\x002.6.1\0", "utf16le")
+  // Version resources sit at any offset, so an odd one must read the same.
+  for (const padding of [64, 65]) {
+    const exe = Buffer.concat([
+      Buffer.from("MZ"),
+      Buffer.alloc(padding),
+      resource,
+    ])
+    assert.equal(await readInstallerVersion("windows", reader(exe)), "2.6.1")
+  }
+  assert.equal(
+    await readInstallerVersion("windows", reader(Buffer.from("fixture"))),
+    null
+  )
+})
+
+test("an AppImage reports the version in its desktop entry", async () => {
+  const entry = deflateSync(
+    Buffer.from("[Desktop Entry]\nName=Orlon Code\nX-AppImage-Version=2.6.1\n")
+  )
+  const elf = Buffer.alloc(64)
+  elf.set([0x7f, 0x45, 0x4c, 0x46])
+  elf.writeBigUInt64LE(64n, 40)
+
+  // One directory, one symlink and the desktop entry, as an unfragmented file.
+  const directory = Buffer.alloc(32)
+  directory.writeUInt16LE(1, 0)
+  const link = Buffer.alloc(27)
+  link.writeUInt16LE(3, 0)
+  link.writeUInt32LE(3, 20)
+  const file = Buffer.alloc(36)
+  file.writeUInt16LE(2, 0)
+  file.writeUInt32LE(96, 16)
+  file.writeUInt32LE(0xffffffff, 20)
+  file.writeUInt32LE(70, 28)
+  file.writeUInt32LE(entry.length, 32)
+  const inodes = deflateSync(Buffer.concat([directory, link, file]))
+  const header = Buffer.alloc(2)
+  header.writeUInt16LE(inodes.length)
+
+  const superblock = Buffer.alloc(96)
+  superblock.write("hsqs")
+  superblock.writeUInt32LE(131072, 12)
+  superblock.writeUInt16LE(1, 20)
+  const start = 96 + entry.length
+  superblock.writeBigUInt64LE(BigInt(start), 64)
+  superblock.writeBigUInt64LE(BigInt(start + 2 + inodes.length), 72)
+
+  const image = Buffer.concat([elf, superblock, entry, header, inodes])
+  assert.equal(await readInstallerVersion("linux", reader(image)), "2.6.1")
+  assert.equal(
+    await readInstallerVersion("linux", reader(Buffer.from("fixture"))),
+    null
+  )
 })

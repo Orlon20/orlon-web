@@ -7,10 +7,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { adminFetch } from "@/lib/admin/client"
 import type { CodeReleaseState } from "@/lib/admin/code-release-store"
-import {
-  bumpPatchVersion,
-  codeInstallerNames,
-} from "@/lib/orlon/code-build"
+import { codeInstallerNames } from "@/lib/orlon/code-build"
+import { readInstallerVersion } from "@/lib/orlon/installer-version"
 import { cn } from "@/lib/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -144,7 +142,6 @@ export default function DesktopBuildsPage() {
   }
 
   const current = releaseQuery.data?.release
-  const autoVersion = bumpPatchVersion(current?.version)
   const pushing = progress !== null
   const chosen = (Object.keys(files) as Platform[]).filter(
     (platform) => files[platform]
@@ -153,7 +150,6 @@ export default function DesktopBuildsPage() {
   const push = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!canManage || pushing) return
-    const nextVersion = version.trim() || autoVersion
     setStatus(null)
     setProgress({ label: "Checking builds", percent: 0 })
     try {
@@ -163,6 +159,21 @@ export default function DesktopBuildsPage() {
       for (const platform of chosen) {
         const file = files[platform]
         if (!file) continue
+        // Catch a mislabelled build before a long upload; the server checks again.
+        const built = await readInstallerVersion(
+          platform,
+          async (offset, length) =>
+            new Uint8Array(
+              await file.slice(offset, offset + length).arrayBuffer()
+            )
+        )
+        const label = PLATFORMS[platform].label
+        if (!built)
+          throw new Error(`The ${label} build has no readable version.`)
+        if (version.trim() && version.trim() !== built)
+          throw new Error(
+            `The ${label} build is version ${built}, not ${version.trim()}. Leave the version blank to use the build's own.`
+          )
         uploaded[platform] = {
           size: file.size,
           sha512: await sha512Base64Browser(file),
@@ -210,7 +221,7 @@ export default function DesktopBuildsPage() {
       })
       setStatus({
         ok: true,
-        text: `Orlon Code ${data?.release?.version ?? nextVersion} is live. Installed apps will pick it up on their next check.`,
+        text: `Orlon Code ${data?.release?.version ?? ""} is live. Installed apps will pick it up on their next check.`,
       })
     } catch (error) {
       setStatus({
@@ -269,7 +280,7 @@ export default function DesktopBuildsPage() {
       <Panel
         flush
         title="Publish an update"
-        hint="Add one or both builds. The version bumps itself when left blank."
+        hint="Add one or both builds. The version comes from the build itself."
       >
         <form onSubmit={push} className="space-y-4 p-4 sm:p-5">
           <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
@@ -280,7 +291,7 @@ export default function DesktopBuildsPage() {
               <Input
                 value={version}
                 onChange={(event) => setVersion(event.target.value)}
-                placeholder={autoVersion}
+                placeholder="From the build"
                 disabled={!canManage || pushing}
                 className="h-9 font-mono text-[13px]"
               />
@@ -359,8 +370,8 @@ export default function DesktopBuildsPage() {
               {!canManage
                 ? "Publishing needs permission to manage models."
                 : chosen.length
-                  ? `${chosen.map((platform) => PLATFORMS[platform].label).join(" and ")} ready to publish as ${version.trim() || autoVersion}`
-                  : "No builds added. Publishing only updates the version and notes."}
+                  ? `${chosen.map((platform) => PLATFORMS[platform].label).join(" and ")} ready to publish`
+                  : "No builds added. Publishing only updates the notes."}
             </p>
             <Button
               type="submit"
@@ -461,7 +472,7 @@ function BuildDrop({
 
       {file ? (
         <div className="flex items-center gap-2.5">
-          <span className="bg-foreground text-background grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg">
+          <span className="bg-foreground text-background grid size-8 shrink-0 place-items-center rounded-lg pointer-coarse:size-11">
             <FileUp className="size-4" strokeWidth={1.8} />
           </span>
           <span className="min-w-0 flex-1">
@@ -478,7 +489,7 @@ function BuildDrop({
               if (input.current) input.current.value = ""
             }}
             aria-label={`Remove the ${meta.label} build`}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-7 pointer-coarse:size-11 shrink-0 place-items-center rounded-md transition-colors"
+            className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-7 shrink-0 place-items-center rounded-md transition-colors pointer-coarse:size-11"
           >
             <X className="size-3.5" strokeWidth={2} />
           </button>
