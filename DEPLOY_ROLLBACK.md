@@ -1,4 +1,22 @@
-# Latest app deploy — 2026-12-09 (sixth)
+# Latest app deploy — 2026-12-09 (seventh)
+
+`orlon-v3-prod` is now version `34875ef5-62da-4649-a582-a0c434d4f241`, built from
+`chat-polish` @ `42db9f2` (includes the sixth deploy's release fix): faster first
+words. The main reply keeps racing while a backup connects, a second backup
+model joins when the first is slow, searched turns on Auto get a backup, and
+everyday messages no longer count as web searches. Roll back to the sixth deploy:
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 359a47bd-5904-4fbe-a1c5-75828cc1a9f5 --name orlon-v3-prod
+```
+
+After deploy: smoke passed; 41 live replies, slowest first word 6.1s (a web
+search), all others under 5s.
+
+---
+
+# App deploy — 2026-12-09 (sixth)
 
 `orlon-v3-prod` is now version `359a47bd-5904-4fbe-a1c5-75828cc1a9f5`, built from
 `fix-release-version` @ `5982b87` (`bee47e6` plus the release fix, since merged
