@@ -194,7 +194,13 @@ test("Apps UI lives cleanly in its own /apps tab, Sidebar, and Plus menu without
     "utf8"
   )
   assert.match(plusMenu, /Installed apps|Apps/)
-  assert.match(sidebar, /href="\/apps"/)
+  // Apps sits in the sidebar's More menu, rendered from MORE_NAV.
+  const nav = readFileSync(
+    new URL("../app/components/layout/sidebar/create-nav.ts", import.meta.url),
+    "utf8"
+  )
+  assert.match(sidebar, /<NavMore/)
+  assert.match(nav, /MORE_NAV[\s\S]*href: "\/apps"/)
   assert.doesNotMatch(settingsContent, /id:\s*"apps"/)
   assert.doesNotMatch(appsView, /Composio Sessions/)
   assert.doesNotMatch(chatInput, /ButtonApps/)

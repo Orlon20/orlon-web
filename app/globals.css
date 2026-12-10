@@ -1643,6 +1643,43 @@ code {
   }
 }
 
+/* Small interactions in the sidebar. A menu's rows arrive one after another,
+   and the More dots ripple once under the pointer. */
+@keyframes orlon-menu-cascade {
+  from {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0);
+  }
+}
+.orlon-menu-cascade {
+  animation: orlon-menu-cascade 220ms var(--ease-standard) backwards;
+}
+@keyframes orlon-dot-hop {
+  40% {
+    transform: translateY(-3px);
+  }
+}
+@media (hover: hover) {
+  :is(a, button):hover > .orlon-more-dots > circle {
+    animation: orlon-dot-hop 360ms var(--ease-standard);
+  }
+  .orlon-more-dots > circle:nth-child(3) {
+    animation-delay: 0ms;
+  }
+  .orlon-more-dots > circle:nth-child(1) {
+    animation-delay: 60ms !important;
+  }
+  .orlon-more-dots > circle:nth-child(2) {
+    animation-delay: 120ms !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orlon-menu-cascade,
+  .orlon-more-dots > circle {
+    animation: none !important;
+  }
+}
+
 /* Route loading placeholder: invisible for a quick load, then a soft fade. */
 @keyframes orlon-route-loading-in {
   from {

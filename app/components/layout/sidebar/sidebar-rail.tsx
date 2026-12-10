@@ -14,15 +14,14 @@ import {
 import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
-import { Blocks } from "lucide-react"
 import Link from "next/link"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible, type AccountNavItem } from "./nav-flags"
 import {
   FolderNavIcon,
   PenIcon,
-  TerminalNavIcon,
 } from "./nav-icons"
+import { NavMore } from "./nav-more"
 import { NAV_ICON, RAIL_BUTTON, RAIL_BUTTON_ACTIVE } from "./nav-styles"
 import { SidebarToggleIcon } from "./sidebar-toggle-icon"
 
@@ -72,7 +71,7 @@ export function SidebarRail({
               type="button"
               onClick={onOpen}
               aria-label="Open sidebar"
-              className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:ring-ring mb-0.5 grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset pointer-coarse:size-11"
+              className="group/toggle text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:ring-ring grid size-10 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-inset pointer-coarse:size-11"
             >
               <OrlonIcon className="text-foreground ease-standard col-start-1 row-start-1 size-[18px] transition-[opacity,transform] duration-(--duration-hover) group-hover/toggle:scale-95 group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-95 group-focus-visible/toggle:opacity-0" />
               <SidebarToggleIcon
@@ -88,7 +87,7 @@ export function SidebarRail({
           </TooltipContent>
         </Tooltip>
 
-        <nav aria-label="Quick navigation" className="mt-1 flex flex-col gap-1">
+        <nav aria-label="Quick navigation" className="flex flex-col">
           {ITEMS.filter(
             (item) =>
               !("account" in item) || isNavVisible(item.account, signedIn)
@@ -121,7 +120,6 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
-          <span aria-hidden className="h-2 shrink-0" />
           {CREATE_NAV.map(({ href, label, Icon }) => {
             const active = pathname === href
             return (
@@ -142,38 +140,12 @@ export function SidebarRail({
               </Tooltip>
             )
           })}
-          <span aria-hidden className="h-2 shrink-0" />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Link
-                href="/apps"
-                aria-label="Apps"
-                aria-current={pathname === "/apps" ? "page" : undefined}
-                className={cn(RAIL_BUTTON, pathname === "/apps" && RAIL_BUTTON_ACTIVE)}
-              >
-                <Blocks {...NAV_ICON} />
-              </Link>
-            </TooltipTrigger>
-            <TooltipContent side="right" sideOffset={8}>
-              Apps
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <a
-                href="/landing#orlon-code"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Orlon Code downloads (opens in a new tab)"
-                className={RAIL_BUTTON}
-              >
-                <TerminalNavIcon {...NAV_ICON} />
-              </a>
-            </TooltipTrigger>
-            <TooltipContent side="right" sideOffset={8}>
-              Orlon Code
-            </TooltipContent>
-          </Tooltip>
+          <NavMore
+            pathname={pathname}
+            iconOnly
+            className={RAIL_BUTTON}
+            activeClassName={RAIL_BUTTON_ACTIVE}
+          />
         </nav>
         <div className="mt-auto">
           <SidebarAccount variant="rail" surfaces={surfaces} />

@@ -187,10 +187,10 @@ export function SidebarItem({ chat, currentChatId, onNavigate }: SidebarItemProp
           >
             <div
               className={cn(
-                // A fixed gutter for the action button: titles end in a clean
-                // ellipsis before it and never shift when it appears.
-                "text-foreground/85 truncate py-2 pr-10 pl-3 text-[0.875rem] leading-5 max-md:py-2.5 max-md:pr-11 max-md:text-[0.9375rem] max-md:leading-5",
-                isActive && "text-foreground"
+                // The title uses the whole row; it only gives way to the action
+                // button while that button is showing.
+                "text-foreground/85 truncate py-2 pr-3 pl-3 group-focus-within/chat:pr-10 group-hover/chat:pr-10 pointer-coarse:pr-11 text-[0.875rem] leading-5 max-md:py-2.5 max-md:pr-11 max-md:text-[0.9375rem] max-md:leading-5",
+                isActive && "text-foreground pr-10"
               )}
               title={displayTitle}
             >

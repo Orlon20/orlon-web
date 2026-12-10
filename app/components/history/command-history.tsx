@@ -589,7 +589,7 @@ export function CommandHistory({
         )}
       >
         <CommandInput
-          placeholder="Search history..."
+          placeholder="Search chats"
           value={searchQuery}
           onValueChange={(value) => setSearchQuery(value)}
         />

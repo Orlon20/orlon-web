@@ -304,12 +304,14 @@ export function DrawerHistory({
 
   return (
     <Drawer open={isOpen} onOpenChange={handleOpenChange}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-        </TooltipTrigger>
-        <TooltipContent>History</TooltipContent>
-      </Tooltip>
+      {trigger && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+          </TooltipTrigger>
+          <TooltipContent>History</TooltipContent>
+        </Tooltip>
+      )}
       <DrawerContent>
         <div className="flex h-dvh max-h-[80dvh] flex-col">
           <div className="border-border shrink-0 border-b px-4 pb-4">

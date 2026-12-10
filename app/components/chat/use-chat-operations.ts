@@ -1,3 +1,4 @@
+import { titleFromMessage } from "@/lib/chat-title"
 import { toast } from "@/components/ui/toast"
 import { checkRateLimits } from "@/lib/api"
 import type { Chats } from "@/lib/chat-store/types"
@@ -91,7 +92,7 @@ export function useChatOperations({
     try {
       const newChat = await createNewChat(
         userId,
-        input,
+        titleFromMessage(input),
         selectedModel,
         isAuthenticated,
         systemPrompt,

@@ -30,6 +30,9 @@ type HistoryTriggerProps = {
   /** Hover label; it closes instead of floating over the open dialog. */
   tooltip?: React.ReactNode
   tooltipSide?: "top" | "right" | "bottom" | "left"
+  /** Control it from outside, for a trigger that lives elsewhere. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
 export function HistoryTrigger({
@@ -43,12 +46,16 @@ export function HistoryTrigger({
   shortcutOnly = false,
   tooltip,
   tooltipSide,
+  open,
+  onOpenChange,
 }: HistoryTriggerProps) {
   const isMobile = useBreakpoint(768)
   const router = useRouter()
   const { chats, updateTitle, deleteChat } = useChats()
   const { deleteMessages } = useMessages()
-  const [isOpen, setIsOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const isOpen = open ?? ownOpen
+  const setIsOpen = onOpenChange ?? setOwnOpen
   const { chatId } = useChatSession()
 
   const handleSaveEdit = async (id: string, newTitle: string) => {

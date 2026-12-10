@@ -1,5 +1,6 @@
 "use client"
 
+import { HistoryTrigger } from "@/app/components/history/history-trigger"
 import { groupChatsByDate } from "@/app/components/history/utils"
 import {
   OrlonAuthDialog,
@@ -36,10 +37,9 @@ import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
-  Blocks,
   ChevronRight,
-  ArrowUpRight,
   RefreshCw,
+  Search,
   X,
 } from "lucide-react"
 import Link from "next/link"
@@ -47,10 +47,10 @@ import { useParams, usePathname, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState, startTransition } from "react"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
+import { NavMore } from "./nav-more"
 import {
   FolderNavIcon,
   PenIcon,
-  TerminalNavIcon,
 } from "./nav-icons"
 import {
   NAV_ICON,
@@ -74,7 +74,6 @@ const SIDEBAR_LABEL =
   "text-text-subtle px-3 pt-4 pb-1 text-[0.75rem] leading-4 font-medium tracking-[-0.005em] max-md:pt-3.5 max-md:text-[0.75rem]"
 
 const ICON = NAV_ICON
-const ORLON_CODE_DOWNLOADS = "/landing#orlon-code"
 
 // Sidebar and rail icon buttons share the nav rows' shape and surfaces.
 const HEADER_ICON_BUTTON = `text-foreground/75 hover:text-foreground hover:bg-accent active:bg-selected focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-ring inline-flex size-9 items-center justify-center rounded-[10px] bg-transparent p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset ${NAV_TRANSITION}`
@@ -116,10 +115,12 @@ function NavLink({
 function PrimaryNav({
   pathname,
   signedIn,
+  isMobile,
   onNavigate,
 }: {
   pathname: string
   signedIn: boolean
+  isMobile: boolean
   onNavigate: () => void
 }) {
   const inProjects = pathname === "/projects" || pathname.startsWith("/p/")
@@ -155,30 +156,13 @@ function PrimaryNav({
           onNavigate={onNavigate}
         />
       ))}
-      <NavLink
-        href="/apps"
-        icon={<Blocks {...ICON} />}
-        label="Apps"
-        active={pathname === "/apps"}
+      <NavMore
+        pathname={pathname}
+        isMobile={isMobile}
+        className={SIDEBAR_ROW}
+        activeClassName={SIDEBAR_ROW_ACTIVE}
         onNavigate={onNavigate}
       />
-      {/* Orlon Code's downloads live on /landing. A new tab keeps the chat
-          open, and the arrow says so before the click. */}
-      <a
-        href={ORLON_CODE_DOWNLOADS}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={onNavigate}
-        className={SIDEBAR_ROW}
-      >
-        <TerminalNavIcon {...ICON} />
-        <span className="flex-1 truncate">Orlon Code</span>
-        <ArrowUpRight
-          aria-hidden
-          className="text-muted-foreground size-3.5 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 max-md:opacity-100"
-          strokeWidth={1.8}
-        />
-      </a>
     </div>
   )
 }
@@ -354,6 +338,7 @@ export function AppSidebar() {
   // No section means the Settings home (the list on phones, General on desktop).
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>()
   const [usageOpen, setUsageOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
 
   // A link from outside the app (the landing page, a shared page, an email)
@@ -406,6 +391,10 @@ export function AppSidebar() {
       }
     }
 
+  // Rendered outside the sidebar like the surfaces below, so ⌘K works with the
+  // sidebar closed and the phone drawer can leave before the search opens.
+  const openSearch = () => openFromSidebar(() => setSearchOpen(true))
+
   const surfaces: AccountSurfaces = {
     onNavigate: closeMobile,
     openSettings: (tab) =>
@@ -450,6 +439,15 @@ export function AppSidebar() {
               >
                 <OrlonIcon className="size-[18px] shrink-0" />
               </Link>
+              <div className="flex items-center">
+              <button
+                type="button"
+                onClick={openSearch}
+                className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+                aria-label="Search chats"
+              >
+                <Search className="size-[18px]" strokeWidth={1.8} />
+              </button>
               <button
                 type="button"
                 onClick={handleClose}
@@ -458,6 +456,7 @@ export function AppSidebar() {
               >
                 <X className="size-[18px]" strokeWidth={1.8} />
               </button>
+              </div>
             </div>
           ) : (
             <div className="flex h-10 items-center justify-between">
@@ -465,12 +464,27 @@ export function AppSidebar() {
                 href="/"
                 onClick={() => closeMobile()}
                 aria-label={`${APP_NAME} home`}
-                className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring ease-standard inline-flex size-9 items-center justify-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                className="text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring ease-standard inline-flex h-9 w-[42px] items-center justify-center rounded-[10px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
               >
                 <OrlonIcon className="size-[18px] shrink-0" />
               </Link>
 
               <div className="flex items-center gap-0.5">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={openSearch}
+                      className={HEADER_ICON_BUTTON}
+                      aria-label="Search chats"
+                    >
+                      <Search className="size-[18px]" strokeWidth={1.8} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Search chats {shortcutLabel(["mod", "K"])}
+                  </TooltipContent>
+                </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
@@ -506,6 +520,7 @@ export function AppSidebar() {
             <PrimaryNav
               pathname={pathname}
               signedIn={signedIn}
+              isMobile={isMobile}
               onNavigate={closeMobile}
             />
           </nav>
@@ -519,6 +534,7 @@ export function AppSidebar() {
                   <PrimaryNav
                     pathname={pathname}
                     signedIn={signedIn}
+                    isMobile={isMobile}
                     onNavigate={closeMobile}
                   />
                 </nav>
@@ -555,6 +571,13 @@ export function AppSidebar() {
           <SidebarAccount surfaces={surfaces} />
         </SidebarFooter>
       </Sidebar>
+      <HistoryTrigger
+        hasSidebar
+        shortcutOnly
+        hasPopover={false}
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+      />
       <SettingsDialog
         // Keyed so each opening starts on the tab that was asked for.
         key={settingsTab ?? "home"}
