@@ -1,3 +1,20 @@
+# Latest API deploy — 2026-12-11: picture edit backup
+
+`quark-proxy` is now `7347d325-553b-45d0-b148-320d862a707e`, built from
+`~/orlon-proxy-hotfix` `proxy-do-hotfix` @ `b65a863`. OpenRouter stays first for
+every picture; an edit it refuses now goes to FLUX.2 [klein] 4B on Workers AI.
+Cause: OpenRouter's image endpoint answers `402 Insufficient credits` while
+Orlon Code requests on it still succeed. Not yet explained. The app is unchanged.
+
+```bash
+cd ~/orlon-proxy-hotfix/proxy
+npx wrangler rollback 3946dc52-fb14-482e-9c05-3c9d8e3173bc --name quark-proxy
+```
+
+After deploy: a real edit succeeded in 3.8s through the backup.
+
+---
+
 # Latest deploy — 2026-12-10 (second): app and API
 
 | Worker | Active version | Source | Previous version |
