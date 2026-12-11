@@ -40,6 +40,10 @@ export function requiredPermissions(
   if (path.startsWith("/usage")) {
     return ["accounts.manage"]
   }
+  // The provider keys Orlon runs on: the owner only, whatever else is granted.
+  if (path === "/platform-keys" || path.startsWith("/platform-keys/")) {
+    return null
+  }
   if (path === "/guests/reset" || path === "/caches/clear") {
     return ["models.manage"]
   }

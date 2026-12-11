@@ -34,3 +34,12 @@ test("the Google sign-in review is owner-only and runs only when asked", () => {
   assert.match(read("app/admin/security/page.tsx"), /data\.isOwner && <GoogleSignInReview \/>/)
   assert.match(read("app/admin/security/google-review.tsx"), /useAdminOAuthAudit\(run\)/)
 })
+
+test("the platform keys belong to the owner alone, whatever else is granted", () => {
+  for (const [method, path] of [["GET", "/platform-keys"], ["POST", "/platform-keys"], ["DELETE", "/platform-keys"], ["POST", "/platform-keys/check"]])
+    assert.equal(requiredPermissions(method, path), null, `${method} ${path}`)
+  const page = readFileSync("app/admin/keys/page.tsx", "utf8")
+  assert.match(page, /type=\{visible \? "text" : "password"\}/, "typed keys are hidden by default")
+  assert.match(page, /autoComplete="off"/)
+  assert.doesNotMatch(page, /console\.(log|info|warn|error)/, "nothing about a key is logged in the browser")
+})

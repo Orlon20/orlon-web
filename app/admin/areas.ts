@@ -117,6 +117,12 @@ export const ADMIN_GROUPS: Array<{ label: string; areas: AdminArea[] }> = [
             section: "controls",
             ownerOnly: true,
           },
+          {
+            title: "API keys",
+            href: "/admin/keys",
+            section: "controls",
+            ownerOnly: true,
+          },
         ],
       },
       {
