@@ -36,7 +36,11 @@ import {
   type GuideOverlayId,
   type PaperTone,
 } from "@/lib/create-art/presets"
+import { loadDraft, saveDraft } from "@/lib/create-art/draft"
+import { pictureJpeg, sketchJpeg, sketchPng } from "@/lib/create-art/export"
+import { constrainShape, floodFill } from "@/lib/create-art/fill"
 import { savePicture } from "@/app/components/images/image-actions"
+import { imageApi } from "@/lib/create-image/api"
 import { extractChatImage } from "@/lib/create-image/chat"
 import { normalizeError, type NormalizedError } from "@/lib/errors"
 import { csrfToken, fetchClient } from "@/lib/fetch"
@@ -85,20 +89,6 @@ const CANVAS_W = 1024
 const CANVAS_H = 1024
 const MAX_HISTORY = 12
 
-function exportScaledJpeg(canvas: HTMLCanvasElement, maxSide: number, quality = 0.9): string {
-  const scale = Math.min(1, maxSide / Math.max(canvas.width, canvas.height))
-  if (scale >= 1) {
-    return canvas.toDataURL("image/jpeg", quality)
-  }
-  const tmp = document.createElement("canvas")
-  tmp.width = Math.round(canvas.width * scale)
-  tmp.height = Math.round(canvas.height * scale)
-  const ctx = tmp.getContext("2d")
-  if (!ctx) return canvas.toDataURL("image/jpeg", quality)
-  ctx.drawImage(canvas, 0, 0, tmp.width, tmp.height)
-  return tmp.toDataURL("image/jpeg", quality)
-}
-
 function rgbaToHex(r: number, g: number, b: number): string {
   return (
     "#" +
@@ -108,115 +98,7 @@ function rgbaToHex(r: number, g: number, b: number): string {
   )
 }
 
-function hexToRgba(hex: string): [number, number, number, number] {
-  const clean = hex.replace("#", "")
-  const n = Number.parseInt(
-    clean.length === 3
-      ? clean
-          .split("")
-          .map((c) => c + c)
-          .join("")
-      : clean,
-    16
-  )
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 255]
-}
-
-function floodFillImageData(
-  img: ImageData,
-  startX: number,
-  startY: number,
-  fillHex: string,
-  tolerance = 32
-) {
-  const { width, height, data } = img
-  const x0 = Math.floor(startX)
-  const y0 = Math.floor(startY)
-  if (x0 < 0 || y0 < 0 || x0 >= width || y0 >= height) return false
-
-  const startIdx = (y0 * width + x0) * 4
-  const sr = data[startIdx]
-  const sg = data[startIdx + 1]
-  const sb = data[startIdx + 2]
-  const sa = data[startIdx + 3]
-
-  const [fr, fg, fb, fa] = hexToRgba(fillHex)
-  if (
-    Math.abs(sr - fr) <= 4 &&
-    Math.abs(sg - fg) <= 4 &&
-    Math.abs(sb - fb) <= 4 &&
-    Math.abs(sa - fa) <= 4
-  ) {
-    return false
-  }
-
-  const visited = new Uint8Array(width * height)
-  const stack: number[] = [x0, y0]
-
-  const matches = (px: number) => {
-    const i = px * 4
-    return (
-      Math.abs(data[i] - sr) <= tolerance &&
-      Math.abs(data[i + 1] - sg) <= tolerance &&
-      Math.abs(data[i + 2] - sb) <= tolerance &&
-      Math.abs(data[i + 3] - sa) <= tolerance
-    )
-  }
-
-  while (stack.length > 0) {
-    const y = stack.pop()!
-    const x = stack.pop()!
-    const p = y * width + x
-    if (visited[p] || !matches(p)) continue
-
-    let lx = x
-    while (lx > 0 && !visited[y * width + lx - 1] && matches(y * width + lx - 1)) {
-      lx--
-    }
-    let rx = x
-    while (
-      rx < width - 1 &&
-      !visited[y * width + rx + 1] &&
-      matches(y * width + rx + 1)
-    ) {
-      rx++
-    }
-
-    let spanAbove = false
-    let spanBelow = false
-    for (let cx = lx; cx <= rx; cx++) {
-      const idx = y * width + cx
-      visited[idx] = 1
-      const di = idx * 4
-      data[di] = fr
-      data[di + 1] = fg
-      data[di + 2] = fb
-      data[di + 3] = fa
-
-      if (y > 0) {
-        const up = (y - 1) * width + cx
-        const upMatch = !visited[up] && matches(up)
-        if (!spanAbove && upMatch) {
-          stack.push(cx, y - 1)
-          spanAbove = true
-        } else if (spanAbove && !upMatch) {
-          spanAbove = false
-        }
-      }
-      if (y < height - 1) {
-        const dn = (y + 1) * width + cx
-        const dnMatch = !visited[dn] && matches(dn)
-        if (!spanBelow && dnMatch) {
-          stack.push(cx, y + 1)
-          spanBelow = true
-        } else if (spanBelow && !dnMatch) {
-          spanBelow = false
-        }
-      }
-    }
-  }
-  return true
-}
+type Snapshot = { image: ImageData; blank: boolean }
 
 function GuideOverlaySvg({ guide, dark }: { guide: GuideOverlayId; dark: boolean }) {
   if (guide === "none") return null
@@ -275,9 +157,12 @@ export function ArtCanvasView() {
   const { account } = useOrlonAccount()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const historyRef = useRef<ImageData[]>([])
+  // The stroke being drawn sits on its own layer until it is finished, so a
+  // see-through brush stays even instead of darkening wherever it overlaps.
+  const strokeRef = useRef<HTMLCanvasElement>(null)
+  const cursorRef = useRef<HTMLDivElement>(null)
+  const historyRef = useRef<Snapshot[]>([])
   const historyIdxRef = useRef(-1)
-  const shapeSnapshotRef = useRef<ImageData | null>(null)
   const drawingRef = useRef(false)
   const activePointerRef = useRef<number | null>(null)
   const rafRef = useRef(0)
@@ -286,6 +171,9 @@ export function ArtCanvasView() {
   const lastPtRef = useRef<{ x: number; y: number } | null>(null)
   const midPtRef = useRef<{ x: number; y: number } | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const jobRef = useRef<string | null>(null)
+  // Every version of a sketch belongs to one conversation, not a new one each.
+  const conversationRef = useRef<string | null>(null)
   const resultRef = useRef<HTMLElement>(null)
 
   const [tool, setTool] = useState<DrawTool>("brush")
@@ -301,6 +189,7 @@ export function ArtCanvasView() {
   const [prompt, setPrompt] = useState("")
   const [styleId, setStyleId] = useState<ArtStyleId>("enhance")
   const [improving, setImproving] = useState(false)
+  const [dropping, setDropping] = useState(false)
   const [error, setError] = useState<NormalizedError | null>(null)
   const [authOpen, setAuthOpen] = useState(false)
   const [results, setResults] = useState<GeneratedResult[]>([])
@@ -323,52 +212,85 @@ export function ArtCanvasView() {
     return () => cancelAnimationFrame(id)
   }, [improving, activeResultId])
 
+  const owner = account.state === "signedIn" ? account.user.username : null
+  const ownerRef = useRef(owner)
+  const paperRef = useRef(paper)
+  useEffect(() => {
+    ownerRef.current = owner
+    paperRef.current = paper
+  })
+  const draftTimer = useRef<number | undefined>(undefined)
+
+  const keepDraft = useCallback(() => {
+    window.clearTimeout(draftTimer.current)
+    draftTimer.current = window.setTimeout(() => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      if (historyRef.current[historyIdxRef.current]?.blank) {
+        void saveDraft(ownerRef.current, null)
+        return
+      }
+      canvas.toBlob((png) => {
+        if (png) void saveDraft(ownerRef.current, { png, paper: paperRef.current.id })
+      })
+    }, 500)
+  }, [])
+
   const syncHistoryButtons = useCallback(() => {
     setCanUndo(historyIdxRef.current > 0)
     setCanRedo(historyIdxRef.current < historyRef.current.length - 1)
-    setHasDrawn(historyIdxRef.current > 0)
-  }, [])
+    setHasDrawn(historyRef.current[historyIdxRef.current]?.blank === false)
+    keepDraft()
+  }, [keepDraft])
 
-  const pushSnapshot = useCallback(() => {
+  const pushSnapshot = useCallback((blank = false) => {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext("2d", { willReadFrequently: true })
     if (!canvas || !ctx) return
-    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
     const sliced = historyRef.current.slice(0, historyIdxRef.current + 1)
-    sliced.push(snap)
+    sliced.push({ image, blank })
     if (sliced.length > MAX_HISTORY) sliced.shift()
     historyRef.current = sliced
     historyIdxRef.current = sliced.length - 1
     syncHistoryButtons()
   }, [syncHistoryButtons])
 
-  const resetBlank = useCallback((tone: PaperTone) => {
+  // Clearing is one more step in the history, so it can be undone.
+  const clearCanvas = useCallback(() => {
+    const canvas = canvasRef.current
+    canvas?.getContext("2d", { willReadFrequently: true })?.clearRect(0, 0, canvas.width, canvas.height)
+    pushSnapshot(true)
+  }, [pushSnapshot])
+
+  // Start blank, then bring back an unfinished sketch from this device.
+  useEffect(() => {
+    if (historyRef.current.length) return
     const canvas = canvasRef.current
     const ctx = canvas?.getContext("2d", { willReadFrequently: true })
     if (!canvas || !ctx) return
-    ctx.save()
-    ctx.globalAlpha = 1
-    ctx.fillStyle = tone.hex
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.restore()
-    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    historyRef.current = [snap]
+    historyRef.current = [
+      { image: ctx.getImageData(0, 0, canvas.width, canvas.height), blank: true },
+    ]
     historyIdxRef.current = 0
-    setCanUndo(false)
-    setCanRedo(false)
-    setHasDrawn(false)
-  }, [])
-
-  useEffect(() => {
-    resetBlank(PAPER_TONES[0])
-  }, [resetBlank])
+    void loadDraft(ownerRef.current).then(async (draft) => {
+      // Someone who already started drawing keeps what they drew.
+      if (!draft || historyRef.current.length > 1 || drawingRef.current) return
+      const bitmap = await createImageBitmap(draft.png).catch(() => null)
+      if (!bitmap || historyRef.current.length > 1 || drawingRef.current) return
+      ctx.drawImage(bitmap, 0, 0)
+      bitmap.close()
+      setPaper(PAPER_TONES.find((tone) => tone.id === draft.paper) ?? PAPER_TONES[0])
+      pushSnapshot()
+    })
+  }, [pushSnapshot])
 
   const undo = useCallback(() => {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext("2d", { willReadFrequently: true })
     if (!canvas || !ctx || historyIdxRef.current <= 0) return
     historyIdxRef.current -= 1
-    ctx.putImageData(historyRef.current[historyIdxRef.current], 0, 0)
+    ctx.putImageData(historyRef.current[historyIdxRef.current].image, 0, 0)
     syncHistoryButtons()
   }, [syncHistoryButtons])
 
@@ -382,7 +304,7 @@ export function ArtCanvasView() {
     )
       return
     historyIdxRef.current += 1
-    ctx.putImageData(historyRef.current[historyIdxRef.current], 0, 0)
+    ctx.putImageData(historyRef.current[historyIdxRef.current].image, 0, 0)
     syncHistoryButtons()
   }, [syncHistoryButtons])
 
@@ -390,9 +312,15 @@ export function ArtCanvasView() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        document.querySelector('[role="dialog"], [role="menu"]')
       )
         return
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault()
+        redo()
+        return
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault()
         if (e.shiftKey) redo()
@@ -443,18 +371,25 @@ export function ArtCanvasView() {
     }
   }
 
+  const strokeLayer = () => {
+    const layer = strokeRef.current
+    const ctx = layer?.getContext("2d")
+    return layer && ctx ? { layer, ctx } : null
+  }
+
   const drawShape = (
-    ctx: CanvasRenderingContext2D,
     from: { x: number; y: number },
     to: { x: number; y: number },
     kind: "line" | "rect" | "circle"
   ) => {
-    ctx.save()
+    const stroke = strokeLayer()
+    if (!stroke) return
+    const { layer, ctx } = stroke
+    ctx.clearRect(0, 0, layer.width, layer.height)
     ctx.strokeStyle = color
     ctx.lineWidth = brushSize
     ctx.lineCap = "round"
     ctx.lineJoin = "round"
-    ctx.globalAlpha = opacity
     ctx.beginPath()
     if (kind === "line") {
       ctx.moveTo(from.x, from.y)
@@ -462,15 +397,33 @@ export function ArtCanvasView() {
     } else if (kind === "rect") {
       ctx.rect(from.x, from.y, to.x - from.x, to.y - from.y)
     } else {
-      const rx = Math.abs(to.x - from.x) / 2
-      const ry = Math.abs(to.y - from.y) / 2
-      const cx = (from.x + to.x) / 2
-      const cy = (from.y + to.y) / 2
-      ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2)
+      ctx.ellipse(
+        (from.x + to.x) / 2,
+        (from.y + to.y) / 2,
+        Math.max(1, Math.abs(to.x - from.x) / 2),
+        Math.max(1, Math.abs(to.y - from.y) / 2),
+        0,
+        0,
+        Math.PI * 2
+      )
     }
     ctx.stroke()
-    ctx.restore()
   }
+
+  /** Where the current stroke is painted: the eraser cuts the drawing itself. */
+  const strokeTarget = useCallback(() => {
+    const ctx =
+      tool === "eraser"
+        ? canvasRef.current?.getContext("2d", { willReadFrequently: true })
+        : strokeRef.current?.getContext("2d")
+    if (!ctx) return null
+    ctx.globalCompositeOperation =
+      tool === "eraser" ? "destination-out" : "source-over"
+    ctx.fillStyle = ctx.strokeStyle = tool === "eraser" ? "#000000" : color
+    ctx.lineCap = "round"
+    ctx.lineJoin = "round"
+    return ctx
+  }, [color, tool])
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (drawingRef.current || !e.isPrimary) return
@@ -481,20 +434,21 @@ export function ArtCanvasView() {
 
     const pt = canvasCoords(e)
     if (tool === "eyedropper") {
-      const px = ctx.getImageData(
+      const [r, g, b, a] = ctx.getImageData(
         Math.min(canvas.width - 1, Math.max(0, Math.floor(pt.x))),
         Math.min(canvas.height - 1, Math.max(0, Math.floor(pt.y))),
         1,
         1
       ).data
-      setColor(rgbaToHex(px[0], px[1], px[2]))
+      // Bare paper has no ink to read, so it gives the paper's own colour.
+      setColor(a < 128 ? paper.hex : rgbaToHex(r, g, b))
       setTool("brush")
       return
     }
 
     if (tool === "fill") {
       const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      if (floodFillImageData(data, pt.x, pt.y, color)) {
+      if (floodFill(data, pt.x, pt.y, color, opacity)) {
         ctx.putImageData(data, 0, 0)
         pushSnapshot()
       }
@@ -508,56 +462,55 @@ export function ArtCanvasView() {
     lastPtRef.current = pt
     midPtRef.current = pt
     pendingPtsRef.current = []
-
-    if (tool === "line" || tool === "rect" || tool === "circle") {
-      shapeSnapshotRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      return
-    }
+    if (tool === "line" || tool === "rect" || tool === "circle") return
 
     const pressure =
       e.pointerType === "pen" && e.pressure > 0 ? 0.5 + e.pressure * 0.9 : 1
-    ctx.save()
-    ctx.fillStyle = tool === "eraser" ? paper.hex : color
-    ctx.globalAlpha = tool === "eraser" ? 1 : opacity
-    ctx.beginPath()
-    ctx.arc(pt.x, pt.y, (brushSize * pressure) / 2, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
+    const target = strokeTarget()
+    if (!target) return
+    target.beginPath()
+    target.arc(pt.x, pt.y, (brushSize * pressure) / 2, 0, Math.PI * 2)
+    target.fill()
+    target.globalCompositeOperation = "source-over"
   }
 
   const flushPending = useCallback(() => {
     rafRef.current = 0
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext("2d", { willReadFrequently: true })
-    if (!canvas || !ctx || !lastPtRef.current || !midPtRef.current) {
-      pendingPtsRef.current = []
-      return
-    }
     const pts = pendingPtsRef.current
     pendingPtsRef.current = []
-    ctx.save()
-    ctx.strokeStyle = tool === "eraser" ? paper.hex : color
-    ctx.lineCap = "round"
-    ctx.lineJoin = "round"
-    ctx.globalAlpha = tool === "eraser" ? 1 : opacity
-    ctx.beginPath()
+    const ctx = strokeTarget()
+    if (!ctx || !lastPtRef.current || !midPtRef.current) return
     for (const pt of pts) {
       const mid = {
         x: (lastPtRef.current.x + pt.x) / 2,
         y: (lastPtRef.current.y + pt.y) / 2,
       }
       ctx.lineWidth = pt.w
+      ctx.beginPath()
       ctx.moveTo(midPtRef.current.x, midPtRef.current.y)
       ctx.quadraticCurveTo(lastPtRef.current.x, lastPtRef.current.y, mid.x, mid.y)
       ctx.stroke()
-      ctx.beginPath()
       lastPtRef.current = pt
       midPtRef.current = mid
     }
-    ctx.restore()
-  }, [color, opacity, paper.hex, tool])
+    ctx.globalCompositeOperation = "source-over"
+  }, [strokeTarget])
+
+  // A ring the size of the brush follows the mouse, so it is clear what the
+  // next stroke will cover.
+  const ringed = tool === "brush" || tool === "eraser"
+  const moveCursor = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const ring = cursorRef.current
+    if (!ring) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const size = Math.max(4, (brushSize / CANVAS_W) * rect.width)
+    ring.style.opacity = e.pointerType === "mouse" && ringed ? "1" : "0"
+    ring.style.width = ring.style.height = `${size}px`
+    ring.style.transform = `translate(${e.clientX - rect.left - size / 2}px, ${e.clientY - rect.top - size / 2}px)`
+  }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    moveCursor(e)
     if (!drawingRef.current || e.pointerId !== activePointerRef.current) return
     const canvas = canvasRef.current
     if (!canvas || !lastPtRef.current || !midPtRef.current) return
@@ -567,19 +520,15 @@ export function ArtCanvasView() {
       x: ((ev.clientX - rect.left) / rect.width) * canvas.width,
       y: ((ev.clientY - rect.top) / rect.height) * canvas.height,
     })
-    const widthFor = (ev: PointerEvent | React.PointerEvent<HTMLCanvasElement>) => {
-      const p =
-        ev.pointerType === "pen" && "pressure" in ev && ev.pressure > 0
-          ? 0.5 + ev.pressure * 0.9
-          : 1
-      return brushSize * p
-    }
+    const widthFor = (ev: PointerEvent) =>
+      brushSize *
+      (ev.pointerType === "pen" && ev.pressure > 0 ? 0.5 + ev.pressure * 0.9 : 1)
 
     if (tool === "line" || tool === "rect" || tool === "circle") {
-      const ctx = canvas.getContext("2d", { willReadFrequently: true })
-      if (!ctx) return
-      if (shapeSnapshotRef.current) ctx.putImageData(shapeSnapshotRef.current, 0, 0)
-      if (startPtRef.current) drawShape(ctx, startPtRef.current, toPt(e), tool)
+      const from = startPtRef.current
+      if (!from) return
+      const to = toPt(e)
+      drawShape(from, e.shiftKey ? constrainShape(from, to, tool) : to, tool)
       return
     }
 
@@ -598,26 +547,33 @@ export function ArtCanvasView() {
     if (e && activePointerRef.current !== null && e.pointerId !== activePointerRef.current) return
     if (!drawingRef.current) return
     if (rafRef.current) cancelAnimationFrame(rafRef.current)
-    flushPending()
+    const shape = tool === "line" || tool === "rect" || tool === "circle"
+    if (!shape) {
+      const tail = pendingPtsRef.current.at(-1)?.w
+      flushPending()
+      // The curve stops half way to the last point; finish the last stretch so
+      // fast flicks don't lose their end.
+      const ctx = strokeTarget()
+      if (ctx && lastPtRef.current && midPtRef.current) {
+        if (tail) ctx.lineWidth = tail
+        ctx.beginPath()
+        ctx.moveTo(midPtRef.current.x, midPtRef.current.y)
+        ctx.lineTo(lastPtRef.current.x, lastPtRef.current.y)
+        if (lastPtRef.current !== startPtRef.current) ctx.stroke()
+        ctx.globalCompositeOperation = "source-over"
+      }
+    }
     const canvas = canvasRef.current
     const ctx = canvas?.getContext("2d", { willReadFrequently: true })
-    // Flush the tail so fast flicks don't lose their last segment.
-    if (canvas && ctx && lastPtRef.current && midPtRef.current && tool !== "line" && tool !== "rect" && tool !== "circle") {
-      ctx.save()
-      ctx.strokeStyle = tool === "eraser" ? paper.hex : color
-      ctx.lineWidth = brushSize
-      ctx.lineCap = "round"
-      ctx.lineJoin = "round"
-      ctx.globalAlpha = tool === "eraser" ? 1 : opacity
-      ctx.beginPath()
-      ctx.moveTo(midPtRef.current.x, midPtRef.current.y)
-      ctx.lineTo(lastPtRef.current.x, lastPtRef.current.y)
-      ctx.stroke()
-      ctx.restore()
+    const stroke = strokeLayer()
+    if (ctx && stroke && tool !== "eraser") {
+      ctx.globalAlpha = opacity
+      ctx.drawImage(stroke.layer, 0, 0)
+      ctx.globalAlpha = 1
+      stroke.ctx.clearRect(0, 0, stroke.layer.width, stroke.layer.height)
     }
     drawingRef.current = false
     activePointerRef.current = null
-    shapeSnapshotRef.current = null
     startPtRef.current = null
     lastPtRef.current = null
     midPtRef.current = null
@@ -633,9 +589,7 @@ export function ArtCanvasView() {
         const ctx = canvas?.getContext("2d", { willReadFrequently: true })
         if (!canvas || !ctx) return
         ctx.save()
-        ctx.globalAlpha = 1
-        ctx.fillStyle = paper.hex
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
         ctx.globalAlpha = blendAlpha
         const scale = Math.min(canvas.width / img.width, canvas.height / img.height)
         const w = img.width * scale
@@ -649,11 +603,15 @@ export function ArtCanvasView() {
       }
       img.src = src
     },
-    [paper.hex, pushSnapshot]
+    [pushSnapshot]
   )
 
-  const handleUploadFile = (file: File | undefined) => {
+  const handleUploadFile = useCallback((file: File | undefined) => {
     if (!file) return
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) {
+      toast({ title: "Use a PNG, JPEG or WebP picture.", status: "info" })
+      return
+    }
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === "string") {
@@ -661,10 +619,26 @@ export function ArtCanvasView() {
       }
     }
     reader.readAsDataURL(file)
-  }
+  }, [loadImageSrcToCanvas])
 
-  const sendTo3DCreator = (imageSrc: string) => {
+  // Paste a screenshot or photo straight onto the paper.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const file = [...(e.clipboardData?.files ?? [])].find((f) =>
+        f.type.startsWith("image/")
+      )
+      if (!file) return
+      e.preventDefault()
+      handleUploadFile(file)
+    }
+    window.addEventListener("paste", onPaste)
+    return () => window.removeEventListener("paste", onPaste)
+  }, [handleUploadFile])
+
+  const sendTo3DCreator = async (picture: () => string | Promise<string>) => {
     try {
+      // 3D Creator reads embedded JPEGs only, whatever the picture is here.
+      const imageSrc = await picture()
       window.sessionStorage.setItem(
         ART_TO_3D_STORAGE_KEY,
         JSON.stringify({
@@ -680,7 +654,10 @@ export function ArtCanvasView() {
 
   const handleImproveWithAI = async () => {
     if (improving) {
+      // Stop the work on the server too, not only the wait for it.
+      if (jobRef.current) void imageApi.stop(jobRef.current)
       abortRef.current?.abort()
+      conversationRef.current = null
       setImproving(false)
       return
     }
@@ -691,16 +668,23 @@ export function ArtCanvasView() {
       return
     }
 
-    const beforeSrc = canvas.toDataURL("image/png")
     if (account.state !== "signedIn") {
       setAuthOpen(true)
       return
     }
-    const jpegImage = exportScaledJpeg(canvas, 1024, 0.9)
-    const image512 = exportScaledJpeg(canvas, 512, 0.85)
+    let beforeSrc: string, jpegImage: string, image512: string
+    try {
+      beforeSrc = sketchPng(canvas, paper.hex)
+      jpegImage = sketchJpeg(canvas, paper.hex)
+      image512 = sketchJpeg(canvas, paper.hex, 512)
+    } catch {
+      toast({ title: "That sketch couldn't be read. Try again.", status: "error" })
+      return
+    }
     const jobId = generateUUID()
     const controller = new AbortController()
     abortRef.current = controller
+    jobRef.current = jobId
     setImproving(true)
     setResultDismissed(false)
     setError(null)
@@ -708,24 +692,35 @@ export function ArtCanvasView() {
     try {
       if (!csrfToken()) await fetch("/api/csrf", { cache: "no-store" })
       const finalPrompt = buildImprovePrompt(prompt, styleId)
-      const response = await fetchClient("/api/orlon/images", {
-        method: "POST",
-        signal: controller.signal,
-        body: JSON.stringify({
-          prompt: finalPrompt,
-          job: jobId,
-          image: jpegImage,
-          image_512: image512,
-        }),
-      })
+      const send = () =>
+        fetchClient("/api/orlon/images", {
+          method: "POST",
+          signal: controller.signal,
+          body: JSON.stringify({
+            prompt: finalPrompt,
+            job: jobId,
+            image: jpegImage,
+            image_512: image512,
+            ...(conversationRef.current
+              ? { conversation_id: conversationRef.current }
+              : {}),
+          }),
+        })
+      let response = await send()
+      // Its conversation may have been deleted in the meantime: start another.
+      if (response.status === 404 && conversationRef.current) {
+        conversationRef.current = null
+        response = await send()
+      }
       const payload = (await response.json().catch(() => null)) as Record<
         string,
         unknown
       > | null
 
       if (!response.ok) {
-        if (response.status === 401 && !account) {
+        if (response.status === 401) {
           setAuthOpen(true)
+          return
         }
         const errObj =
           payload && typeof payload.error === "object" && payload.error !== null
@@ -757,6 +752,10 @@ export function ArtCanvasView() {
         )
         return
       }
+
+      if (payload?.stopped) return
+      if (typeof payload?.conversation_id === "string")
+        conversationRef.current = payload.conversation_id
 
       const extracted = extractChatImage(payload, prompt.trim() || "AI Improved Art")
       // Primary images arrive as an id only; fallback images carry a data URL.
@@ -883,8 +882,9 @@ export function ArtCanvasView() {
                 type="button"
                 variant="ghost"
                 onClick={() => {
-                  const url = canvasRef.current?.toDataURL("image/png")
-                  if (url) sendTo3DCreator(url)
+                  const canvas = canvasRef.current
+                  if (canvas)
+                    void sendTo3DCreator(() => sketchJpeg(canvas, paper.hex))
                 }}
                 className={cn(HEADER_BUTTON, "max-md:hidden")}
               >
@@ -897,8 +897,12 @@ export function ArtCanvasView() {
               variant="ghost"
               disabled={!hasDrawn}
               onClick={() => {
-                const url = canvasRef.current?.toDataURL("image/png")
-                if (url) void savePicture({ src: url, name: "orlon-sketch" })
+                const canvas = canvasRef.current
+                if (canvas)
+                  void savePicture({
+                    src: sketchPng(canvas, paper.hex),
+                    name: "orlon-sketch",
+                  })
               }}
               className={HEADER_BUTTON}
             >
@@ -1050,7 +1054,7 @@ export function ArtCanvasView() {
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    onClick={() => resetBlank(paper)}
+                    onClick={clearCanvas}
                     disabled={!hasDrawn}
                     aria-label="Clear canvas"
                     className={cn(TOOL_BUTTON, "text-foreground/75 hover:bg-accent hover:text-foreground")}
@@ -1095,7 +1099,7 @@ export function ArtCanvasView() {
                       key={t.id}
                       onSelect={() => {
                         setPaper(t)
-                        if (!hasDrawn) resetBlank(t)
+                        keepDraft()
                       }}
                     >
                       <span
@@ -1112,10 +1116,21 @@ export function ArtCanvasView() {
             </div>
 
             {/* The paper. */}
-            <div className="relative flex min-h-0 w-full flex-1 items-center justify-center max-lg:overflow-hidden">
+            <div className="relative [container-type:size] flex min-h-0 w-full flex-1 items-center justify-center max-lg:min-h-64">
               <div
-                className="relative mx-auto aspect-square h-full max-h-full w-auto max-w-[min(100%,600px)] overflow-hidden rounded-[20px] shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_18px_48px_-24px_rgb(0_0_0/0.55)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_24px_60px_-28px_rgb(0_0_0/0.9)] lg:h-auto lg:w-full"
+                className="relative size-[min(100cqw,100cqh,640px)] shrink-0 overflow-hidden rounded-[20px] shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_18px_48px_-24px_rgb(0_0_0/0.55)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_24px_60px_-28px_rgb(0_0_0/0.9)]"
                 style={{ backgroundColor: paper.hex }}
+                onDragOver={(e) => {
+                  if (!e.dataTransfer.types.includes("Files")) return
+                  e.preventDefault()
+                  setDropping(true)
+                }}
+                onDragLeave={() => setDropping(false)}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setDropping(false)
+                  handleUploadFile(e.dataTransfer.files[0])
+                }}
               >
                 <canvas
                   ref={canvasRef}
@@ -1125,10 +1140,36 @@ export function ArtCanvasView() {
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
+                  onPointerLeave={() => {
+                    if (cursorRef.current) cursorRef.current.style.opacity = "0"
+                  }}
                   className="block size-full touch-none select-none"
-                  style={{ cursor: tool === "fill" ? "cell" : "crosshair" }}
+                  style={{
+                    cursor: tool === "fill" ? "cell" : ringed ? "none" : "crosshair",
+                  }}
                   aria-label="Drawing canvas"
                 />
+                <canvas
+                  ref={strokeRef}
+                  width={CANVAS_W}
+                  height={CANVAS_H}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 size-full"
+                  style={{ opacity }}
+                />
+                <div
+                  ref={cursorRef}
+                  aria-hidden
+                  className="pointer-events-none absolute top-0 left-0 rounded-full opacity-0 shadow-[0_0_0_1px_rgb(255_255_255/0.9),0_0_0_2px_rgb(0_0_0/0.55)]"
+                />
+                {dropping && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-[inherit] bg-black/45 text-[15px] font-medium text-white backdrop-blur-sm"
+                  >
+                    Drop to place it here
+                  </div>
+                )}
                 <GuideOverlaySvg guide={guide} dark={paper.id === "charcoal"} />
                 {!hasDrawn && (
                   <div
@@ -1340,7 +1381,7 @@ export function ArtCanvasView() {
                       <Button
                         type="button"
                         variant="ghost"
-                        onClick={() => sendTo3DCreator(activeResult.src)}
+                        onClick={() => void sendTo3DCreator(() => pictureJpeg(activeResult.src))}
                         className={HEADER_BUTTON}
                       >
                         <Box className="size-4" strokeWidth={1.8} />

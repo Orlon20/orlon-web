@@ -159,11 +159,25 @@ export const PAPER_TONES: readonly PaperTone[] = [
 
 export const ART_TO_3D_STORAGE_KEY = "orlon:art-to-3d-ref"
 
+/** The image service reads this much of a prompt and drops the rest. */
+export const MAX_IMAGE_PROMPT = 700
+
+/** True of every style: what a sketch is, and what must not survive it. */
+const SKETCH_RULES =
+  "The reference is a rough sketch: keep each element's place, size and direction, fill the whole frame, and leave no sketch strokes, guide lines, captions or watermarks."
+
+/**
+ * The subject comes first: it steers the picture most, it is what the library
+ * shows as the picture's title, and it can never be the part that is cut off.
+ */
 export function buildImprovePrompt(userNotes: string, styleId: ArtStyleId): string {
   const preset = ART_STYLES.find((s) => s.id === styleId) ?? ART_STYLES[0]
-  const cleaned = userNotes.trim().slice(0, 600)
-  if (!cleaned) {
-    return `${preset.directive} Fill in believable fine detail, clean edges, and balanced lighting without altering the intended subject.`
-  }
-  return `${preset.directive} User direction: ${cleaned}`
+  const rest = `${preset.directive} ${SKETCH_RULES}`
+  const subject =
+    userNotes
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, MAX_IMAGE_PROMPT - rest.length - 2)
+      .replace(/[.!?\s]+$/, "") || "Finished artwork from a sketch"
+  return `${subject}. ${rest}`
 }
