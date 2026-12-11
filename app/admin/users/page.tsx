@@ -36,6 +36,7 @@ import {
   planOf,
   signInMethods,
 } from "@/lib/admin/format"
+import { csvCell } from "@/lib/admin/format"
 import type { AdminPlan, AdminUser } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
 import { Download, Loader2, Search, ShieldCheck, Users } from "lucide-react"
@@ -79,14 +80,14 @@ function exportCsv(users: AdminUser[]) {
       isSuspended(user) ? "suspended" : "active",
     ]),
   ]
-  const csv = rows
-    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
-    .join("\n")
+  const csv = rows.map((row) => row.map(csvCell).join(",")).join("\n")
   const link = document.createElement("a")
   link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }))
   link.download = `orlon-accounts-${new Date().toISOString().slice(0, 10)}.csv`
   link.click()
-  URL.revokeObjectURL(link.href)
+  // Safari reads the address after the click; freeing it at once cancels the download.
+  const href = link.href
+  window.setTimeout(() => URL.revokeObjectURL(href), 60_000)
 }
 
 const selectClass =

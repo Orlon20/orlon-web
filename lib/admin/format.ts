@@ -173,3 +173,14 @@ export function modelRows(day: AdminDay | undefined) {
     }))
     .sort((a, b) => b.requests - a.requests)
 }
+
+/**
+ * One CSV field. Names and emails are typed by the people signing up, and a
+ * spreadsheet runs a field that starts with =, +, - or @ as a formula, so
+ * those are kept as plain text.
+ */
+export function csvCell(value: unknown) {
+  const text = String(value ?? "")
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
+  return `"${safe.replace(/"/g, '""')}"`
+}

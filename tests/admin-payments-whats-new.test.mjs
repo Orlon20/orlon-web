@@ -43,3 +43,11 @@ test("the platform keys belong to the owner alone, whatever else is granted", ()
   assert.match(page, /autoComplete="off"/)
   assert.doesNotMatch(page, /console\.(log|info|warn|error)/, "nothing about a key is logged in the browser")
 })
+
+test("an account export can't carry a spreadsheet formula", async () => {
+  const { csvCell } = await import("../lib/admin/format.ts")
+  assert.equal(csvCell('=HYPERLINK("http://x","click")'), `"'=HYPERLINK(""http://x"",""click"")"`)
+  for (const start of ["+", "-", "@"]) assert.ok(csvCell(start + "1").startsWith(`"'`))
+  assert.equal(csvCell("Zoe"), '"Zoe"')
+  assert.equal(csvCell(null), '""')
+})
