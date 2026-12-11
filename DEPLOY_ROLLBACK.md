@@ -1,3 +1,20 @@
+# Latest app deploy — 2026-12-10
+
+`orlon-v3-prod` is now version `39bb59b1-6f12-4ead-bbcc-60ce83722179`, built from
+`chat-polish` @ `f4169f4`: picture downloading, copying and sharing work for
+inline pictures, and the Android app 1.0.5 (`/downloads/orlon.apk`) saves and
+shares natively. Roll back to the eighth 2026-12-09 deploy, which also serves
+the 1.0.4 APK again:
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback cb6a8184-28a5-4fb1-ae66-5ba321df4d8d --name orlon-v3-prod
+```
+
+After deploy: smoke passed; the live APK matches the repository file.
+
+---
+
 # Latest app deploy — 2026-12-09 (eighth)
 
 `orlon-v3-prod` is now version `cb6a8184-28a5-4fb1-ae66-5ba321df4d8d`, built from
