@@ -176,6 +176,65 @@ function gearGeometry(p) {
   }
   return extrudeGeometry(shape, p.depth, p.toothDepth * 0.08)
 }
+/**
+ * Closes the two open ends of a pipe. three.js leaves them open, so a handle,
+ * spring or part ring showed its hollow inside and exported as a surface with
+ * holes instead of a printable solid. `rings` lists the vertices around the
+ * first, second, second to last and last cross-sections.
+ */
+function capEnds(g, rings) {
+  const { position, normal, uv } = g.attributes,
+    pos = [...position.array],
+    nor = [...normal.array],
+    tex = [...uv.array],
+    idx = [...g.index.array],
+    at = (i) => new T.Vector3().fromBufferAttribute(position, i),
+    middle = (ring) =>
+      ring.reduce((sum, i) => sum.add(at(i)), new T.Vector3()).divideScalar(ring.length)
+  for (const [end, next] of [
+    [rings[0], rings[1]],
+    [rings[3], rings[2]],
+  ]) {
+    const hub = middle(end),
+      out = hub.clone().sub(middle(next)).normalize(),
+      base = pos.length / 3,
+      n = end.length,
+      turn = at(end[0]).sub(hub).cross(at(end[1]).sub(hub)).dot(out) > 0
+    for (const v of [hub, ...end.map(at)]) {
+      pos.push(v.x, v.y, v.z)
+      nor.push(out.x, out.y, out.z)
+      tex.push(0.5, 0.5)
+    }
+    for (let q = 0; q < n; q++) {
+      const a = base + 1 + q,
+        b = base + 1 + ((q + 1) % n)
+      idx.push(base, ...(turn ? [a, b] : [b, a]))
+    }
+  }
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3))
+  g.setAttribute("uv", new T.Float32BufferAttribute(tex, 2))
+  g.setIndex(idx)
+  return g
+}
+const count = (n, at) => Array.from({ length: n }, (_, q) => at(q))
+function pipeGeometry(curve, steps, radius, around) {
+  const ring = (i) => count(around, (q) => i * (around + 1) + q)
+  return capEnds(new T.TubeGeometry(curve, steps, radius, around), [
+    ring(0),
+    ring(1),
+    ring(steps - 1),
+    ring(steps),
+  ])
+}
+function torusGeometry(p) {
+  const around = Math.max(8, segments(p.tube, 8, 20)),
+    steps = segments(p.radius, 24, 96),
+    g = new T.TorusGeometry(p.radius, p.tube, around, steps, T.MathUtils.degToRad(p.arc))
+  if (p.arc >= 359.5) return g
+  const ring = (i) => count(around, (q) => q * (steps + 1) + i)
+  return capEnds(g, [ring(0), ring(1), ring(steps - 1), ring(steps)])
+}
 function tubeGeometry(p) {
   const curve = new T.CatmullRomCurve3(
       p.points.map((v) => new T.Vector3(...v)),
@@ -203,12 +262,7 @@ function tubeGeometry(p) {
       curveSegments: 4,
     })
   }
-  return new T.TubeGeometry(
-    curve,
-    steps,
-    p.radius,
-    Math.max(8, segments(p.radius, 8, 20))
-  )
+  return pipeGeometry(curve, steps, p.radius, Math.max(8, segments(p.radius, 8, 20)))
 }
 function worldUV(positions, normals) {
   const uv = new Float32Array((positions.length / 3) * 2)
@@ -510,8 +564,9 @@ function loftGeometry(p) {
     for (let q = 0; q < ring; q++) {
       const a = base + q,
         b = base + ((q + 1) % ring)
-      if (flip) idx.push(hub, b, a)
-      else idx.push(hub, a, b)
+      // Wound like the sides: the whole skin is turned outwards together below.
+      if (flip) idx.push(hub, a, b)
+      else idx.push(hub, b, a)
     }
   }
   let volume = 0
@@ -736,7 +791,7 @@ function helixGeometry(p) {
     pts.push(new T.Vector3(Math.cos(ang) * rad, (t - 0.5) * h, Math.sin(ang) * rad))
   }
   const curve = new T.CatmullRomCurve3(pts, false, "centripetal", 0.5)
-  return new T.TubeGeometry(curve, samples, tube, Math.max(8, segments(tube, 8, 18)))
+  return pipeGeometry(curve, samples, tube, Math.max(8, segments(tube, 8, 18)))
 }
 function starGeometry(p) {
   const count = Math.max(3, Math.min(16, Math.round(p.points || 5))),
@@ -787,7 +842,7 @@ function customMeshGeometry(p) {
   g.userData.world = true
   return g
 }
-function buildGeometry(p) {
+export function buildGeometry(p) {
   switch (p.type) {
     case "hull":
       return hullGeometry(p)
@@ -874,13 +929,7 @@ function buildGeometry(p) {
           : segments(p.radius, 16, 64)
       )
     case "torus":
-      return new T.TorusGeometry(
-        p.radius,
-        p.tube,
-        Math.max(8, segments(p.tube, 8, 20)),
-        segments(p.radius, 24, 96),
-        T.MathUtils.degToRad(p.arc)
-      )
+      return torusGeometry(p)
     case "capsule":
       return new T.CapsuleGeometry(
         p.radius,

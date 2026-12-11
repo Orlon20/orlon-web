@@ -244,11 +244,12 @@ export function Create3DView() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") return
     if (!new URLSearchParams(location.search).has("fixture")) return
-    void import("@/lib/create3d/fixture").then(({ FIXTURE_MODEL }) => {
+    void import("@/lib/create3d/fixture").then(({ fixtureModel }) => {
+      const FIXTURE_MODEL = fixtureModel()
       setModel(FIXTURE_MODEL)
       setVersions([FIXTURE_MODEL])
       const show = (v: Viewport) => {
-        v.showParts(FIXTURE_MODEL.parts, true)
+        v.showParts(FIXTURE_MODEL.parts)
         v.present()
       }
       if (viewport.current) show(viewport.current)

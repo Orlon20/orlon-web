@@ -169,3 +169,17 @@ export const FIXTURE_MODEL: Model3D = {
     }),
   ],
 }
+
+/**
+ * The sample, or a model saved under `orlon-3d-fixture` in this browser, so a
+ * design brief's real output can be judged in the real viewer.
+ */
+export function fixtureModel(): Model3D {
+  try {
+    const saved = JSON.parse(localStorage.getItem("orlon-3d-fixture") || "null")
+    if (Array.isArray(saved?.parts) && saved.parts.length) return saved
+  } catch {
+    // Not a model: show the sample.
+  }
+  return FIXTURE_MODEL
+}
