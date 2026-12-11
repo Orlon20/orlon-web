@@ -326,7 +326,7 @@ export function Stage({
 
           <div className="bg-muted/50 mb-2.5 flex items-center justify-between rounded-xl px-2.5 py-2">
             <div>
-              <span className="text-muted-foreground block text-[10px] tracking-wide uppercase">
+              <span className="text-muted-foreground block text-[11px]">
                 Dimensions (W × D × H)
               </span>
               <span className="font-mono text-[12px] font-medium tabular-nums">
@@ -334,7 +334,7 @@ export function Stage({
               </span>
             </div>
             <div className="text-right tabular-nums">
-              <span className="text-muted-foreground block text-[10px] tracking-wide uppercase">
+              <span className="text-muted-foreground block text-[11px]">
                 Geometry
               </span>
               <span className="text-foreground/90 font-medium">

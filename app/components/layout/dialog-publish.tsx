@@ -160,7 +160,7 @@ export function DialogPublish() {
         <Drawer open={openDialog} onOpenChange={setOpenDialog}>
           <DrawerContent className="bg-background border-border">
             <DrawerHeader>
-              <DrawerTitle>Your conversation is now public!</DrawerTitle>
+              <DrawerTitle>Your conversation is now public</DrawerTitle>
               <DrawerDescription>
                 Anyone with the link can now view this conversation and may
                 appear in community feeds, featured pages, or search results in
@@ -180,7 +180,7 @@ export function DialogPublish() {
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Your conversation is now public!</DialogTitle>
+            <DialogTitle>Your conversation is now public</DialogTitle>
             <DialogDescription>
               Anyone with the link can now view this conversation and may appear
               in community feeds, featured pages, or search results in the

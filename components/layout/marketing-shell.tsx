@@ -120,7 +120,7 @@ export function MarketingShell({
             </div>
 
             <nav aria-label="Product" className="flex flex-col gap-2">
-              <p className="text-muted-foreground/50 text-[10px] tracking-[0.14em] uppercase">
+              <p className="text-muted-foreground text-xs font-medium">
                 Product
               </p>
               {[
@@ -139,7 +139,7 @@ export function MarketingShell({
             </nav>
 
             <nav aria-label="Company" className="flex flex-col gap-2">
-              <p className="text-muted-foreground/50 text-[10px] tracking-[0.14em] uppercase">
+              <p className="text-muted-foreground text-xs font-medium">
                 Company
               </p>
               {[
@@ -157,7 +157,7 @@ export function MarketingShell({
             </nav>
 
             <nav aria-label="Legal" className="flex flex-col gap-2">
-              <p className="text-muted-foreground/50 text-[10px] tracking-[0.14em] uppercase">
+              <p className="text-muted-foreground text-xs font-medium">
                 Legal
               </p>
               {[

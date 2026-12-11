@@ -151,7 +151,7 @@ export function LandingView() {
               className="ease-standard group flex items-center justify-between gap-6 rounded-xl px-1 py-1 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                <p className="text-xs font-medium tracking-wide text-white/50 uppercase">
+                <p className="text-xs font-medium text-white/60">
                   Latest release
                 </p>
                 <p className="text-sm font-medium text-white sm:text-base">

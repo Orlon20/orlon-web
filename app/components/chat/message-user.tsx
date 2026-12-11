@@ -201,7 +201,7 @@ export function MessageUser({
         )}
       >
       <MessageActions className="flex min-h-0 gap-0.5 overflow-hidden [@media(hover:hover)_and_(pointer:fine)]:overflow-visible">
-        <MessageAction tooltip={copied ? "Copied!" : "Copy text"} side="bottom">
+        <MessageAction tooltip={copied ? "Copied" : "Copy text"} side="bottom">
           <button
             className={MESSAGE_ACTION_BUTTON}
             aria-label="Copy text"

@@ -322,7 +322,7 @@ export function DownloadView() {
             <h1
               id="landing-heading"
               style={rise(20)}
-              className="orlon-rise max-w-[16ch] bg-gradient-to-b from-white via-white to-white/65 bg-clip-text text-[42px] leading-[1.04] font-semibold tracking-[-0.035em] text-transparent sm:text-[60px] lg:text-[72px]"
+              className="orlon-rise max-w-[16ch] text-[42px] leading-[1.04] font-semibold tracking-[-0.035em] text-white sm:text-[60px] lg:text-[72px]"
             >
               Download Orlon
             </h1>

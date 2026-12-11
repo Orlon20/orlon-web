@@ -454,7 +454,7 @@ export function ModelSelector({
             // landscape viewports never clip the list or push it off-screen.
             // Radix flips below only as a last resort when there is no room
             // above at all.
-            className="flex max-h-[min(420px,calc(100dvh-6rem))] min-h-0 w-[308px] max-w-[calc(100vw-1.5rem)] flex-col space-y-0.5 overflow-visible p-0 sm:max-w-[308px]"
+            className="flex max-h-[min(420px,calc(100dvh-6rem),var(--radix-dropdown-menu-content-available-height))] min-h-0 w-[308px] max-w-[calc(100vw-1.5rem)] flex-col space-y-0.5 overflow-visible p-0 sm:max-w-[308px]"
             align={menuAlign}
             sideOffset={6}
             collisionPadding={12}

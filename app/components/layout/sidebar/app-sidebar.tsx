@@ -125,12 +125,12 @@ function PrimaryNav({
 }) {
   const inProjects = pathname === "/projects" || pathname.startsWith("/p/")
   return (
-    <div className="flex flex-col gap-px">
+    <div className="flex flex-col gap-0.5">
       <NavLink
         href="/"
         icon={<PenIcon {...ICON} />}
         label="New chat"
-        className="bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1 font-medium [&>svg]:text-foreground"
+        className="bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1.5 font-medium [&>svg]:text-foreground"
         active={false}
         onNavigate={() => {
           triggerNewChat({ signedIn })
