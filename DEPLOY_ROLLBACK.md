@@ -1,3 +1,31 @@
+# Latest deploy — 2026-12-11: API keys page, Groq, faster search, design polish
+
+| Worker | Active version | Source | Previous version |
+|---|---|---|---|
+| `quark-proxy` | `cd7d74f0-d40e-49c1-9cea-95432e9085ab` | `~/orlon-proxy-hotfix` `proxy-do-hotfix` @ `b86be63` | `ef2ce78c-3b6b-4f39-95ec-4f00883fecc3` |
+| `orlon-web` | `9f3e2c40-d587-41e3-bc3a-d65d1daeaa23` | `~/orlon-web-cf` `master` @ `677d3bf` | `5a30d9b9-7eb9-42d5-b7c6-3d05fcbabc5f` |
+| `orlon-v3-prod` | `f6154d85-68cd-4f03-a3cb-b79cdf5734dd` | `chat-polish` @ `ab1cae6` | `eeb32500-b8f0-4af4-a678-beafd7718699` |
+
+- API: provider keys can be set from Admin → Controls → API keys (owner only, encrypted, write-only). `GROQ_KEY`
+  was added as a Cloudflare secret (version `ef2ce78c`), which lists Groq's gpt-oss-20b and gpt-oss-120b (Plus).
+- Web: news feeds give up after 1.5s and a silent one rests 10 minutes (Google News never answers Cloudflare).
+- App: search progress shows live; design polish; the API keys page. Also shipped: `c8209e8` and `42d92fa`, admin
+  account paging and the overview's Needs attention list, committed in this folder by another session, then
+  `ab1cae6` keeps formulas out of their CSV export.
+
+```bash
+cd ~/orlon-proxy-hotfix/proxy && npx wrangler rollback ef2ce78c-3b6b-4f39-95ec-4f00883fecc3 --name quark-proxy
+cd ~/orlon-web-cf && npx wrangler rollback 5a30d9b9-7eb9-42d5-b7c6-3d05fcbabc5f --name orlon-web
+cd /home/john/orlon-new && npx wrangler rollback eeb32500-b8f0-4af4-a678-beafd7718699 --name orlon-v3-prod
+```
+
+Rolling the API back keeps Groq (its secret stays) but drops the keys page's endpoints. Keys saved from the
+dashboard stay stored and come back into use on redeploy.
+
+After deploy: smoke passed; current-events questions show progress in 0.8–2.4s and first words in 4.9–9.2s.
+
+---
+
 # Latest API deploy — 2026-12-11: picture edit backup
 
 `quark-proxy` is now `7347d325-553b-45d0-b148-320d862a707e`, built from
