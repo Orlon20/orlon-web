@@ -38,7 +38,7 @@ import {
 } from "@/lib/admin/format"
 import type { AdminPlan, AdminUser } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
-import { Loader2, Search, ShieldCheck, Users } from "lucide-react"
+import { Download, Loader2, Search, ShieldCheck, Users } from "lucide-react"
 import Link from "next/link"
 import { useDeferredValue, useState } from "react"
 
@@ -60,6 +60,34 @@ function AccountMeta({ user }: { user: AdminUser }) {
 
 type PlanFilter = "all" | AdminPlan
 type StatusFilter = "all" | "active" | "suspended"
+
+const PAGE = 50
+
+/** The accounts that match, as a CSV the owner can open in a spreadsheet. */
+function exportCsv(users: AdminUser[]) {
+  const rows = [
+    ["username", "name", "email", "plan", "joined", "last seen", "requests", "chats", "status"],
+    ...users.map((user) => [
+      user.username,
+      displayName(user),
+      user.email ?? "",
+      PLAN_LABEL[planOf(user)],
+      user.created ? new Date(user.created).toISOString().slice(0, 10) : "",
+      user.lastSeen ? new Date(user.lastSeen).toISOString().slice(0, 10) : "",
+      String(user.requests ?? 0),
+      String(user.chats ?? 0),
+      isSuspended(user) ? "suspended" : "active",
+    ]),
+  ]
+  const csv = rows
+    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    .join("\n")
+  const link = document.createElement("a")
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }))
+  link.download = `orlon-accounts-${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
 
 const selectClass =
   "border-input bg-background text-foreground focus-visible:ring-ring h-8 pointer-coarse:min-h-11 rounded-full border px-2.5 text-xs outline-none focus-visible:ring-[3px]"
@@ -120,7 +148,9 @@ function BulkPlanDialog({
     ),
   ]
 
-  const targetUsers = [...new Set([...picked, ...pastedUsers])].slice(0, 200)
+  const allTargets = [...new Set([...picked, ...pastedUsers])]
+  // The owner API changes at most 200 accounts per request.
+  const targetUsers = allTargets.slice(0, 200)
 
   const apply = async () => {
     if (!targetUsers.length) return
@@ -131,9 +161,10 @@ function BulkPlanDialog({
     })
     const count = Number((data as { updated?: number })?.updated ?? targetUsers.length)
     setResult(`Updated manual access for ${count} account${count === 1 ? "" : "s"}.`)
-    setPicked(new Set())
+    const rest = allTargets.slice(200)
+    setPicked(new Set(rest))
     setNames("")
-    onClearSelection()
+    if (!rest.length) onClearSelection()
   }
 
   return (
@@ -151,7 +182,7 @@ function BulkPlanDialog({
               <Input
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
-                placeholder="Filter accounts..."
+                placeholder="Filter accounts"
                 aria-label="Filter accounts"
                 className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
                 disabled={action.isPending}
@@ -186,7 +217,7 @@ function BulkPlanDialog({
                   No matching accounts.
                 </p>
               ) : (
-                visibleAccounts.slice(0, 80).map((acc) => {
+                visibleAccounts.slice(0, 200).map((acc) => {
                   const checked = picked.has(acc.username)
                   const currentPlan = planOf(acc)
                   return (
@@ -215,6 +246,11 @@ function BulkPlanDialog({
                 })
               )}
             </div>
+            {visibleAccounts.length > 200 && (
+              <p className="text-muted-foreground text-xs">
+                Showing 200 of {formatNumber(visibleAccounts.length)}. Filter to find others.
+              </p>
+            )}
           </div>
 
           <button
@@ -292,6 +328,11 @@ function BulkPlanDialog({
               Close
             </Button>
           </div>
+          {allTargets.length > 200 && (
+            <p className="text-muted-foreground text-xs">
+              {formatNumber(allTargets.length)} selected. The first 200 change now; apply again for the rest.
+            </p>
+          )}
           {result && (
             <p className="text-emerald-500 text-xs">{result}</p>
           )}
@@ -316,7 +357,7 @@ export default function AccountsPage() {
   const [plan, setPlan] = useState<PlanFilter>("all")
   const [status, setStatus] = useState<StatusFilter>("all")
   const [adminsOnly, setAdminsOnly] = useState(false)
-  const [visible, setVisible] = useState(20)
+  const [visible, setVisible] = useState(PAGE)
   const query = useDeferredValue(search)
   const users = useAdminUsers(query, allowed)
   const admins = useAdminAdmins(isOwner)
@@ -331,7 +372,19 @@ export default function AccountsPage() {
     )
   }
 
-  const filtered = (users.data?.users ?? []).filter((user) => {
+  // Sign-ups between two pages shift the offsets, so one account can arrive twice.
+  const loaded = [
+    ...new Map(
+      (users.data?.pages ?? [])
+        .flatMap((page) => page.users)
+        .map((user) => [user.username, user])
+    ).values(),
+  ]
+  const total = users.data?.pages.at(-1)?.total ?? 0
+  const loading = users.hasNextPage && !users.isFetchNextPageError
+  const stalled = users.isFetchNextPageError
+  const loadRest = users.fetchNextPage
+  const filtered = loaded.filter((user) => {
     if (plan !== "all" && planOf(user) !== plan) return false
     const suspended = isSuspended(user)
     if (status === "suspended" && !suspended) return false
@@ -363,7 +416,7 @@ export default function AccountsPage() {
             value={search}
             onChange={(event) => {
               setSearch(event.target.value)
-              setVisible(20)
+              setVisible(PAGE)
             }}
             placeholder="Search accounts"
             className="h-8 pointer-coarse:min-h-11 rounded-full pl-8 text-[12px] pointer-coarse:text-base"
@@ -373,7 +426,7 @@ export default function AccountsPage() {
           value={plan}
           onValueChange={(v) => {
             setPlan(v as PlanFilter)
-            setVisible(20)
+            setVisible(PAGE)
           }}
           options={[
             { value: "all", label: "All plans" },
@@ -389,7 +442,7 @@ export default function AccountsPage() {
           value={status}
           onValueChange={(v) => {
             setStatus(v as StatusFilter)
-            setVisible(20)
+            setVisible(PAGE)
           }}
           options={[
             { value: "all", label: "All statuses" },
@@ -404,7 +457,7 @@ export default function AccountsPage() {
             type="button"
             onClick={() => {
               setAdminsOnly((value) => !value)
-              setVisible(20)
+              setVisible(PAGE)
             }}
             aria-pressed={adminsOnly}
             className={cn(
@@ -431,12 +484,33 @@ export default function AccountsPage() {
               : "Bulk plan"}
           </Button>
         )}
-        <p className="text-muted-foreground ml-auto text-xs tabular-nums">
-          {users.data
-            ? `${formatNumber(shown.length)} shown · ${formatNumber(
-                filtered.length
-              )} match`
-            : "Loading"}
+        {canManage && filtered.length > 0 && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
+            onClick={() => exportCsv(filtered)}
+            disabled={loading}
+            title={loading ? "Available once every account has loaded" : undefined}
+          >
+            <Download className="size-3.5" strokeWidth={1.8} />
+            Export CSV
+          </Button>
+        )}
+        <p
+          className="text-muted-foreground ml-auto inline-flex items-center gap-1.5 text-xs tabular-nums"
+          aria-live="polite"
+        >
+          {!users.data ? (
+            "Loading"
+          ) : loading ? (
+            <>
+              <Loader2 className="size-3 animate-spin" strokeWidth={1.8} />
+              Loading {formatNumber(loaded.length)} of {formatNumber(total)}
+            </>
+          ) : (
+            `${formatNumber(filtered.length)} of ${formatNumber(loaded.length)} accounts`
+          )}
         </p>
       </div>
 
@@ -529,9 +603,7 @@ export default function AccountsPage() {
                                 {displayName(user)}
                               </span>
                               {isAdmin && (
-                                <Chip className="h-4 px-1 text-[8px] tracking-wide uppercase">
-                                  Admin
-                                </Chip>
+                                <Chip className="h-4 px-1.5 text-[11px]">Admin</Chip>
                               )}
                             </span>
                             <span className="text-muted-foreground block truncate text-xs">
@@ -569,8 +641,7 @@ export default function AccountsPage() {
                       <td className="px-3.5 py-2">
                         <StatusMark
                           tone={isSuspended(user) ? "down" : "live"}
-                          pulse={!isSuspended(user)}
-                          label={isSuspended(user) ? "Suspended" : "Active"}
+                                                    label={isSuspended(user) ? "Suspended" : "Active"}
                           className={cn(
                             "h-5 rounded-full border px-1.5 text-xs font-medium",
                             isSuspended(user)
@@ -607,9 +678,7 @@ export default function AccountsPage() {
                             {displayName(user)}
                           </span>
                           {isAdmin && (
-                            <Chip className="h-4 px-1 text-[8px] tracking-wide uppercase">
-                              Admin
-                            </Chip>
+                            <Chip className="h-4 px-1.5 text-[11px]">Admin</Chip>
                           )}
                         </span>
                         <span className="text-muted-foreground block truncate text-xs">
@@ -632,8 +701,7 @@ export default function AccountsPage() {
                       </span>
                       <StatusMark
                         tone={isSuspended(user) ? "down" : "live"}
-                        pulse={!isSuspended(user)}
-                        label={isSuspended(user) ? "Suspended" : "Active"}
+                                                label={isSuspended(user) ? "Suspended" : "Active"}
                         className="text-muted-foreground text-xs"
                       />
                     </div>
@@ -670,27 +738,40 @@ export default function AccountsPage() {
           </div>
 
           {remaining > 0 && (
-            <div className="flex justify-center">
+            <div className="flex items-center justify-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
-                onClick={() => setVisible((value) => value + 20)}
+                onClick={() => setVisible((value) => value + PAGE)}
               >
-                Show {Math.min(20, remaining)} more
-                <span className="text-muted-foreground ml-1 tabular-nums">
-                  {remaining} left
-                </span>
+                Show {Math.min(PAGE, remaining)} more
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
+                onClick={() => setVisible(filtered.length)}
+              >
+                Show all {formatNumber(filtered.length)}
               </Button>
             </div>
           )}
 
-          {users.data && users.data.total > users.data.users.length && (
-            <p className="text-muted-foreground text-center text-xs leading-4">
-              The owner API returns the newest{" "}
-              {formatNumber(users.data.users.length)} accounts. Search to find
-              older people.
-            </p>
+          {stalled && (
+            <div className="text-muted-foreground flex items-center justify-center gap-2 text-xs">
+              <span>
+                Loaded {formatNumber(loaded.length)} of {formatNumber(total)} accounts. The rest didn&apos;t load.
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 rounded-full px-3 text-xs"
+                onClick={() => void loadRest()}
+              >
+                Try again
+              </Button>
+            </div>
           )}
         </>
       )}

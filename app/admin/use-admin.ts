@@ -17,7 +17,13 @@ import type {
   AdminUser,
   AdminUsers,
 } from "@/lib/admin/types"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
+import { useEffect } from "react"
 
 const STALE = 30_000
 
@@ -32,12 +38,43 @@ export function useAdminStats(days = 30, enabled = true) {
   })
 }
 
+/**
+ * Every account that matches, loaded a page at a time. The owner API answers 50 accounts per page, so this keeps
+ * asking for the next page until it has them all; filters in the console then see everyone, not only the newest.
+ */
 export function useAdminUsers(query: string, enabled = true) {
   const q = query.trim()
-  return useQuery({
+  const result = useInfiniteQuery({
     queryKey: ["admin", "users", q],
-    queryFn: () =>
-      adminFetch<AdminUsers>(`/users${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+    queryFn: ({ pageParam }) =>
+      adminFetch<AdminUsers>(
+        `/users?page=${pageParam}${q ? `&q=${encodeURIComponent(q)}` : ""}`
+      ),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.users.length, 0)
+      return last.users.length > 0 && loaded < last.total
+        ? pages.length + 1
+        : undefined
+    },
+    staleTime: STALE,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled,
+  })
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = result
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
+  }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
+  return result
+}
+
+/** The five newest accounts, for the overview. One page, never the whole list. */
+export function useAdminNewestUsers(enabled = true) {
+  return useQuery({
+    queryKey: ["admin", "newest-users"],
+    queryFn: () => adminFetch<AdminUsers>("/users?page=1"),
+    select: (data) => data.users.slice(0, 5),
     staleTime: STALE,
     retry: false,
     refetchOnWindowFocus: false,
