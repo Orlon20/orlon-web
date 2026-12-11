@@ -39,12 +39,13 @@ import { cn } from "@/lib/utils"
 import { dismissKeyboard, dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
 import { CornerDownRight, ListPlus, Loader2, Mic, X } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ButtonPlusMenu } from "./button-plus-menu"
 import { ButtonSearch } from "./button-search"
 import { clipboardImages, preparePastedImages } from "./clipboard-images"
 import { FileList } from "./file-list"
 import { useCompactComposer } from "./use-compact-composer"
+import { useSmoothHeight } from "./use-smooth-height"
 import { useDictation } from "./use-dictation"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { VoiceWave } from "./voice-wave"
@@ -153,6 +154,13 @@ export function ChatInput({
   const router = useRouter()
   const swipeDownRef = useRef<{ id: number; x: number; y: number } | null>(null)
   const hasAttachments = files.length > 0 || Boolean(imageReference)
+  const composerRef = useRef<HTMLDivElement>(null)
+  const surfaceRef = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    surfaceRef.current =
+      composerRef.current?.querySelector("[data-composer-surface]") ?? null
+  }, [])
+  useSmoothHeight(surfaceRef)
   const compact = useCompactComposer(value, textareaRef, isDesktop && !hasAttachments)
 
   const [atEnd, setAtEnd] = useState(false)
@@ -472,6 +480,7 @@ export function ChatInput({
 
   return (
     <div
+      ref={composerRef}
       className="@container/composer relative w-full min-w-0"
       onPointerDown={(event) => {
         onComposerActivity?.()
@@ -578,7 +587,7 @@ export function ChatInput({
       <PromptInput
         className={cn(
           COMPOSER_SURFACE,
-          compact && "md:grid md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] md:items-center md:rounded-[1.75rem] md:p-2",
+          compact && "md:grid md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] md:items-center md:rounded-[1.75rem] md:p-1.5",
           isDragging && "ring-ring/40 ring-1"
         )}
         maxHeight="min(200px, 28dvh)"
@@ -650,7 +659,7 @@ export function ChatInput({
               "max-md:flex-nowrap",
               compact && "md:contents md:[&>*]:row-start-1"
             )}>
-              <div className="col-start-1 shrink-0 max-md:[&_button]:size-11">
+              <div data-composer-control="" className="col-start-1 shrink-0 max-md:[&_button]:size-11">
                 <ButtonPlusMenu
                   onFilesAdded={handleFilesAdded}
                   onImageLibrary={onImageLibrary}
@@ -668,7 +677,7 @@ export function ChatInput({
                   disabled={isGenerating}
                 />
               </div>
-              <div className="col-start-3 min-w-0">
+              <div data-composer-control="" className="col-start-3 min-w-0">
                 <ModelSelector
                   selectedModelId={selectedModel}
                   setSelectedModelId={onSelectModel}
@@ -692,7 +701,7 @@ export function ChatInput({
               ) : null}
             </div>
           )}
-          <div className={cn(
+          <div data-composer-control="" className={cn(
             COMPOSER_RIGHT_CONTROLS,
             "max-md:[&>button]:size-11",
             compact && "md:col-start-5 md:row-start-1 md:ps-2"

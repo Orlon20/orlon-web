@@ -14,11 +14,12 @@ import { initialActivityLabel } from "@/lib/orlon/chat-activity"
 import { cn } from "@/lib/utils"
 import { dismissKeyboard, isTouchUI } from "@/lib/viewport"
 import { Message as MessageType } from "@ai-sdk/react"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useStickToBottomContext } from "use-stick-to-bottom"
 import { Message } from "./message"
 import { ModelStatus } from "./search-activity"
 import { SelectionQuote } from "./selection-quote"
+import { TurnStage } from "./turn-stage"
 
 /**
  * Keep the newest message pinned to the bottom while the visual viewport
@@ -99,6 +100,30 @@ export function Conversation({
   const [initialIds] = useState(
     () => new Set(animateIn ? messages.map((m) => m.id) : [])
   )
+  const [loadedCount] = useState(() => (animateIn ? messages.length : 0))
+  const sentCount = messages.filter((m) => m.role === "user").length
+  // A turn gets its stage when it was sent here, not when an old chat opens.
+  const sentHere =
+    messages.findLastIndex((m) => m.role === "user") >= loadedCount
+  // The jump button stays away while the view is already on its way down.
+  const gliding = useRef(false)
+  const scrollState = useRef<ScrollToBottomState | null>(null)
+  const reportScroll = useCallback(
+    (state: ScrollToBottomState | null) => {
+      scrollState.current = state
+      onScrollStateChange?.(
+        state && gliding.current ? { ...state, isAtBottom: true } : state
+      )
+    },
+    [onScrollStateChange]
+  )
+  const onGlide = useCallback(
+    (next: boolean) => {
+      gliding.current = next
+      reportScroll(scrollState.current)
+    },
+    [reportScroll]
+  )
   const last = messages[messages.length - 1]
   // A failed reply with no words is replaced by the inline error, not shown
   // beside it as an empty assistant bubble.
@@ -139,10 +164,11 @@ export function Conversation({
       >
         <KeyboardViewportPin />
         {onScrollStateChange && (
-          <ScrollStateReporter onChange={onScrollStateChange} />
+          <ScrollStateReporter onChange={reportScroll} />
         )}
+        <TurnStage turn={sentHere ? sentCount : null} onGlide={onGlide} />
         <ChatContainerContent
-          className="flex w-full flex-col items-center pt-3 pb-6 md:pt-14 md:pb-10"
+          className="flex w-full flex-col items-center pt-3 pb-5 md:pt-14 md:pb-8"
           style={{
             scrollbarGutter: "stable both-edges",
             scrollbarWidth: "none",

@@ -15,7 +15,7 @@ export function ComposerFooter() {
   return (
     <footer
       aria-label="Orlon notice"
-      className="text-muted-foreground shrink-0 px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-xs leading-4"
+      className="text-muted-foreground shrink-0 px-4 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] text-center text-[11px] leading-4"
     >
       {accepted || account.state === "signedIn" ? (
         <p className="text-balance">Orlon can make mistakes. Verify important information.</p>

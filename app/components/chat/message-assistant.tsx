@@ -1,3 +1,4 @@
+import { useSteadyText } from "@/app/hooks/use-steady-text"
 import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import { ErrorNotice } from "@/components/errors/error-notice"
 import {
@@ -120,7 +121,12 @@ export function MessageAssistant({
       toolInvocationParts.some(toolInvocationHasConnectLink)
   )
   const contentNullOrEmpty = children === null || children === ""
-  const isLastStreaming = status === "streaming" && isLast
+  const { shown, writing } = useSteadyText(
+    children ?? "",
+    status === "streaming" && Boolean(isLast)
+  )
+  // Until the last word is on screen, the reply is still being written.
+  const isLastStreaming = writing
   const searchImageResults =
     parts
       ?.filter(
@@ -343,7 +349,7 @@ export function MessageAssistant({
   return (
     <Message
       className={cn(
-        "group flex w-full flex-1 items-start gap-4 px-4 pb-4 md:px-6 md:pb-5",
+        "group flex w-full items-start gap-4 px-4 pb-4 md:px-6",
         COMPOSER_MAX_WIDTH,
         className
       )}
@@ -427,7 +433,7 @@ export function MessageAssistant({
                 sources={sources}
                 streaming={isLastStreaming}
               >
-                {children}
+                {shown}
               </MessageContent>
             </SmartUiScopeProvider>
           </CitationSourcesProvider>
@@ -471,8 +477,8 @@ export function MessageAssistant({
             aria-hidden={isLastStreaming || undefined}
             inert={isLastStreaming || undefined}
             className={cn(
-              "-ml-1.5 flex items-center gap-0.5 transition-opacity duration-(--duration-hover)",
-              isLastStreaming && "invisible opacity-0",
+              "orlon-reply-actions -ml-1.5 flex items-center gap-0.5 transition-opacity duration-(--duration-dialog)",
+              isLastStreaming && "invisible opacity-0 duration-0",
               // Like ChatGPT: the latest answer keeps its actions in view; earlier
               // ones show them on hover or keyboard focus, so a long chat isn't
               // a column of repeated icons. Touch screens always show them.

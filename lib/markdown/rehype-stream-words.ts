@@ -3,7 +3,8 @@
  * so newly arrived words can fade in. React keeps earlier spans by position,
  * so only the words that just arrived mount and animate. Code, math and
  * links' inner structure are left alone. Used only on the block that is
- * still streaming; finished blocks render plain text.
+ * still streaming; finished blocks render plain text. Words arrive in order
+ * and at an even pace (lib/chat/steady-text.ts), so none needs a delay.
  */
 type HastNode = {
   type: string
@@ -21,12 +22,7 @@ function isMath(node: HastNode) {
   return list.some((c) => String(c).startsWith("katex"))
 }
 
-// A chunk of the stream often lands many words at once. A short, repeating
-// delay by position turns that into a left-to-right sweep instead of a blink.
-const STAGGER_MS = 14
-const STAGGER_SPAN = 32
-
-export function splitWords(text: string, counter = { n: 0 }): HastNode[] {
+export function splitWords(text: string): HastNode[] {
   return text
     .split(/(\s+)/)
     .filter((part) => part.length > 0)
@@ -36,33 +32,59 @@ export function splitWords(text: string, counter = { n: 0 }): HastNode[] {
         : {
             type: "element",
             tagName: "span",
-            properties: {
-              className: ["orlon-word"],
-              style: `animation-delay:${(counter.n++ % STAGGER_SPAN) * STAGGER_MS}ms`,
-            },
+            properties: { className: ["orlon-word"] },
             children: [{ type: "text", value: part }],
           }
     )
 }
 
-function walk(node: HastNode, counter: { n: number }) {
+/**
+ * Only the newest words need a span. Older ones in the same block go back to
+ * plain text, a group at a time, so a long paragraph stays cheap to redraw.
+ */
+const GROUP = 64
+
+const wordsIn = (text: string) => text.match(/\S+/g)?.length ?? 0
+
+function countWords(node: HastNode): number {
+  if (node.type === "text") return wordsIn(node.value ?? "")
+  if (SKIP.has(node.tagName ?? "") || isMath(node)) return 0
+  return (node.children ?? []).reduce((n, child) => n + countWords(child), 0)
+}
+
+/** Splits text where its `count`-th word ends. */
+function afterWords(text: string, count: number): [string, string] {
+  const words = /\S+/g
+  let end = 0
+  for (let n = 0; n < count && words.exec(text); n++) end = words.lastIndex
+  return [text.slice(0, end), text.slice(end)]
+}
+
+function walk(node: HastNode, settled: { left: number }) {
   if (!node.children) return
   const next: HastNode[] = []
   for (const child of node.children) {
     if (child.type === "text" && child.value && node.type !== "root") {
-      next.push(...splitWords(child.value, counter))
+      const here = Math.min(settled.left, wordsIn(child.value))
+      settled.left -= here
+      const [old, fresh] = afterWords(child.value, here)
+      if (old) next.push({ type: "text", value: old })
+      next.push(...splitWords(fresh))
       continue
     }
     if (child.type === "element" && (SKIP.has(child.tagName ?? "") || isMath(child))) {
       next.push(child)
       continue
     }
-    walk(child, counter)
+    walk(child, settled)
     next.push(child)
   }
   node.children = next
 }
 
 export function rehypeStreamWords() {
-  return (tree: HastNode) => walk(tree, { n: 0 })
+  return (tree: HastNode) => {
+    const groups = Math.floor(countWords(tree) / GROUP) - 1
+    walk(tree, { left: Math.max(0, groups) * GROUP })
+  }
 }

@@ -90,6 +90,7 @@ function PromptInput({
       }}
     >
       <div
+        data-composer-surface=""
         className={cn(
           "border-input bg-background cursor-text rounded-3xl border p-2 shadow-xs",
           className

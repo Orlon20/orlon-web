@@ -125,7 +125,7 @@ export function ButtonPlusMenu({
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-foreground/75 hover:bg-(--chip-hover) hover:text-foreground size-9 rounded-full bg-black/[0.022] p-0 md:size-10 dark:bg-white/[0.03] dark:hover:bg-white/[0.075]"
+                className="text-foreground/75 hover:bg-(--chip-hover) hover:text-foreground size-9 rounded-full bg-black/[0.022] p-0 dark:bg-white/[0.03] dark:hover:bg-white/[0.075]"
                 type="button"
                 aria-label="Add files and tools"
                 disabled={disabled}

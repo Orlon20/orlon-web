@@ -48,6 +48,8 @@ export function MessageUser({
 }: MessageUserProps) {
   const [editInput, setEditInput] = useState(children)
   const [isEditing, setIsEditing] = useState(false)
+  // Phones: a tap on the message opens its actions; they take no room before.
+  const [actionsOpen, setActionsOpen] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -93,10 +95,10 @@ export function MessageUser({
 
   return (
     <MessageContainer
-      // Focusable by tap, so phones reveal this message's actions on demand.
       tabIndex={-1}
+      data-sent-message=""
       className={cn(
-        "group flex w-full flex-col items-end gap-0.5 px-4 pb-4 outline-none md:px-6 md:pb-6",
+        "group flex w-full flex-col items-end gap-0 px-4 pb-4 outline-none md:px-6",
         COMPOSER_MAX_WIDTH,
         className
       )}
@@ -116,6 +118,15 @@ export function MessageUser({
             {getTextFromDataUrl(attachment.url)}
           </div>
         ))}
+      <div
+        onClick={(event) => {
+          if (!window.matchMedia("(pointer: coarse)").matches) return
+          const target = event.target as HTMLElement
+          if (!target.closest(".orlon-user-bubble") || target.closest("a")) return
+          if (window.getSelection()?.toString()) return
+          setActionsOpen((open) => !open)
+        }}
+        className="flex w-full flex-col items-end [@media(hover:hover)_and_(pointer:fine)]:flex-row [@media(hover:hover)_and_(pointer:fine)]:items-center [@media(hover:hover)_and_(pointer:fine)]:justify-end [@media(hover:hover)_and_(pointer:fine)]:gap-1">
       {isEditing ? (
         <div
           className="bg-accent relative flex w-full max-w-xl min-w-[180px] flex-col gap-2 rounded-3xl px-5 py-2.5"
@@ -156,7 +167,7 @@ export function MessageUser({
       ) : children.trim() ? (
         <MessageContent
           className={cn(
-            "orlon-user-bubble bg-accent/80 border-(--edge) prose dark:prose-invert orlon-reply-type text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_2px_10px_-4px_rgb(0_0_0/0.08)] dark:border-white/[0.11] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.07),0_6px_18px_-8px_rgb(0_0_0/0.55)] relative max-w-[84%] rounded-[22px] border px-4 py-2.5 leading-[1.52] motion-reduce:animate-none sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0",
+            "orlon-user-bubble bg-accent/80 border-(--edge) prose dark:prose-invert orlon-reply-type text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_2px_10px_-4px_rgb(0_0_0/0.08)] dark:border-white/[0.11] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.07),0_6px_18px_-8px_rgb(0_0_0/0.55)] relative max-w-[84%] rounded-[20px] rounded-tr-[6px] border px-3.5 py-2 motion-reduce:animate-none sm:max-w-[70%] [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_ul]:my-0",
             animateIn && "orlon-msg-user-in"
           )}
           markdown={true}
@@ -179,7 +190,17 @@ export function MessageUser({
           {children}
         </MessageContent>
       ) : null}
-      <MessageActions className="flex gap-0.5 transition-opacity duration-150 max-md:opacity-75 max-md:active:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:duration-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100">
+      {!isEditing && (
+      <div
+        // With a mouse they wait beside the message; on touch they unfold
+        // below it. Either way they reserve no empty row.
+        className={cn(
+          "ease-standard grid shrink-0 transition-[grid-template-rows,opacity] duration-(--duration-dialog)",
+          actionsOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          "[@media(hover:hover)_and_(pointer:fine)]:order-first [@media(hover:hover)_and_(pointer:fine)]:grid-rows-[1fr] [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:duration-(--duration-hover) [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
+        )}
+      >
+      <MessageActions className="flex min-h-0 gap-0.5 overflow-hidden [@media(hover:hover)_and_(pointer:fine)]:overflow-visible">
         <MessageAction tooltip={copied ? "Copied!" : "Copy text"} side="bottom">
           <button
             className={MESSAGE_ACTION_BUTTON}
@@ -213,6 +234,9 @@ export function MessageUser({
           </MessageAction>
         )}
       </MessageActions>
+      </div>
+      )}
+      </div>
     </MessageContainer>
   )
 }

@@ -22,6 +22,6 @@ test("the conversation pins to the bottom in the same frame it grows", () => {
 
 test("reply actions stay out of the way until the reply is finished", () => {
   const assistant = read("app/components/chat/message-assistant.tsx")
-  assert.match(assistant, /isLastStreaming && "invisible opacity-0"/)
+  assert.match(assistant, /isLastStreaming && "invisible opacity-0/)
   assert.match(assistant, /inert=\{isLastStreaming \|\| undefined\}/)
 })

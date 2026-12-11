@@ -1680,6 +1680,37 @@ code {
   }
 }
 
+/* A finished reply's actions arrive one after another. */
+@keyframes orlon-action-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.9);
+  }
+}
+.orlon-reply-actions:not([inert]) > * {
+  animation: orlon-action-in 260ms var(--ease-standard) backwards;
+}
+.orlon-reply-actions > :nth-child(2) {
+  animation-delay: 35ms;
+}
+.orlon-reply-actions > :nth-child(3) {
+  animation-delay: 70ms;
+}
+.orlon-reply-actions > :nth-child(n + 4) {
+  animation-delay: 105ms;
+}
+
+/* Moving between the Create pages. A fade only: moving a full-height page
+   makes it overflow for a moment and flashes a scrollbar. */
+@keyframes orlon-page-in {
+  from {
+    opacity: 0;
+  }
+}
+.orlon-page-in {
+  animation: orlon-page-in 200ms var(--ease-standard) backwards;
+}
+
 /* Route loading placeholder: invisible for a quick load, then a soft fade. */
 @keyframes orlon-route-loading-in {
   from {
@@ -2288,7 +2319,7 @@ html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
    token. Loading must not look like the conversation shrank. */
 .orlon-reply-type {
   font-size: 1rem;
-  line-height: 1.7;
+  line-height: 1.62;
 }
 /* The user's own message is short and chat-like: tighter lines, so a
    one-line bubble sits at 44px like the rest of the controls. */
@@ -2345,7 +2376,7 @@ html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
 /* Answer typography stops at native pieces (.not-prose): Smart UI cards lay
    themselves out, and their own spacing utilities apply. */
 .orlon-answer p:not(:where(.not-prose *)) {
-  margin: 0.8em 0;
+  margin: 0.7em 0;
 }
 .orlon-answer :where(ul, ol):not(:where(.not-prose *)) {
   margin: 0.65em 0;
@@ -2354,6 +2385,30 @@ html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
 .orlon-answer li:not(:where(.not-prose *)) {
   margin: 0.28em 0;
   padding-left: 0.15em;
+}
+/* Phones: a step smaller all the way down, so more of an answer fits on the
+   screen. The composer keeps 16px, below which iOS zooms the page. */
+@media (width < 48rem) {
+  .orlon-reply-type {
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  .orlon-answer h1:not(:where(.not-prose *)) {
+    font-size: 1.3125rem;
+    margin: 1.4rem 0 0.5rem;
+  }
+  .orlon-answer h2:not(:where(.not-prose *)) {
+    font-size: 1.125rem;
+    margin: 1.3rem 0 0.45rem;
+  }
+  .orlon-answer h3:not(:where(.not-prose *)) {
+    font-size: 1rem;
+    margin: 1rem 0 0.3rem;
+  }
+  .orlon-answer :where(h4, h5, h6):not(:where(.not-prose *)) {
+    font-size: 0.9375rem;
+    margin: 0.9rem 0 0.25rem;
+  }
 }
 /* Inline code should read as a distinct token, not a filled button. */
 .orlon-answer :not(pre) > code {

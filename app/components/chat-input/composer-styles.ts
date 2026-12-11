@@ -20,7 +20,7 @@ export const COMPOSER_TEXTAREA =
   "min-h-11 px-4 pt-2 text-base leading-6 placeholder:text-muted-foreground sm:ps-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 
 export const COMPOSER_ACTIONS =
-  "w-full items-end justify-between gap-2 px-2.5 pt-2 pb-2.5 md:mt-1 md:px-3"
+  "w-full items-end justify-between gap-2 px-2 pt-1 pb-2"
 
 export const COMPOSER_LEFT_CONTROLS =
   "flex min-w-0 flex-wrap items-center gap-1"
@@ -37,11 +37,11 @@ export const COMPOSER_MODEL =
  * stop control while work is running.
  */
 export const COMPOSER_SEND_BUTTON =
-  "size-9 shrink-0 rounded-full border-0 bg-(--chip) text-muted-foreground transition-[background-color,color,transform] duration-(--duration-hover) active:scale-[0.94] disabled:pointer-events-none disabled:opacity-55 md:size-10 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80"
+  "size-9 shrink-0 rounded-full border-0 bg-(--chip) text-muted-foreground transition-[background-color,color,transform] duration-(--duration-hover) active:scale-[0.94] disabled:pointer-events-none disabled:opacity-55 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80"
 
 /** Voice input rests quietly beside Send and highlights an active recording. */
 export const COMPOSER_VOICE_BUTTON =
-  "size-9 shrink-0 rounded-full bg-transparent text-foreground/70 shadow-none transition-[background-color,color,transform] duration-(--duration-hover) hover:bg-(--chip-hover) hover:text-foreground active:scale-[0.94] active:bg-(--chip-active) disabled:pointer-events-none disabled:opacity-45 md:size-10 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25"
+  "size-9 shrink-0 rounded-full bg-transparent text-foreground/70 shadow-none transition-[background-color,color,transform] duration-(--duration-hover) hover:bg-(--chip-hover) hover:text-foreground active:scale-[0.94] active:bg-(--chip-active) disabled:pointer-events-none disabled:opacity-45 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25"
 
 export const COMPOSER_ICON_CLASS = "size-4"
 
@@ -54,7 +54,7 @@ export const COMPOSER_DOCK_GAP_DESKTOP = "md:mt-4"
  * file inputs and menu portals out of the grid's placement rules.
  */
 export const COMPOSER_COMPACT =
-  "grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center rounded-[1.75rem] p-1.5 md:p-2"
+  "grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center rounded-[1.75rem] p-1.5"
 
 export const COMPOSER_COMPACT_TEXTAREA =
   "col-start-2 row-start-1 min-w-0 min-h-9 px-2.5 py-1.5 placeholder:truncate md:px-4"
