@@ -94,12 +94,21 @@ export async function d1Ready() {
 }
 
 export async function d1Read<T>(key: string) {
-  const db = await d1Ready()
+  const db = await d1()
   if (!db) return null
-  const row = await db
-    .prepare("SELECT value, version FROM app_state WHERE key = ?")
-    .bind(key)
-    .first<{ value: string; version: number }>()
+  const select = () =>
+    db
+      .prepare("SELECT value, version FROM app_state WHERE key = ?")
+      .bind(key)
+      .first<{ value: string; version: number }>()
+  // The table exists on every deployment but a brand new one, so a read goes
+  // straight to it. Creating it first cost each new instance a write to the
+  // primary database before its first answer.
+  const row = await select().catch(async (error) => {
+    if (!/no such table/i.test(String(error))) throw error
+    await ensureSchema(db)
+    return select()
+  })
   if (!row) return null
   try {
     return { value: JSON.parse(row.value) as T, version: Number(row.version) }

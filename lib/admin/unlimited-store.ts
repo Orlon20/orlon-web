@@ -1,4 +1,4 @@
-import { d1Mutate, d1Read, d1Ready } from "@/lib/server/d1"
+import { d1, d1Mutate, d1Read, d1Ready } from "@/lib/server/d1"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 
@@ -54,7 +54,7 @@ function normalizeState(raw: unknown): UnlimitedState {
 
 export async function readUnlimitedModels(): Promise<UnlimitedState> {
   try {
-    if (await d1Ready()) {
+    if (await d1()) {
       const row = await d1Read<UnlimitedState>(KEY)
       return normalizeState(row?.value)
     }

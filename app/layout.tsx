@@ -200,14 +200,16 @@ export default async function RootLayout({
     )
   }
 
-  const userProfile = await getUserProfile()
   // Resolve the Orlon account before the first paint so signed-out controls
   // never flash while a session is restored. The token never leaves the server.
-  const session = await getSession(
-    new Request("http://orlon.local/", {
-      headers: { cookie: requestHeaders.get("cookie") ?? "" },
-    })
-  )
+  const [userProfile, session] = await Promise.all([
+    getUserProfile(),
+    getSession(
+      new Request("http://orlon.local/", {
+        headers: { cookie: requestHeaders.get("cookie") ?? "" },
+      })
+    ),
+  ])
   const initialAccount: OrlonAccountState =
     session.state === "signedIn" || session.state === "pending"
       ? { state: session.state, user: session.user }
@@ -219,7 +221,10 @@ export default async function RootLayout({
   // Appearance travels with the account. Reading it here means a second
   // device paints the same theme and accent on its first frame, not after
   // hydration.
-  const accountTheme = accountId ? await getAccountTheme(accountId) : null
+  // It loads beside the profile: neither needs the other's answer.
+  const themeLoading = accountId
+    ? getAccountTheme(accountId).catch(() => null)
+    : Promise.resolve(null)
   let initialProfile: OrlonProfile | null = null
   if (session.state === "signedIn") {
     try {
@@ -253,6 +258,7 @@ export default async function RootLayout({
       // fall back to client profile fetch + local cache
     }
   }
+  const accountTheme = await themeLoading
   // The sidebar cookie is written on every toggle; fall back to the saved
   // layout preference so the first server render already has the right width.
   const cookieStore = await cookies()

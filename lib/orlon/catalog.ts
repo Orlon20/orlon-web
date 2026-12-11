@@ -1,4 +1,5 @@
 import type { ModelConfig } from "@/lib/models/types"
+import { keepAlive } from "@/lib/server/background"
 
 const DEFAULT_API_ORIGIN = "https://api.orlon.org"
 const ORLON_API_BASE_URL = (
@@ -50,6 +51,8 @@ async function catalogFetch(path: string, init: RequestInit): Promise<Response> 
 }
 
 const CACHE_DURATION_MS = 5 * 60 * 1000
+/** A list this old is still shown at once while a newer one is fetched. */
+const SERVE_STALE_MS = 60 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 8000
 
 type OrlonTier = "free" | "go" | "plus" | "pro"
@@ -293,12 +296,19 @@ export async function getOrlonModels(
   }
 
   const running = inFlight.get(viewer.key)
-  if (!force && running) return running
-
-  const promise = fetchCatalog(viewer).finally(() => {
-    inFlight.delete(viewer.key)
-  })
-  inFlight.set(viewer.key, promise)
+  const promise =
+    !force && running
+      ? running
+      : fetchCatalog(viewer).finally(() => {
+          if (inFlight.get(viewer.key) === promise) inFlight.delete(viewer.key)
+        })
+  if (promise !== running) inFlight.set(viewer.key, promise)
+  // Nobody waits for a routine refresh. The plan is part of the viewer's key,
+  // and the API checks access again, so an older list can't unlock anything.
+  if (!force && cache && Date.now() - cache.fetchedAt < SERVE_STALE_MS) {
+    if (promise !== running) void keepAlive(promise)
+    return { models: cache.models, fetchedAt: cache.fetchedAt, stale: false }
+  }
   return promise
 }
 

@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/orlon/api-client"
+import { galleryThumb } from "@/lib/orlon/gallery-thumb"
 import { fail, json, readBody } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
@@ -41,7 +42,8 @@ function upstreamPath(
 type Ctx = { params: Promise<{ path?: string[] }> }
 
 export async function GET(request: Request, { params }: Ctx) {
-  const target = upstreamPath((await params).path ?? [])
+  const parts = (await params).path ?? []
+  const target = upstreamPath(parts)
   if (!target) return fail(404, "Not found.")
 
   const query = new URLSearchParams()
@@ -58,16 +60,18 @@ export async function GET(request: Request, { params }: Ctx) {
 
   let reply: Response
   try {
-    reply = await apiFetch(
-      `${target.path}${query.size ? `?${query}` : ""}`,
-      {
+    const load = () =>
+      apiFetch(`${target.path}${query.size ? `?${query}` : ""}`, {
         headers: target.binary
           ? { ...orlonHeaders(device, token), Accept: "image/*" }
           : orlonHeaders(device, token),
         cache: "no-store",
         signal: AbortSignal.timeout(10_000),
-      }
-    )
+      })
+    reply =
+      target.binary && parts[1] === "thumb"
+        ? await galleryThumb(parts[0], load)
+        : await load()
   } catch {
     return fail(503, "The gallery couldn't load. Try again.", cookies)
   }
