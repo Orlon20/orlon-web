@@ -198,3 +198,49 @@ test("the second backup joins when the first is silent or fails", async () => {
   assert.equal(used, false)
   assert.equal(await firstToWrite([async () => null, async () => null], 10), null)
 })
+
+const step = (id, phase, state) => `8:${JSON.stringify([{ type: "orlon-activity", step: { id, phase, state } }])}`
+
+test("lookup progress is shown while it happens, and only once", async () => {
+  const { closeLookups, isLookupProgress } = await import("../lib/orlon/hedge.ts")
+  const turn = '8:[{"type":"orlon-turn","conversationId":"c","userMessageId":"u"}]'
+  const out = hedgeFirstText({
+    primary: stream([[1, turn], [5, step("1", "search", "active")], [250, step("1", "search", "completed")], [5, step("2", "generation", "active")], [20, '0:"Answer"']]),
+    startBackup: async () => null,
+    afterMs: 2000,
+    progress: { show: isLookupProgress, close: (shown) => closeLookups(shown, true) },
+  })
+  const began = Date.now()
+  const reader = out.body.getReader()
+  const first = new TextDecoder().decode((await reader.read()).value)
+  assert.ok(Date.now() - began < 150, "it doesn't wait for the answer")
+  assert.equal(first.trim(), step("1", "search", "active"))
+  let rest = ""
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    rest += new TextDecoder().decode(value)
+  }
+  assert.deepEqual(rest.trim().split("\n"), [step("1", "search", "completed"), turn, step("2", "generation", "active"), '0:"Answer"'])
+})
+
+test("a backup that takes over closes the lookup it interrupted", async () => {
+  const { closeLookups, isLookupProgress } = await import("../lib/orlon/hedge.ts")
+  for (const [found, state] of [[true, "completed"], [false, "cancelled"]]) {
+    const out = hedgeFirstText({
+      primary: stream([[1, step("1", "search", "active")], [3000, '0:"late"']]),
+      startBackup: async () => stream([[1, '0:"From the backup"']]),
+      afterMs: 60,
+      progress: { show: isLookupProgress, close: (shown) => closeLookups(shown, found) },
+    })
+    assert.deepEqual(await read(out), [step("1", "search", "active"), step("1", "search", state), '0:"From the backup"'])
+  }
+})
+
+test("only plain lookup lines count as progress", async () => {
+  const { isLookupProgress } = await import("../lib/orlon/hedge.ts")
+  assert.equal(isLookupProgress(step("1", "generation", "active")), false)
+  assert.equal(isLookupProgress('8:[{"type":"orlon-turn"},{"type":"orlon-activity","step":{"id":"1","phase":"search","state":"active"}}]'), false)
+  assert.equal(isLookupProgress('0:"text"'), false)
+  assert.equal(isLookupProgress("8:broken"), false)
+})

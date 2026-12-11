@@ -68,8 +68,51 @@ export function abandonedTurnOf(
  * Looking things up is real work, so that time isn't counted here.
  */
 export const SEARCHED_WRITING_HEDGE_MS = 1500
-/** A searched turn that hasn't even started writing by now has stalled. */
-export const SEARCHED_HEDGE_MS = 8000
+/**
+ * A searched turn that hasn't even started writing by now has stalled. Its
+ * progress is on screen meanwhile, and a backup that starts before the search
+ * has found anything can only say that it couldn't check.
+ */
+export const SEARCHED_HEDGE_MS = 10_000
+
+/** The steps on a line that holds nothing but activity, else null. */
+function stepsOn(line: string): Record<string, unknown>[] | null {
+  if (!line.startsWith("8:")) return null
+  try {
+    const parts = JSON.parse(line.slice(2)) as unknown
+    if (!Array.isArray(parts) || !parts.length) return null
+    const steps = parts.map((part) =>
+      part?.type === "orlon-activity" && part.step && typeof part.step === "object"
+        ? (part.step as Record<string, unknown>)
+        : null
+    )
+    return steps.every(Boolean) ? (steps as Record<string, unknown>[]) : null
+  } catch {
+    return null
+  }
+}
+
+/** True for a line that only says what is being looked up. */
+export function isLookupProgress(line: string) {
+  return stepsOn(line)?.every((step) => step.phase !== "generation") ?? false
+}
+
+/**
+ * Lines that close the lookups still shown as running, for when the backup
+ * takes over: done when something had been found, stopped when not.
+ */
+export function closeLookups(shown: readonly string[], found: boolean): string[] {
+  const open = new Map<unknown, Record<string, unknown>>()
+  for (const line of shown)
+    for (const step of stepsOn(line) ?? [])
+      if (step.state === "active") open.set(step.id, step)
+      else open.delete(step.id)
+  if (!open.size) return []
+  const state = found ? "completed" : "cancelled"
+  return [
+    `8:${JSON.stringify([...open.values()].map(({ id, phase }) => ({ type: "orlon-activity", step: { id, phase, state } })))}`,
+  ]
+}
 
 /** True for the activity line that says the answer itself is being written. */
 export function startsWriting(line: string) {
@@ -150,6 +193,7 @@ export function hedgeFirstText({
   startBackup,
   afterMs,
   writing,
+  progress,
   signal,
   onOutcome,
   headers,
@@ -158,6 +202,14 @@ export function hedgeFirstText({
   startBackup: (primaryHeld: readonly string[]) => Promise<Response | null>
   afterMs: number
   writing?: { seen: (line: string) => boolean; afterMs: number }
+  /**
+   * Main reply lines to show at once instead of holding back, and the lines
+   * that finish them off if the backup is the one that answers.
+   */
+  progress?: {
+    show: (line: string) => boolean
+    close: (shown: readonly string[], primaryHeld: readonly string[]) => string[]
+  }
   signal?: AbortSignal
   onOutcome?: (outcome: HedgeOutcome, primaryHeld: readonly string[]) => void
   headers?: HeadersInit
@@ -167,6 +219,8 @@ export function hedgeFirstText({
   const encoder = new TextEncoder()
   let backup: Source | null = null
   let closed = false
+  const shown: string[] = []
+  let showNow: (line: string) => void = () => {}
   let timer: ReturnType<typeof setTimeout> | undefined
   let writingTimer: ReturnType<typeof setTimeout> | undefined
   const stopTimers = () => {
@@ -242,9 +296,15 @@ export function hedgeFirstText({
         try {
           while (!main.done && !main.texted) {
             await pull(main)
-            for (; writing && !writingTimer && checked < main.held.length; checked++)
-              if (writing.seen(main.held[checked]))
+            for (; checked < main.held.length; checked++) {
+              const line = main.held[checked]
+              if (writing && !writingTimer && writing.seen(line))
                 writingTimer = setTimeout(() => void launch(), writing.afterMs)
+              if (!decided && progress?.show(line)) {
+                shown.push(line)
+                showNow(line)
+              }
+            }
           }
         } catch (error) {
           mainError = error ?? new Error("The reply was interrupted.")
@@ -257,10 +317,15 @@ export function hedgeFirstText({
 
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
+      const send = (lines: readonly string[]) => {
+        if (lines.length) controller.enqueue(encoder.encode(lines.join("\n") + "\n"))
+      }
       const emit = (src: Source) => {
-        if (src.held.length)
-          controller.enqueue(encoder.encode(src.held.join("\n") + "\n"))
+        send(src.held)
         src.held = []
+      }
+      showNow = (line) => {
+        if (!closed) send([line])
       }
       try {
         const winner = await race()
@@ -269,6 +334,11 @@ export function hedgeFirstText({
         onOutcome?.(winner === main ? "primary" : "backup", main.held)
 
         // Release the winner's held lines, then stream the rest through.
+        // Progress already on screen is not sent a second time.
+        if (winner === main) {
+          const sent = new Set(shown)
+          main.held = main.held.filter((line) => !sent.has(line))
+        } else if (progress && shown.length) send(progress.close(shown, main.held))
         emit(winner)
         while (!winner.done) {
           if (signal?.aborted) throw new Error("aborted")

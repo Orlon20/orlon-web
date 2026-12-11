@@ -58,7 +58,7 @@ import {
   wantsComposioTools,
 } from "./composio-stream"
 import { orlonChatStream } from "./orlon"
-import { abandonedTurnOf, FIRST_WORDS_HEDGE_MS, firstResponding, hedgeBackupModel, hedgeFirstText, SEARCHED_HEDGE_MS, SEARCHED_WRITING_HEDGE_MS, startsWriting } from "@/lib/orlon/hedge"
+import { abandonedTurnOf, closeLookups, FIRST_WORDS_HEDGE_MS, firstResponding, hedgeBackupModel, hedgeFirstText, isLookupProgress, SEARCHED_HEDGE_MS, SEARCHED_WRITING_HEDGE_MS, startsWriting } from "@/lib/orlon/hedge"
 import { sourcesIn, workersAiBackup } from "@/lib/orlon/workers-ai-backup"
 import { orlonPipelineStream, trimAbandonedTurn, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
@@ -782,6 +782,13 @@ export async function POST(req: Request) {
           afterMs: allowWeb ? SEARCHED_HEDGE_MS : FIRST_WORDS_HEDGE_MS,
           writing: allowWeb
             ? { seen: startsWriting, afterMs: SEARCHED_WRITING_HEDGE_MS }
+            : undefined,
+          // "Searching the web" is shown while it happens, not afterwards.
+          progress: allowWeb
+            ? {
+                show: isLookupProgress,
+                close: (shown, held) => closeLookups(shown, sourcesIn(held).length > 0),
+              }
             : undefined,
           signal: req.signal,
           headers: result.response.headers,
