@@ -8,6 +8,7 @@
 import { imageIntent } from "../create-image/intent"
 import type { ConversationAnalysis } from "./context"
 import { DEVELOPMENTS, needsWebSearch, normalizeInformal } from "./search-intent"
+import { detectSocialIntent } from "../integrations/monid"
 
 export type IntentKind =
   | "conversation"
@@ -35,6 +36,7 @@ export type IntentProfile = {
     imageSearch: boolean
     discover: boolean
     adaptiveUi: boolean
+    social: boolean
   }
   responseStyle: ResponseStyle
   recommendedEffort: EffortLevel
@@ -209,6 +211,9 @@ export function classifyIntent(
       imageSearch: isImageRetrieval,
       discover: intents.includes("opportunity_discovery"),
       adaptiveUi: INTERACTIVE_REQUEST.test(text) && !isGen,
+      // A social platform (or a link to one) the person is asking about: the
+      // free Monid lookups answer this from live posts, not training data.
+      social: Boolean(detectSocialIntent(text)) && !isGen && !isImageAnalysis,
     },
     responseStyle,
     recommendedEffort,

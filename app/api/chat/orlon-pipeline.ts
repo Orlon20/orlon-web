@@ -62,6 +62,13 @@ export type PipelineOptions = {
   /** The local history changed (an edit), so Orlon's copy must be aligned. */
   edited?: boolean
   /**
+   * Sources already gathered by the caller (Monid free lookups). They are
+   * shown with the answer alongside whatever the pipeline finds itself.
+   */
+  extraSources?: OrlonSource[]
+  /** The caller already gathered current information for this turn. */
+  skipResearch?: boolean
+  /**
    * How long an empty answer may have taken before it is not worth retrying.
    * A route that is deterministically out of output room fails again after the
    * same wait, so a slow empty answer is reported at once instead of doubling
@@ -351,6 +358,7 @@ export async function orlonPipelineStream(
   const baseBody = {
     message: text || "Look at the attached file.",
     ...(options.web !== undefined ? { web: options.web } : {}),
+    ...(options.skipResearch ? { research_depth: "quick" } : {}),
     ...(clientId ? { client_id: clientId } : {}),
     ...(options.model ? { model: options.model } : {}),
     ...(instructions ? { instructions } : {}),
@@ -480,7 +488,8 @@ export async function orlonPipelineStream(
 
       const pump = async (
         body: ReadableStream<Uint8Array>,
-        holdDone: boolean
+        holdDone: boolean,
+        extraSources: OrlonSource[] = []
       ) => {
         const startedAt = Date.now()
         const track = activityTracker(text, ++attempt)
@@ -609,7 +618,16 @@ export async function orlonPipelineStream(
               conversationId: String(data.conversation_id || ""),
               messageId: String(data.message_id || ""),
               searched: data.searched === true,
-              ...(sources.length ? { sources } : {}),
+              ...(sources.length || extraSources.length
+                ? {
+                    sources: [
+                      ...extraSources,
+                      ...sources.filter(
+                        (s) => s && !extraSources.some((e) => e.url === s.url)
+                      ),
+                    ].slice(0, 20),
+                  }
+                : {}),
               ...(typeof data.content === "string"
                 ? { content: data.content.slice(0, 200_000) }
                 : {}),
@@ -650,6 +668,7 @@ export async function orlonPipelineStream(
             conversationId: turn.conversationId,
             messageId: "",
             searched: turn.searched,
+            ...(extraSources.length ? { sources: extraSources.slice(0, 20) } : {}),
             content: turn.text.slice(0, 200_000),
           }
           if (!holdDone) annotate(turn.done)
@@ -657,7 +676,7 @@ export async function orlonPipelineStream(
         return { ...turn, elapsedMs: Date.now() - startedAt }
       }
 
-      let result = await pump(first, false)
+      let result = await pump(first, false, options.extraSources ?? [])
 
       // A turn can come back with nothing at all: some routes spend the whole
       // output budget on hidden reasoning and report `finish: length` with no
@@ -705,7 +724,7 @@ export async function orlonPipelineStream(
         const previous = result
         if (again?.ok && again.body) {
           annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "completed" } })
-          result = await pump(again.body, false)
+          result = await pump(again.body, false, options.extraSources ?? [])
         } else {
           annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "failed" } })
           annotate({ ...previous.done, content: previous.text })

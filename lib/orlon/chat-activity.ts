@@ -25,6 +25,7 @@ const phases = {
   apps: ["Checking connected apps", "Checked connected apps"],
   image_search: ["Finding images", "Searched for images"],
   verify: ["Checking the answer", "Checked the answer"],
+  social: ["Checking social media", "Checked social media"],
 } as const
 
 export type ActivityPhase = keyof typeof phases
