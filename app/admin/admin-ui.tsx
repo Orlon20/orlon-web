@@ -28,7 +28,7 @@ export function PageHead({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 pb-0.5">
       <div className="min-w-0">
-        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+        <h1 className="text-[22px] leading-7 font-medium tracking-[-0.01em]">
           {title}
         </h1>
         {description && (

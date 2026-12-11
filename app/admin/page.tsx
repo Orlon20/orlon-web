@@ -11,9 +11,15 @@ import {
   RangePicker,
   SectionLocked,
   StatTile,
+  UserAvatar,
 } from "@/app/admin/admin-ui"
 import { TrendChart } from "@/app/admin/charts"
-import { useAdminAudit, useAdminStats } from "@/app/admin/use-admin"
+import {
+  useAdminAudit,
+  useAdminDiagSummary,
+  useAdminNewestUsers,
+  useAdminStats,
+} from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
 import {
   percentChange,
@@ -25,12 +31,15 @@ import {
   type AdminRange,
 } from "@/lib/admin/analytics"
 import {
+  displayName,
   formatAgo,
+  formatDate,
   formatMoney,
   formatMs,
   formatNumber,
   formatPercent,
   PLAN_LABEL,
+  planOf,
 } from "@/lib/admin/format"
 import type { AdminPlan } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
@@ -38,14 +47,13 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  CheckCircle2,
   CircleDollarSign,
-  Cpu,
   MessageSquare,
   RefreshCw,
   Server,
   ShieldCheck,
   UserPlus,
-  Users,
 } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
@@ -99,6 +107,8 @@ export default function AdminOverviewPage() {
   const allowed = can("overview.view")
   const stats = useAdminStats(range * 2, allowed)
   const audit = useAdminAudit(can("audit.view"))
+  const crashes = useAdminDiagSummary("24h", allowed && isOwner)
+  const newest = useAdminNewestUsers(allowed && can("accounts.view"))
 
   const view = useMemo(() => {
     const data = stats.data
@@ -164,6 +174,17 @@ export default function AdminOverviewPage() {
           cost: model.cost || 0,
           averageMs: model.c ? (model.ms || 0) / model.c : 0,
         })),
+      // A model is failing when at least 5% of a meaningful number of requests failed.
+      failing: Object.entries(now.models)
+        .map(([id, model]) => ({
+          id,
+          name: id.replace("cloudflare/@cf/", ""),
+          requests: model.n || 0,
+          errors: model.err || 0,
+        }))
+        .filter((model) => model.requests >= 20 && model.errors / model.requests >= 0.05)
+        .sort((a, b) => b.errors / b.requests - a.errors / a.requests)
+        .slice(0, 3),
       activity: [...(audit.data?.log ?? [])]
         .sort((a, b) => (b.t ?? 0) - (a.t ?? 0))
         .slice(0, 6),
@@ -173,6 +194,8 @@ export default function AdminOverviewPage() {
   const refresh = () => {
     void stats.refetch()
     void audit.refetch()
+    void crashes.refetch()
+    void newest.refetch()
   }
 
   if (!allowed) {
@@ -223,6 +246,7 @@ export default function AdminOverviewPage() {
     previousTokenRate,
     hasTokenData,
     models,
+    failing,
     activity,
   } = view
   const budget = Number(data.alertBudget) || null
@@ -254,37 +278,56 @@ export default function AdminOverviewPage() {
         </Button>
       </PageHead>
 
-      {(data.alerts?.length ?? 0) > 0 && (
-        <div className="border-warning/25 bg-warning/5 rounded-lg border px-3 py-2">
-          <div className="flex items-start gap-2">
-            <AlertTriangle
-              className="text-warning mt-0.5 size-3.5 shrink-0"
-              strokeWidth={1.8}
-            />
-            <div className="min-w-0 space-y-1">
-              {(data.alerts ?? []).slice(0, 4).map((alert, index) => (
-                <p key={index} className="text-xs leading-4">
-                  {alert.text}
-                </p>
-              ))}
-              {(data.alerts?.length ?? 0) > 4 && (
-                <p className="text-muted-foreground text-xs">
-                  +{(data.alerts?.length ?? 0) - 4} more in the owner API
-                </p>
-              )}
-              {isOwner &&
-                data.alerts?.some((alert) => /report/i.test(alert.text)) && (
-                  <Link
-                    href="/admin/reports"
-                    className="text-foreground text-xs font-medium underline underline-offset-4"
-                  >
-                    Open reports
-                  </Link>
-                )}
-            </div>
-          </div>
-        </div>
-      )}
+      <NeedsAttention
+        items={[
+          ...(isOwner && (data.reports ?? 0) > 0
+            ? [
+                {
+                  tone: "warning" as const,
+                  text: `${formatNumber(data.reports)} report${data.reports === 1 ? "" : "s"} waiting for review`,
+                  href: "/admin/reports",
+                  action: "Review",
+                },
+              ]
+            : []),
+          ...(isOwner && (crashes.data?.counts.openIssues ?? 0) > 0
+            ? [
+                {
+                  tone: "warning" as const,
+                  text: `${formatNumber(crashes.data?.counts.openIssues)} open app crash issue${crashes.data?.counts.openIssues === 1 ? "" : "s"} · ${formatNumber(crashes.data?.counts.today)} reports today`,
+                  href: "/admin/diagnostics",
+                  action: "Open",
+                },
+              ]
+            : []),
+          ...(budget && (data.spend?.day ?? 0) >= budget * 0.8
+            ? [
+                {
+                  tone: (data.spend?.day ?? 0) > budget ? ("danger" as const) : ("warning" as const),
+                  text: `Today's spend is ${formatMoney(data.spend?.day)} of the ${formatMoney(budget)} budget`,
+                  href: goAnalytics("cost"),
+                  action: "Costs",
+                },
+              ]
+            : []),
+          ...failing.map((model) => ({
+            tone: "warning" as const,
+            text: `${model.name} failed ${formatPercent(model.errors, model.requests)} of ${formatNumber(model.requests)} requests`,
+            href: goAnalytics("reliability"),
+            action: "Details",
+          })),
+          ...(data.system?.backups && !data.system.backups.done
+            ? [{ tone: "warning" as const, text: "The last backup didn't finish" }]
+            : []),
+          // Report alerts are covered by the reports row above.
+          ...(data.alerts ?? [])
+            .filter((alert) => !(isOwner && /report/i.test(alert.text)))
+            .map((alert) => ({
+              tone: alert.level === "bad" ? ("danger" as const) : ("warning" as const),
+              text: alert.text,
+            })),
+        ]}
+      />
 
       <div className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @6xl:grid-cols-6">
         <StatTile
@@ -452,7 +495,7 @@ export default function AdminOverviewPage() {
               ].map(({ label, value }) => (
                 <div key={label} className="min-w-0">
                   <dt className="text-muted-foreground text-xs">{label}</dt>
-                  <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 text-base font-semibold [overflow-wrap:anywhere] sm:text-lg">
+                  <dd className="mt-1 flex flex-wrap items-baseline gap-x-2 text-base font-medium [overflow-wrap:anywhere] sm:text-lg">
                     {formatNumber(value)}
                     {label === "Per request" && tokenRate !== null && previousTokenRate !== null && (
                       <Delta value={percentChange(tokenRate, previousTokenRate)} label={compareLabel} />
@@ -496,6 +539,28 @@ export default function AdminOverviewPage() {
             label={`New accounts per day for the last ${range} days`}
             format={formatNumber}
           />
+          {(newest.data?.length ?? 0) > 0 && (
+            <ul className="border-border/40 mt-3 divide-y divide-border/40 border-t">
+              {newest.data?.map((user) => (
+                <li key={user.username}>
+                  <Link
+                    href={`/admin/users/${user.username}`}
+                    className="hover:bg-accent/50 focus-visible:ring-ring -mx-2 flex items-center gap-2.5 rounded-md px-2 py-2 text-xs outline-none focus-visible:ring-[3px]"
+                  >
+                    <UserAvatar user={user} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{displayName(user)}</span>
+                      <span className="text-muted-foreground block truncate">@{user.username}</span>
+                    </span>
+                    <span className="text-muted-foreground shrink-0">{PLAN_LABEL[planOf(user)]}</span>
+                    <span className="text-muted-foreground w-20 shrink-0 text-right tabular-nums">
+                      {formatDate(user.created)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
 
         <Panel
@@ -505,7 +570,7 @@ export default function AdminOverviewPage() {
         >
           {models.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-xs">
+              <table className="w-full min-w-[420px] text-left text-xs">
                 <thead className="bg-background/35 text-muted-foreground">
                   <tr className="border-border/50 border-b">
                     <th className="px-4 py-2 font-medium">Model</th>
@@ -513,7 +578,7 @@ export default function AdminOverviewPage() {
                       Requests
                     </th>
                     <th className="py-2 pr-2.5 text-right font-medium">
-                      Errors
+                      Failed
                     </th>
                     <th className="py-2 pr-4 text-right font-medium">
                       Reply
@@ -546,7 +611,9 @@ export default function AdminOverviewPage() {
                           model.errors > 0 && "text-warning"
                         )}
                       >
-                        {formatNumber(model.errors)}
+                        {model.errors
+                          ? formatPercent(model.errors, model.requests)
+                          : "0"}
                       </td>
                       <td className="text-muted-foreground py-2.5 pr-4 text-right tabular-nums">
                         {formatMs(model.averageMs)}
@@ -579,7 +646,7 @@ export default function AdminOverviewPage() {
                 >
                   <p className="text-xs leading-4">{entry.what}</p>
                   <span className="text-muted-foreground shrink-0 text-xs">
-                    {entry.t ? formatAgo(entry.t) : "—"}
+                    {entry.t ? formatAgo(entry.t) : ""}
                   </span>
                 </div>
               ))}
@@ -610,13 +677,15 @@ export default function AdminOverviewPage() {
                 </div>
               </div>
             )}
-            <div className="flex items-center justify-between gap-3 py-1.5 text-xs first:pt-0 last:pb-0">
-              <span className="text-muted-foreground">Chat reply speed</span>
-              <span className="tabular-nums">
-                {formatMs(now.latency.chat?.average)} avg ·{" "}
-                {formatMs(now.latency.chat?.p95)} p95
-              </span>
-            </div>
+            {now.latency.chat?.average ? (
+              <div className="flex items-center justify-between gap-3 py-1.5 text-xs first:pt-0 last:pb-0">
+                <span className="text-muted-foreground">Chat reply speed</span>
+                <span className="tabular-nums">
+                  {formatMs(now.latency.chat.average)} avg ·{" "}
+                  {formatMs(now.latency.chat.p95)} p95
+                </span>
+              </div>
+            ) : null}
             <div className="flex items-center justify-between gap-3 py-1.5 text-xs">
               <span className="text-muted-foreground">Suspended accounts</span>
               <span className="tabular-nums">
@@ -658,18 +727,55 @@ export default function AdminOverviewPage() {
         </Panel>
       </div>
 
-      <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-        <span className="inline-flex items-center gap-1">
-          <Cpu className="size-3" strokeWidth={1.8} />
-          Figures come from the live owner API.
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Users className="size-3" strokeWidth={1.8} />
-          Selected range: last {range} days.
-        </span>
-        <span>Failure rate now: {formatPercent(now.errors, now.requests)}</span>
-        <span className="ml-auto">Last day: {data.days?.at(-1)?.day}</span>
-      </div>
+      <p className="text-muted-foreground text-xs tabular-nums">
+        Live from the owner API · last day {data.days?.at(-1)?.day ?? "not reported"}
+      </p>
     </div>
+  )
+}
+
+type AttentionItem = {
+  tone: "warning" | "danger"
+  text: string
+  href?: string
+  action?: string
+}
+
+/** What the owner should look at today, each with the page that fixes it. Quiet when there is nothing. */
+function NeedsAttention({ items }: { items: AttentionItem[] }) {
+  if (!items.length) {
+    return (
+      <p className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
+        <CheckCircle2 className="text-success size-3.5" strokeWidth={1.8} />
+        Nothing needs attention
+      </p>
+    )
+  }
+  return (
+    <Panel title="Needs attention" flush>
+      <ul className="divide-border/40 divide-y">
+        {items.map((item, index) => (
+          <li key={index} className="flex items-center gap-2.5 px-4 py-2.5 text-xs">
+            <span
+              aria-hidden
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                item.tone === "danger" ? "bg-destructive" : "bg-warning"
+              )}
+            />
+            <span className="min-w-0 flex-1 leading-4">{item.text}</span>
+            {item.href && (
+              <Link
+                href={item.href}
+                className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-0.5 font-medium"
+              >
+                {item.action ?? "Open"}
+                <ArrowRight className="size-3" strokeWidth={1.8} />
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Panel>
   )
 }
