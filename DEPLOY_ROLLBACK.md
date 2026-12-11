@@ -1,4 +1,32 @@
-# Latest app deploy — 2026-12-10
+# Latest deploy — 2026-12-10 (second): app and API
+
+| Worker | Active version | Source | Previous version |
+|---|---|---|---|
+| `orlon-v3-prod` | `eeb32500-b8f0-4af4-a678-beafd7718699` | `chat-polish` @ `fdb233e` | `39bb59b1-6f12-4ead-bbcc-60ce83722179` |
+| `quark-proxy` | `3946dc52-fb14-482e-9c05-3c9d8e3173bc` | `~/orlon-proxy-hotfix` `proxy-do-hotfix` @ `2761f57` | `0ced6f8c-1429-48a9-b55a-de08d2dcced4` |
+
+App: steady chat replies and compact layout, closed 3D shapes, the rebuilt
+Sketch, real gallery thumbnails (kept in `NEXT_INC_CACHE_KV` under
+`gallery-thumb:`). API: only `src/model3d.js` changed (3D examples, and 16,000
+tokens for High quality). Each can be rolled back alone:
+
+```bash
+cd /home/john/orlon-new
+npx wrangler rollback 39bb59b1-6f12-4ead-bbcc-60ce83722179 --name orlon-v3-prod
+
+cd ~/orlon-proxy-hotfix/proxy
+npx wrangler rollback 0ced6f8c-1429-48a9-b55a-de08d2dcced4 --name quark-proxy
+```
+
+`proxy-do-hotfix` is the live API line. `orlon-proxy-gpu` and
+`orlon-proxy-perf` are older and not contained in it: never deploy from them.
+
+After deploy: smoke passed; a gallery page is 1.0 MB (was 9.6 MB); a real guest
+reply began in 3.6s.
+
+---
+
+# App deploy — 2026-12-10 (first)
 
 `orlon-v3-prod` is now version `39bb59b1-6f12-4ead-bbcc-60ce83722179`, built from
 `chat-polish` @ `f4169f4`: picture downloading, copying and sharing work for
