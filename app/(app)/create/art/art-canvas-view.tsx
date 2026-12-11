@@ -36,6 +36,7 @@ import {
   type GuideOverlayId,
   type PaperTone,
 } from "@/lib/create-art/presets"
+import { savePicture } from "@/app/components/images/image-actions"
 import { extractChatImage } from "@/lib/create-image/chat"
 import { normalizeError, type NormalizedError } from "@/lib/errors"
 import { csrfToken, fetchClient } from "@/lib/fetch"
@@ -662,29 +663,6 @@ export function ArtCanvasView() {
     reader.readAsDataURL(file)
   }
 
-  const downloadDataUrl = async (src: string, filename: string) => {
-    // Private result URLs need the session cookie; a plain <a download> does
-    // not send one, so fetch it as a blob first. Data URLs keep the simple path.
-    let href = src
-    let revoke: string | null = null
-    if (!src.startsWith("data:")) {
-      try {
-        const res = await fetch(src, { credentials: "same-origin" })
-        if (!res.ok) throw new Error(String(res.status))
-        revoke = URL.createObjectURL(await res.blob())
-        href = revoke
-      } catch {
-        toast({ title: "Couldn't download that image.", status: "error" })
-        return
-      }
-    }
-    const a = document.createElement("a")
-    a.href = href
-    a.download = filename
-    a.click()
-    if (revoke) window.setTimeout(() => URL.revokeObjectURL(revoke!), 1000)
-  }
-
   const sendTo3DCreator = (imageSrc: string) => {
     try {
       window.sessionStorage.setItem(
@@ -920,7 +898,7 @@ export function ArtCanvasView() {
               disabled={!hasDrawn}
               onClick={() => {
                 const url = canvasRef.current?.toDataURL("image/png")
-                if (url) void downloadDataUrl(url, "orlon-sketch.png")
+                if (url) void savePicture({ src: url, name: "orlon-sketch" })
               }}
               className={HEADER_BUTTON}
             >
@@ -1373,7 +1351,7 @@ export function ArtCanvasView() {
                           <Button
                             type="button"
                             variant="ghost"
-                            onClick={() => void downloadDataUrl(activeResult.src, "orlon-improved-art.png")}
+                            onClick={() => void savePicture({ src: activeResult.src, name: "orlon-improved-art" })}
                             aria-label="Save image"
                             className={cn(HEADER_BUTTON, "ml-auto w-11 px-0 md:w-9")}
                           >

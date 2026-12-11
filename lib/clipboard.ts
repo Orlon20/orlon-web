@@ -1,3 +1,5 @@
+import { imageBlob } from "./image-file"
+
 /**
  * Copy text in both secure and plain-HTTP contexts. The async Clipboard API
  * is unavailable on http origins and in some embedded browsers, so a
@@ -54,9 +56,7 @@ export async function copyImage(src: string): Promise<void> {
   }
 
   const png = (async () => {
-    const response = await fetch(src)
-    if (!response.ok) throw new Error("The image couldn't load.")
-    const bitmap = await createImageBitmap(await response.blob())
+    const bitmap = await createImageBitmap(await imageBlob(src))
     const canvas = document.createElement("canvas")
     canvas.width = bitmap.width
     canvas.height = bitmap.height

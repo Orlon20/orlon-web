@@ -1,8 +1,8 @@
 "use client"
 
 import { AddToGallery } from "@/app/components/images/add-to-gallery"
+import { savePicture, sharePicture } from "@/app/components/images/image-actions"
 import { ImageViewer } from "@/app/components/images/image-viewer"
-import { downloadNameOf, shareImage } from "@/app/components/images/share-image"
 import { toast } from "@/components/ui/toast"
 import { copyImage } from "@/lib/clipboard"
 import type { chatImageOf } from "@/lib/create-image/chat"
@@ -43,7 +43,6 @@ function GeneratedImageInner({
   // (made by the backup service) exist in this chat alone.
   const galleryId =
     image.id && !image.src.startsWith("data:") ? image.id : undefined
-  const downloadName = downloadNameOf({ src: image.src, galleryId })
   const viewable = useMemo(
     () => [{ key: image.src, src: image.src, title: image.title, galleryId }],
     [image.src, image.title, galleryId]
@@ -81,10 +80,8 @@ function GeneratedImageInner({
 
   const share = async () => {
     setSharing(true)
-    const shared = await shareImage({ src: image.src, galleryId })
+    await sharePicture({ src: image.src, galleryId })
     setSharing(false)
-    // Browsers without a share sheet get the picture on the clipboard.
-    if (shared === "unavailable") await copy()
   }
 
   return (
@@ -141,9 +138,9 @@ function GeneratedImageInner({
             <button type="button" className={`${IMAGE_ACTION} pointer-coarse:hidden`} aria-label={copied ? "Image copied" : "Copy image"} title={copied ? "Copied" : "Copy image"} onClick={() => void copy()}>
               {copied ? <Check aria-hidden className="size-4" strokeWidth={2} /> : <Copy aria-hidden className="size-4" strokeWidth={1.8} />}
             </button>
-            <a href={image.src} download={downloadName} className={IMAGE_ACTION} aria-label="Download image" title="Download image">
+            <button type="button" className={IMAGE_ACTION} aria-label="Download image" title="Download image" onClick={() => void savePicture({ src: image.src, galleryId })}>
               <Download aria-hidden className="size-4" strokeWidth={1.8} />
-            </a>
+            </button>
           </div>
         ) : null}
         {loaded && !failed && onRedo ? (

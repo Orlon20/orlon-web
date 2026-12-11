@@ -8,10 +8,10 @@
 export const ANDROID_APP = {
   name: "Orlon for Android",
   packageId: "org.orlon.chat",
-  version: "1.0.4",
+  version: "1.0.5",
   href: "/downloads/orlon.apk",
   filename: "orlon.apk",
-  sizeBytes: 42947,
+  sizeBytes: 47043,
 } as const
 
 export function formatSmallSize(bytes: number): string {

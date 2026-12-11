@@ -7,8 +7,8 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { Check, Copy, Download, Pencil, Share2, Trash2, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { AddToGallery } from "./add-to-gallery"
+import { savePicture, sharePicture } from "./image-actions"
 import { ImageStage, type StageImage } from "./image-stage"
-import { downloadNameOf, shareImage } from "./share-image"
 
 export type ViewerImage = StageImage & {
   /** Set only when this picture can be added to the public gallery. */
@@ -124,10 +124,8 @@ function ViewerBody({
 
   const share = async () => {
     setSharing(true)
-    const shared = await shareImage(image)
+    await sharePicture(image)
     setSharing(false)
-    // Browsers without a share sheet get the picture on the clipboard.
-    if (shared === "unavailable") await copy()
   }
 
   const bar = cn(
@@ -206,9 +204,9 @@ function ViewerBody({
             <Copy aria-hidden className="size-[18px]" strokeWidth={1.8} />
           )}
         </button>
-        <a href={image.src} download={downloadNameOf(image)} className={CONTROL} aria-label="Download image" title="Download">
+        <button type="button" className={CONTROL} aria-label="Download image" title="Download" onClick={() => void savePicture(image)}>
           <Download aria-hidden className="size-[18px]" strokeWidth={1.8} />
-        </a>
+        </button>
       </footer>
     </>
   )

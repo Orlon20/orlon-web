@@ -1,6 +1,7 @@
 "use client"
 
 import { copyImage } from "@/lib/clipboard"
+import { savePicture } from "@/app/components/images/image-actions"
 import { ImageStage } from "@/app/components/images/image-stage"
 import { useDelayedLoading } from "@/app/hooks/use-delayed-loading"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -552,15 +553,14 @@ function Viewer({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="min-w-40">
-                    <DropdownMenuItem asChild>
-                      <a
-                        href={imageUrl(item.id)}
-                        download={`orlon-${item.id.slice(0, 8)}`}
-                        className="flex min-h-11 items-center gap-2"
-                      >
-                        <Download {...ICON} className="size-4" />
-                        Download
-                      </a>
+                    <DropdownMenuItem
+                      className="flex min-h-11 items-center gap-2"
+                      onSelect={() =>
+                        void savePicture({ src: imageUrl(item.id), galleryId: item.id })
+                      }
+                    >
+                      <Download {...ICON} className="size-4" />
+                      Download
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <a

@@ -10,8 +10,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { savePicture } from "@/app/components/images/image-actions"
 import { ImageViewer, type ViewerImage } from "@/app/components/images/image-viewer"
-import { downloadNameOf } from "@/app/components/images/share-image"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -164,13 +164,12 @@ export function ImageLibrary({
                           <Pencil /> Edit in chat
                         </DropdownMenuItem>
                       )}
-                      <DropdownMenuItem asChild>
-                        <a
-                          href={imageSrc(image)}
-                          download={downloadNameOf({ src: imageSrc(image), galleryId: image.id })}
-                        >
-                          <Download /> Download
-                        </a>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          void savePicture({ src: imageSrc(image), galleryId: image.id })
+                        }
+                      >
+                        <Download /> Download
                       </DropdownMenuItem>
                       {signedIn && !image.fallback && (
                         <DropdownMenuItem
