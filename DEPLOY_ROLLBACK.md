@@ -1,3 +1,17 @@
+# Latest change — 2026-12-11: three free Cloudflare models
+
+`quark-proxy` is now `973f0c28-0d05-49f5-b3bd-96c683d7f1b8` (`proxy-do-hotfix` @ `be0ee9f`, previous `cd7d74f0`):
+Workers AI's gpt-oss-20b in the catalog, and `POST /v1/console/models/tier {id, tier}`, which changes one model's
+tier and nothing else. With it the owner made these free for everyone, guests included (about $0.0003–0.0006 a
+reply, no daily cap): `cloudflare/@cf/openai/gpt-oss-20b`, `cloudflare/@cf/google/gemma-4-26b-a4b-it`,
+`cloudflare/@cf/mistralai/mistral-small-3.1-24b-instruct`. All three answered as a guest in 0.5–1.4s. The free
+Cloudflare gpt-oss-20b now stands in for the Plus-only Groq route of the same model.
+
+To hide any of them again, set its tier to `off` (the same call with `"tier":"off"`), using the Next server's
+`ORLON_ADMIN_KEY`. Rolling the Worker back keeps the tiers but drops the gpt-oss-20b route.
+
+---
+
 # Latest deploy — 2026-12-11: API keys page, Groq, faster search, design polish
 
 | Worker | Active version | Source | Previous version |
