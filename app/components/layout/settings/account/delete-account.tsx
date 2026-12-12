@@ -44,21 +44,27 @@ export function DeleteAccount({
   const [password, setPassword] = useState("")
   const [typed, setTyped] = useState("")
   const [error, setError] = useState<string | null>(null)
+  // Which field a field-specific error belongs to (401 = wrong password).
+  const [errorField, setErrorField] = useState<"password" | null>(null)
   const [busy, setBusy] = useState(false)
   const passwordId = useId()
   const confirmId = useId()
+  const passwordHintId = useId()
+  const errorId = useId()
   const ready = typed.trim().toUpperCase() === CONFIRM_WORD && !busy
 
   const reset = () => {
     setPassword("")
     setTyped("")
     setError(null)
+    setErrorField(null)
   }
 
   const handleDelete = async () => {
     if (!ready) return
     setBusy(true)
     setError(null)
+    setErrorField(null)
     try {
       const response = await fetchClient("/api/orlon/account/delete", {
         method: "POST",
@@ -74,6 +80,7 @@ export function DeleteAccount({
               ? "That password isn't right."
               : "Your account couldn't be deleted. Try again.")
         )
+        if (response.status === 401) setErrorField("password")
         return
       }
       // The account is gone: its chats on this device go with it.
@@ -143,10 +150,22 @@ export function DeleteAccount({
                 type="password"
                 autoComplete="current-password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                aria-invalid={
+                  errorField === "password" ? true : undefined
+                }
+                aria-describedby={
+                  error ? `${passwordHintId} ${errorId}` : passwordHintId
+                }
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  if (errorField === "password") {
+                    setErrorField(null)
+                    setError(null)
+                  }
+                }}
                 className="h-10"
               />
-              <p className="text-muted-foreground text-xs">
+              <p id={passwordHintId} className="text-muted-foreground text-xs">
                 Leave blank if you sign in with Google.
               </p>
             </div>
@@ -159,12 +178,19 @@ export function DeleteAccount({
                 value={typed}
                 autoComplete="off"
                 autoCapitalize="characters"
+                aria-describedby={
+                  error && errorField !== "password" ? errorId : undefined
+                }
                 onChange={(event) => setTyped(event.target.value)}
                 className="h-10"
               />
             </div>
             {error && (
-              <p role="alert" className="text-destructive text-sm">
+              <p
+                id={errorId}
+                role="alert"
+                className="text-destructive text-sm"
+              >
                 {error}
               </p>
             )}
