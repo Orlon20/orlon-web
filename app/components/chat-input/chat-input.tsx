@@ -604,22 +604,22 @@ export function ChatInput({
       >
         {imageReference && files.length === 0 && (
           <div className="px-3 pt-3 pb-1">
-            <div className="group/file border-border/60 bg-muted/30 relative w-[112px] overflow-hidden rounded-2xl border shadow-[0_1px_6px_-2px_rgb(0_0_0/0.06)] sm:w-[132px]">
+            <div className="group/file border-border/60 bg-muted/30 relative w-[132px] overflow-hidden rounded-2xl border shadow-[0_1px_6px_-2px_rgb(0_0_0/0.06)]">
               {/* eslint-disable-next-line @next/next/no-img-element -- proxied reference */}
               <img
                 src={imageReference.src}
                 alt=""
                 loading="lazy"
                 decoding="async"
-                className="h-[84px] w-full object-cover sm:h-[96px]"
+                className="h-[96px] w-full object-cover"
               />
-              <div className="border-border/50 bg-card flex h-8 items-center gap-1.5 border-t px-2.5">
+              <div className="border-border/50 bg-card flex h-8 items-center gap-1 border-t px-2">
                 <FileImage
-                  className="text-muted-foreground size-4 shrink-0"
+                  className="text-muted-foreground size-3.5 shrink-0"
                   strokeWidth={1.6}
                   aria-hidden
                 />
-                <span className="min-w-0 flex-1 truncate text-xs leading-4 font-medium">
+                <span className="min-w-0 flex-1 truncate text-[11px] leading-4 font-medium">
                   {imageReference.label}
                 </span>
               </div>

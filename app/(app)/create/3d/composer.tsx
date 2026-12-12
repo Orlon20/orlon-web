@@ -37,7 +37,7 @@ import RubberSegment from "@/components/ui/rubber-segment"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { cn } from "@/lib/utils"
 import { dismissKeyboard } from "@/lib/viewport"
-import { Loader2, Mic, X } from "lucide-react"
+import { FileImage, Loader2, Mic, X } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react"
 import type { BuildMode } from "./create3d-view"
@@ -314,22 +314,32 @@ export function Create3DComposer({
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="overflow-hidden px-3 pt-2"
+              className="overflow-hidden px-3 pt-3 pb-1"
             >
-              <div className="group/file relative inline-block">
+              <div className="group/file border-border/60 bg-muted/30 relative w-[132px] overflow-hidden rounded-2xl border shadow-[0_1px_6px_-2px_rgb(0_0_0/0.06)]">
                 {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
                 <img
                   src={picture}
                   alt="Reference picture"
                   loading="lazy"
                   decoding="async"
-                  className="border-border/60 size-14 rounded-xl border object-cover"
+                  className="h-[96px] w-full object-cover"
                 />
+                <div className="border-border/50 bg-card flex h-8 items-center gap-1 border-t px-2">
+                  <FileImage
+                    className="text-muted-foreground size-3.5 shrink-0"
+                    strokeWidth={1.6}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[11px] leading-4 font-medium">
+                    Reference
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => onPicture(null)}
                   aria-label="Remove picture"
-                  className="bg-background/85 border-border/70 text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1 right-1 grid size-8 place-items-center rounded-full border backdrop-blur-sm outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
+                  className="bg-background/85 text-muted-foreground hover:text-foreground border-border/70 focus-visible:ring-ring absolute top-1 right-1 z-10 grid size-6 place-items-center rounded-full border shadow-sm backdrop-blur-sm outline-none focus-visible:ring-[3px] pointer-coarse:size-9"
                 >
                   <X className="size-2.5" strokeWidth={2.5} />
                 </button>

@@ -134,9 +134,9 @@ export function FileItem({ file, onRemove }: FileItemProps) {
   )
 
   const footer = (
-    <div className="border-border/50 bg-card flex h-8 items-center gap-1.5 border-t px-2.5">
-      <FileGlyph ext={ext} type={file.type} />
-      <span className="min-w-0 flex-1 truncate text-xs leading-4 font-medium">
+    <div className="border-border/50 bg-card flex h-8 items-center gap-1 border-t px-2">
+      <FileGlyph ext={ext} type={file.type} className="size-3.5" />
+      <span className="min-w-0 flex-1 truncate text-[11px] leading-4 font-medium">
         {file.name}
       </span>
     </div>
@@ -163,13 +163,13 @@ export function FileItem({ file, onRemove }: FileItemProps) {
   )
 
   return (
-    <div className="group/file relative w-[112px] sm:w-[132px]" title={file.name}>
-      <div className="border-border/60 bg-muted/30 flex h-[116px] flex-col overflow-hidden rounded-2xl border shadow-[0_1px_6px_-2px_rgb(0_0_0/0.06)] sm:h-[128px]">
+    <div className="group/file relative w-[132px]" title={file.name}>
+      <div className="border-border/60 bg-muted/30 flex h-[128px] flex-col overflow-hidden rounded-2xl border shadow-[0_1px_6px_-2px_rgb(0_0_0/0.06)]">
         {isImage && imageUrl ? (
           <button
             type="button"
             onClick={() => setIsPreviewOpen(true)}
-            className="focus-visible:ring-ring relative block h-[84px] shrink-0 cursor-zoom-in overflow-hidden outline-none focus-visible:ring-[3px] focus-visible:ring-inset sm:h-[96px]"
+            className="focus-visible:ring-ring relative block h-[96px] shrink-0 cursor-zoom-in overflow-hidden outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
             aria-label={`Preview ${file.name}`}
           >
             {preview}
