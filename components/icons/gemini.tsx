@@ -12,13 +12,13 @@ const Icon = (props: SVGProps<SVGSVGElement>) => (
   >
     <g clipPath="url(#gemini)">
       <path
-        fill="url(#b)"
+        fill="url(#gemini-b)"
         d="M32 64A38.14 38.14 0 0 0 0 32 38.14 38.14 0 0 0 32 0a38.15 38.15 0 0 0 32 32 38.15 38.15 0 0 0-32 32"
       />
     </g>
     <defs>
       <linearGradient
-        id="b"
+        id="gemini-b"
         x1={0}
         x2={4398.72}
         y1={6400}
