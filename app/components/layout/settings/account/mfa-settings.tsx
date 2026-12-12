@@ -682,7 +682,7 @@ function MfaDialog({
             <Button
               type="button"
               variant="ghost"
-              className="text-muted-foreground h-8 w-full rounded-full text-xs"
+              className="text-muted-foreground h-8 min-h-11 w-full rounded-full text-xs md:min-h-8"
               onClick={() => {
                 setCode("")
                 setError(null)

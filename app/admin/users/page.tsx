@@ -767,7 +767,7 @@ export default function AccountsPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 rounded-full px-3 text-xs"
+                className="h-7 min-h-11 rounded-full px-3 text-xs md:min-h-7"
                 onClick={() => void loadRest()}
               >
                 Try again
