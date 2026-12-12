@@ -75,8 +75,7 @@ export function AdminHeader() {
 
       {/* Pages of one area switch here, so related tools stay one click apart. */}
       {tabs.length > 1 && !userDetail && (
-        <div
-          role="tablist"
+        <nav
           aria-label={`${area?.title} pages`}
           className="bg-muted/60 border-border/50 ml-2 flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-[10px] border p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
@@ -86,8 +85,7 @@ export function AdminHeader() {
               <Link
                 key={tab.href}
                 href={tab.href}
-                role="tab"
-                aria-selected={active}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "focus-visible:ring-ring relative h-7 shrink-0 rounded-[8px] px-3 text-[12.5px] leading-7 font-medium whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 pointer-coarse:h-11 max-md:leading-11 pointer-coarse:leading-11",
                   active
@@ -110,7 +108,7 @@ export function AdminHeader() {
               </Link>
             )
           })}
-        </div>
+        </nav>
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5">

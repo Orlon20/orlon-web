@@ -1468,15 +1468,52 @@ function Gallery({ spec }: { spec: GallerySpec }) {
   const [active, setActive] = useState<number | null>(null)
   const items = spec.items
   const count = items.length
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const openerRef = useRef<HTMLButtonElement | null>(null)
 
+  // The lightbox announces itself as a modal dialog, so it has to behave
+  // like one: focus lands inside on open, Tab stays inside, and focus
+  // returns to the thumbnail that opened it on close.
+  const wasOpenRef = useRef(false)
   useEffect(() => {
-    if (active === null) return
+    if (active === null) {
+      // Restore focus to the thumbnail that opened the lightbox, once.
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false
+        openerRef.current?.focus()
+      }
+      return
+    }
+    if (!wasOpenRef.current) {
+      wasOpenRef.current = true
+      closeRef.current?.focus()
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setActive(null)
       else if (e.key === "ArrowRight")
         setActive((i) => (i === null ? null : (i + 1) % count))
       else if (e.key === "ArrowLeft")
         setActive((i) => (i === null ? null : (i - 1 + count) % count))
+      else if (e.key === "Tab") {
+        const root = dialogRef.current
+        if (!root) return
+        const focusable = Array.from(
+          root.querySelectorAll<HTMLElement>(
+            "button:not([disabled]), a[href], input:not([disabled])"
+          )
+        ).filter((el) => el.offsetParent !== null)
+        if (!focusable.length) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
@@ -1507,7 +1544,10 @@ function Gallery({ spec }: { spec: GallerySpec }) {
           >
             <button
               type="button"
-              onClick={() => setActive(idx)}
+              onClick={(event) => {
+                openerRef.current = event.currentTarget
+                setActive(idx)
+              }}
               className="focus-visible:ring-ring relative aspect-[16/10] w-full overflow-hidden text-left outline-none focus-visible:ring-2"
               aria-label={item.alt || item.caption || `Preview image ${idx + 1}`}
             >
@@ -1551,6 +1591,7 @@ function Gallery({ spec }: { spec: GallerySpec }) {
       <AnimatePresence>
         {current && active !== null && (
           <motion.div
+            ref={dialogRef}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -1567,6 +1608,7 @@ function Gallery({ spec }: { spec: GallerySpec }) {
             >
               <button
                 type="button"
+                ref={closeRef}
                 onClick={() => setActive(null)}
                 aria-label="Close preview"
                 className="bg-card/90 text-foreground hover:bg-card focus-visible:ring-ring absolute -top-2 -right-2 z-10 flex size-8 items-center justify-center rounded-full shadow-md backdrop-blur-sm transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"

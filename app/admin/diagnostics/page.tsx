@@ -28,7 +28,7 @@ import type {
 } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
 import { Bug, CircleAlert, Smartphone, TriangleAlert } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState, type KeyboardEvent } from "react"
 
 const RANGES = [
   { value: "24h", label: "24 hours" },
@@ -51,6 +51,63 @@ const SEVERITY_TONE: Record<AdminDiagSeverity, "default" | "warning" | "danger">
 
 const top = (map: Record<string, number>) =>
   Object.entries(map).sort((a, b) => b[1] - a[1])[0]?.[0] ?? ""
+
+/**
+ * Status is a single-choice filter, not a tab strip: there is no tabpanel,
+ * so `role="tablist/label"` would promise keyboard behaviour that is not
+ * there. A radiogroup keeps the radios pattern — one tab stop on the checked
+ * option, arrows move and check, Home/End jump to the ends.
+ */
+function StatusFilter({
+  status,
+  onChange,
+}: {
+  status: AdminDiagStatus | "all"
+  onChange: (next: AdminDiagStatus | "all") => void
+}) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([])
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const current = STATUSES.findIndex((s) => s.value === status)
+    let next = current
+    if (event.key === "ArrowRight" || event.key === "ArrowDown")
+      next = (current + 1) % STATUSES.length
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
+      next = (current - 1 + STATUSES.length) % STATUSES.length
+    else if (event.key === "Home") next = 0
+    else if (event.key === "End") next = STATUSES.length - 1
+    else return
+    event.preventDefault()
+    onChange(STATUSES[next].value)
+    refs.current[next]?.focus()
+  }
+  return (
+    <div role="radiogroup" aria-label="Status" className="bg-muted/60 flex flex-wrap gap-0.5 rounded-lg p-0.5">
+      {STATUSES.map((s, i) => {
+        const checked = status === s.value
+        return (
+          <button
+            key={s.value}
+            ref={(node) => {
+              refs.current[i] = node
+            }}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            tabIndex={checked ? 0 : -1}
+            onKeyDown={onKeyDown}
+            onClick={() => onChange(s.value)}
+            className={cn(
+              "focus-visible:ring-ring rounded-md px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]",
+              checked ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {s.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 function Trend({ points }: { points: { label: string; count: number }[] }) {
   const max = Math.max(1, ...points.map((p) => p.count))
@@ -204,23 +261,10 @@ export default function DiagnosticsPage() {
         title="Issues"
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <div role="tablist" aria-label="Status" className="bg-muted/60 flex flex-wrap gap-0.5 rounded-lg p-0.5">
-              {STATUSES.map((s) => (
-                <button
-                  key={s.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={status === s.value}
-                  onClick={() => setStatus(s.value)}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                    status === s.value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
+            <StatusFilter
+              status={status}
+              onChange={setStatus}
+            />
             <form
               onSubmit={(event) => {
                 event.preventDefault()

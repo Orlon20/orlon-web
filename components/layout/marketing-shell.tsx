@@ -98,7 +98,7 @@ export function MarketingShell({
         </div>
       </header>
 
-      <main id="site-main" className="flex-1">
+      <main id="site-main" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>
 

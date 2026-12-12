@@ -35,7 +35,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react"
 import { motion } from "motion/react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { Chart } from "./charts"
 
 const TITLE = "text-sm font-medium"
@@ -54,19 +54,40 @@ function Segmented({
   onChange: (index: number) => void
   label: string
 }) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([])
+  // Hooks must run before the early return below, so the length guard comes
+  // last in this block.
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    let next = value
+    if (event.key === "ArrowRight" || event.key === "ArrowDown")
+      next = (value + 1) % items.length
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
+      next = (value - 1 + items.length) % items.length
+    else if (event.key === "Home") next = 0
+    else if (event.key === "End") next = items.length - 1
+    else return
+    event.preventDefault()
+    onChange(next)
+    refs.current[next]?.focus()
+  }
   if (items.length < 2) return null
   return (
     <div
-      role="tablist"
+      role="radiogroup"
       aria-label={label}
       className="bg-muted/60 flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg p-0.5"
     >
       {items.map((item, i) => (
         <button
           key={item}
+          ref={(node) => {
+            refs.current[i] = node
+          }}
           type="button"
-          role="tab"
-          aria-selected={i === value}
+          role="radio"
+          aria-checked={i === value}
+          tabIndex={i === value ? 0 : -1}
+          onKeyDown={onKeyDown}
           onClick={() => onChange(i)}
           className={cn(
             SEGMENT,

@@ -12,7 +12,7 @@ import {
 import { useCodeRelease } from "@/lib/use-code-release"
 import { cn } from "@/lib/utils"
 import { Check, ChevronDown, Copy } from "lucide-react"
-import { useState, useSyncExternalStore } from "react"
+import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react"
 
 const noopSubscribe = () => () => {}
 
@@ -43,6 +43,24 @@ export function CodeReleaseDetails({
     if (!(await copyText(build.installHint))) return
     setCopied(true)
     window.setTimeout(() => setCopied(false), 1600)
+  }
+
+  const platformRefs = useRef<Array<HTMLButtonElement | null>>([])
+  // One tab stop on the chosen platform; arrows move and choose, Home/End
+  // jump to the ends. (A radiogroup, not a tablist: there is no tabpanel.)
+  const onPlatformKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const current = CODE_BUILDS.findIndex((entry) => entry.id === build.id)
+    let next = current
+    if (event.key === "ArrowRight" || event.key === "ArrowDown")
+      next = (current + 1) % CODE_BUILDS.length
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
+      next = (current - 1 + CODE_BUILDS.length) % CODE_BUILDS.length
+    else if (event.key === "Home") next = 0
+    else if (event.key === "End") next = CODE_BUILDS.length - 1
+    else return
+    event.preventDefault()
+    onSelectPlatform(CODE_BUILDS[next].id)
+    platformRefs.current[next]?.focus()
   }
 
   return (
@@ -107,18 +125,23 @@ export function CodeReleaseDetails({
 
       <div className="mt-4">
         <div
-          role="tablist"
+          role="radiogroup"
           aria-label="Installation instructions"
           className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.02] p-0.5"
         >
-          {CODE_BUILDS.map((entry) => {
+          {CODE_BUILDS.map((entry, index) => {
             const selected = entry.id === build.id
             return (
               <button
                 key={entry.id}
+                ref={(node) => {
+                  platformRefs.current[index] = node
+                }}
                 type="button"
-                role="tab"
-                aria-selected={selected}
+                role="radio"
+                aria-checked={selected}
+                tabIndex={selected ? 0 : -1}
+                onKeyDown={onPlatformKeyDown}
                 onClick={() => onSelectPlatform(entry.id)}
                 className={cn(
                   "ease-standard inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-(--duration-hover) focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none",

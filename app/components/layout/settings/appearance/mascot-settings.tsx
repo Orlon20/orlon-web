@@ -116,7 +116,7 @@ export function MascotSettings() {
               color: tintColor,
             }}
             className={cn(
-              "mb-[-1px] cursor-pointer border-0 bg-transparent p-0 transition-[width,height,opacity] duration-200 select-none active:scale-95",
+              "focus-visible:ring-ring mb-[-1px] cursor-pointer rounded-md border-0 bg-transparent p-0 transition-[width,height,opacity] duration-200 outline-none select-none focus-visible:ring-[3px] active:scale-95",
               !tintColor && "text-foreground/90",
               !oru.enabled && "opacity-35"
             )}

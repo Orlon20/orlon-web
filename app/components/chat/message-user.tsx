@@ -137,7 +137,7 @@ export function MessageUser({
           <textarea
             ref={textareaRef}
             aria-label="Edit message"
-            className="w-full resize-none bg-transparent text-base outline-none md:text-sm"
+            className="focus-visible:ring-ring w-full resize-none rounded-md bg-transparent text-base outline-none focus-visible:ring-[3px] md:text-sm"
             value={editInput}
             onChange={(e) => setEditInput(e.target.value)}
             onKeyDown={(e) => {

@@ -283,19 +283,20 @@ export function DownloadView() {
   const pick = pickForPlatform(selectedPlatform, device, version, sizes)
   const linux: CodeBuild = CODE_BUILDS.find((entry) => entry.id === "linux")!
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
-  // Tabs follow the WAI-ARIA tablists pattern: one tabbable stop (the selected
-  // tab), ArrowLeft/Right moves it, Home/End jump to the ends, activation is
-  // automatic so the download below always matches the focused tab.
+  // Platform choice follows the radios pattern: one tabbable stop (the
+  // selected platform), ArrowLeft/Right moves and selects, Home/End jump to
+  // the ends, so the download below always matches the focused option. This
+  // is a radiogroup, not a tablist — there is no tabpanel to show.
   const onPlatformKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"]
-    if (!keys.includes(event.key)) return
     const current = PLATFORM_TABS.findIndex((tab) => tab.id === selectedPlatform)
     let next = current
-    if (event.key === "ArrowRight") next = (current + 1) % PLATFORM_TABS.length
-    if (event.key === "ArrowLeft")
+    if (event.key === "ArrowRight" || event.key === "ArrowDown")
+      next = (current + 1) % PLATFORM_TABS.length
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
       next = (current - 1 + PLATFORM_TABS.length) % PLATFORM_TABS.length
-    if (event.key === "Home") next = 0
-    if (event.key === "End") next = PLATFORM_TABS.length - 1
+    else if (event.key === "Home") next = 0
+    else if (event.key === "End") next = PLATFORM_TABS.length - 1
+    else return
     event.preventDefault()
     setPickedPlatform(PLATFORM_TABS[next].id)
     tabRefs.current[next]?.focus()
@@ -362,7 +363,7 @@ export function DownloadView() {
               className="orlon-rise mt-9 w-full max-w-[660px] rounded-3xl border border-white/[0.11] bg-[#101014]/85 p-3 shadow-[0_28px_80px_-24px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:p-4"
             >
               <div
-                role="tablist"
+                role="radiogroup"
                 aria-label="Choose your platform"
                 className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.06] bg-black/45 p-1 sm:grid-cols-4"
               >
@@ -380,8 +381,8 @@ export function DownloadView() {
                         tabRefs.current[index] = node
                       }}
                       type="button"
-                      role="tab"
-                      aria-selected={active}
+                      role="radio"
+                      aria-checked={active}
                       tabIndex={active ? 0 : -1}
                       onKeyDown={onPlatformKeyDown}
                       onClick={() => setPickedPlatform(tab.id)}

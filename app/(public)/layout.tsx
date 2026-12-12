@@ -63,7 +63,8 @@ export default function PublicLayout({
 
       <main
         id="public-main"
-        className="mx-auto w-full max-w-5xl flex-1 px-5 pt-10 pb-24 md:px-8 md:pt-14 print:max-w-none print:px-0 print:pt-0 print:pb-0"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-5xl flex-1 px-5 pt-10 pb-24 outline-none md:px-8 md:pt-14 print:max-w-none print:px-0 print:pt-0 print:pb-0"
       >
         {children}
       </main>
