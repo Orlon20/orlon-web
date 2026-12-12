@@ -107,7 +107,7 @@ export function LandingView() {
         <section
           id="mission"
           aria-labelledby="company-heading"
-          className="scroll-mt-16 border-t border-white/[0.10] bg-[#0b0b0b] py-14 sm:py-18 lg:py-22"
+          className="scroll-mt-20 border-t border-white/[0.10] bg-[#0b0b0b] py-14 sm:py-18 lg:py-22"
         >
           <div className={cn(PAGE_WIDTH, "grid gap-8 lg:grid-cols-12 lg:gap-16")}>
             <div className="lg:col-span-5">

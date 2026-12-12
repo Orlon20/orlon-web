@@ -297,7 +297,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
       )}
       {error && <p className="text-destructive mt-2 text-xs">{error}</p>}
       {accountId && !targetIsOwner && (
-        <p className="text-muted-foreground mt-2 font-mono text-[8px]">
+        <p className="text-muted-foreground mt-2 font-mono text-[11px] leading-4">
           Account ID {accountId}
         </p>
       )}

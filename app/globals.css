@@ -3,6 +3,15 @@
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
 
+/* Tailwind preflight sets -webkit-text-size-adjust only. The standard
+   property keeps iOS Safari from inflating body text in landscape; it
+   must not be 100%-pinned — that would defeat the user's own text-size
+   preference, which is the whole point of leaving zoom unlocked. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 /* Every dark theme gets the same dark: utilities. Light themes (Porcelain
    and Paper) deliberately do not. */
 @custom-variant dark (&:is(.dark *, .amoled *, .midnight *, .nord *, .forest *, .mocha *, .aurora *, .nebula *, .tide *, .christmas *));

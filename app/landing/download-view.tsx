@@ -468,7 +468,7 @@ export function DownloadView() {
         <section
           id="orlon-chat"
           aria-labelledby="chat-heading"
-          className="scroll-mt-16 py-20 sm:py-28"
+          className="scroll-mt-20 py-20 sm:py-28"
         >
           <div className={cn(PAGE, "grid items-center gap-12 lg:grid-cols-12 lg:gap-16")}>
             <div className="min-w-0 lg:col-span-5">
@@ -537,7 +537,7 @@ export function DownloadView() {
         <section
           id="orlon-code"
           aria-labelledby="code-heading"
-          className={cn("scroll-mt-16 border-t bg-[#0c0c0f] py-20 sm:py-28", HAIRLINE)}
+          className={cn("scroll-mt-20 border-t bg-[#0c0c0f] py-20 sm:py-28", HAIRLINE)}
         >
           <div className={cn(PAGE, "grid items-center gap-12 lg:grid-cols-12 lg:gap-16")}>
             <div className="min-w-0 lg:order-2 lg:col-span-5">
@@ -630,7 +630,7 @@ export function DownloadView() {
         <section
           id="install"
           aria-labelledby="install-heading"
-          className={cn("scroll-mt-16 border-t py-20 sm:py-28", HAIRLINE)}
+          className={cn("scroll-mt-20 border-t py-20 sm:py-28", HAIRLINE)}
         >
           <div className={PAGE}>
             <div className="flex flex-col gap-2">

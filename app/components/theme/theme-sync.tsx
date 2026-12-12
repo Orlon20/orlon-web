@@ -2,6 +2,7 @@
 
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import {
+  THEMES,
   applyAccent,
   getStoredAccent,
   isAccentId,
@@ -26,7 +27,7 @@ export function ThemeSync({
   syncedTheme?: ThemeId | null
   syncedAccent?: AccentId | null
 }) {
-  const { setTheme } = useTheme()
+  const { setTheme, resolvedTheme } = useTheme()
   const { preferences, isLoading } = useUserPreferences()
   const { account } = useOrlonAccount()
   const lastApplied = useRef<{ theme: ThemeId | null; accent: AccentId | null }>({
@@ -69,6 +70,25 @@ export function ThemeSync({
     syncedAccent,
     syncedTheme,
   ])
+
+  // Keep the browser chrome matched to the page: the static theme-color
+  // metas in the root viewport only know light vs dark, so a Forest or
+  // Aurora theme kept Graphite's #121214 bar. Point the no-media meta at
+  // the resolved theme's palette bg whenever it changes.
+  useEffect(() => {
+    if (!resolvedTheme || !isThemeId(resolvedTheme)) return
+    const bg = THEMES.find((t) => t.id === resolvedTheme)?.palette.bg
+    if (!bg) return
+    let meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]:not([media])'
+    )
+    if (!meta) {
+      meta = document.createElement("meta")
+      meta.name = "theme-color"
+      document.head.appendChild(meta)
+    }
+    if (meta.content !== bg) meta.content = bg
+  }, [resolvedTheme])
 
   return null
 }
