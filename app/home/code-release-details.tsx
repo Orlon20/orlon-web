@@ -68,6 +68,7 @@ export function CodeReleaseDetails({
       <button
         type="button"
         aria-expanded={open}
+        aria-controls="release-details-panel"
         onClick={() => setOpen((v) => !v)}
         className="ease-standard inline-flex items-center gap-2 rounded-lg py-1.5 text-xs font-medium text-white/60 transition-colors duration-(--duration-hover) hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
       >
@@ -83,6 +84,7 @@ export function CodeReleaseDetails({
       </button>
 
       <div
+        id="release-details-panel"
         className={cn(
           "ease-standard grid transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"

@@ -507,6 +507,7 @@ function Viewer({
                 className="flex flex-col items-start gap-1"
               >
                 <DialogTitle
+                  id={`gallery-title-${item.id}`}
                   ref={titleRef}
                   className={cn(
                     "text-[15px] leading-5 font-medium break-words",
@@ -519,6 +520,7 @@ function Viewer({
                   <button
                     type="button"
                     aria-expanded={expanded}
+                    aria-controls={`gallery-title-${item.id}`}
                     onClick={() => setExpandedId(expanded ? null : item.id)}
                     className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-lg px-1 text-xs font-medium outline-none focus-visible:ring-[3px]"
                   >
