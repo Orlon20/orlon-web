@@ -593,11 +593,7 @@ function formatPerk(perk: string): string {
 
         {isLoading ? (
           // Card-shaped placeholders: a slow catalog never reads as a gap.
-          <div
-            className={PLAN_GRID}
-            aria-busy="true"
-            aria-label="Loading plans"
-          >
+          <div className={PLAN_GRID} role="status" aria-label="Loading plans">
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
