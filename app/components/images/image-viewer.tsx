@@ -137,7 +137,7 @@ function ViewerBody({
     <>
       <div
         aria-hidden
-        className="orlon-viewer-backdrop absolute inset-0 bg-[#0a0a0b]"
+        className="orlon-viewer-backdrop absolute inset-0 bg-viewer-backdrop"
       />
       <header
         className={cn(
