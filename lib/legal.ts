@@ -138,6 +138,10 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
         href: "https://openrouter.ai/providers",
       },
       {
+        label: "GPU Router",
+        href: "https://gpurouter.io",
+      },
+      {
         label: "Cloudflare Privacy Policy",
         href: "https://www.cloudflare.com/privacypolicy/",
       },

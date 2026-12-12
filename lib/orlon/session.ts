@@ -58,8 +58,6 @@ export function publicUser(user: RawUser): OrlonUser {
     ? (user.plan as OrlonPlan)
     : null
   const known = user.planKnown !== false && plan !== null
-  // An older server that sends no plan information at all means Free.
-  const legacy = user.planKnown === undefined && user.plan === undefined
   const status = user.planStatus
   return {
     username: String(user.username),
@@ -75,7 +73,10 @@ export function publicUser(user: RawUser): OrlonUser {
         : typeof user.image === "string" && user.image
           ? user.image
           : null,
-    plan: known ? plan : legacy ? "free" : null,
+    // Never guess "free": a legacy payload with no plan fields at all is
+    // unconfirmed (null), not Free — the type contract says so and guessing
+    // is exactly the "still says I'm free" bug for paid members.
+    plan: known ? plan : null,
     planStatus: known
       ? status === "active" || status === "expired" || status === "free"
         ? status
@@ -245,8 +246,11 @@ async function askMe(token: string, device: string): Promise<OrlonSession> {
     if (oldest) verified.delete(oldest)
   }
   // An answer without a confirmed plan is only trusted for a moment.
+  const planConfirmed =
+    raw.planKnown !== false &&
+    (raw.plan === "free" || raw.plan === "go" || raw.plan === "plus" || raw.plan === "pro")
   verified.set(key, {
-    until: Date.now() + (raw.planKnown === false ? 3000 : VERIFY_MS),
+    until: Date.now() + (planConfirmed ? VERIFY_MS : 3000),
     session,
   })
   return session

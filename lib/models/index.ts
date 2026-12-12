@@ -2,13 +2,14 @@ import { FREE_MODELS_IDS } from "../config"
 import { claudeModels } from "./data/claude"
 import { deepseekModels } from "./data/deepseek"
 import { geminiModels } from "./data/gemini"
+import { gpurouterModels } from "./data/gpurouter"
 import { grokModels } from "./data/grok"
 import { mistralModels } from "./data/mistral"
 import { getOllamaModels, ollamaModels } from "./data/ollama"
 import { openaiModels } from "./data/openai"
 import { openrouterModels } from "./data/openrouter"
 import { perplexityModels } from "./data/perplexity"
-import { ModelConfig } from "./types"
+import type { ModelConfig } from "./types"
 
 // Static models (always available)
 const STATIC_MODELS: ModelConfig[] = [
@@ -21,6 +22,7 @@ const STATIC_MODELS: ModelConfig[] = [
   ...geminiModels,
   ...ollamaModels, // Static fallback Ollama models
   ...openrouterModels,
+  ...gpurouterModels,
 ]
 
 // Dynamic models cache

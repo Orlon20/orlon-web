@@ -316,8 +316,9 @@ export function UpgradeView({
       : (user.plan ?? null)
     : null
 
-  const effectiveCurrentPlan =
-    currentPlan ?? (signedIn ? ("free" as const) : null)
+  // Unconfirmed plan stays null (rendered as loading/unknown), never
+  // guessed as Free — see plan-actions.
+  const effectiveCurrentPlan = currentPlan
   const plans = useMemo(() => data?.plans ?? [], [data])
   const comparison = useMemo(() => buildComparison(plans), [plans])
   const primaryPlanId = useMemo(

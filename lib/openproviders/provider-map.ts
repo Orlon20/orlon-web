@@ -154,6 +154,9 @@ export function getProviderForModel(model: SupportedModel): Provider {
   if (model.startsWith("openrouter:")) {
     return "openrouter"
   }
+  if (model.startsWith("gpurouter:")) {
+    return "gpu-router"
+  }
 
   // First check the static mapping
   const provider = MODEL_PROVIDER_MAP[model]

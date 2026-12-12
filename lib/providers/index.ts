@@ -2,6 +2,7 @@ import Anthropic from "@/components/icons/anthropic"
 import Claude from "@/components/icons/claude"
 import DeepSeek from "@/components/icons/deepseek"
 import Gemini from "@/components/icons/gemini"
+import GpuRouter from "@/components/icons/gpurouter"
 import Google from "@/components/icons/google"
 import Grok from "@/components/icons/grok"
 import Meta from "@/components/icons/meta"
@@ -24,6 +25,11 @@ export const PROVIDERS: Provider[] = [
     id: "openrouter",
     name: "OpenRouter",
     icon: OpenRouter,
+  },
+  {
+    id: "gpu-router",
+    name: "GPU Router",
+    icon: GpuRouter,
   },
   {
     id: "openai",

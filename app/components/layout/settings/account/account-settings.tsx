@@ -210,11 +210,43 @@ export function AccountSettings({ onNavigate }: { onNavigate?: () => void } = {}
   // Optimistic: the sidebar, menus and this page all read this query, so the
   // change shows everywhere at once and rolls back if the save fails.
   const patchProfile = (patch: { name?: string; image?: string }) => {
-    const previous = queryClient.getQueryData(profileKey)
-    queryClient.setQueryData(profileKey, (old: object | null | undefined) =>
-      old ? { ...old, ...patch } : old
-    )
-    return () => queryClient.setQueryData(profileKey, previous)
+    const previous = queryClient.getQueryData(profileKey) as
+      | { name?: string | null; color?: string | null; image?: string | null }
+      | null
+      | undefined
+    // Seed from the profile already on screen when the query has no data
+    // yet, so an optimistic photo/name patch never starts from an empty
+    // object that would drop the other fields.
+    const base = previous ?? {
+      name: profile?.name ?? null,
+      color: profile?.color ?? null,
+      image: profile?.image ?? null,
+    }
+    const next = { ...base, ...patch }
+    queryClient.setQueryData(profileKey, next)
+    // Persist immediately: a refetch racing this save must merge against
+    // the patched values, not the pre-save localStorage cache.
+    try {
+      localStorage.setItem(
+        `orlon-profile:${user.username}`,
+        JSON.stringify(next)
+      )
+    } catch {
+      // ignore storage quota errors
+    }
+    return () => {
+      queryClient.setQueryData(profileKey, previous)
+      try {
+        if (previous) {
+          localStorage.setItem(
+            `orlon-profile:${user.username}`,
+            JSON.stringify(previous)
+          )
+        }
+      } catch {
+        // ignore storage quota errors
+      }
+    }
   }
 
   const setDraft = (value: string | null) => {

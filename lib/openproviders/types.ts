@@ -121,6 +121,16 @@ export type OpenRouterModel =
   | "openrouter:x-ai/grok-3-mini-beta"
   | "openrouter:google/gemini-2.5-flash-preview-05-20"
 
+export type GpuRouterModel =
+  | "gpurouter:anthropic/claude-sonnet-5"
+  | "gpurouter:anthropic/claude-sonnet-4.6"
+  | "gpurouter:anthropic/claude-haiku-4.5"
+  | "gpurouter:openai/gpt-4.1"
+  | "gpurouter:openai/gpt-4.1-mini"
+  | "gpurouter:google/gemini-2.5-flash-lite"
+  | "gpurouter:deepseek/deepseek-v4-flash"
+  | "gpurouter:x-ai/grok-4.3"
+
 // Static Ollama models for type safety
 export type StaticOllamaModel = "llama3.2:latest" | "qwen2.5-coder:latest"
 
@@ -136,6 +146,7 @@ export type Provider =
   | "xai"
   | "ollama"
   | "openrouter"
+  | "gpu-router"
 
 export type SupportedModel =
   | OpenAIModel
@@ -146,3 +157,4 @@ export type SupportedModel =
   | XaiModel
   | OllamaModel
   | OpenRouterModel
+  | GpuRouterModel

@@ -1,4 +1,5 @@
 import { anthropic, createAnthropic } from "@ai-sdk/anthropic"
+import { createGpuRouter } from "@/lib/gpurouter"
 import { createGoogleGenerativeAI, google } from "@ai-sdk/google"
 import { createMistral, mistral } from "@ai-sdk/mistral"
 import { createOpenAI, openai } from "@ai-sdk/openai"
@@ -9,6 +10,7 @@ import { getProviderForModel } from "./provider-map"
 import type {
   AnthropicModel,
   GeminiModel,
+  GpuRouterModel,
   MistralModel,
   OllamaModel,
   OpenAIModel,
@@ -24,6 +26,9 @@ type PerplexityProviderSettings = Parameters<typeof perplexity>[0]
 type AnthropicProviderSettings = Parameters<typeof anthropic>[1]
 type XaiProviderSettings = Parameters<typeof xai>[1]
 type OllamaProviderSettings = OpenAIChatSettings // Ollama uses OpenAI-compatible API
+type GpuRouterProviderSettings = Parameters<
+  ReturnType<typeof createGpuRouter>
+>[1]
 
 type ModelSettings<T extends SupportedModel> = T extends OpenAIModel
   ? OpenAIChatSettings
@@ -39,7 +44,9 @@ type ModelSettings<T extends SupportedModel> = T extends OpenAIModel
             ? XaiProviderSettings
             : T extends OllamaModel
               ? OllamaProviderSettings
-              : never
+              : T extends GpuRouterModel
+                ? GpuRouterProviderSettings
+                : never
 
 export type OpenProvidersOptions<T extends SupportedModel> = ModelSettings<T>
 
@@ -153,6 +160,15 @@ export function openproviders<T extends SupportedModel>(
     return ollamaProvider(
       modelId as OllamaModel,
       settings as OllamaProviderSettings
+    )
+  }
+
+  if (provider === "gpu-router") {
+    const catalogId = (modelId as string).replace(/^gpurouter:/, "")
+    const gpuRouterProvider = createGpuRouter(apiKey)
+    return gpuRouterProvider(
+      catalogId,
+      settings as GpuRouterProviderSettings
     )
   }
 

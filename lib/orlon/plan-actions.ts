@@ -40,14 +40,17 @@ export type PlanState = {
   billing?: KoFiBilling | null
 }
 
-const rank = (id: string | null | undefined) => PLAN_RANK[id ?? "free"] ?? 0
+// Unknown plan (null) has no rank: it is neither free nor an upgrade target.
+// Callers gating purchases on a confirmed plan must check for null first.
+const rank = (id: string | null | undefined) =>
+  id == null ? -1 : (PLAN_RANK[id] ?? 0)
 
 /** True when choosing this plan is an upgrade rather than a downgrade. */
 export function planIsUpgrade(
   planId: string,
   currentPlan: string | null
 ): boolean {
-  return rank(planId) > rank(currentPlan ?? "free")
+  return rank(planId) > rank(currentPlan)
 }
 
 /**
@@ -64,7 +67,7 @@ export function choosePrimaryPlanId(
     lapsedPlan: string | null
   }
 ): string | null {
-  const current = state.currentPlan ?? "free"
+  const current = state.currentPlan
   const higher = plans.filter(
     (plan) => plan.id !== "free" && planIsUpgrade(plan.id, current)
   )
@@ -113,7 +116,12 @@ export function planAction(plan: OrlonPlanInfo, state: PlanState): PlanAction {
     }
   }
 
-  const current = state.currentPlan ?? "free"
+  const current = state.currentPlan
+  // Signed in but the server hasn't confirmed a plan yet: never guess
+  // "free" (that is the mislabel bug). Show loading, not a purchase CTA.
+  if (current === null) {
+    return { kind: "loading", label: "", primary: false, disabled: true }
+  }
   if (plan.id === current) {
     return { kind: "current", label: "Current plan", primary: false }
   }

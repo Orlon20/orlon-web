@@ -3,6 +3,7 @@
 import { fetchClient } from "@/lib/fetch"
 import { useModel } from "@/lib/model-store/provider"
 import type { KoFiBilling } from "@/lib/orlon/billing"
+import { mergeProfile } from "@/lib/orlon/profile-merge"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, useCallback, useContext, useMemo } from "react"
@@ -160,20 +161,30 @@ export function OrlonAccountProvider({
       return readCachedProfile(signedInUsername)
     },
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<OrlonProfile | null> => {
+    queryFn: async ({ signal }): Promise<OrlonProfile | null> => {
       const response = await fetch("/api/orlon/account/profile", {
         cache: "no-store",
+        signal,
       })
       if (!response.ok) return null
       const value = await response.json()
-      const next = value?.available
+      const fetched: OrlonProfile | null = value?.available
         ? {
             name: value.name ?? null,
             color: value.color ?? null,
             image: value.image ?? null,
           }
         : null
-      writeCachedProfile(signedInUsername, next)
+      // Never let a stale in-flight response (or one racing an optimistic
+      // patch) clobber the profile already on screen or its local cache.
+      const current =
+        queryClient.getQueryData<OrlonProfile | null>([
+          "orlon-profile",
+          signedInUsername,
+        ]) ?? readCachedProfile(signedInUsername)
+      const next = mergeProfile(current, fetched)
+      if (next !== current) writeCachedProfile(signedInUsername, next)
+      else if (fetched && !current) writeCachedProfile(signedInUsername, next)
       return next
     },
   })

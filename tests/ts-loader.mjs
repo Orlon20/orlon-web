@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -19,7 +19,13 @@ export async function resolve(specifier, context, next) {
       `${base}.tsx`,
       path.join(base, "index.ts"),
       path.join(base, "index.tsx"),
-    ].find(existsSync)
+    ].find((candidate) => {
+      try {
+        return statSync(candidate).isFile()
+      } catch {
+        return false
+      }
+    })
     if (found) return next(pathToFileURL(found).href, context)
   }
   if (
@@ -29,7 +35,11 @@ export async function resolve(specifier, context, next) {
     try {
       return await next(`${specifier}.ts`, context)
     } catch {
-      // fall through
+      try {
+        return await next(`${specifier}/index.ts`, context)
+      } catch {
+        // fall through
+      }
     }
   }
   return next(specifier, context)

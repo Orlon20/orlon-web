@@ -5,7 +5,7 @@ import { ModelIcon } from "@/components/common/model-icon"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { useModel } from "@/lib/model-store/provider"
-import { ModelConfig } from "@/lib/models/types"
+import type { ModelConfig } from "@/lib/models/types"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import {

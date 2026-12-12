@@ -1,4 +1,4 @@
-import { ModelConfig } from "@/lib/models/types"
+import type { ModelConfig } from "@/lib/models/types"
 
 /**
  * Filter and order models for the selector. Search matches both the model and
