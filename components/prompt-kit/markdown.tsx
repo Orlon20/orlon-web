@@ -52,7 +52,7 @@ function OrlonModel3DFromContext({
   const parsed = useMemo(() => parseInlineModel3D(source), [source])
   if (!complete) {
     return (
-      <div className="bg-card/60 border-border/70 my-2.5 flex items-center gap-2 rounded-2xl border px-3.5 py-3 text-xs">
+      <div aria-busy="true" className="bg-card/60 border-border/70 my-2.5 flex items-center gap-2 rounded-2xl border px-3.5 py-3 text-xs">
         <Box className="text-primary size-4 shrink-0" strokeWidth={1.8} />
         <Loader2 className="size-3.5 animate-spin" strokeWidth={2} />
         <span className="shimmer-text">Assembling 3D model…</span>
@@ -145,7 +145,7 @@ function OrlonImagesFromContext({ source }: { source: string }) {
 
   if (results === null) {
     return (
-      <div className="not-prose bg-card/45 border-border/50 text-muted-foreground my-4 flex h-36 items-center justify-center gap-2 rounded-2xl border text-sm">
+      <div aria-busy="true" className="not-prose bg-card/45 border-border/50 text-muted-foreground my-4 flex h-36 items-center justify-center gap-2 rounded-2xl border text-sm">
         <Loader2 className="size-4 animate-spin" strokeWidth={2} />
         <span className="shimmer-text">Finding {parsed.title || parsed.query}</span>
       </div>
