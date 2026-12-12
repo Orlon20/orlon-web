@@ -201,6 +201,7 @@ export function LibraryDialog({
         </p>
       ) : models.length === 0 ? (
         <EmptyState
+          headingLevel={2}
           className="py-10"
           icon={<Box strokeWidth={1.6} />}
           title="No models yet"

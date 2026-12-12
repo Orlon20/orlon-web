@@ -15,12 +15,16 @@ export function EmptyState({
   description,
   children,
   className,
+  headingLevel = 1,
 }: {
   icon: ReactNode
   title: string
   description: ReactNode
   children?: ReactNode
   className?: string
+  /** Heading level for the title. Pages use 1 (theirs is the only heading);
+   * inside a dialog under its own title, pass 2+. */
+  headingLevel?: 1 | 2 | 3
 }) {
   const reduce = useReducedMotion()
   return (
@@ -42,9 +46,19 @@ export function EmptyState({
           </span>
         </span>
       </div>
-      <h1 className="text-xl leading-7 font-medium tracking-tight md:text-[22px]">
-        {title}
-      </h1>
+      {headingLevel === 1 ? (
+        <h1 className="text-xl leading-7 font-medium tracking-tight md:text-[22px]">
+          {title}
+        </h1>
+      ) : headingLevel === 2 ? (
+        <h2 className="text-xl leading-7 font-medium tracking-tight md:text-[22px]">
+          {title}
+        </h2>
+      ) : (
+        <h3 className="text-xl leading-7 font-medium tracking-tight md:text-[22px]">
+          {title}
+        </h3>
+      )}
       <p className="text-muted-foreground mt-1.5 max-w-sm text-sm leading-6 text-balance">
         {description}
       </p>
