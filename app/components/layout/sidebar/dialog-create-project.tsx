@@ -77,6 +77,7 @@ export function DialogCreateProject({
           </DialogHeader>
           <div className="py-4">
             <Input
+              aria-label="Project name"
               placeholder="Project name"
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}

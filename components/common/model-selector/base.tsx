@@ -364,6 +364,7 @@ export function ModelSelector({
                 <MagnifyingGlassIcon className="text-muted-icon absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                 <Input
                   ref={searchInputRef}
+                  aria-label="Search models"
                   placeholder="Search models"
                   className="h-full rounded-xl border-0 bg-transparent pl-9 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
                   value={searchQuery}
@@ -479,6 +480,7 @@ export function ModelSelector({
                   <MagnifyingGlassIcon className="text-muted-icon absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                   <Input
                     ref={searchInputRef}
+                    aria-label="Search models"
                     placeholder="Search models"
                     className="h-8.5 rounded-xl border-0 bg-transparent pl-8 text-[13px] shadow-none focus-visible:ring-0 dark:bg-transparent pointer-coarse:min-h-11 pointer-coarse:text-base"
                     value={searchQuery}
