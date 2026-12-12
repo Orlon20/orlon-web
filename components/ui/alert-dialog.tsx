@@ -59,10 +59,10 @@ function AlertDialogContent({
         )}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event)
-          if (!event.defaultPrevented) {
-            event.preventDefault()
-            document.body.style.pointerEvents = ""
-          }
+          // Reset unconditionally (even if the consumer manages focus
+          // itself), but don't preventDefault: Radix returns focus to the
+          // trigger unless the consumer chose otherwise.
+          document.body.style.pointerEvents = ""
         }}
         {...props}
       />

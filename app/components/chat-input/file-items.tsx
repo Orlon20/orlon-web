@@ -96,7 +96,10 @@ export function FileItem({ file, onRemove }: FileItemProps) {
         </button>
         {remove}
         <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-          <DialogContent className="max-w-[calc(100vw-2rem)] gap-0 p-2 sm:max-w-3xl">
+          <DialogContent
+            aria-describedby={undefined}
+            className="max-w-[calc(100vw-2rem)] gap-0 p-2 sm:max-w-3xl"
+          >
             <DialogTitle className="sr-only">{file.name}</DialogTitle>
             {/* Local object URL, so Next Image optimization is not useful. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}

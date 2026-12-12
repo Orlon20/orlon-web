@@ -103,7 +103,7 @@ export function ChatTitleMenu({ className }: { className?: string }) {
       </AnimatePresence>
 
       <Dialog open={renaming} onOpenChange={setRenaming}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Rename chat</DialogTitle>
           </DialogHeader>

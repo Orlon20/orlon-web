@@ -95,8 +95,8 @@ function SettingsSurface({
         e.preventDefault()
         ref.current?.focus({ preventScroll: true })
       }}
-      onCloseAutoFocus={(e) => {
-        e.preventDefault()
+      onCloseAutoFocus={() => {
+        // No preventDefault: Radix returns focus to whatever opened Settings.
         document.body.style.pointerEvents = ""
       }}
       className={cn(
