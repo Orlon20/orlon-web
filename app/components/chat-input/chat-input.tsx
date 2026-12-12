@@ -604,22 +604,22 @@ export function ChatInput({
       >
         {imageReference && files.length === 0 && (
           <div className="px-3 pt-3 pb-1">
-            <div className="group/file border-border/60 bg-muted/30 relative w-[148px] overflow-hidden rounded-[20px] border shadow-[0_1px_6px_-2px_rgb(0_0_0/0.06)] sm:w-[168px]">
+            <div className="group/file border-border/60 bg-muted/30 relative w-[112px] overflow-hidden rounded-2xl border shadow-[0_1px_6px_-2px_rgb(0_0_0/0.06)] sm:w-[132px]">
               {/* eslint-disable-next-line @next/next/no-img-element -- proxied reference */}
               <img
                 src={imageReference.src}
                 alt=""
                 loading="lazy"
                 decoding="async"
-                className="h-[128px] w-full object-cover sm:h-[148px]"
+                className="h-[84px] w-full object-cover sm:h-[96px]"
               />
-              <div className="border-border/50 bg-card flex h-11 items-center gap-2 border-t px-3">
+              <div className="border-border/50 bg-card flex h-8 items-center gap-1.5 border-t px-2.5">
                 <FileImage
-                  className="text-muted-foreground size-5 shrink-0"
+                  className="text-muted-foreground size-4 shrink-0"
                   strokeWidth={1.6}
                   aria-hidden
                 />
-                <span className="min-w-0 flex-1 truncate text-[13px] leading-4 font-medium">
+                <span className="min-w-0 flex-1 truncate text-xs leading-4 font-medium">
                   {imageReference.label}
                 </span>
               </div>
@@ -627,11 +627,11 @@ export function ChatInput({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="bg-background/85 text-muted-foreground hover:text-foreground border-border/70 absolute top-1.5 right-1.5 z-10 grid size-8 place-items-center rounded-full border shadow-sm backdrop-blur-sm max-md:size-11 pointer-coarse:size-11"
+                className="bg-background/85 text-muted-foreground hover:text-foreground border-border/70 absolute top-1 right-1 z-10 grid size-6 place-items-center rounded-full border shadow-sm backdrop-blur-sm max-md:size-11 pointer-coarse:size-9"
                 aria-label="Remove reference image"
                 onClick={onRemoveImageReference}
               >
-                <X className="size-3" strokeWidth={2.5} />
+                <X className="size-2.5" strokeWidth={2.5} />
               </Button>
             </div>
           </div>

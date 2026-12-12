@@ -34,7 +34,7 @@ export function FileList({ files, onFileRemove }: FileListProps) {
           transition={TRANSITION}
           className="w-full min-w-0 overflow-hidden"
         >
-          <div className="flex w-full min-w-0 [scrollbar-width:none] flex-row items-start gap-2.5 overflow-x-auto overscroll-x-contain px-3 pt-3 pb-2 sm:gap-3 [&::-webkit-scrollbar]:hidden">
+          <div className="flex w-full min-w-0 [scrollbar-width:none] flex-row items-start gap-2 overflow-x-auto overscroll-x-contain px-3 pt-2.5 pb-1.5 [&::-webkit-scrollbar]:hidden">
             <AnimatePresence initial={false} mode="popLayout">
               {files.map((file) => (
                 <motion.div
