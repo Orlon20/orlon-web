@@ -176,7 +176,7 @@ export function ImageDeveloping({
 
   return (
     <div aria-hidden className={cn("pointer-events-none absolute inset-0", className)}>
-      <canvas ref={canvas} className="text-foreground size-full" />
+      <canvas ref={canvas} aria-hidden className="text-foreground size-full" />
       {showTimer && (
         <span className="bg-background/80 text-muted-foreground border-border/60 absolute right-3 bottom-3 rounded-md border px-1.5 py-0.5 font-mono text-[11px] leading-4 tabular-nums">
           {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}

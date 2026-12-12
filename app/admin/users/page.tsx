@@ -536,7 +536,7 @@ export default function AccountsPage() {
               <thead className="text-muted-foreground">
                 <tr className="border-border/50 border-b">
                   {canManage && (
-                    <th className="w-8 pl-3.5 py-2">
+                    <th scope="col" className="w-8 pl-3.5 py-2">
                       <Checkbox
                         aria-label="Select all visible accounts"
                         checked={
@@ -556,13 +556,13 @@ export default function AccountsPage() {
                       />
                     </th>
                   )}
-                  <th className="px-3.5 py-2 font-medium">Account</th>
-                  <th className="px-2 py-2 font-medium">Plan</th>
-                  <th className="px-2 py-2 font-medium">Joined</th>
-                  <th className="px-2 py-2 font-medium">Last seen</th>
-                  <th className="px-2 py-2 text-right font-medium">Requests</th>
-                  <th className="px-2 py-2 text-right font-medium">Spend</th>
-                  <th className="px-3.5 py-2 font-medium">Status</th>
+                  <th scope="col" className="px-3.5 py-2 font-medium">Account</th>
+                  <th scope="col" className="px-2 py-2 font-medium">Plan</th>
+                  <th scope="col" className="px-2 py-2 font-medium">Joined</th>
+                  <th scope="col" className="px-2 py-2 font-medium">Last seen</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium">Requests</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium">Spend</th>
+                  <th scope="col" className="px-3.5 py-2 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody>

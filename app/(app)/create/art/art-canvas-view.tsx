@@ -1134,6 +1134,7 @@ export function ArtCanvasView() {
               >
                 <canvas
                   ref={canvasRef}
+                  role="application"
                   width={CANVAS_W}
                   height={CANVAS_H}
                   onPointerDown={handlePointerDown}

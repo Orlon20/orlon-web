@@ -78,8 +78,8 @@ export default function AuditPage() {
           <table className="w-full min-w-[520px] text-left text-xs">
             <thead className="bg-background/35 text-muted-foreground">
               <tr className="border-border/50 border-b">
-                <th className="w-[180px] px-4 py-2.5 font-medium">When</th>
-                <th className="px-3 py-2.5 font-medium">What changed</th>
+                <th scope="col" className="w-[180px] px-4 py-2.5 font-medium">When</th>
+                <th scope="col" className="px-3 py-2.5 font-medium">What changed</th>
               </tr>
             </thead>
             <tbody>
@@ -134,11 +134,11 @@ export default function AuditPage() {
               <table className="w-full min-w-[620px] text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr className="border-border/50 border-b">
-                    <th className="w-[150px] px-3.5 py-2 font-medium">When</th>
-                    <th className="px-3 py-2 font-medium">Event</th>
-                    <th className="px-3 py-2 font-medium">Actor</th>
-                    <th className="px-3 py-2 font-medium">Detail</th>
-                    <th className="w-[70px] px-3.5 py-2 text-right font-medium">
+                    <th scope="col" className="w-[150px] px-3.5 py-2 font-medium">When</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Event</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Actor</th>
+                    <th scope="col" className="px-3 py-2 font-medium">Detail</th>
+                    <th scope="col" className="w-[70px] px-3.5 py-2 text-right font-medium">
                       Seq
                     </th>
                   </tr>

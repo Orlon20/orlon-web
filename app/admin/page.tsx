@@ -573,14 +573,14 @@ export default function AdminOverviewPage() {
               <table className="w-full min-w-[420px] text-left text-xs">
                 <thead className="bg-background/35 text-muted-foreground">
                   <tr className="border-border/50 border-b">
-                    <th className="px-4 py-2 font-medium">Model</th>
-                    <th className="py-2 pr-2.5 text-right font-medium">
+                    <th scope="col" className="px-4 py-2 font-medium">Model</th>
+                    <th scope="col" className="py-2 pr-2.5 text-right font-medium">
                       Requests
                     </th>
-                    <th className="py-2 pr-2.5 text-right font-medium">
+                    <th scope="col" className="py-2 pr-2.5 text-right font-medium">
                       Failed
                     </th>
-                    <th className="py-2 pr-4 text-right font-medium">
+                    <th scope="col" className="py-2 pr-4 text-right font-medium">
                       Reply
                     </th>
                   </tr>

@@ -272,6 +272,7 @@ export function Stage({
     >
       <canvas
         ref={canvasRef}
+        role="img"
         className="block size-full outline-none"
         aria-label="3D model viewer. Drag to turn, scroll or pinch to zoom."
       />

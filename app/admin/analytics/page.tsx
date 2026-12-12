@@ -500,14 +500,14 @@ function AnalyticsContent() {
                 <table className="w-full text-left text-xs">
                   <thead className="text-muted-foreground">
                     <tr className="border-border/50 border-b">
-                      <th className="px-3.5 py-1.5 font-medium">Person</th>
-                      <th className="py-1.5 pr-2 text-right font-medium">
+                      <th scope="col" className="px-3.5 py-1.5 font-medium">Person</th>
+                      <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                         Requests
                       </th>
-                      <th className="py-1.5 pr-2 text-right font-medium">
+                      <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                         Chats
                       </th>
-                      <th className="py-1.5 pr-3.5 text-right font-medium">
+                      <th scope="col" className="py-1.5 pr-3.5 text-right font-medium">
                         Spend
                       </th>
                     </tr>
@@ -583,8 +583,8 @@ function AnalyticsContent() {
                 <table className="w-full text-left text-xs">
                   <thead className="text-muted-foreground">
                     <tr className="border-border/50 border-b">
-                      <th className="px-3.5 py-1.5 font-medium">Cause</th>
-                      <th className="py-1.5 pr-3.5 text-right font-medium">
+                      <th scope="col" className="px-3.5 py-1.5 font-medium">Cause</th>
+                      <th scope="col" className="py-1.5 pr-3.5 text-right font-medium">
                         Count
                       </th>
                     </tr>
@@ -643,23 +643,23 @@ function AnalyticsContent() {
               <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr className="border-border/50 border-b">
-                    <th className="px-3.5 py-1.5 font-medium">Provider</th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th scope="col" className="px-3.5 py-1.5 font-medium">Provider</th>
+                    <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                       Models
                     </th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                       Requests
                     </th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                       Success
                     </th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                       Avg reply
                     </th>
-                    <th className="py-1.5 pr-3.5 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-3.5 text-right font-medium">
                       Spend
                     </th>
-                    <th className="py-1.5 pr-3.5 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-3.5 text-right font-medium">
                       Health
                     </th>
                   </tr>
@@ -757,23 +757,23 @@ function AnalyticsContent() {
               <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="text-muted-foreground">
                   <tr className="border-border/50 border-b">
-                    <th className="px-3.5 py-1.5 font-medium">Model</th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th scope="col" className="px-3.5 py-1.5 font-medium">Model</th>
+                    <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                       Requests
                     </th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                       Errors
                     </th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                       Success
                     </th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                       Avg reply
                     </th>
-                    <th className="py-1.5 pr-2 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-2 text-right font-medium">
                       Tokens
                     </th>
-                    <th className="py-1.5 pr-3.5 text-right font-medium">
+                    <th scope="col" className="py-1.5 pr-3.5 text-right font-medium">
                       Spend
                     </th>
                   </tr>

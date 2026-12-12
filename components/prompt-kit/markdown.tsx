@@ -412,6 +412,17 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   pre: function PreComponent({ children }) {
     return <>{children}</>
   },
+  // Header cells carry their column scope explicitly: browsers infer it,
+  // but assistive tech announces "column header" only with scope set.
+  // `node` is react-markdown's syntax tree, not a DOM attribute.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  th: function ThComponent({ children, node, ...props }) {
+    return (
+      <th scope="col" {...props}>
+        {children}
+      </th>
+    )
+  },
   // Tables read as part of the answer: no outer card, just a header rule and
   // row separators. They scroll inside their own width on a narrow phone.
   // `node` is react-markdown's syntax tree, not a DOM attribute.

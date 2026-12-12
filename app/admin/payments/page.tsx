@@ -231,11 +231,11 @@ export default function PaymentsPage() {
                 <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="text-muted-foreground text-xs">
                     <tr className="border-border/50 border-b">
-                      <th className="px-4 py-2.5 font-medium sm:px-5">When</th>
-                      <th className="px-3 py-2.5 font-medium">From</th>
-                      <th className="px-3 py-2.5 font-medium">Plan</th>
-                      <th className="px-3 py-2.5 font-medium">Account</th>
-                      <th className="px-4 py-2.5 font-medium sm:px-5">Result</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium sm:px-5">When</th>
+                      <th scope="col" className="px-3 py-2.5 font-medium">From</th>
+                      <th scope="col" className="px-3 py-2.5 font-medium">Plan</th>
+                      <th scope="col" className="px-3 py-2.5 font-medium">Account</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium sm:px-5">Result</th>
                     </tr>
                   </thead>
                   <tbody className="divide-border/40 divide-y">
