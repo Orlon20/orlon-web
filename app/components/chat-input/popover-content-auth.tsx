@@ -3,7 +3,6 @@
 import { Button } from "@/components/ui/button"
 import { PopoverContent } from "@/components/ui/popover"
 import { signInWithGoogle } from "@/lib/api"
-import { APP_NAME } from "@/lib/config"
 import { createClient } from "@/lib/supabase/client"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import Image from "next/image"
@@ -52,7 +51,7 @@ export function PopoverContentAuth() {
     >
       <Image
         src="/banner_forest.jpg"
-        alt={`calm paint generate by ${APP_NAME}`}
+        alt=""
         width={300}
         height={128}
         className="h-32 w-full object-cover"
