@@ -121,6 +121,8 @@ export function CodeAuthView({
                   <img
                     src={profile.image}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="size-8 shrink-0 rounded-full object-cover"
                   />
                 ) : (

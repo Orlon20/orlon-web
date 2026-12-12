@@ -103,6 +103,8 @@ export function FileItem({ file, onRemove }: FileItemProps) {
             <img
               src={imageUrl}
               alt={file.name}
+              loading="lazy"
+              decoding="async"
               className="max-h-[80vh] w-auto max-w-full rounded-lg object-contain"
             />
           </DialogContent>

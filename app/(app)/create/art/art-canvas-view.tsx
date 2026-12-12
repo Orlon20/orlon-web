@@ -1429,6 +1429,8 @@ export function ArtCanvasView() {
                         src={compareMode === "sketch" ? activeResult.beforeSrc : activeResult.src}
                         alt={compareMode === "sketch" ? "Your sketch" : "Improved artwork"}
                         draggable={false}
+                        loading="lazy"
+                        decoding="async"
                         className="orlon-image-reveal block size-full object-contain"
                       />
                       {compareMode === "split" && (
@@ -1442,6 +1444,8 @@ export function ArtCanvasView() {
                               src={activeResult.beforeSrc}
                               alt="Your sketch"
                               draggable={false}
+                              loading="lazy"
+                              decoding="async"
                               className="block size-full object-contain"
                             />
                           </div>
@@ -1535,7 +1539,7 @@ export function ArtCanvasView() {
                       )}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element -- version strip */}
-                      <img src={item.src} alt="" className="size-full object-cover" />
+                      <img src={item.src} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
                     </button>
                   ))}
                 </div>

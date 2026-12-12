@@ -598,7 +598,7 @@ export function ChatInput({
           <div className="px-3 pt-2">
             <div className="bg-muted/40 border-border/60 flex w-fit max-w-full items-center gap-2 rounded-xl border p-1 pr-2 pl-1.5">
               {/* eslint-disable-next-line @next/next/no-img-element -- proxied reference */}
-              <img src={imageReference.src} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
+              <img src={imageReference.src} alt="" loading="lazy" decoding="async" className="size-9 shrink-0 rounded-lg object-cover" />
               <span className="text-sm">{imageReference.label}</span>
               <Button type="button" variant="ghost" size="icon" className="size-8 rounded-lg max-md:size-11 pointer-coarse:size-11" aria-label="Remove reference image" onClick={onRemoveImageReference}>
                 <X className="size-4" />

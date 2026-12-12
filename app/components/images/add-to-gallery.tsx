@@ -116,7 +116,7 @@ export function AddToGallery({
         <AlertDialogContent className="gap-5 sm:max-w-sm">
           <div className="flex items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element -- private image */}
-            <img src={src} alt="" className="bg-muted size-20 shrink-0 rounded-xl object-cover" />
+            <img src={src} alt="" loading="lazy" decoding="async" className="bg-muted size-20 shrink-0 rounded-xl object-cover" />
             <AlertDialogHeader className="min-w-0 text-left">
               <AlertDialogTitle>Add to the gallery?</AlertDialogTitle>
               <AlertDialogDescription className="line-clamp-2 break-words">

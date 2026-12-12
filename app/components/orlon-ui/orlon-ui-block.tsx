@@ -1619,6 +1619,8 @@ function Gallery({ spec }: { spec: GallerySpec }) {
               <img
                 src={current.url}
                 alt={current.alt || current.caption || ""}
+                loading="lazy"
+                decoding="async"
                 className="max-h-[78vh] w-auto max-w-full rounded-xl object-contain shadow-xl"
               />
               {(current.caption || current.source || count > 1) && (

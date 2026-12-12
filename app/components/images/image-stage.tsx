@@ -441,6 +441,7 @@ function Slide({ image }: { image: StageImage }) {
         src={image.src}
         alt={image.title}
         draggable={false}
+        loading="lazy"
         decoding="async"
         ref={(img) => {
           if (img?.complete && img.naturalWidth > 0 && state === "loading") setState("ready")

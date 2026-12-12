@@ -321,6 +321,8 @@ export function Create3DComposer({
                 <img
                   src={picture}
                   alt="Reference picture"
+                  loading="lazy"
+                  decoding="async"
                   className="border-border/60 size-14 rounded-xl border object-cover"
                 />
                 <button
