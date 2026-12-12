@@ -1036,6 +1036,7 @@ export function ArtCanvasView() {
                         onClick={() => setTool(id)}
                         aria-pressed={active}
                         aria-label={label}
+                        aria-keyshortcuts={key}
                         className={cn(
                           TOOL_BUTTON,
                           active

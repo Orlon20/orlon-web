@@ -23,11 +23,11 @@ export function ComposerFooter() {
         <p className="text-balance">
           By using Orlon, you accept our{" "}
           <Link href={TERMS_URL} target="_blank" rel="noopener noreferrer" className={legalLink}>
-            Terms
+            Terms<span className="sr-only"> (opens in new tab)</span>
           </Link>{" "}
           and{" "}
           <Link href={PRIVACY_URL} target="_blank" rel="noopener noreferrer" className={legalLink}>
-            Privacy Policy
+            Privacy Policy<span className="sr-only"> (opens in new tab)</span>
           </Link>
           .
         </p>

@@ -529,6 +529,7 @@ export function ChatInput({
         <button
           type="button"
           aria-label={`Accept suggestion: ${suggestion.trim()}`}
+          aria-keyshortcuts="Tab"
           onPointerDown={(event) => event.preventDefault()}
           onClick={acceptPrediction}
           className="border-border/70 bg-popover text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring animate-in fade-in-0 slide-in-from-bottom-1 absolute bottom-full left-3 z-20 mb-2 flex h-8 max-w-[calc(100%-4rem)] min-w-0 items-center gap-2 rounded-lg border px-2.5 text-left text-xs outline-none duration-150 focus-visible:ring-[3px] motion-reduce:animate-none max-md:min-h-11 pointer-coarse:min-h-11"
