@@ -1446,6 +1446,14 @@ html[data-reduce-motion="on"] ::after {
   scroll-behavior: auto !important;
 }
 
+/* Same spinner exception as the media query below: a frozen arc reads as a
+   broken icon, so keep working indicators turning, slowly. */
+html[data-reduce-motion="on"] .animate-spin,
+html[data-reduce-motion="on"] .animate-pulse {
+  animation-duration: 2.4s !important;
+  animation-iteration-count: infinite !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
