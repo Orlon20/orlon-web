@@ -167,7 +167,7 @@ export function CodeAuthView({
               type="button"
               disabled={authorizing}
               onClick={() => void signOut()}
-              className="text-muted-foreground hover:text-foreground self-center text-xs transition-colors"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center self-center rounded-full px-3 text-xs transition-colors outline-none focus-visible:ring-[3px]"
             >
               Use a different account
             </button>

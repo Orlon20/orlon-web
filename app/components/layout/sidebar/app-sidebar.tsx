@@ -430,7 +430,7 @@ export function AppSidebar() {
       >
         <SidebarHeader className="gap-0 px-2 pt-2 pb-2 max-md:px-3 max-md:pt-2.5 max-md:pb-1">
           {isMobile ? (
-            <div className="flex h-10 items-center justify-between">
+            <div className="flex h-11 items-center justify-between">
               <Link
                 href="/"
                 onClick={() => closeMobile()}

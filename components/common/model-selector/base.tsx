@@ -52,7 +52,6 @@ import {
   useSyncExternalStore,
 } from "react"
 import { ProModelDialog } from "./pro-dialog"
-import { SubMenu } from "./sub-menu"
 
 type ModelSelectorProps = {
   selectedModelId: string
@@ -180,7 +179,6 @@ export function ModelSelector({
   const isMobile = useBreakpoint(768)
   const { triggerProps, onCloseAutoFocus } = useMenuFocusReturn()
 
-  const [hoveredModel, setHoveredModel] = useState<string | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const [isProDialogOpen, setIsProDialogOpen] = useState(false)
@@ -237,10 +235,15 @@ export function ModelSelector({
           "active:bg-accent/75",
           "data-[selected=true]:bg-selected",
           "data-[selected=true]:hover:bg-selected",
-          "data-[selected=true]:focus-visible:bg-selected"
+          "data-[selected=true]:focus-visible:bg-selected",
+          "data-[selected=true]:focus-visible:ring-2 focus-visible:ring-ring/60"
         )}
         onClick={() => {
           if (isLocked) {
+            // Close the picker first: the upsell dialog must never render
+            // under a still-open dropdown or drawer.
+            if (isMobile) setIsDrawerOpen(false)
+            else setIsDropdownOpen(false)
             setSelectedProModel(model.id)
             setIsProDialogOpen(true)
             return
@@ -260,9 +263,7 @@ export function ModelSelector({
             <span className="truncate text-sm">{model.name}</span>
             {model.unlimited && (
               <span className="bg-success/12 text-success border-success/25 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
-                {model.free || model.orlonTier === "free"
-                  ? "Free | Unlimited"
-                  : "Unlimited"}
+                {model.free || model.orlonTier === "free" ? "Free" : "Unlimited"}
               </span>
             )}
           </div>
@@ -280,9 +281,6 @@ export function ModelSelector({
       </button>
     )
   }
-
-  // Get the hovered model data
-  const hoveredModelData = models.find((model) => model.id === hoveredModel)
 
   const filteredModels = useMemo(
     () =>
@@ -355,14 +353,14 @@ export function ModelSelector({
           }}
         >
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-          <DrawerContent className="max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)]">
+          <DrawerContent className="data-[vaul-drawer-direction=bottom]:max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)]">
             <DrawerHeader className="px-4 pt-1 pb-2.5 text-left">
               <DrawerTitle className="text-[15px] font-medium">
                 Choose a model
               </DrawerTitle>
             </DrawerHeader>
             <div className="px-4 pb-1.5">
-              <div className="bg-muted/65 focus-within:bg-muted focus-within:ring-ring/40 ease-standard relative h-11 rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-1">
+              <div className="bg-muted/65 focus-within:bg-muted focus-within:ring-ring/40 ease-standard relative h-11 rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-2">
                 <MagnifyingGlassIcon className="text-muted-icon absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                 <Input
                   ref={searchInputRef}
@@ -386,6 +384,14 @@ export function ModelSelector({
               </div>
             )}
             <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-2.5 pt-1 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&::-webkit-scrollbar]:hidden">
+              {modelsError && models.length > 0 && (
+                <div className="border-border/60 bg-muted/50 text-muted-foreground mx-1 mt-1 mb-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs" role="status">
+                  <span>Some models couldn&apos;t load.</span>
+                  <button type="button" onClick={() => refreshModels()} className="hover:text-foreground focus-visible:ring-ring shrink-0 rounded-full px-2 py-1 font-medium outline-none focus-visible:ring-2 min-h-11 pointer-coarse:min-h-11">
+                    Try again
+                  </button>
+                </div>
+              )}
               {isLoadingModels ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                   <p className="text-muted-foreground mb-2 text-sm">
@@ -404,10 +410,21 @@ export function ModelSelector({
                   </div>
                 ))
               ) : (
-                <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+                <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
                   <p className="text-muted-foreground text-sm">
-                    No results found.
+                    {searchQuery ? "No models match your search." : "No models available."}
                   </p>
+                  {searchQuery && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSearchQuery("")}
+                      className="h-8 min-h-11 rounded-full px-4 text-xs font-medium pointer-coarse:min-h-11"
+                    >
+                      Clear search
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -432,12 +449,7 @@ export function ModelSelector({
           onOpenChange={(open) => {
             if (open) dismissKeyboard()
             setIsDropdownOpen(open)
-            if (!open) {
-              setHoveredModel(null)
-              setSearchQuery("")
-            } else {
-              if (selectedModelId) setHoveredModel(selectedModelId)
-            }
+            if (!open) setSearchQuery("")
           }}
         >
           <TooltipTrigger asChild>
@@ -463,7 +475,7 @@ export function ModelSelector({
           >
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(1rem-1px)]">
               <div className="border-border/50 dark:border-white/[0.08] shrink-0 border-b px-1.5 py-1.5">
-                <div className="bg-muted/45 focus-within:bg-muted/75 relative rounded-xl transition-colors duration-(--duration-hover)">
+                <div className="bg-muted/45 focus-within:bg-muted/75 focus-within:ring-ring/60 relative rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-2">
                   <MagnifyingGlassIcon className="text-muted-icon absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                   <Input
                     ref={searchInputRef}
@@ -486,6 +498,14 @@ export function ModelSelector({
                 </div>
               )}
               <div className="flex min-h-0 flex-1 [scrollbar-width:none] flex-col space-y-0 overflow-y-auto px-1 pt-0.5 pb-1.5 [&::-webkit-scrollbar]:hidden">
+              {modelsError && models.length > 0 && (
+                <div className="border-border/60 bg-muted/50 text-muted-foreground mx-2 mt-1 mb-1 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs" role="status">
+                  <span>Some models couldn&apos;t load.</span>
+                  <button type="button" onClick={() => refreshModels()} className="hover:text-foreground focus-visible:ring-ring shrink-0 rounded-full px-2 py-1 font-medium outline-none focus-visible:ring-2 pointer-coarse:min-h-11">
+                    Try again
+                  </button>
+                </div>
+              )}
               {isLoadingModels ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                   <p className="text-muted-foreground mb-2 text-sm">
@@ -512,6 +532,7 @@ export function ModelSelector({
                           )}
                           onSelect={() => {
                             if (isLocked) {
+                              setIsDropdownOpen(false)
                               setSelectedProModel(model.id)
                               setIsProDialogOpen(true)
                               return
@@ -519,16 +540,6 @@ export function ModelSelector({
 
                             setSelectedModelId(model.id)
                             setIsDropdownOpen(false)
-                          }}
-                          onFocus={() => {
-                            if (isDropdownOpen) {
-                              setHoveredModel(model.id)
-                            }
-                          }}
-                          onMouseEnter={() => {
-                            if (isDropdownOpen) {
-                              setHoveredModel(model.id)
-                            }
                           }}
                         >
                           <div className="flex min-w-0 items-center gap-3">
@@ -553,31 +564,26 @@ export function ModelSelector({
                   </DropdownMenuGroup>
                 ))
               ) : (
-                <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+                <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
                   <p className="text-muted-foreground text-sm">
-                    No results found.
+                    {searchQuery ? "No models match your search." : "No models available."}
                   </p>
+                  {searchQuery && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSearchQuery("")}
+                      className="h-8 min-h-11 rounded-full px-4 text-xs font-medium pointer-coarse:min-h-11"
+                    >
+                      Clear search
+                    </Button>
+                  )}
                 </div>
               )}
               </div>
             </div>
 
-            {/* Submenu beside the list. Hidden below 860px (it would cover
-                the list without room to sit beside it) and on coarse
-                pointers, where hover doesn't exist — tap still selects.
-                Keyboard focus also reveals it (onFocus above). */}
-            {hoveredModelData && (
-              <div
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute top-0 hidden min-[860px]:block [@media(pointer:coarse)]:hidden",
-                  // Beside the list on whichever side has room.
-                  menuAlign === "end" ? "right-[calc(100%+8px)]" : "left-[calc(100%+8px)]"
-                )}
-              >
-                <SubMenu hoveredModelData={hoveredModelData} />
-              </div>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </Tooltip>

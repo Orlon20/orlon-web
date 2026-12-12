@@ -547,7 +547,7 @@ export function DownloadView() {
                 <details className="group mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-2">
                   <summary
                     className={cn(
-                      "ease-standard flex cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-medium transition-colors duration-150 outline-none hover:text-white focus-visible:text-white [&::-webkit-details-marker]:hidden",
+                      "ease-standard flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-medium transition-colors duration-150 outline-none hover:text-white focus-visible:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none [&::-webkit-details-marker]:hidden",
                       TEXT_SECONDARY
                     )}
                   >

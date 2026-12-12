@@ -391,7 +391,7 @@ function CopyButton({ id }: { id: string }) {
           variant="ghost"
           size="icon"
           aria-label="Copy image"
-          className="text-muted-foreground hover:text-foreground size-11 rounded-full md:size-8"
+          className="text-muted-foreground hover:text-foreground size-11 rounded-full md:size-8 md:pointer-coarse:size-11"
           onClick={async () => {
             try {
               await copyImage(imageUrl(id))
@@ -490,7 +490,7 @@ function Viewer({
                 transition={{ type: "spring", stiffness: 600, damping: 30 }}
                 onClick={onClose}
                 aria-label="Close"
-                className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-10 grid size-11 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70 focus-visible:ring-[3px] focus-visible:ring-white/70 focus-visible:outline-none md:top-3 md:right-3 md:size-8"
+                className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-10 grid size-11 place-items-center rounded-full bg-black/50 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/70 focus-visible:ring-[3px] focus-visible:ring-white/70 focus-visible:outline-none md:top-3 md:right-3 md:size-8 md:pointer-coarse:size-11"
               >
                 <X className="size-4" strokeWidth={2} />
               </motion.button>
@@ -547,7 +547,7 @@ function Viewer({
                       variant="ghost"
                       size="icon"
                       aria-label="More actions"
-                      className="text-muted-foreground hover:text-foreground size-11 rounded-full md:size-8"
+                      className="text-muted-foreground hover:text-foreground size-11 rounded-full md:size-8 md:pointer-coarse:size-11"
                     >
                       <Ellipsis className="size-4" strokeWidth={1.8} />
                     </Button>

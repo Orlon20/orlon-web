@@ -32,6 +32,13 @@
   inset: -8px;
 }
 
+/* Touch pointers get a full 44px hit area around the compact track. */
+@media (pointer: coarse) {
+  .squish-switch::after {
+    inset: -12px;
+  }
+}
+
 .squish-switch[data-held] {
   cursor: grabbing;
 }

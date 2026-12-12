@@ -497,7 +497,7 @@ function AnalyticsContent() {
           <Panel title="Top spenders" hint="All time, from the owner API" flush>
             {data.top?.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-xs">
+                <table className="w-full text-left text-xs">
                   <thead className="text-muted-foreground">
                     <tr className="border-border/50 border-b">
                       <th className="px-3.5 py-1.5 font-medium">Person</th>
@@ -580,7 +580,7 @@ function AnalyticsContent() {
           >
             {causes.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-xs">
+                <table className="w-full text-left text-xs">
                   <thead className="text-muted-foreground">
                     <tr className="border-border/50 border-b">
                       <th className="px-3.5 py-1.5 font-medium">Cause</th>

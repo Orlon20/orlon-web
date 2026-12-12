@@ -1704,7 +1704,7 @@ function ResizeHandle({
         el.addEventListener("pointermove", move)
         el.addEventListener("pointerup", up)
       }}
-      className="group/handle focus-visible:ring-ring absolute top-0 -right-2 bottom-0 z-10 flex w-3 cursor-col-resize justify-center outline-none focus-visible:ring-[3px]"
+      className="group/handle focus-visible:ring-ring absolute top-0 right-0 bottom-0 z-10 flex w-3 cursor-col-resize justify-center outline-none focus-visible:ring-[3px]"
     >
       <span className="bg-border group-hover/handle:bg-foreground/30 group-active/handle:bg-foreground/40 my-auto h-10 w-1 rounded-full opacity-0 transition-[opacity,background-color] duration-(--duration-hover) group-hover/handle:opacity-100 group-focus-visible/handle:opacity-100" />
     </div>

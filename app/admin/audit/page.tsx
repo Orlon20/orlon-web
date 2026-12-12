@@ -158,9 +158,14 @@ export default function AuditPage() {
                       <td className="text-muted-foreground px-3 py-2">
                         @{entry.actorUsername}
                       </td>
-                      <td className="text-muted-foreground max-w-[220px] truncate px-3 py-2">
-                        {entry.target ? `${entry.target} · ` : ""}
-                        {detailText(entry.detail)}
+                      <td
+                        className="text-muted-foreground max-w-[220px] px-3 py-2 [overflow-wrap:anywhere]"
+                        title={`${entry.target ? `${entry.target} · ` : ""}${detailText(entry.detail)}`}
+                      >
+                        <span className="line-clamp-2">
+                          {entry.target ? `${entry.target} · ` : ""}
+                          {detailText(entry.detail)}
+                        </span>
                       </td>
                       <td className="text-muted-foreground px-3.5 py-2 text-right tabular-nums">
                         {entry.seq}

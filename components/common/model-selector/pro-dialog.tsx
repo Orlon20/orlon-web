@@ -141,7 +141,7 @@ export function ProModelDialog({
     <>
       {isMobile ? (
         <Drawer open={isOpen} onOpenChange={close}>
-          <DrawerContent className="bg-card max-h-[min(90dvh,520px)]">{content}</DrawerContent>
+          <DrawerContent className="bg-card data-[vaul-drawer-direction=bottom]:max-h-[min(90dvh,520px)]">{content}</DrawerContent>
         </Drawer>
       ) : (
         <Dialog open={isOpen} onOpenChange={close}>

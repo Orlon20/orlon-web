@@ -246,7 +246,10 @@ export default function PaymentsPage() {
                           <td className="text-muted-foreground px-4 py-2.5 text-xs whitespace-nowrap sm:px-5">
                             {formatDateTime(entry.t)}
                           </td>
-                          <td className="max-w-[220px] truncate px-3 py-2.5">
+                          <td
+                            className="max-w-[220px] px-3 py-2.5 [overflow-wrap:anywhere]"
+                            title={`${entry.from || entry.email || "Unknown"}${entry.amount ? ` ${entry.amount} ${entry.currency}` : ""}`}
+                          >
                             {entry.from || entry.email || "Unknown"}
                             {entry.amount && (
                               <span className="text-muted-foreground ml-1.5 text-xs tabular-nums">

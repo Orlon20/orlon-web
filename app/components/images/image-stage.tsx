@@ -335,7 +335,7 @@ export function ImageStage({
 
   return (
     <div
-      className={cn("relative min-h-0 min-w-0 overflow-hidden select-none", className)}
+      className={cn("group relative min-h-0 min-w-0 overflow-hidden select-none", className)}
     >
       <div
         ref={stage}
@@ -397,7 +397,7 @@ function StepButton({
       onClick={() => !disabled && onStep(direction)}
       className={cn(
         "absolute top-1/2 z-10 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/10 outline-none focus-visible:ring-[3px] focus-visible:ring-white/70 md:grid",
-        "ease-standard transition-[background-color,opacity,scale] duration-(--duration-hover) hover:bg-black/80 active:scale-95",
+        "ease-standard transition-[background-color,opacity,scale] duration-(--duration-hover) hover:bg-black/80 active:scale-95 group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100 md:opacity-0",
         direction === 1 ? "right-4" : "left-4",
         disabled && "pointer-events-none opacity-0"
       )}

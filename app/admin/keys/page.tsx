@@ -227,13 +227,13 @@ function KeyRow({ item }: { item: PlatformKey }) {
               data-1p-ignore=""
               data-lpignore="true"
               autoFocus
-              className="h-10 pr-11 font-mono text-[13px]"
+              className="h-10 pr-12 font-mono text-[13px] pointer-coarse:min-h-11"
             />
             <button
               type="button"
               onClick={() => setVisible((v) => !v)}
               aria-label={visible ? "Hide key" : "Show key"}
-              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-md transition-colors"
+              className="text-muted-foreground hover:text-foreground absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-md transition-colors pointer-coarse:size-11"
             >
               {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>

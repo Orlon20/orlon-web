@@ -37,7 +37,7 @@ export default function Article({
   return (
     <>
       <Header />
-      <div className="mx-auto max-w-3xl px-4 py-12 md:py-24">
+      <div className="mx-auto max-w-3xl px-4 pt-12 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pt-24">
         {valid && (
           <div className="mb-8 flex items-center justify-center gap-2 text-sm font-medium">
             <time dateTime={day} className="text-foreground">
@@ -90,7 +90,7 @@ export default function Article({
                       message.role === "user" && "bg-accent text-foreground",
                       message.role === "assistant" &&
                         "w-full min-w-full bg-transparent",
-                      "prose-h1:scroll-m-20 prose-h1:text-2xl prose-h1:font-semibold prose-h2:mt-8 prose-h2:scroll-m-20 prose-h2:text-xl prose-h2:mb-3 prose-h2:font-medium prose-h3:scroll-m-20 prose-h3:text-base prose-h3:font-medium prose-h4:scroll-m-20 prose-h5:scroll-m-20 prose-h6:scroll-m-20 prose-strong:font-medium prose-table:block prose-table:overflow-y-auto"
+                      "prose-h1:scroll-m-20 prose-h1:text-2xl prose-h1:font-semibold prose-h2:mt-8 prose-h2:scroll-m-20 prose-h2:text-xl prose-h2:mb-3 prose-h2:font-medium prose-h3:scroll-m-20 prose-h3:text-base prose-h3:font-medium prose-h4:scroll-m-20 prose-h5:scroll-m-20 prose-h6:scroll-m-20 prose-strong:font-medium prose-table:block prose-table:overflow-x-auto"
                     )}
                   >
                     {message.content!}

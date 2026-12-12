@@ -179,7 +179,7 @@ export function ColorPicker({
         onClick={() => pick(hex)}
         aria-label={hex}
         aria-pressed={on}
-        className="ease-standard focus-visible:ring-ring relative grid size-6 place-items-center rounded-full shadow-[inset_0_0_0_1px_rgb(127_127_127/0.25)] transition-transform duration-(--duration-hover) outline-none hover:scale-110 focus-visible:ring-[3px] active:scale-95"
+        className="ease-standard focus-visible:ring-ring relative grid size-6 place-items-center rounded-full shadow-[inset_0_0_0_1px_rgb(127_127_127/0.25)] transition-transform duration-(--duration-hover) outline-none hover:scale-110 focus-visible:ring-[3px] active:scale-95 pointer-coarse:size-11"
         style={{ background: hex }}
       >
         {on && (
@@ -199,7 +199,7 @@ export function ColorPicker({
           type="button"
           aria-label={`${label}: ${value}`}
           className={cn(
-            "border-input hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring ease-standard flex h-8 w-full items-center gap-2 rounded-md border px-2 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]",
+            "border-input hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring ease-standard flex h-8 w-full items-center gap-2 rounded-md border px-2 text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11",
             className
           )}
         >

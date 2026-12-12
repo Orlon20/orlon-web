@@ -170,7 +170,6 @@ export function Conversation({
         <ChatContainerContent
           className="flex w-full flex-col items-center pt-3 pb-5 md:pt-14 md:pb-8"
           style={{
-            scrollbarGutter: "stable both-edges",
             scrollbarWidth: "none",
           }}
         >

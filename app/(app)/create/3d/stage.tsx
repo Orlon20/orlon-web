@@ -150,7 +150,10 @@ export function Stage({
   useEffect(() => {
     const el = stageRef.current
     if (!el) return
-    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < 460))
+    const ro = new ResizeObserver(() =>
+      // Coarse pointers get 44px buttons, so the full toolbar needs ~560px.
+      setNarrow(el.clientWidth < 560)
+    )
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -285,7 +288,7 @@ export function Stage({
           role="dialog"
           aria-label="Dimensions and print readiness"
           className={cn(
-            "bg-popover/92 border-border/75 shadow-elevated absolute left-1/2 z-20 max-h-[calc(100dvh-8rem)] w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-y-auto rounded-2xl border p-3.5 text-xs backdrop-blur-xl",
+            "bg-popover/92 border-border/75 shadow-elevated absolute left-1/2 z-20 max-h-[calc(100%-6.5rem)] w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-y-auto rounded-2xl border p-3.5 text-xs backdrop-blur-xl",
             expanded
               ? explodeOpen || explode > 0
                 ? "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+6.75rem)]"

@@ -34,10 +34,10 @@ export function SourcesList({ sources, className }: SourcesListProps) {
           type="button"
           className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-1 py-2 transition-colors"
         >
-          <div className="flex flex-1 flex-row items-center gap-2 text-left text-sm">
+          <div className="flex min-w-0 flex-1 flex-row items-center gap-2 text-left text-sm">
             Sources
-            <div className="flex -space-x-1">
-              {sources?.map((source, index) => {
+            <div className="flex min-w-0 -space-x-1">
+              {sources?.slice(0, 3).map((source, index) => {
                 const faviconUrl = getFavicon(source.url)
                 const showFallback =
                   !faviconUrl || failedFavicons.has(source.url)
@@ -72,7 +72,7 @@ export function SourcesList({ sources, className }: SourcesListProps) {
           </div>
           <CaretDown
             className={cn(
-              "h-4 w-4 transition-transform",
+              "h-4 w-4 shrink-0 transition-transform",
               isExpanded ? "rotate-180 transform" : ""
             )}
           />

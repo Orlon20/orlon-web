@@ -128,7 +128,7 @@ export function SelectionQuote() {
           quoteToComposer(formatQuote(selection.text))
           clear()
         }}
-        className="hover:bg-accent focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[2px]"
+        className="hover:bg-accent focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[2px] pointer-coarse:h-11"
       >
         <Quote className="text-muted-foreground size-3.5" strokeWidth={1.8} />
         Ask about this
@@ -142,7 +142,7 @@ export function SelectionQuote() {
           )
           clear()
         }}
-        className="hover:bg-accent focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[2px]"
+        className="hover:bg-accent focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[2px] pointer-coarse:h-11"
       >
         <Sparkles className="text-muted-foreground size-3.5" strokeWidth={1.8} />
         Explain

@@ -416,12 +416,12 @@ function SingleToolCard({
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary group flex items-center gap-1 font-medium hover:underline"
+                    className="text-primary group flex min-w-0 items-center gap-1 font-medium hover:underline"
                   >
-                    {item.title}
-                    <Link className="h-3 w-3 opacity-70 transition-opacity group-hover:opacity-100" />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{item.title}</span>
+                    <Link className="h-3 w-3 shrink-0 opacity-70 transition-opacity group-hover:opacity-100" />
                   </a>
-                  <div className="text-muted-foreground mt-1 font-mono text-xs">
+                  <div className="text-muted-foreground mt-1 font-mono text-xs break-all [overflow-wrap:anywhere]">
                     {item.url}
                   </div>
                   {item.snippet && (
@@ -439,7 +439,7 @@ function SingleToolCard({
       // Generic array display
       return (
         <div className="font-mono text-xs">
-          <pre className="whitespace-pre-wrap">
+          <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
             {JSON.stringify(parsedResult, null, 2)}
           </pre>
         </div>
@@ -462,15 +462,15 @@ function SingleToolCard({
                 href={htmlUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary flex items-center gap-1 hover:underline"
+                className="text-primary flex min-w-0 items-center gap-1 hover:underline"
               >
-                <span className="font-mono">{htmlUrl}</span>
-                <Link className="h-3 w-3 opacity-70" />
+                <span className="font-mono min-w-0 break-all [overflow-wrap:anywhere]">{htmlUrl}</span>
+                <Link className="h-3 w-3 shrink-0 opacity-70" />
               </a>
             </div>
           )}
           <div className="font-mono text-xs">
-            <pre className="whitespace-pre-wrap">
+            <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
               {JSON.stringify(parsedResult, null, 2)}
             </pre>
           </div>
@@ -480,7 +480,11 @@ function SingleToolCard({
 
     // Handle string results
     if (typeof parsedResult === "string") {
-      return <div className="whitespace-pre-wrap">{parsedResult}</div>
+      return (
+        <div className="whitespace-pre-wrap break-all [overflow-wrap:anywhere]">
+          {parsedResult}
+        </div>
+      )
     }
 
     // Fallback
@@ -490,7 +494,7 @@ function SingleToolCard({
   return (
     <div
       className={cn(
-        "flex flex-col gap-0 rounded-xl border border-(--edge) bg-muted/20 px-3 py-1",
+        "flex min-w-0 flex-col gap-0 rounded-xl border border-(--edge) bg-muted/20 px-3 py-1",
         className
       )}
     >
@@ -579,14 +583,14 @@ function SingleToolCard({
             transition={TRANSITION}
             className="overflow-hidden"
           >
-            <div className="space-y-3 px-3 pt-3 pb-3">
+            <div className="min-w-0 space-y-3 px-3 pt-3 pb-3">
               {/* Arguments section */}
               {args && Object.keys(args).length > 0 && (
                 <div>
                   <div className="text-muted-foreground mb-1 text-xs font-medium">
                     Arguments
                   </div>
-                  <div className="bg-background rounded border p-2 text-sm">
+                  <div className="bg-background min-w-0 overflow-x-auto rounded border p-2 text-sm break-all [overflow-wrap:anywhere]">
                     {formattedArgs}
                   </div>
                 </div>
@@ -598,7 +602,7 @@ function SingleToolCard({
                   <div className="text-muted-foreground mb-1 text-xs font-medium">
                     Result
                   </div>
-                  <div className="bg-background max-h-60 overflow-auto rounded border p-2 text-sm">
+                  <div className="bg-background max-h-60 min-w-0 overflow-auto rounded border p-2 text-sm">
                     {parseError ? (
                       <div className="text-destructive">{parseError}</div>
                     ) : (
@@ -609,11 +613,11 @@ function SingleToolCard({
               )}
 
               {/* Tool call ID */}
-              <div className="text-muted-foreground flex items-center justify-between text-xs">
-                <div className="flex items-center">
-                  <Code className="mr-1 inline size-3" />
+              <div className="text-muted-foreground flex min-w-0 items-center justify-between text-xs">
+                <div className="flex min-w-0 items-center">
+                  <Code className="mr-1 inline size-3 shrink-0" />
                   Tool Call ID:{" "}
-                  <span className="ml-1 font-mono">{toolCallId}</span>
+                  <span className="ml-1 min-w-0 truncate font-mono">{toolCallId}</span>
                 </div>
               </div>
             </div>

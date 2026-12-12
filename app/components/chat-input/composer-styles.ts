@@ -37,11 +37,11 @@ export const COMPOSER_MODEL =
  * stop control while work is running.
  */
 export const COMPOSER_SEND_BUTTON =
-  "size-9 shrink-0 rounded-full border-0 bg-(--chip) text-muted-foreground transition-[background-color,color,transform] duration-(--duration-hover) active:scale-[0.94] disabled:pointer-events-none disabled:opacity-55 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80"
+  "size-9 shrink-0 rounded-full border-0 bg-(--chip) text-muted-foreground transition-[background-color,color,transform] duration-(--duration-hover) active:scale-[0.94] disabled:pointer-events-none disabled:opacity-55 data-[ready=true]:bg-primary data-[ready=true]:text-primary-foreground data-[ready=true]:hover:bg-primary/90 data-[ready=true]:active:bg-primary/80 data-[generating=true]:bg-primary data-[generating=true]:text-primary-foreground data-[generating=true]:hover:bg-primary/90 data-[generating=true]:active:bg-primary/80 pointer-coarse:size-11"
 
 /** Voice input rests quietly beside Send and highlights an active recording. */
 export const COMPOSER_VOICE_BUTTON =
-  "size-9 shrink-0 rounded-full bg-transparent text-foreground/70 shadow-none transition-[background-color,color,transform] duration-(--duration-hover) hover:bg-(--chip-hover) hover:text-foreground active:scale-[0.94] active:bg-(--chip-active) disabled:pointer-events-none disabled:opacity-45 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25"
+  "size-9 shrink-0 rounded-full bg-transparent text-foreground/70 shadow-none transition-[background-color,color,transform] duration-(--duration-hover) hover:bg-(--chip-hover) hover:text-foreground active:scale-[0.94] active:bg-(--chip-active) disabled:pointer-events-none disabled:opacity-45 data-[recording=true]:bg-destructive/15 data-[recording=true]:text-destructive data-[recording=true]:hover:bg-destructive/20 data-[recording=true]:active:bg-destructive/25 pointer-coarse:size-11"
 
 export const COMPOSER_ICON_CLASS = "size-4"
 

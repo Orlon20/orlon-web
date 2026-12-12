@@ -149,7 +149,7 @@ export function MascotSettings() {
                   }}
                   aria-pressed={selected}
                   className={cn(
-                    "ease-standard cursor-pointer touch-manipulation rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors duration-(--duration-hover) max-sm:min-h-8 max-sm:px-3 max-sm:py-1.5 max-sm:text-xs",
+                    "ease-standard cursor-pointer touch-manipulation rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors duration-(--duration-hover) max-sm:min-h-11 max-sm:px-3 max-sm:py-1.5 max-sm:text-xs",
                     selected
                       ? "bg-selected text-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-accent"

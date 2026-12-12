@@ -113,7 +113,7 @@ export function MessageUser({
         .map((attachment, index) => (
           <div
             key={`${attachment.name}-${index}`}
-            className="bg-muted/40 border-border/60 text-foreground/80 mb-1 h-24 w-48 overflow-hidden rounded-2xl border p-3 font-mono text-[11px] leading-4"
+            className="bg-muted/40 border-border/60 text-foreground/80 mb-1 h-24 w-48 overflow-hidden rounded-2xl border p-3 text-left font-mono text-[11px] leading-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-1rem),transparent)]"
           >
             {getTextFromDataUrl(attachment.url)}
           </div>

@@ -39,7 +39,7 @@ export function FeedbackWidget({ authUserId }: FeedbackWidgetProps) {
   }
 
   return (
-    <div className="fixed right-1 bottom-1 z-(--z-nav)">
+    <div className="fixed right-3 bottom-3 z-(--z-nav)">
       <MorphingPopover
         transition={TRANSITION_POPOVER}
         open={isOpen}
@@ -47,7 +47,7 @@ export function FeedbackWidget({ authUserId }: FeedbackWidgetProps) {
         className="relative flex flex-col items-end justify-end"
       >
         <MorphingPopoverTrigger
-          className="border-border bg-background text-foreground hover:bg-secondary flex size-6 items-center justify-center rounded-full border shadow-md"
+          className="border-border bg-background text-foreground hover:bg-secondary flex size-9 items-center justify-center rounded-full border shadow-md"
           style={{
             transformOrigin: "bottom right",
             originX: "right",

@@ -237,7 +237,7 @@
   --accent: oklch(0.967 0.001 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
   --ring: #26262c;
@@ -307,7 +307,7 @@
   --secondary-foreground: #F4F4F5;
   --muted: #1B1B1E;
   --muted-foreground: #A1A1AA;
-  --text-subtle: #71717A;
+  --text-subtle: #8E8E96;
   --accent: #26262A;
   --accent-foreground: #F4F4F5;
   --destructive: oklch(0.66 0.16 20);
@@ -871,7 +871,7 @@
   --input: rgba(235, 224, 200, 0.12);
   --border-floating: rgba(235, 224, 200, 0.14);
   --menu-highlight: rgba(217, 75, 75, 0.11);
-  --ring: rgba(226, 98, 98, 0.48);
+  --ring: rgba(226, 98, 98, 0.78);
   --destructive: #d95c5c;
   --destructive-foreground: #fff3f3;
   --chart-1: #d95c5c;
@@ -886,7 +886,7 @@
   --sidebar-accent: rgba(235, 224, 200, 0.065);
   --sidebar-accent-foreground: #f4f1ea;
   --sidebar-border: rgba(235, 224, 200, 0.08);
-  --sidebar-ring: rgba(226, 98, 98, 0.48);
+  --sidebar-ring: rgba(226, 98, 98, 0.78);
   --elevation-menu: 0 12px 32px -8px rgb(0 0 0 / 0.88);
   --elevation-dialog: 0 32px 72px -16px rgb(0 0 0 / 0.92);
   --overlay: rgb(3 7 4 / 0.72);
@@ -1472,6 +1472,10 @@ html[data-reduce-motion="on"] ::after {
   -ms-overflow-style: none;
   overflow-anchor: none;
   overscroll-behavior-y: contain;
+  /* The transcript column is centred in the scroller, while the fixed header
+     is centred in the window. Reserving the same gutter on both edges here
+     keeps the two centres identical on PC (main shows an 8px scrollbar). */
+  scrollbar-gutter: stable both-edges;
 }
 
 .chat-scrollbar-hidden > div::-webkit-scrollbar {
@@ -2511,6 +2515,14 @@ html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
 }
 .orlon-answer blockquote > p {
   margin: 0.35em 0;
+}
+/* Wide display math scrolls inside the answer instead of pushing the
+   whole column wider than the screen on phones. */
+.orlon-answer .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15em 0;
+  scrollbar-width: thin;
 }
 .orlon-answer blockquote > :first-child {
   margin-top: 0;
