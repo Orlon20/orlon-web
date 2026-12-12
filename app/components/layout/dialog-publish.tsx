@@ -146,8 +146,8 @@ export function DialogPublish() {
         <Button variant="outline" onClick={openPage} className="flex-1">
           View Page
         </Button>
-        <Button onClick={shareOnX} className="flex-1">
-          Share on <XIcon className="text-primary-foreground size-4" />
+        <Button onClick={shareOnX} aria-label="Share on X" className="flex-1">
+          Share on <XIcon aria-hidden className="text-primary-foreground size-4" />
         </Button>
       </div>
     </>
