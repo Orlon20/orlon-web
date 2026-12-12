@@ -1740,6 +1740,29 @@ export class Viewport {
     this.setSpin(false)
     this.wake()
   }
+
+  /** Keyboard orbit: turn the camera around the target without a pointer.
+   *  `azimuth` and `polar` are radians; polar is clamped to OrbitControls'
+   *  own limits so the view never flips over the poles. */
+  rotateBy(azimuth: number, polar: number) {
+    const spherical = new T.Spherical().setFromVector3(
+      this.camera.position.clone().sub(this.controls.target)
+    )
+    spherical.theta += azimuth
+    spherical.phi = Math.min(
+      this.controls.maxPolarAngle,
+      Math.max(this.controls.minPolarAngle, spherical.phi + polar)
+    )
+    this.wanted.target.copy(this.controls.target)
+    this.wanted.distance = spherical.radius
+    this.camera.position
+      .copy(this.controls.target)
+      .add(new T.Vector3().setFromSpherical(spherical))
+    this.fitting = false
+    this.setSpin(false)
+    this.dirty = true
+    this.wake()
+  }
   setCameraMode(mode: CameraMode) {
     this.controls.mouseButtons.LEFT =
       mode === "pan" ? T.MOUSE.PAN : T.MOUSE.ROTATE

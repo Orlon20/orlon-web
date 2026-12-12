@@ -273,8 +273,39 @@ export function Stage({
       <canvas
         ref={canvasRef}
         role="img"
-        className="block size-full outline-none"
-        aria-label="3D model viewer. Drag to turn, scroll or pinch to zoom."
+        tabIndex={0}
+        className="block size-full outline-none focus-visible:ring-ring focus-visible:ring-[3px] focus-visible:ring-inset"
+        aria-label="3D model viewer. Drag to turn, scroll or pinch to zoom. When focused, arrow keys turn the view and plus or minus zoom."
+        onKeyDown={(event) => {
+          const step = Math.PI / 12
+          const vp = viewport.current
+          if (!vp) return
+          switch (event.key) {
+            case "ArrowLeft":
+              vp.rotateBy(-step, 0)
+              break
+            case "ArrowRight":
+              vp.rotateBy(step, 0)
+              break
+            case "ArrowUp":
+              vp.rotateBy(0, -step)
+              break
+            case "ArrowDown":
+              vp.rotateBy(0, step)
+              break
+            case "+":
+            case "=":
+              vp.zoom(0.8)
+              break
+            case "-":
+            case "_":
+              vp.zoom(1.25)
+              break
+            default:
+              return
+          }
+          event.preventDefault()
+        }}
       />
       {failed && (
         <div className="absolute inset-0 grid place-items-center p-6 text-center">
