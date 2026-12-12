@@ -720,6 +720,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               onChange={(event) => setPassword(event.target.value)}
               minLength={8}
               maxLength={128}
+              autoComplete="new-password"
               placeholder="8–128 characters"
               aria-label="New password"
               className="h-8 pointer-coarse:min-h-11 text-xs pointer-coarse:text-base"

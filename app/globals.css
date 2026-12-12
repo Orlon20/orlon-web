@@ -1447,6 +1447,43 @@ html[data-reduce-motion="on"] ::after {
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
+
+  /* A spinner frozen at 1ms/1-iteration is a static arc that reads as a
+     broken icon. Slow it way down instead: still moving, no longer a
+     distraction, and still clearly "working". Applied after the blanket
+     rule above so it wins. */
+  .animate-spin,
+  .animate-pulse {
+    animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* Windows High Contrast / forced-colors: backgrounds, borders and shadows
+   are stripped by the OS, so state that lives only in a background fill
+   (the selected sidebar row, an active tab pill) would vanish. Give those
+   surfaces a real outline/text color the forced palette can honour. */
+@media (forced-colors: active) {
+  .bg-selected,
+  [data-state="active"],
+  [aria-selected="true"],
+  [aria-checked="true"] {
+    forced-color-adjust: none;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+
+  .shadow-elevated,
+  .shadow-md,
+  .shadow-lg,
+  .shadow-xl {
+    box-shadow: none !important;
+  }
 }
 
 /* On phones, the chat transcript is the only vertical scroll owner.
