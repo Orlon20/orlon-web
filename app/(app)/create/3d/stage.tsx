@@ -285,7 +285,7 @@ export function Stage({
       {/* Dimensions & 3D Print Preflight inspector */}
       {inspectorOpen && hasModel && (
         <div
-          role="dialog"
+          role="region"
           aria-label="Dimensions and print readiness"
           className={cn(
             "bg-popover/92 border-border/75 shadow-elevated absolute left-1/2 z-20 max-h-[calc(100%-6.5rem)] w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-y-auto rounded-2xl border p-3.5 text-xs backdrop-blur-xl",

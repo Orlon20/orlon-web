@@ -70,6 +70,7 @@ export function FeedbackWidget({ authUserId }: FeedbackWidgetProps) {
           </motion.span>
         </MorphingPopoverTrigger>
         <MorphingPopoverContent
+          aria-label="Send feedback"
           className="border-border bg-popover fixed right-1 bottom-1 min-w-[320px] rounded-xl border p-0 shadow-[0_9px_9px_0px_rgba(0,0,0,0.01),_0_2px_5px_0px_rgba(0,0,0,0.06)]"
           style={{
             transformOrigin: "bottom right",

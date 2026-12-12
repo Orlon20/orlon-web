@@ -396,7 +396,10 @@ export function DownloadView() {
                       <IconComp aria-hidden className="size-4 shrink-0" />
                       <span>{tab.label}</span>
                       {isVisitor && !active ? (
-                        <span className="size-1.5 rounded-full bg-emerald-400" title="Your device" />
+                        <span className="flex items-center gap-1" title="Your device">
+                          <span aria-hidden className="size-1.5 rounded-full bg-emerald-400" />
+                          <span className="sr-only">(your device)</span>
+                        </span>
                       ) : null}
                     </button>
                   )
@@ -434,7 +437,7 @@ export function DownloadView() {
                 <div className="mb-3 inline-flex size-9 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-emerald-300">
                   <PlugsConnected className="size-[18px]" />
                 </div>
-                <h3 className="text-[14.5px] font-medium text-[#f4f4f5]">Works with your apps</h3>
+                <h2 className="text-[14.5px] font-medium text-[#f4f4f5]">Works with your apps</h2>
                 <p className="mt-1.5 text-[13px] leading-5 text-white/60">
                   Connect Gmail, Calendar, GitHub, Slack, and Drive so Orlon reads context and takes action directly.
                 </p>
@@ -443,7 +446,7 @@ export function DownloadView() {
                 <div className="mb-3 inline-flex size-9 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-amber-300">
                   <Sparkle className="size-[18px]" />
                 </div>
-                <h3 className="text-[14.5px] font-medium text-[#f4f4f5]">Crafted interface</h3>
+                <h2 className="text-[14.5px] font-medium text-[#f4f4f5]">Crafted interface</h2>
                 <p className="mt-1.5 text-[13px] leading-5 text-white/60">
                   Fluid gestures, curated dark and seasonal themes, and an Oru companion you can customize.
                 </p>
@@ -452,7 +455,7 @@ export function DownloadView() {
                 <div className="mb-3 inline-flex size-9 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-sky-300">
                   <Desktop className="size-[18px]" />
                 </div>
-                <h3 className="text-[14.5px] font-medium text-[#f4f4f5]">Shared across devices</h3>
+                <h2 className="text-[14.5px] font-medium text-[#f4f4f5]">Shared across devices</h2>
                 <p className="mt-1.5 text-[13px] leading-5 text-white/60">
                   Sign in once to share your allowance and app connections across Web, Android, and desktop.
                 </p>
