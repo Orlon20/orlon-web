@@ -26,7 +26,7 @@ export function SearchImages({ results }: { results: ImageResult[] }) {
             href={addUTM(img.sourceUrl)}
             target="_blank"
             rel="noopener noreferrer"
-            className="group/image relative block overflow-hidden rounded-xl"
+            className="group/image relative block overflow-hidden rounded-2xl"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- search results are arbitrary remote images */}
             <img
@@ -42,7 +42,7 @@ export function SearchImages({ results }: { results: ImageResult[] }) {
               onLoad={(e) => e.currentTarget.classList.remove("opacity-0")}
               className="h-full max-h-48 min-h-40 w-full object-cover opacity-0 ease-standard transition-opacity duration-(--duration-hover)"
             />
-            <div className="bg-primary absolute right-0 bottom-0 left-0 flex flex-col gap-0.5 px-2.5 py-1.5 opacity-0 transition-opacity duration-100 ease-out group-hover/image:opacity-100 group-focus-within/image:opacity-100 pointer-coarse:opacity-100">
+            <div className="border-border/50 bg-black/60 absolute right-0 bottom-0 left-0 flex flex-col gap-0.5 border-t px-2.5 py-1.5 opacity-0 backdrop-blur-sm transition-opacity duration-100 ease-out group-hover/image:opacity-100 group-focus-within/image:opacity-100 pointer-coarse:opacity-100">
               <div className="flex items-center gap-1">
                 {favicon && (
                   // eslint-disable-next-line @next/next/no-img-element -- a 16px same-origin icon
@@ -56,11 +56,11 @@ export function SearchImages({ results }: { results: ImageResult[] }) {
                     className="h-4 w-4 rounded-full"
                   />
                 )}
-                <span className="text-secondary line-clamp-1 text-xs">
+                <span className="text-white/90 line-clamp-1 text-xs">
                   {getSiteName(img.sourceUrl)}
                 </span>
               </div>
-              <span className="text-secondary line-clamp-1 text-xs">
+              <span className="text-white/90 line-clamp-1 text-xs">
                 {img.title}
               </span>
             </div>

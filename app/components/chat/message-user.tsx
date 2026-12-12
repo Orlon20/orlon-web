@@ -1,5 +1,6 @@
 "use client"
 
+import { FileGlyph, fileExtension } from "@/app/components/chat-input/file-items"
 import { COMPOSER_MAX_WIDTH } from "@/app/components/chat-input/composer-styles"
 import {
   MessageAction,
@@ -109,15 +110,38 @@ export function MessageUser({
           .map((a) => ({ url: a.url, name: a.name }))}
       />
       {attachments
-        ?.filter((a) => a.contentType?.startsWith("text"))
-        .map((attachment, index) => (
-          <div
-            key={`${attachment.name}-${index}`}
-            className="bg-muted/40 border-border/60 text-foreground/80 mb-1 h-24 w-48 overflow-hidden rounded-2xl border p-3 text-left font-mono text-[11px] leading-4 [mask-image:linear-gradient(to_bottom,black_calc(100%-1rem),transparent)]"
-          >
-            {getTextFromDataUrl(attachment.url)}
-          </div>
-        ))}
+        ?.filter((a) => !a.contentType?.startsWith("image"))
+        .map((attachment, index) => {
+          const ext = fileExtension(attachment.name || "FILE")
+          const preview = attachment.contentType?.startsWith("text")
+            ? getTextFromDataUrl(attachment.url).trim().slice(0, 600)
+            : ""
+          return (
+            <div
+              key={`${attachment.name}-${index}`}
+              className="mb-1 flex w-[132px] flex-col justify-end"
+              title={attachment.name}
+            >
+              <div className="border-border/60 bg-muted/30 flex h-[128px] flex-col overflow-hidden rounded-2xl border shadow-[0_1px_6px_-2px_rgb(0_0_0/0.06)]">
+                {preview ? (
+                  <div className="bg-card border-border/50 mx-2 mt-2 flex min-h-0 flex-1 overflow-hidden rounded-t-lg border border-b-0 px-2 pt-1.5 shadow-[0_1px_4px_-1px_rgb(0_0_0/0.08)]">
+                    <pre className="text-muted-foreground/90 font-mono text-[9px] leading-[1.45] break-words whitespace-pre-wrap [mask-image:linear-gradient(to_bottom,black_65%,transparent)]">
+                      {preview}
+                    </pre>
+                  </div>
+                ) : (
+                  <div className="text-muted-foreground/70 grid min-h-0 flex-1 place-items-center">
+                    <FileGlyph ext={ext} type={attachment.contentType} className="size-7 opacity-80 [&]:stroke-[1.2]" />
+                  </div>
+                )}
+                <div className="border-border/50 bg-card flex h-8 shrink-0 items-center gap-1 border-t px-2">
+                  <FileGlyph ext={ext} type={attachment.contentType} className="size-3.5" />
+                  <span className="min-w-0 flex-1 truncate text-[11px] leading-4 font-medium">{attachment.name}</span>
+                </div>
+              </div>
+            </div>
+          )
+        })}
       <div
         onClick={(event) => {
           if (!window.matchMedia("(pointer: coarse)").matches) return

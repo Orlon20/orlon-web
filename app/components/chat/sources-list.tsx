@@ -32,7 +32,7 @@ export function SourcesList({ sources, className }: SourcesListProps) {
         <button
           onClick={() => setIsExpanded(!isExpanded)}
           type="button"
-          className="text-muted-foreground hover:text-foreground flex w-full flex-row items-center px-1 py-2 transition-colors"
+          className="text-muted-foreground hover:text-foreground flex min-h-11 w-full flex-row items-center px-1 py-2 transition-colors pointer-coarse:min-h-11"
         >
           <div className="flex min-w-0 flex-1 flex-row items-center gap-2 text-left text-sm">
             Sources
@@ -58,7 +58,7 @@ export function SourcesList({ sources, className }: SourcesListProps) {
                     height={16}
                     loading="lazy"
                     decoding="async"
-                    className="border-background h-4 w-4 rounded-sm border"
+                    className="border-background bg-white ring-black/5 h-4 w-4 rounded-[5px] ring-1 dark:ring-white/10"
                     onError={() => handleFaviconError(source.url)}
                   />
                 )
@@ -94,7 +94,7 @@ export function SourcesList({ sources, className }: SourcesListProps) {
                     !faviconUrl || failedFavicons.has(source.url)
 
                   return (
-                    <li key={source.id} className="flex items-center text-sm">
+                    <li key={source.id} className="hover:bg-accent flex items-center rounded-xl px-2 py-1.5 text-sm transition-colors">
                       <div className="min-w-0 flex-1 overflow-hidden">
                         <a
                           href={addUTM(source.url)}
@@ -103,7 +103,7 @@ export function SourcesList({ sources, className }: SourcesListProps) {
                           className="text-primary group line-clamp-1 flex items-center gap-1 hover:underline"
                         >
                           {showFallback ? (
-                            <Globe className="text-muted-foreground size-4 flex-shrink-0" />
+                            <span className="bg-muted text-muted-foreground grid size-4 shrink-0 place-items-center rounded-[5px]"><Globe className="size-3" /></span>
                           ) : (
                             // eslint-disable-next-line @next/next/no-img-element -- a 16px same-origin icon
                             <img
@@ -113,7 +113,7 @@ export function SourcesList({ sources, className }: SourcesListProps) {
                               height={16}
                               loading="lazy"
                               decoding="async"
-                              className="h-4 w-4 flex-shrink-0 rounded-sm"
+                              className="bg-white ring-black/5 h-4 w-4 shrink-0 rounded-[5px] ring-1 dark:ring-white/10"
                               onError={() => handleFaviconError(source.url)}
                             />
                           )}

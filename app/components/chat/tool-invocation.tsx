@@ -203,7 +203,7 @@ export function ToolInvocation({
 
   return (
     <div className="mb-3">
-      <div className="flex flex-col gap-0 rounded-2xl border border-(--edge) bg-muted/25 px-3.5 py-1.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
+      <div className="border-border/50 bg-muted/30 flex flex-col gap-0 rounded-2xl border px-3.5 py-1.5">
         <button
           onClick={(e) => {
             e.preventDefault()
@@ -236,7 +236,7 @@ export function ToolInvocation({
               transition={TRANSITION}
               className="overflow-hidden"
             >
-              <div className="px-3 pt-3 pb-3">
+              <div className="border-border/50 border-t px-0 pt-3 pb-3">
                 <div className="space-y-2">
                   {uniqueToolIds.map((toolId) => {
                     const toolInvocationsForId = groupedTools[toolId]
@@ -410,7 +410,7 @@ function SingleToolCard({
               ) => (
                 <div
                   key={index}
-                  className="border-border border-b pb-3 last:border-0 last:pb-0"
+                  className="border-border/50 border-b pb-3 last:border-0 last:pb-0"
                 >
                   <a
                     href={item.url}
@@ -494,7 +494,7 @@ function SingleToolCard({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col gap-0 rounded-xl border border-(--edge) bg-muted/20 px-3 py-1",
+        "border-border/50 bg-muted/30 flex min-w-0 flex-col gap-0 rounded-2xl border px-3 py-1",
         className
       )}
     >
@@ -547,7 +547,7 @@ function SingleToolCard({
       </button>
 
       {connectLinks.length > 0 && (
-        <div className="border-t border-(--edge) flex flex-wrap items-center justify-between gap-2 px-0.5 py-2">
+        <div className="border-border/50 flex flex-wrap border-t items-center justify-between gap-2 px-0.5 py-2">
           <span className="text-muted-foreground text-xs">
             Authorize to continue with {connectLinks.map((c) => c.toolkit).join(", ")}
           </span>
@@ -590,7 +590,7 @@ function SingleToolCard({
                   <div className="text-muted-foreground mb-1 text-xs font-medium">
                     Arguments
                   </div>
-                  <div className="bg-background min-w-0 overflow-x-auto rounded border p-2 text-sm break-all [overflow-wrap:anywhere]">
+                  <div className="border-border/50 bg-muted/30 min-w-0 overflow-x-auto rounded-lg border p-2 text-sm break-all [overflow-wrap:anywhere]">
                     {formattedArgs}
                   </div>
                 </div>
@@ -602,7 +602,7 @@ function SingleToolCard({
                   <div className="text-muted-foreground mb-1 text-xs font-medium">
                     Result
                   </div>
-                  <div className="bg-background max-h-60 min-w-0 overflow-auto rounded border p-2 text-sm">
+                  <div className="border-border/50 bg-muted/30 max-h-60 min-w-0 overflow-auto rounded-lg border p-2 text-sm">
                     {parseError ? (
                       <div className="text-destructive">{parseError}</div>
                     ) : (

@@ -40,8 +40,8 @@ export function AttachmentImages({ pictures }: { pictures: Picture[] }) {
             onClick={() => setOpen(index)}
             aria-label={`Open ${picture.name || "image"}`}
             className={cn(
-              "bg-muted/60 border-border/60 focus-visible:ring-ring relative cursor-zoom-in overflow-hidden rounded-2xl border outline-none focus-visible:ring-[3px]",
-              single ? "max-h-80 min-h-24 min-w-24" : "size-28 md:size-32"
+              "bg-muted/30 border-border/60 focus-visible:ring-ring relative cursor-zoom-in overflow-hidden rounded-2xl border outline-none focus-visible:ring-[3px]",
+              single ? "max-h-80 min-h-24 min-w-24" : "h-[128px] w-[132px] shrink-0"
             )}
           >
             <FadeImage

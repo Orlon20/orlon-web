@@ -33,7 +33,7 @@ export function ButtonNewChat() {
         <Link
           href="/"
           onClick={() => triggerNewChat({ signedIn })}
-          className="text-foreground hover:bg-accent active:bg-selected focus-visible:ring-ring grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
+          className="bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90 active:bg-sidebar-primary/80 focus-visible:ring-ring grid size-11 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px]"
           prefetch
           aria-label="New Chat"
         >

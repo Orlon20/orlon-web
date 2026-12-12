@@ -27,7 +27,7 @@ type FileItemProps = {
   onRemove: (file: File) => void
 }
 
-function fileExtension(name: string) {
+export function fileExtension(name: string) {
   if (/^dockerfile$/i.test(name)) return "DOCKER"
   const parts = name.split(".")
   if (parts.length < 2) return "FILE"
@@ -41,7 +41,7 @@ const SHEET = /^(CSV|TSV|XLS|XLSX)$/
 const TEXT_PREVIEW =
   /^(TXT|MD|LOG|CSV|TSV|JSON|YAML|YML|TOML|XML|HTML|CSS|SQL|JS|JSX|TS|TSX|PY|RB|GO|RS|JAVA|C|CPP|H|CS|PHP|SH|DOCKER)$/
 
-function FileGlyph({
+export function FileGlyph({
   ext,
   type,
   className,

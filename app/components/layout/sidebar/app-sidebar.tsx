@@ -193,11 +193,7 @@ function ProjectsSection() {
               key={p.id}
               href={`/p/${p.id}`}
               aria-current={pathname === `/p/${p.id}` ? "page" : undefined}
-              className={cn(
-                "text-foreground/90 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:ring-ring flex h-8 items-center gap-3 rounded-[10px] pr-3 pl-3 text-[0.9375rem] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-[42px] pointer-coarse:h-[42px] max-md:rounded-xl max-md:text-[0.9375rem] max-md:leading-5",
-                NAV_TRANSITION,
-                active && "bg-selected hover:bg-selected text-foreground"
-              )}
+              className={cn(SIDEBAR_ROW, active && SIDEBAR_ROW_ACTIVE)}
             >
               <FolderNavIcon
                 className="text-muted-icon size-[18px] shrink-0"
@@ -210,10 +206,7 @@ function ProjectsSection() {
         {projects.length > SIDEBAR_PROJECTS && (
           <Link
             href="/projects"
-            className={cn(
-              "text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:ring-ring flex h-8 items-center rounded-[10px] pr-3 pl-[42px] text-[0.8125rem] outline-none focus-visible:ring-[3px] focus-visible:ring-inset max-md:h-10 pointer-coarse:h-10 max-md:rounded-xl",
-              NAV_TRANSITION
-            )}
+            className={cn(SIDEBAR_ROW, "text-muted-foreground hover:text-foreground pl-[42px] text-[0.8125rem]")}
           >
             All projects
           </Link>
@@ -558,7 +551,7 @@ export function AppSidebar() {
             <Link
               href="/upgrade"
               onClick={() => closeMobile()}
-              className="text-foreground/90 hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-9 items-center gap-3 rounded-[10px] border border-black/[0.07] bg-black/[0.02] px-3 text-[0.875rem] font-medium transition-[background-color,border-color,color] duration-(--duration-hover) hover:border-black/[0.12] hover:bg-black/[0.045] outline-none focus-visible:ring-[3px] max-md:h-[42px] pointer-coarse:h-[42px] max-md:rounded-xl max-md:text-[0.9375rem] dark:border-white/[0.09] dark:bg-white/[0.025] dark:hover:border-white/[0.16] dark:hover:bg-white/[0.06]"
+              className="border-border/60 bg-muted/30 hover:bg-accent text-foreground/90 hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-9 items-center gap-3 rounded-[10px] border px-3 text-[0.875rem] font-medium transition-[background-color,border-color,color] duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:h-11"
             >
               <ArrowCircleUpIcon
                 className="text-muted-icon size-[18px] shrink-0"

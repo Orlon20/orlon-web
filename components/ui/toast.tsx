@@ -17,16 +17,19 @@ type ToastProps = {
 
 function Toast({ title, description, button, id, status }: ToastProps) {
   return (
-    <div className="border-input bg-popover flex items-center overflow-hidden rounded-2xl border p-4 shadow-xs">
+    <div className="border-border-floating bg-popover shadow-elevated flex items-center overflow-hidden rounded-2xl border p-4">
       <div className="flex flex-1 items-center">
         {status === "error" ? (
-          <Warning className="text-primary mr-3 size-4" />
+          <Warning className="text-destructive mr-3 size-4" />
         ) : null}
         {status === "info" ? (
           <Info className="text-primary mr-3 size-4" />
         ) : null}
         {status === "success" ? (
-          <CheckCircle className="text-primary mr-3 size-4" />
+          <CheckCircle className="text-success mr-3 size-4" />
+        ) : null}
+        {status === "warning" ? (
+          <Warning className="text-warning mr-3 size-4" />
         ) : null}
         <div className="w-full">
           <p className="text-foreground text-sm font-medium">{title}</p>

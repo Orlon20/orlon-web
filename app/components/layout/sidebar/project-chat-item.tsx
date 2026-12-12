@@ -124,7 +124,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "hover:bg-accent focus-within:bg-accent focus-within:ring-ring group/chat ease-standard relative rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-[3px] focus-within:ring-inset",
+        "hover:bg-accent focus-within:bg-accent focus-within:ring-ring group/chat ease-standard relative rounded-[10px] transition-colors duration-(--duration-hover) focus-within:ring-[3px] focus-within:ring-inset",
         isEditing || isMenuOpen ? "bg-accent" : ""
       ),
     [isEditing, isMenuOpen]
@@ -146,9 +146,9 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
         onClick={handleContainerClick}
         ref={containerRef}
       >
-        <div className="flex items-center gap-3 py-2.5 pr-2 pl-3">
-          <span className="bg-muted/70 text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
-            <ChatCircleIcon size={16} />
+        <div className="flex min-h-9 items-center gap-3 py-2 pr-2 pl-3 pointer-coarse:min-h-11">
+          <span className="text-muted-foreground grid size-[18px] shrink-0 place-items-center">
+            <ChatCircleIcon size={18} />
           </span>
           <input
             ref={inputRef}
@@ -190,12 +190,12 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
     >
       <Link
         href={`/c/${chat.id}`}
-        className="flex items-center gap-3 rounded-xl py-2.5 pr-12 pl-3 outline-none"
+        className="flex min-h-9 items-center gap-3 rounded-[10px] py-2 pr-12 pl-3 outline-none pointer-coarse:min-h-11"
         onClick={handleLinkClick}
         prefetch
       >
-        <span className="bg-muted/70 text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
-          <ChatCircleIcon size={16} />
+        <span className="text-muted-foreground grid size-[18px] shrink-0 place-items-center">
+          <ChatCircleIcon size={18} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[0.9375rem] font-medium">
