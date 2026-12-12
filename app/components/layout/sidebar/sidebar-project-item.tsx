@@ -213,7 +213,7 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "hover:bg-sidebar-accent hover:text-sidebar-foreground group/project relative w-full rounded-lg transition-colors",
+        "hover:bg-sidebar-accent hover:text-sidebar-foreground focus-within:bg-sidebar-accent focus-within:ring-ring group/project relative w-full rounded-lg transition-colors focus-within:ring-[3px] focus-within:ring-inset",
         isActive &&
           "bg-sidebar-accent hover:bg-sidebar-accent text-sidebar-foreground"
       ),
@@ -273,7 +273,7 @@ export function SidebarProjectItem({ project }: SidebarProjectItemProps) {
         <>
           <Link
             href={`/p/${project.id}`}
-            className="block w-full"
+            className="block w-full rounded-lg outline-none"
             prefetch
             onClick={handleLinkClick}
           >

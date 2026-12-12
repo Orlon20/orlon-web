@@ -2,7 +2,6 @@ import { getSources } from "@/app/components/chat/get-sources"
 import { SourcesList } from "@/app/components/chat/sources-list"
 import type { Tables } from "@/app/types/database.types"
 import { Message, MessageContent } from "@/components/prompt-kit/message"
-import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { Message as MessageAISDK } from "@ai-sdk/react"
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr"
@@ -57,16 +56,17 @@ export default function Article({
         <p className="text-foreground mb-8 text-center text-lg">{subtitle}</p>
 
         <div className="fixed bottom-6 left-0 z-(--z-nav) flex w-full justify-center">
-          <Link href="/">
-            <Button
-              variant="outline"
-              className="bg-card/85 text-foreground border-border/70 ease-standard group flex h-12 w-full max-w-36 items-center justify-between rounded-full py-2 pr-2 pl-4 shadow-elevated backdrop-blur-md transition-[transform,background-color,box-shadow] duration-(--duration-hover) hover:scale-[1.02] active:scale-[0.98]"
-            >
-              Ask Orlon{" "}
-              <div className="bg-primary text-primary-foreground rounded-full p-2 transition-opacity group-hover:opacity-90">
-                <ArrowUpRight className="h-4 w-4" />
-              </div>
-            </Button>
+          {/* One interactive element: a link styled as the pill. A <Button>
+              inside the <Link> nested a button in an anchor, which is
+              invalid HTML and drops the press feedback. */}
+          <Link
+            href="/"
+            className="bg-card/85 text-foreground border-border/70 ease-standard group focus-visible:ring-ring flex h-12 w-full max-w-36 items-center justify-between rounded-full border py-2 pr-2 pl-4 shadow-elevated backdrop-blur-md transition-[transform,background-color,box-shadow] duration-(--duration-hover) outline-none hover:scale-[1.02] focus-visible:ring-[3px] active:scale-[0.98]"
+          >
+            Ask Orlon{" "}
+            <span className="bg-primary text-primary-foreground grid size-8 place-items-center rounded-full transition-opacity group-hover:opacity-90">
+              <ArrowUpRight aria-hidden className="h-4 w-4" />
+            </span>
           </Link>
         </div>
         <div className="mt-20 w-full">

@@ -1199,6 +1199,15 @@ html.theme-changing *::after {
     @apply bg-background text-foreground;
   }
 
+  /* One selection language everywhere: a soft wash of the foreground, so a
+     selected passage reads as "marked" on every theme instead of the
+     browser's default blue. `--selected` is the same surface the sidebar and
+     menus use for the current row, so selection and selection match. */
+  ::selection {
+    background-color: var(--selected);
+    color: var(--foreground);
+  }
+
   /* The greeting's words start hidden and blurred, then settle into place.
      `both` keeps the first keyframe during each word's stagger delay, so a
      later word is not shown before its turn. The reduced-motion rule above

@@ -65,11 +65,19 @@ const geistMono = Geist_Mono({
 
 // The page resizes with the on-screen keyboard (the composer stays above it
 // without a jump), and safe-area insets are available to the layout.
+// `themeColor` tints the mobile browser chrome to match the page. The default
+// theme is Graphite (dark), so its matches come first; a Porcelain or Paper
+// reader still gets the light pair. Without this the chrome stays white on a
+// black app.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#121214" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+  ],
 }
 
 const siteUrl = new URL(SITE_URL)

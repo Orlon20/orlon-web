@@ -38,7 +38,7 @@ export function PublicArticle({
           aria-label="On this page"
           className="mt-12 hidden min-[960px]:sticky min-[960px]:top-24 min-[960px]:mt-0 min-[960px]:block print:hidden"
         >
-          <p className="text-muted-foreground/70 mb-3 text-[10px] font-medium tracking-[0.08em]">
+          <p className="text-muted-foreground mb-3 text-meta font-medium tracking-[0.08em] uppercase">
             On this page
           </p>
           <ol className="border-border/60 space-y-px border-l">

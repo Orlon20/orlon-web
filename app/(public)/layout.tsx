@@ -79,19 +79,19 @@ export default function PublicLayout({
             className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px]"
           >
             <Link
-              className="hover:text-foreground transition-colors"
+              className="focus-visible:ring-ring rounded-sm px-1 py-0.5 outline-none transition-colors hover:text-foreground focus-visible:ring-[3px]"
               href="/terms"
             >
               Terms
             </Link>
             <Link
-              className="hover:text-foreground transition-colors"
+              className="focus-visible:ring-ring rounded-sm px-1 py-0.5 outline-none transition-colors hover:text-foreground focus-visible:ring-[3px]"
               href="/privacy"
             >
               Privacy
             </Link>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load into the app shell */}
-            <a className="hover:text-foreground transition-colors" href="/">
+            <a className="focus-visible:ring-ring rounded-sm px-1 py-0.5 outline-none transition-colors hover:text-foreground focus-visible:ring-[3px]" href="/">
               Open Orlon Chat
             </a>
           </nav>

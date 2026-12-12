@@ -34,7 +34,12 @@ import {
   type Icon,
 } from "@phosphor-icons/react"
 import Image from "next/image"
-import { useState, useSyncExternalStore } from "react"
+import {
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react"
 
 const noopSubscribe = () => () => {}
 
@@ -49,7 +54,7 @@ const PRIMARY =
 const SECONDARY =
   "ease-standard inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/[0.11] bg-[#16161a] px-4 text-sm font-medium text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-[background-color,border-color,transform] duration-150 outline-none hover:border-white/[0.2] hover:bg-[#222228] focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.97] pointer-coarse:h-11"
 const QUIET_LINK =
-  "ease-standard inline-flex h-11 items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-5 text-[14px] font-medium text-white/80 backdrop-blur-sm transition-[background-color,border-color,color,transform] duration-150 outline-none hover:border-white/[0.18] hover:bg-white/[0.06] hover:text-white active:scale-[0.98]"
+  "ease-standard inline-flex h-11 items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-5 text-[14px] font-medium text-white/80 backdrop-blur-sm transition-[background-color,border-color,color,transform] duration-150 outline-none hover:border-white/[0.18] hover:bg-white/[0.06] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.98]"
 
 const SECTION_HEADING =
   "text-[30px] leading-[1.12] font-medium tracking-[-0.025em] text-balance text-[#f4f4f5] sm:text-[40px]"
@@ -277,6 +282,24 @@ export function DownloadView() {
   const notes = release?.releaseNotes?.trim()
   const pick = pickForPlatform(selectedPlatform, device, version, sizes)
   const linux: CodeBuild = CODE_BUILDS.find((entry) => entry.id === "linux")!
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  // Tabs follow the WAI-ARIA tablists pattern: one tabbable stop (the selected
+  // tab), ArrowLeft/Right moves it, Home/End jump to the ends, activation is
+  // automatic so the download below always matches the focused tab.
+  const onPlatformKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"]
+    if (!keys.includes(event.key)) return
+    const current = PLATFORM_TABS.findIndex((tab) => tab.id === selectedPlatform)
+    let next = current
+    if (event.key === "ArrowRight") next = (current + 1) % PLATFORM_TABS.length
+    if (event.key === "ArrowLeft")
+      next = (current - 1 + PLATFORM_TABS.length) % PLATFORM_TABS.length
+    if (event.key === "Home") next = 0
+    if (event.key === "End") next = PLATFORM_TABS.length - 1
+    event.preventDefault()
+    setPickedPlatform(PLATFORM_TABS[next].id)
+    tabRefs.current[next]?.focus()
+  }
   const rise = (ms: number) => ({ "--rise-delay": `${ms}ms` }) as React.CSSProperties
 
   return (
@@ -343,7 +366,7 @@ export function DownloadView() {
                 aria-label="Choose your platform"
                 className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.06] bg-black/45 p-1 sm:grid-cols-4"
               >
-                {PLATFORM_TABS.map((tab) => {
+                {PLATFORM_TABS.map((tab, index) => {
                   const IconComp = tab.icon
                   const active = selectedPlatform === tab.id
                   const isVisitor =
@@ -353,12 +376,17 @@ export function DownloadView() {
                   return (
                     <button
                       key={tab.id}
+                      ref={(node) => {
+                        tabRefs.current[index] = node
+                      }}
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      tabIndex={active ? 0 : -1}
+                      onKeyDown={onPlatformKeyDown}
                       onClick={() => setPickedPlatform(tab.id)}
                       className={cn(
-                        "ease-standard flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 pointer-coarse:h-11",
+                        "ease-standard flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-inset pointer-coarse:h-11",
                         active
                           ? "bg-[#f4f4f5] text-[#09090b] shadow-sm"
                           : "text-white/65 hover:bg-white/[0.06] hover:text-white"

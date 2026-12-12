@@ -14,7 +14,7 @@ export function Header() {
       <div className="bg-background relative mx-auto flex h-full max-w-6xl items-center justify-between px-4 sm:px-6 lg:bg-transparent lg:px-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-1 text-xl font-medium tracking-tight"
+          className="focus-visible:ring-ring inline-flex items-center gap-1 rounded-md px-1 py-0.5 -mx-1 text-xl font-medium tracking-tight outline-none focus-visible:ring-[3px]"
         >
           <OrlonIcon className="h-4 w-auto" />
           {APP_NAME}

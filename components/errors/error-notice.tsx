@@ -134,7 +134,7 @@ export function ErrorNotice({
               </button>
             )}
             {error.reference && (
-              <span className="text-muted-foreground/50 ml-auto font-mono text-[10px] tracking-wide select-all">
+              <span className="text-muted-foreground/70 ml-auto font-mono text-[11px] tracking-wide select-all">
                 {error.reference}
               </span>
             )}

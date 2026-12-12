@@ -63,14 +63,14 @@ export function MarketingShell({
             className="text-muted-foreground hidden items-center justify-center gap-7 text-[13px] sm:flex"
           >
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- site and app are separate trees; this must be a full load */}
-            <a className="hover:text-foreground transition-colors" href="/">
+            <a className="hover:text-foreground focus-visible:ring-ring rounded-full px-2 py-1 -mx-1 outline-none transition-colors focus-visible:ring-[3px]" href="/">
               Chat
             </a>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- site and app are separate trees; this must be a full load */}
-            <a className="hover:text-foreground transition-colors" href="/?tool=image">
+            <a className="hover:text-foreground focus-visible:ring-ring rounded-full px-2 py-1 -mx-1 outline-none transition-colors focus-visible:ring-[3px]" href="/?tool=image">
               Create
             </a>
-            <a className="hover:text-foreground transition-colors" href="/upgrade">
+            <a className="hover:text-foreground focus-visible:ring-ring rounded-full px-2 py-1 -mx-1 outline-none transition-colors focus-visible:ring-[3px]" href="/upgrade">
               Plans
             </a>
           </nav>
@@ -131,7 +131,7 @@ export function MarketingShell({
                 <a
                   key={label}
                   href={href}
-                  className="text-muted-foreground hover:text-foreground w-fit text-[13px] transition-colors"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring w-fit rounded-sm px-1 py-0.5 -mx-1 text-[13px] transition-colors outline-none focus-visible:ring-[3px]"
                 >
                   {label}
                 </a>
@@ -149,7 +149,7 @@ export function MarketingShell({
                 <a
                   key={label}
                   href={href}
-                  className="text-muted-foreground hover:text-foreground w-fit text-[13px] transition-colors"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -mx-1 w-fit rounded-sm px-1 py-0.5 text-[13px] transition-colors outline-none focus-visible:ring-[3px]"
                 >
                   {label}
                 </a>
@@ -167,7 +167,7 @@ export function MarketingShell({
                 <a
                   key={label}
                   href={href}
-                  className="text-muted-foreground hover:text-foreground w-fit text-[13px] transition-colors"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -mx-1 w-fit rounded-sm px-1 py-0.5 text-[13px] transition-colors outline-none focus-visible:ring-[3px]"
                 >
                   {label}
                 </a>

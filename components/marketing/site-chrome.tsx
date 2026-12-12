@@ -25,7 +25,17 @@ export function SiteHeader({
   const reduce = useReducedMotion()
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#08080a]/72 shadow-[inset_0_-1px_0_rgba(255,255,255,0.02)] backdrop-blur-xl">
+    <>
+      {/* The marketing pages are long reads with a tabbed header; a keyboard
+          reader should not have to tab through the nav to reach the page.
+          Every other shell (app, reading, marketing) carries this link. */}
+      <a
+        href="#main-content"
+        className="sr-only z-(--z-skip) rounded-md bg-white px-3 py-2 text-sm font-medium text-black focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+      >
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#08080a]/72 shadow-[inset_0_-1px_0_rgba(255,255,255,0.02)] backdrop-blur-xl">
       <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:h-[60px] sm:gap-6 sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr]">
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
         <a
@@ -45,7 +55,7 @@ export function SiteHeader({
             <a
               key={anchor.href}
               href={anchor.href}
-              className="ease-standard rounded-full px-3.5 py-1 font-medium text-white/68 transition-[background-color,color] duration-150 hover:bg-white/[0.07] hover:text-white"
+              className="ease-standard rounded-full px-3.5 py-1 font-medium text-white/68 transition-[background-color,color] duration-150 outline-none hover:bg-white/[0.07] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
             >
               {anchor.label}
             </a>
@@ -57,7 +67,7 @@ export function SiteHeader({
           <a
             href="/"
             className={cn(
-              "ease-standard group h-8 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.07] px-3.5 text-[13px] font-medium whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,border-color,transform] duration-150 hover:border-white/[0.24] hover:bg-white/[0.12] active:scale-[0.97] pointer-coarse:min-h-11",
+              "ease-standard group h-8 items-center gap-1.5 rounded-full border border-white/[0.14] bg-white/[0.07] px-3.5 text-[13px] font-medium whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[background-color,border-color,transform] duration-150 outline-none hover:border-white/[0.24] hover:bg-white/[0.12] focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.97] pointer-coarse:min-h-11",
               hideMobileChatAction ? "hidden md:inline-flex" : "inline-flex"
             )}
           >
@@ -102,7 +112,7 @@ export function SiteHeader({
                   key={anchor.href}
                   href={anchor.href}
                   onClick={() => setMobileMenu(false)}
-                  className="rounded-lg px-3 py-2.5 text-white/90 hover:bg-white/[0.06]"
+                  className="rounded-lg px-3 py-2.5 text-white/90 outline-none hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-white/60"
                 >
                   {anchor.label}
                 </a>
@@ -110,7 +120,7 @@ export function SiteHeader({
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
               <a
                 href="/"
-                className="mt-2 rounded-lg bg-white px-3 py-2.5 text-center font-medium text-black"
+                className="mt-2 rounded-lg bg-white px-3 py-2.5 text-center font-medium text-black outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
                 Open Orlon Chat
               </a>
@@ -118,7 +128,8 @@ export function SiteHeader({
           </motion.div>
         )}
       </AnimatePresence>
-    </header>
+      </header>
+    </>
   )
 }
 
@@ -133,7 +144,7 @@ export function SiteFooter() {
             <a
               href="/"
               aria-label="Orlon Technologies"
-              className="inline-flex items-center gap-2.5"
+              className="inline-flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <OrlonIcon className="h-5 w-auto text-white" />
               <OrlonWordmark className="h-3 w-auto text-white" />

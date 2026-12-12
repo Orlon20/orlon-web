@@ -124,7 +124,7 @@ export function ProjectChatItem({ chat, formatDate }: ProjectChatItemProps) {
   const containerClassName = useMemo(
     () =>
       cn(
-        "hover:bg-accent focus-within:bg-accent group/chat ease-standard relative rounded-xl transition-colors duration-(--duration-hover)",
+        "hover:bg-accent focus-within:bg-accent focus-within:ring-ring group/chat ease-standard relative rounded-xl transition-colors duration-(--duration-hover) focus-within:ring-[3px] focus-within:ring-inset",
         isEditing || isMenuOpen ? "bg-accent" : ""
       ),
     [isEditing, isMenuOpen]

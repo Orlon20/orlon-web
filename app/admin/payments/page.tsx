@@ -196,12 +196,12 @@ export default function PaymentsPage() {
                             )
                           }
                         >
-                          <Button size="sm" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" disabled={!assign.username.trim() || action.isPending}>
+                          <Button type="button" size="sm" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" disabled={!assign.username.trim() || action.isPending}>
                             {action.isPending && <Loader2 className="size-3.5 animate-spin" />}
                             Assign
                           </Button>
                         </AdminConfirm>
-                        <Button size="sm" variant="ghost" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" onClick={() => setAssign(null)}>
+                        <Button type="button" size="sm" variant="ghost" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" onClick={() => setAssign(null)}>
                           Cancel
                         </Button>
                       </form>

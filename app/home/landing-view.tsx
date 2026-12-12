@@ -160,7 +160,7 @@ export function LandingView() {
               </div>
               <span
                 aria-hidden
-                className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] text-white/46 transition-[color,border-color,background-color] duration-(--duration-hover) group-hover:border-white/[0.14] group-hover:bg-white/[0.04] group-hover:text-white/80"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] text-white/60 transition-[color,border-color,background-color] duration-(--duration-hover) group-hover:border-white/[0.14] group-hover:bg-white/[0.04] group-hover:text-white/90"
               >
                 <ArrowUpRight className="size-4" strokeWidth={1.8} />
               </span>
@@ -257,7 +257,7 @@ export function LandingView() {
                     className="aspect-[1418/823] w-full rounded-lg bg-[#0d0d0d] object-cover object-top"
                   />
                 </div>
-                <figcaption className="mt-3 text-xs text-white/45">
+                <figcaption className="mt-3 text-xs text-white/55">
                   Orlon Code with a project selected and a new session ready to
                   explain, test or review the code.
                 </figcaption>
