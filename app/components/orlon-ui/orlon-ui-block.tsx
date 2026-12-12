@@ -1431,6 +1431,8 @@ function Picks({ spec }: { spec: PicksSpec }) {
       {spec.title && <p className="text-sm font-medium">{spec.title}</p>}
       <ul className="divide-border/50 flex flex-col divide-y">
         {spec.items.map((item, i) => {
+          const rowClass =
+            "group/pick -mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors duration-(--duration-hover) first:pt-0 last:pb-0"
           const motionProps = {
             initial: { opacity: 0, y: 4 },
             animate: { opacity: 1, y: 0 },
@@ -1439,21 +1441,20 @@ function Picks({ spec }: { spec: PicksSpec }) {
               ease: EASE_STANDARD,
               delay: i * 0.035,
             },
-            className:
-              "group/pick -mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors duration-(--duration-hover) first:pt-0 last:pb-0",
           }
           return item.url ? (
-            <motion.a
-              key={item.name}
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              {...motionProps}
-            >
-              {row(item)}
-            </motion.a>
-          ) : (
             <motion.li key={item.name} {...motionProps}>
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className={rowClass}
+              >
+                {row(item)}
+              </a>
+            </motion.li>
+          ) : (
+            <motion.li key={item.name} {...motionProps} className={rowClass}>
               {row(item)}
             </motion.li>
           )
