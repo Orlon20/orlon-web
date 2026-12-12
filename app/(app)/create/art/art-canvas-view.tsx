@@ -371,46 +371,6 @@ export function ArtCanvasView() {
     }
   }
 
-  const strokeLayer = () => {
-    const layer = strokeRef.current
-    const ctx = layer?.getContext("2d")
-    return layer && ctx ? { layer, ctx } : null
-  }
-
-  const drawShape = (
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-    kind: "line" | "rect" | "circle"
-  ) => {
-    const stroke = strokeLayer()
-    if (!stroke) return
-    const { layer, ctx } = stroke
-    ctx.clearRect(0, 0, layer.width, layer.height)
-    ctx.strokeStyle = color
-    ctx.lineWidth = brushSize
-    ctx.lineCap = "round"
-    ctx.lineJoin = "round"
-    ctx.beginPath()
-    if (kind === "line") {
-      ctx.moveTo(from.x, from.y)
-      ctx.lineTo(to.x, to.y)
-    } else if (kind === "rect") {
-      ctx.rect(from.x, from.y, to.x - from.x, to.y - from.y)
-    } else {
-      ctx.ellipse(
-        (from.x + to.x) / 2,
-        (from.y + to.y) / 2,
-        Math.max(1, Math.abs(to.x - from.x) / 2),
-        Math.max(1, Math.abs(to.y - from.y) / 2),
-        0,
-        0,
-        Math.PI * 2
-      )
-    }
-    ctx.stroke()
-  }
-
-  /** Where the current stroke is painted: the eraser cuts the drawing itself. */
   const strokeTarget = useCallback(() => {
     const ctx =
       tool === "eraser"
@@ -579,6 +539,155 @@ export function ArtCanvasView() {
     midPtRef.current = null
     pushSnapshot()
   }
+
+  // Keyboard drawing: a cursor that lives on the canvas, moved with the
+  // arrow keys. Space presses the brush down; moving while pressed draws
+  // through the same stroke pipeline as the pointer. Enter releases.
+  const kbCursorRef = useRef<{ x: number; y: number } | null>(null)
+  const kbDownRef = useRef(false)
+
+  const kbStrokeTo = useCallback(
+    (to: { x: number; y: number }) => {
+      const from = kbCursorRef.current
+      if (!from) return
+      if (tool === "line" || tool === "rect" || tool === "circle") {
+        drawShape(from, to, tool)
+        return
+      }
+      const ctx = strokeTarget()
+      if (!ctx) return
+      ctx.lineWidth = brushSize
+      ctx.lineCap = "round"
+      ctx.lineJoin = "round"
+      ctx.beginPath()
+      ctx.moveTo(from.x, from.y)
+      ctx.lineTo(to.x, to.y)
+      ctx.stroke()
+      ctx.globalCompositeOperation = "source-over"
+    },
+    [tool, brushSize, strokeTarget]
+  )
+
+  const handleCanvasKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      if (!kbCursorRef.current) {
+        kbCursorRef.current = { x: canvas.width / 2, y: canvas.height / 2 }
+      }
+      const cur = kbCursorRef.current
+      const step = e.shiftKey ? 40 : 12
+      let next: { x: number; y: number } | null = null
+      switch (e.key) {
+        case "ArrowLeft":
+          next = { x: cur.x - step, y: cur.y }
+          break
+        case "ArrowRight":
+          next = { x: cur.x + step, y: cur.y }
+          break
+        case "ArrowUp":
+          next = { x: cur.x, y: cur.y - step }
+          break
+        case "ArrowDown":
+          next = { x: cur.x, y: cur.y + step }
+          break
+        case " ":
+          if (!kbDownRef.current) {
+            kbDownRef.current = true
+            if (tool === "fill") {
+              const ctx = canvas.getContext("2d", { willReadFrequently: true })
+              if (ctx) {
+                const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
+                if (floodFill(data, cur.x, cur.y, color, opacity)) {
+                  ctx.putImageData(data, 0, 0)
+                  pushSnapshot()
+                }
+              }
+            } else if (tool === "eyedropper") {
+              const ctx = canvas.getContext("2d", { willReadFrequently: true })
+              if (ctx) {
+                const [r, g, b, a] = ctx.getImageData(
+                  Math.min(canvas.width - 1, Math.max(0, Math.floor(cur.x))),
+                  Math.min(canvas.height - 1, Math.max(0, Math.floor(cur.y))),
+                  1,
+                  1
+                ).data
+                setColor(a < 128 ? paper.hex : rgbaToHex(r, g, b))
+                setTool("brush")
+              }
+            }
+          }
+          break
+        case "Enter":
+          if (kbDownRef.current) {
+            kbDownRef.current = false
+            handlePointerUp()
+          }
+          break
+        default:
+          return
+      }
+      if (next) {
+        const clamped = {
+          x: Math.min(canvas.width, Math.max(0, next.x)),
+          y: Math.min(canvas.height, Math.max(0, next.y)),
+        }
+        if (kbDownRef.current) kbStrokeTo(clamped)
+        kbCursorRef.current = clamped
+        const ring = cursorRef.current
+        if (ring) {
+          const rect = canvas.getBoundingClientRect()
+          const size = Math.max(4, (brushSize / CANVAS_W) * rect.width)
+          ring.style.opacity = "1"
+          ring.style.width = ring.style.height = `${size}px`
+          ring.style.transform = `translate(${(clamped.x / canvas.width) * rect.width - size / 2}px, ${(clamped.y / canvas.height) * rect.height - size / 2}px)`
+        }
+      }
+      e.preventDefault()
+    },
+    [tool, color, opacity, brushSize, kbStrokeTo, handlePointerUp, pushSnapshot, paper]
+  )
+
+  function strokeLayer() {
+    const layer = strokeRef.current
+    const ctx = layer?.getContext("2d")
+    return layer && ctx ? { layer, ctx } : null
+  }
+
+  function drawShape(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    kind: "line" | "rect" | "circle"
+  ) {
+    const stroke = strokeLayer()
+    if (!stroke) return
+    const { layer, ctx } = stroke
+    ctx.clearRect(0, 0, layer.width, layer.height)
+    ctx.strokeStyle = color
+    ctx.lineWidth = brushSize
+    ctx.lineCap = "round"
+    ctx.lineJoin = "round"
+    ctx.beginPath()
+    if (kind === "line") {
+      ctx.moveTo(from.x, from.y)
+      ctx.lineTo(to.x, to.y)
+    } else if (kind === "rect") {
+      ctx.rect(from.x, from.y, to.x - from.x, to.y - from.y)
+    } else {
+      ctx.ellipse(
+        (from.x + to.x) / 2,
+        (from.y + to.y) / 2,
+        Math.max(1, Math.abs(to.x - from.x) / 2),
+        Math.max(1, Math.abs(to.y - from.y) / 2),
+        0,
+        0,
+        Math.PI * 2
+      )
+    }
+    ctx.stroke()
+  }
+
+  /** Where the current stroke is painted: the eraser cuts the drawing itself. */
 
   const loadImageSrcToCanvas = useCallback(
     (src: string, blendAlpha = 1) => {
@@ -1135,6 +1244,7 @@ export function ArtCanvasView() {
                 <canvas
                   ref={canvasRef}
                   role="application"
+                  tabIndex={0}
                   width={CANVAS_W}
                   height={CANVAS_H}
                   onPointerDown={handlePointerDown}
@@ -1144,11 +1254,12 @@ export function ArtCanvasView() {
                   onPointerLeave={() => {
                     if (cursorRef.current) cursorRef.current.style.opacity = "0"
                   }}
-                  className="block size-full touch-none select-none"
+                  onKeyDown={handleCanvasKeyDown}
+                  className="block size-full touch-none select-none focus-visible:ring-ring focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:outline-none"
                   style={{
                     cursor: tool === "fill" ? "cell" : ringed ? "none" : "crosshair",
                   }}
-                  aria-label="Drawing canvas"
+                  aria-label="Drawing canvas. Arrow keys move the brush, Shift moves faster, Space presses down to draw, Enter lifts."
                 />
                 <canvas
                   ref={strokeRef}
