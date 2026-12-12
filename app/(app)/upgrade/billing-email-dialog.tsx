@@ -95,6 +95,8 @@ export function BillingEmailDialog({
                 autoComplete="email"
                 autoFocus
                 value={email}
+                aria-invalid={Boolean(error) || undefined}
+                aria-describedby={error ? `${id}-error` : undefined}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
@@ -106,6 +108,8 @@ export function BillingEmailDialog({
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 autoFocus
+                aria-invalid={Boolean(error) || undefined}
+                aria-describedby={error ? `${id}-error` : undefined}
                 className="tracking-[0.3em]"
                 value={code}
                 onChange={(e) =>
@@ -115,6 +119,7 @@ export function BillingEmailDialog({
             </div>
           )}
           <p
+            id={`${id}-error`}
             role="alert"
             className="text-destructive min-h-5 text-xs leading-5"
           >

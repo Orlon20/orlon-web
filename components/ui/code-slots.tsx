@@ -60,6 +60,9 @@ export type CodeSlotsProps = {
   ariaLabel?: string
   /** Id for the real input, so a visible <Label htmlFor> can point at it. */
   inputId?: string
+  /** Extra described-by target (e.g. an error message) appended to the
+   * built-in digit-count announcement. */
+  describedById?: string
   className?: string
 }
 
@@ -108,6 +111,7 @@ export default function CodeSlots({
   cascade = 20,
   ariaLabel = "One-time code",
   inputId,
+  describedById,
   className,
 }: CodeSlotsProps) {
   const uid = useId()
@@ -514,7 +518,9 @@ export default function CodeSlots({
           maxLength={length}
           aria-label={ariaLabel}
           aria-invalid={status === "error"}
-          aria-describedby={`${uid}-count`}
+          aria-describedby={
+            describedById ? `${uid}-count ${describedById}` : `${uid}-count`
+          }
           disabled={disabled}
           readOnly={status === "success"}
           onKeyDown={onKeyDown}

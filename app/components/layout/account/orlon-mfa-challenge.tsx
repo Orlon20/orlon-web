@@ -168,6 +168,7 @@ export function OrlonMfaChallenge() {
                 className="h-11 rounded-xl text-center font-mono text-sm tracking-[0.14em]"
                 disabled={busy}
                 aria-invalid={Boolean(error) || undefined}
+                aria-describedby={error ? `${id}-error` : undefined}
               />
             ) : (
               <OneTimeCode
@@ -182,6 +183,7 @@ export function OrlonMfaChallenge() {
                 autoFocus
                 ariaLabel="Authenticator code"
                 inputId={`${id}-code`}
+                describedById={error ? `${id}-error` : undefined}
               />
             )}
           </div>
@@ -209,7 +211,11 @@ export function OrlonMfaChallenge() {
           </div>
 
           {error && (
-            <p role="alert" className="text-destructive text-sm leading-5">
+            <p
+              id={`${id}-error`}
+              role="alert"
+              className="text-destructive text-sm leading-5"
+            >
               {error}
             </p>
           )}

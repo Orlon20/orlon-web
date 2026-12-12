@@ -12,6 +12,8 @@ export type OneTimeCodeProps = {
   autoFocus?: boolean
   ariaLabel?: string
   inputId?: string
+  /** Extra described-by target (e.g. an error message). */
+  describedById?: string
   className?: string
   slotSize?: number
 }
@@ -29,6 +31,7 @@ export function OneTimeCode({
   autoFocus = false,
   ariaLabel = "Authenticator code",
   inputId,
+  describedById,
   className,
   slotSize = 40,
 }: OneTimeCodeProps) {
@@ -44,6 +47,7 @@ export function OneTimeCode({
         autoFocus={autoFocus}
         ariaLabel={ariaLabel}
         inputId={inputId}
+        describedById={describedById}
         slotSize={slotSize}
         gap={6}
         radius={12}
