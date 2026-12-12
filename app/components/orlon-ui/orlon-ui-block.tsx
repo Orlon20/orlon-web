@@ -1331,6 +1331,7 @@ function Draft({ spec }: { spec: DraftSpec }) {
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
+          aria-label="Edit draft"
           className="border-input bg-background focus-visible:ring-ring min-h-40 w-full resize-y rounded-xl border p-3 text-[15px] leading-relaxed outline-none focus-visible:ring-[3px]"
         />
       ) : (
