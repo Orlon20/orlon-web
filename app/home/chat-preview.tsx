@@ -47,7 +47,7 @@ export function ChatPreview({ className }: { className?: string }) {
 
         {/* Orlon's answer */}
         <div className="flex flex-col gap-3.5">
-          <p className="text-[12.5px] text-white/45">Searched 3 sites</p>
+          <p className="text-[12.5px] text-white/55">Searched 3 sites</p>
           <p className="text-[13.5px] leading-[1.7] text-white/85 sm:text-[15px]">
             <span className="font-medium text-white">Pick the MacBook Air</span>{" "}
             if you need it to last through a day of classes
@@ -65,7 +65,7 @@ export function ChatPreview({ className }: { className?: string }) {
               </span>
               {ROWS.map(([label, a, b, better]) => (
                 <div key={label} className="contents">
-                  <span className="text-white/45">{label}</span>
+                  <span className="text-white/55">{label}</span>
                   <span
                     className={cn(
                       "flex items-center gap-1 tabular-nums",
@@ -90,7 +90,7 @@ export function ChatPreview({ className }: { className?: string }) {
           </div>
 
           {/* Sources line */}
-          <div className="flex items-center gap-2 text-[12px] text-white/45">
+          <div className="flex items-center gap-2 text-[12px] text-white/55">
             <span className="flex">
               {SITES.map((site, i) => (
                 <span
@@ -112,7 +112,7 @@ export function ChatPreview({ className }: { className?: string }) {
 
         {/* Composer */}
         <div className="mt-1 rounded-2xl border border-white/[0.09] bg-white/[0.03] px-4 pt-3 pb-2.5">
-          <p className="text-[13px] text-white/35">Ask anything</p>
+          <p className="text-[13px] text-white/55">Ask anything</p>
           <div className="mt-3 flex items-center justify-between">
             <span className="grid size-7 place-items-center rounded-full border border-white/[0.1] text-white/55">
               <Plus className="size-3.5" strokeWidth={2} />

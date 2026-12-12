@@ -1495,6 +1495,20 @@ html[data-reduce-motion="on"] ::after {
   }
 }
 
+/* Users who ask the OS for more contrast (prefers-contrast: more) get the
+   same treatment as forced-colors, without the palette stripping: a real
+   outline on the selected/active surface and a stronger focus ring. */
+@media (prefers-contrast: more) {
+  :is(.bg-selected, [data-state="active"], [aria-selected="true"], [aria-checked="true"]) {
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+  }
+
+  :focus-visible {
+    outline-width: 3px;
+  }
+}
+
 /* On phones, the chat transcript is the only vertical scroll owner.
    The outer panel must not acquire a second scroll range when the keyboard
    resizes the app or a message contains wide content. Keep nested code and

@@ -312,6 +312,7 @@ export function Stage({
               <button
                 type="button"
                 onClick={cycleUnit}
+                aria-label={`Unit, ${unit}. Switch unit (mm / cm / in)`}
                 className="bg-muted hover:bg-accent text-foreground focus-visible:ring-ring inline-flex min-h-8 items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium uppercase transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
                 title="Switch unit (mm / cm / in)"
               >

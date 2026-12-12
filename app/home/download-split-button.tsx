@@ -192,7 +192,7 @@ export function DownloadSplitButton({
         </DropdownMenu>
       </div>
       {showSublabel && (
-        <p className="text-xs leading-4 text-white/45 tabular-nums">
+        <p className="text-xs leading-4 text-white/55 tabular-nums">
           {sublabel}
         </p>
       )}
