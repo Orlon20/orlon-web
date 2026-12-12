@@ -743,7 +743,8 @@ function Compare({ spec }: { spec: CompareSpec }) {
                             title="Best"
                             className="bg-success/15 text-success grid size-4 place-items-center rounded-full"
                           >
-                            <Check className="size-2.5" strokeWidth={3} />
+                            <Check aria-hidden className="size-2.5" strokeWidth={3} />
+                            <span className="sr-only">Best</span>
                           </span>
                         )}
                       </span>
