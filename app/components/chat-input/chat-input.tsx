@@ -37,7 +37,14 @@ import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import { dismissKeyboard, dismissKeyboardWithin, isTouchUI } from "@/lib/viewport"
-import { CornerDownRight, ListPlus, Loader2, Mic, X } from "lucide-react"
+import {
+  CornerDownRight,
+  FileImage,
+  ListPlus,
+  Loader2,
+  Mic,
+  X,
+} from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ButtonPlusMenu } from "./button-plus-menu"
@@ -596,13 +603,35 @@ export function ChatInput({
         onValueChange={onValueChange}
       >
         {imageReference && files.length === 0 && (
-          <div className="px-3 pt-2">
-            <div className="bg-muted/40 border-border/60 flex w-fit max-w-full items-center gap-2 rounded-xl border p-1 pr-2 pl-1.5">
+          <div className="px-3 pt-3 pb-1">
+            <div className="group/file border-border/60 bg-muted/30 relative w-[148px] overflow-hidden rounded-[20px] border shadow-[0_1px_6px_-2px_rgb(0_0_0/0.06)] sm:w-[168px]">
               {/* eslint-disable-next-line @next/next/no-img-element -- proxied reference */}
-              <img src={imageReference.src} alt="" loading="lazy" decoding="async" className="size-9 shrink-0 rounded-lg object-cover" />
-              <span className="text-sm">{imageReference.label}</span>
-              <Button type="button" variant="ghost" size="icon" className="size-8 rounded-lg max-md:size-11 pointer-coarse:size-11" aria-label="Remove reference image" onClick={onRemoveImageReference}>
-                <X className="size-4" />
+              <img
+                src={imageReference.src}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-[128px] w-full object-cover sm:h-[148px]"
+              />
+              <div className="border-border/50 bg-card flex h-11 items-center gap-2 border-t px-3">
+                <FileImage
+                  className="text-muted-foreground size-5 shrink-0"
+                  strokeWidth={1.6}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1 truncate text-[13px] leading-4 font-medium">
+                  {imageReference.label}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="bg-background/85 text-muted-foreground hover:text-foreground border-border/70 absolute top-1.5 right-1.5 z-10 grid size-8 place-items-center rounded-full border shadow-sm backdrop-blur-sm max-md:size-11 pointer-coarse:size-11"
+                aria-label="Remove reference image"
+                onClick={onRemoveImageReference}
+              >
+                <X className="size-3" strokeWidth={2.5} />
               </Button>
             </div>
           </div>
