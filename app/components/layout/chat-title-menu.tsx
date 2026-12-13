@@ -18,9 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { useChats } from "@/lib/chat-store/chats/provider"
-import { useMessages } from "@/lib/chat-store/messages/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
-import { deleteOrlonCopy } from "@/lib/orlon/delete-conversation"
 import { cn } from "@/lib/utils"
 import { ChevronDown, Pencil, Pin, PinOff, Trash2 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
@@ -36,7 +34,6 @@ export function ChatTitleMenu({ className }: { className?: string }) {
   const router = useRouter()
   const { chatId } = useChatSession()
   const { getChatById, updateTitle, togglePinned, deleteChat } = useChats()
-  const { deleteMessages } = useMessages()
   const chat = chatId ? getChatById(chatId) : undefined
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState("")
@@ -139,8 +136,6 @@ export function ChatTitleMenu({ className }: { className?: string }) {
           setIsOpen={setDeleting}
           chatTitle={title}
           onConfirmDelete={async () => {
-            await deleteOrlonCopy(chat.id)
-            await deleteMessages(chat.id)
             await deleteChat(chat.id, chatId ?? undefined, () => router.push("/"))
           }}
         />

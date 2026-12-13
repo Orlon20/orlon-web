@@ -11,15 +11,9 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  GUEST_OWNER,
-  ownerKey,
-  rememberActiveOwner,
-} from "@/lib/chat-store/account-vault"
-import { clearChatStores, deleteFromIndexedDB } from "@/lib/chat-store/persist"
+import { ownerKey } from "@/lib/chat-store/account-vault"
+import { eraseDeletedAccount } from "@/lib/chat-store/persist"
 import { fetchClient } from "@/lib/fetch"
-import { PROJECTS_STORAGE_KEY } from "@/lib/projects/store"
-import { clearSnapshots } from "@/lib/query-snapshot"
 import { Trash2 } from "lucide-react"
 import { useId, useState } from "react"
 import { Group } from "./shared"
@@ -47,11 +41,13 @@ export function DeleteAccount({
   // Which field a field-specific error belongs to (401 = wrong password).
   const [errorField, setErrorField] = useState<"password" | null>(null)
   const [busy, setBusy] = useState(false)
+  const [accountDeleted, setAccountDeleted] = useState(false)
   const passwordId = useId()
   const confirmId = useId()
   const passwordHintId = useId()
   const errorId = useId()
-  const ready = typed.trim().toUpperCase() === CONFIRM_WORD && !busy
+  const ready =
+    (accountDeleted || typed.trim().toUpperCase() === CONFIRM_WORD) && !busy
 
   const reset = () => {
     setPassword("")
@@ -65,10 +61,10 @@ export function DeleteAccount({
     setBusy(true)
     setError(null)
     setErrorField(null)
-    try {
+    const deleteOnServer = async () => {
       const response = await fetchClient("/api/orlon/account/delete", {
         method: "POST",
-        body: JSON.stringify(password ? { password } : {}),
+        body: JSON.stringify({ username, ...(password ? { password } : {}) }),
       })
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as {
@@ -81,14 +77,24 @@ export function DeleteAccount({
               : "Your account couldn't be deleted. Try again.")
         )
         if (response.status === 401) setErrorField("password")
+        return false
+      }
+      if ((await response.json()).deleted !== true)
+        throw new Error("Deletion not confirmed")
+      setAccountDeleted(true)
+      setPassword("")
+      return true
+    }
+    try {
+      if (!accountDeleted && !(await deleteOnServer())) return
+      try {
+        await eraseDeletedAccount(ownerKey(username))
+      } catch {
+        setError(
+          "Your account was deleted, but this browser still has local data. Retry cleanup before leaving."
+        )
         return
       }
-      // The account is gone: its chats on this device go with it.
-      await clearChatStores().catch(() => {})
-      await clearSnapshots().catch(() => {})
-      await deleteFromIndexedDB("vault", ownerKey(username)).catch(() => {})
-      await deleteFromIndexedDB("sync", PROJECTS_STORAGE_KEY).catch(() => {})
-      await rememberActiveOwner(GUEST_OWNER).catch(() => {})
       // A full load, not a client navigation: every in-memory store (chats,
       // account, models) must start again as a guest.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
@@ -120,18 +126,28 @@ export function DeleteAccount({
       <AlertDialog
         open={open}
         onOpenChange={(next) => {
-          if (busy) return
+          if (busy || accountDeleted) return
           setOpen(next)
           if (!next) reset()
         }}
       >
         <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {accountDeleted
+                ? "Clear this browser’s copy"
+                : "Delete your account?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              @{username} and everything in it will be deleted: chats,
-              memories, usage history and images you shared. Your plan ends
-              without a refund. This can’t be undone.
+              {accountDeleted ? (
+                "Your account was deleted. Finish removing its data from this device."
+              ) : (
+                <>
+                  @{username} and everything in it will be deleted: chats,
+                  memories, usage history and images you shared. Your plan ends
+                  without a refund. This can’t be undone.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <form
@@ -141,61 +157,65 @@ export function DeleteAccount({
               void handleDelete()
             }}
           >
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={passwordId} className="text-sm font-medium">
-                Password
-              </label>
-              <Input
-                id={passwordId}
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                aria-invalid={
-                  errorField === "password" ? true : undefined
-                }
-                aria-describedby={
-                  error ? `${passwordHintId} ${errorId}` : passwordHintId
-                }
-                onChange={(event) => {
-                  setPassword(event.target.value)
-                  if (errorField === "password") {
-                    setErrorField(null)
-                    setError(null)
-                  }
-                }}
-                className="h-10"
-              />
-              <p id={passwordHintId} className="text-muted-foreground text-xs">
-                Leave blank if you sign in with Google.
-              </p>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={confirmId} className="text-sm font-medium">
-                Type {CONFIRM_WORD} to confirm
-              </label>
-              <Input
-                id={confirmId}
-                value={typed}
-                autoComplete="off"
-                autoCapitalize="characters"
-                aria-describedby={
-                  error && errorField !== "password" ? errorId : undefined
-                }
-                onChange={(event) => setTyped(event.target.value)}
-                className="h-10"
-              />
-            </div>
+            {!accountDeleted && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor={passwordId} className="text-sm font-medium">
+                    Password
+                  </label>
+                  <Input
+                    id={passwordId}
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    aria-invalid={errorField === "password" ? true : undefined}
+                    aria-describedby={
+                      error ? `${passwordHintId} ${errorId}` : passwordHintId
+                    }
+                    onChange={(event) => {
+                      setPassword(event.target.value)
+                      if (errorField === "password") {
+                        setErrorField(null)
+                        setError(null)
+                      }
+                    }}
+                    className="h-10"
+                  />
+                  <p
+                    id={passwordHintId}
+                    className="text-muted-foreground text-xs"
+                  >
+                    Leave blank if you sign in with Google.
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor={confirmId} className="text-sm font-medium">
+                    Type {CONFIRM_WORD} to confirm
+                  </label>
+                  <Input
+                    id={confirmId}
+                    value={typed}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    aria-describedby={
+                      error && errorField !== "password" ? errorId : undefined
+                    }
+                    onChange={(event) => setTyped(event.target.value)}
+                    className="h-10"
+                  />
+                </div>
+              </>
+            )}
             {error && (
-              <p
-                id={errorId}
-                role="alert"
-                className="text-destructive text-sm"
-              >
+              <p id={errorId} role="alert" className="text-destructive text-sm">
                 {error}
               </p>
             )}
             <AlertDialogFooter>
-              <AlertDialogCancel type="button" disabled={busy}>
+              <AlertDialogCancel
+                type="button"
+                disabled={busy || accountDeleted}
+              >
                 Cancel
               </AlertDialogCancel>
               <Button
@@ -203,7 +223,13 @@ export function DeleteAccount({
                 disabled={!ready}
                 className="bg-destructive hover:bg-destructive/90 text-white"
               >
-                {busy ? "Deleting…" : "Delete account"}
+                {accountDeleted
+                  ? busy
+                    ? "Clearing…"
+                    : "Retry cleanup"
+                  : busy
+                    ? "Deleting…"
+                    : "Delete account"}
               </Button>
             </AlertDialogFooter>
           </form>

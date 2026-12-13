@@ -1,10 +1,9 @@
 import {
   createStore,
+  clear,
   del,
-  delMany,
   get,
-  getMany,
-  keys,
+  values,
   setMany,
 } from "idb-keyval"
 
@@ -183,6 +182,18 @@ export async function ensureDbReady() {
   if (!storesReady) await storesReadyPromise
 }
 
+export async function readFromIndexedDBStrict<T>(
+  table: "chats" | "messages" | "sync" | "vault",
+  key?: string
+): Promise<T | T[]> {
+  await ensureDbReady()
+  const store = stores[table]
+  if (!store) throw new Error("Browser storage is not ready.")
+  if (key !== undefined) return (await get<T>(key, store)) as T
+  // One transaction: rows cannot disappear between listing and reading keys.
+  return values<T>(store)
+}
+
 export async function readFromIndexedDB<T>(
   table: "chats" | "messages" | "sync" | "vault",
   key?: string
@@ -195,24 +206,7 @@ export async function readFromIndexedDB<T>(
   try {
     // Inside the try so an init failure degrades to "empty" instead of an
     // unhandled rejection that leaves every provider stuck loading.
-    await ensureDbReady()
-    if (!stores[table]) {
-      console.warn("readFromIndexedDB: store not initialized")
-      return key ? (null as T) : []
-    }
-    const store = stores[table]
-    if (key) {
-      const result = await get<T>(key, store)
-      return result as T
-    }
-
-    const allKeys = await keys(store)
-    if (allKeys.length > 0) {
-      const results = await getMany<T>(allKeys as string[], store)
-      return results.filter(Boolean)
-    }
-
-    return []
+    return await readFromIndexedDBStrict<T>(table, key)
   } catch (error) {
     console.warn(`readFromIndexedDB failed (${table}):`, error)
     return key ? (null as T) : []
@@ -259,21 +253,23 @@ export async function deleteFromIndexedDB(
   }
 
   try {
-    await ensureDbReady()
-    const store = stores[table]
-    if (!store) {
-      console.warn(`Store '${table}' not initialized.`)
-      return
-    }
-    if (key) {
-      await del(key, store)
-    } else {
-      const allKeys = await keys(store)
-      await delMany(allKeys as string[], store)
-    }
+    await deleteFromIndexedDBStrict(table, key)
   } catch (error) {
     console.error(`Error deleting from IndexedDB store '${table}':`, error)
   }
+}
+
+/** Vault transitions must stop if cleanup fails; a partial switch may expose
+ * the previous owner's history to the next account. */
+export async function deleteFromIndexedDBStrict(
+  table: "chats" | "messages" | "sync" | "vault",
+  key?: string
+) {
+  await ensureDbReady()
+  const store = stores[table]
+  if (!store) throw new Error("Browser storage is not ready.")
+  if (key === undefined) await clear(store)
+  else await del(key, store)
 }
 
 /** Write that must succeed; throws so callers can roll back or tell the user. */
@@ -291,12 +287,69 @@ export async function writeToIndexedDBStrict<T extends { id: string | number }>(
   await setMany(entries, store)
 }
 
+async function updateLocalStores(tables: string[], change: (tx: IDBTransaction) => void) {
+  await ensureDbReady()
+  await new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open(DB_NAME, DB_VERSION)
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const db = open.result
+      try {
+        const tx = db.transaction(tables, "readwrite")
+        tx.oncomplete = () => resolve()
+        tx.onabort = () => reject(tx.error ?? new Error("Local storage operation interrupted."))
+        change(tx)
+      } catch (error) {
+        reject(error)
+      } finally {
+        db.close()
+      }
+    }
+  })
+}
+
+/** Remove just the confirmed rows. Preserve chats created during the request. */
+export async function removeLocalChats(ids: string[], owner: string) {
+  await updateLocalStores(["chats", "messages", "sync"], (tx) => {
+    const active = tx.objectStore("sync").get("active-owner")
+    active.onsuccess = () => {
+      if (active.result && active.result.owner !== owner) {
+        tx.abort()
+        return
+      }
+      for (const id of ids) {
+        tx.objectStore("messages").delete(id)
+        tx.objectStore("chats").delete(id)
+      }
+    }
+  })
+}
+
+/** The server has confirmed account deletion. Drop just that account's vault.
+ * Clear live data only if another tab hasn't already switched accounts. */
+export async function eraseDeletedAccount(owner: string) {
+  await updateLocalStores(["chats", "messages", "sync", "vault"], (tx) => {
+    tx.objectStore("vault").delete(owner)
+    const sync = tx.objectStore("sync")
+    const active = sync.get("active-owner")
+    active.onsuccess = () => {
+      if (active.result && active.result.owner !== owner) return
+      tx.objectStore("messages").clear()
+      tx.objectStore("chats").clear()
+      sync.delete("local-projects")
+      const prefix = "snapshot:"
+      sync.delete(IDBKeyRange.bound(prefix, prefix + "\uffff"))
+      sync.put({ id: "active-owner", owner: "guest" }, "active-owner")
+    }
+  })
+}
+
 /** Clear the live chat copy, keeping account vaults and the active-owner key. */
 export async function clearChatStores() {
   if (!isClient) return
   await ensureDbReady()
-  await deleteFromIndexedDB("chats")
-  await deleteFromIndexedDB("messages")
+  await deleteFromIndexedDBStrict("messages")
+  await deleteFromIndexedDBStrict("chats")
   // Saved list snapshots are part of the live copy too. Imported lazily
   // because query-snapshot reads and writes through this module.
   const { clearSnapshots } = await import("@/lib/query-snapshot")

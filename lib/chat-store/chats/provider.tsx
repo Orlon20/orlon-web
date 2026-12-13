@@ -3,6 +3,7 @@
 import { toast } from "@/components/ui/toast"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { pullLegacyChats } from "@/lib/orlon/legacy-chat-import"
+import { deleteStoredChats } from "@/lib/orlon/delete-conversation"
 import {
   createContext,
   useCallback,
@@ -23,7 +24,6 @@ import { clearGuestChatId } from "../new-chat"
 import type { Chats } from "../types"
 import {
   createNewChat as createNewChatFromDb,
-  deleteChat as deleteChatFromDb,
   fetchAndCacheChats,
   getCachedChats,
   updateChatModel as updateChatModelFromDb,
@@ -50,6 +50,7 @@ interface ChatsContextType {
     projectId?: string
   ) => Promise<Chats | undefined>
   resetChats: () => Promise<void>
+  deleteAllChats: () => Promise<number>
   getChatById: (id: string) => Chats | undefined
   updateChatModel: (id: string, model: string) => Promise<void>
   bumpChat: (id: string) => Promise<void>
@@ -279,27 +280,26 @@ export function ChatsProvider({
     }
   }
 
+  const removeChats = async (id?: string) => {
+    if (!owner || isLoading) throw new Error("Chat history is not ready.")
+    const deleted = new Set(await deleteStoredChats(signedInName, id))
+    ++refreshGenerationRef.current
+    setChats((prev) => prev.filter((chat) => !deleted.has(chat.id)))
+    if (!signedInName) clearGuestChatId(deleted)
+    notifyChanged()
+    return deleted.size
+  }
+
   const deleteChat = async (
     id: string,
     currentChatId?: string,
     redirect?: () => void
   ) => {
-    let removed: Chats | undefined
-    setChats((prev) => {
-      removed = prev.find((c) => c.id === id)
-      return prev.filter((c) => c.id !== id)
-    })
-
     try {
-      await deleteChatFromDb(id)
-      notifyChanged()
+      await removeChats(id)
       if (id === currentChatId && redirect) redirect()
     } catch {
-      if (removed) {
-        const chat = removed
-        setChats((prev) => (prev.some((c) => c.id === id) ? prev : [chat, ...prev]))
-      }
-      toast({ title: "Failed to delete chat", status: "error" })
+      toast({ title: "Couldn't delete this chat. Try again.", status: "error" })
     }
   }
 
@@ -497,6 +497,7 @@ export function ChatsProvider({
         refresh,
         updateTitle,
         deleteChat,
+        deleteAllChats: () => removeChats(),
         setChats,
         createNewChat,
         resetChats,
