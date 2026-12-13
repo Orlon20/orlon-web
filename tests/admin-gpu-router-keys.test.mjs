@@ -80,9 +80,10 @@ test("runtime resolution: explicit > dashboard > environment", async () => {
     await store.saveGpuRouterKey("gpu_sk_dashboard_wins")
     process.env.GPU_ROUTER_API_KEY = "gpu_sk_env_loses"
 
-    const { resolveGpuRouterApiKey, gpuRouterApiKey } = await import(
-      "../lib/gpurouter.ts"
+    const { resolveGpuRouterApiKey } = await import(
+      "../lib/gpurouter-server.ts"
     )
+    const { gpuRouterApiKey } = await import("../lib/gpurouter.ts")
     assert.equal(await resolveGpuRouterApiKey(), "gpu_sk_dashboard_wins")
     assert.equal(await resolveGpuRouterApiKey("gpu_sk_explicit"), "gpu_sk_explicit")
     // The synchronous helper stays environment-only by design.

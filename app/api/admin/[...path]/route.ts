@@ -24,7 +24,8 @@ import {
   readGpuRouterKeyRecord,
   saveGpuRouterKey,
 } from "@/lib/admin/gpu-router-key-store"
-import { pingGpuRouter, resolveGpuRouterApiKey } from "@/lib/gpurouter"
+import { pingGpuRouter } from "@/lib/gpurouter"
+import { resolveGpuRouterApiKey } from "@/lib/gpurouter-server"
 import { invalidateOrlonCatalog } from "@/lib/orlon/catalog"
 import { NextRequest, NextResponse } from "next/server"
 

@@ -17,9 +17,9 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
  * Precedence with no explicit key: the dashboard-saved platform key
  * (/admin/keys, see lib/admin/gpu-router-key-store.ts) beats the environment
  * variable, so replacing the key in the console takes effect everywhere.
- * `gpuRouterApiKey()` stays synchronous and environment-only; the async
- * `resolveGpuRouterApiKey()` layers the dashboard key underneath an explicit
- * key and above the environment.
+ * That resolution is async and server-only — see lib/gpurouter-server.ts.
+ * This module stays client-safe (the model catalog imports it), so
+ * `gpuRouterApiKey()` here is synchronous and environment-only.
  */
 
 export const GPU_ROUTER_BASE_URL = "https://gpurouter.io/v1"
@@ -41,45 +41,22 @@ export function createGpuRouter(apiKey?: string) {
   })
 }
 
-/**
- * Explicit key > dashboard-saved platform key > environment. Resolving the
- * dashboard key is async (encrypted at rest in D1 or a local file), so callers
- * that build a model at request time use this; the sync factory above keeps
- * the environment-only behaviour for build-time catalog wiring.
- */
-export async function resolveGpuRouterApiKey(
-  explicit?: string
-): Promise<string | undefined> {
-  const direct = explicit?.trim()
-  if (direct) return direct
-  const { dashboardGpuRouterKey } = await import(
-    "./admin/gpu-router-key-store.ts"
-  )
-  const dashboard = (await dashboardGpuRouterKey().catch(() => null))?.trim()
-  if (dashboard) return dashboard
-  return gpuRouterApiKey()
-}
-
-/** Builds the provider with the fully resolved platform key. */
-export async function createGpuRouterResolved(apiKey?: string) {
-  return createOpenAICompatible({
-    name: "gpurouter",
-    baseURL: GPU_ROUTER_BASE_URL,
-    apiKey: await resolveGpuRouterApiKey(apiKey),
-  })
-}
-
 /** True when a key exists (BYOK or environment), so selection can fail soft. */
 export function isGpuRouterConfigured(apiKey?: string): boolean {
   return Boolean(gpuRouterApiKey(apiKey))
 }
 
-/** Sends one chat completion through the same provider the catalog uses. */
+/**
+ * Sends one chat completion through the same provider the catalog uses.
+ * Environment/explicit key only — server routes that must honour the
+ * dashboard-saved key resolve it first and pass it in (see
+ * lib/gpurouter-server.ts).
+ */
 export async function pingGpuRouter(
   modelId: string,
   apiKey?: string
 ): Promise<{ text: string; model: string }> {
-  const key = await resolveGpuRouterApiKey(apiKey)
+  const key = gpuRouterApiKey(apiKey)
   if (!key) {
     throw new Error(
       "No GPU Router key is set. Add one in Admin → API keys, set GPU_ROUTER_API_KEY (see .env.example), or pass a key."
