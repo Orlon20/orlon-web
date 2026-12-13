@@ -1,4 +1,4 @@
-import { getApprovedMartLLMModels } from "@/lib/admin/martllm-models-server"
+import { getApprovedGatewayModels } from "@/lib/admin/gateway-models-server"
 import { martllmModels } from "@/lib/models/data/martllm"
 import type { ModelConfig } from "@/lib/models/types"
 import { cleanModelDisplayName, companyLabelForId } from "@/lib/orlon/provider-label"
@@ -304,7 +304,7 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
     const merged = withGpuRouterModels(
       models,
       viewer,
-      await getApprovedMartLLMModels()
+      await getApprovedGatewayModels()
     )
     const fetchedAt = Date.now()
     if (caches.size > 200) caches.clear()
@@ -324,9 +324,9 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
       }
     }
 
-    // The upstream list is down: still offer the direct GPU Router and
-    // MartLLM models, so the selector keeps real models instead of an error.
-    const approved = await getApprovedMartLLMModels()
+    // The upstream list is down: still offer approved gateway models, so
+    // the selector keeps real models instead of an error.
+    const approved = await getApprovedGatewayModels()
     return {
       models: withGpuRouterModels([], viewer, approved),
       fetchedAt: null,

@@ -16,6 +16,17 @@ import {
   SectionLocked,
 } from "@/app/admin/admin-ui"
 import {
+  clampWeight,
+  estimatedChargeLabel,
+  formatMoneyPerMillion,
+  formatPriceInput,
+  formatWeight,
+  modelPriceIn,
+  modelPriceOut,
+  sourceApiOf,
+  UsageWeightControl,
+} from "@/app/admin/model-weight-ui"
+import {
   useAdminAction,
   useAdminConfig,
   useAdminNewModels,
@@ -73,31 +84,8 @@ function isUnlimited(model: AdminModel, config: AdminConfig["config"]) {
   return Boolean(model.unlimited || config?.unlimited?.includes(model.id))
 }
 
-function moneyPerMillion(value: number | undefined) {
-  if (!Number.isFinite(value)) return "—"
-  return `$${((value as number) * 1_000_000).toFixed(2)}`
-}
-
-/**
- * Which API serves a model: namespaced gateway ids (`martllm:` /
- * `gpurouter:`) label the gateway; anything else is served by its direct
- * provider (upstream catalog). Derived from the id so discovered and live
- * rows are always labelled, even before upstream names a provider.
- */
-function sourceApiOf(model: {
-  id: string
-  provider?: string
-  sourceApi?: string
-}) {
-  if (model.sourceApi) return model.sourceApi
-  if (model.id.startsWith("martllm:")) return "via MartLLM"
-  if (model.id.startsWith("gpurouter:")) return "via GPU Router"
-  return model.provider || model.id.split("/")[0] || "Direct"
-}
-
-function formatPriceInput(perToken: number | undefined): string {
-  if (perToken === undefined || !Number.isFinite(perToken)) return ""
-  return String(parseFloat((perToken * 1_000_000).toFixed(4)))
+function isGatewayPending(model: AdminNewModel) {
+  return model.id.startsWith("martllm:") || model.id.startsWith("gpurouter:")
 }
 
 function ModelEditDialog({
@@ -110,8 +98,8 @@ function ModelEditDialog({
   const action = useAdminAction()
   const [name, setName] = useState(model.name)
   const [description, setDescription] = useState(model.description ?? "")
-  const [input, setInput] = useState(formatPriceInput(model.in))
-  const [output, setOutput] = useState(formatPriceInput(model.out))
+  const [input, setInput] = useState(formatPriceInput(modelPriceIn(model)))
+  const [output, setOutput] = useState(formatPriceInput(modelPriceOut(model)))
   const [vision, setVision] = useState(Boolean(model.vision))
   const [reasoning, setReasoning] = useState(Boolean(model.reasoning))
 
@@ -205,7 +193,7 @@ function ModelEditDialog({
           </div>
           <div className="border-border/50 bg-muted/40 rounded-md border px-2.5 py-2 text-xs leading-4">
             <p className="font-medium">
-              Provider: {model.provider || "—"} · {sourceApiOf(model)}
+              Company: {model.provider || "—"} · {sourceApiOf(model)}
             </p>
             <p className="text-muted-foreground mt-0.5">
               Provider credentials and endpoints stay in the deployment. The
@@ -264,26 +252,54 @@ function PendingModels({
   checking: boolean
   error: Error | null
   onCheck: () => void
-  onApprove: (model: AdminNewModel, tier: string, unlimited: boolean) => Promise<void>
+  onApprove: (
+    model: AdminNewModel,
+    tier: string,
+    unlimited: boolean,
+    opts?: { usageWeight?: number; inPerToken?: number; outPerToken?: number }
+  ) => Promise<void>
   onDismiss: (model: AdminNewModel) => Promise<void>
   busy: boolean
 }) {
   const [search, setSearch] = useState("")
+  const [providerFilter, setProviderFilter] = useState<string>("all")
   const [showAll, setShowAll] = useState(false)
   const [tiers, setTiers] = useState<Record<string, Tier>>({})
   const [unlimitedMap, setUnlimitedMap] = useState<Record<string, boolean>>({})
-  const models = (data?.models ?? []).filter((model) => {
+  const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({})
+  const [inDrafts, setInDrafts] = useState<Record<string, string>>({})
+  const [outDrafts, setOutDrafts] = useState<Record<string, string>>({})
+
+  const providerCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const m of data?.models ?? []) {
+      const api = sourceApiOf(m)
+      counts.set(api, (counts.get(api) ?? 0) + 1)
+    }
+    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  }, [data])
+
+  const models = useMemo(() => {
     const query = search.trim().toLowerCase()
-    if (!query) return true
-    return `${model.name} ${model.id}`.toLowerCase().includes(query)
-  })
-  const visible = showAll ? models : models.slice(0, 6)
-  const updated = data?.models.length ?? 0
+    return (data?.models ?? []).filter((model) => {
+      if (providerFilter !== "all" && sourceApiOf(model) !== providerFilter) {
+        return false
+      }
+      if (!query) return true
+      return `${model.name} ${model.id} ${sourceApiOf(model)}`
+        .toLowerCase()
+        .includes(query)
+    })
+  }, [data, providerFilter, search])
+
+  const limit = showAll ? models.length : 12
+  const visible = models.slice(0, limit)
+  const totalWaiting = data?.models.length ?? 0
 
   return (
     <Panel
       title="New models"
-      hint="Live GPU Router and MartLLM models available for review"
+      hint="Model adder — live OpenRouter, GPU Router, and MartLLM models available to review and price"
       action={
         <div className="flex items-center gap-1.5">
           {data?.autoSynced && <Chip tone="success">Auto-sync on</Chip>}
@@ -304,34 +320,73 @@ function PendingModels({
       }
       flush
     >
-      <div className="border-border/40 flex flex-wrap items-center gap-2 border-b px-3.5 py-2">
-        <label className="relative min-w-0 flex-1 sm:max-w-xs">
-          <span className="sr-only">Search new models</span>
-          <Search
-            aria-hidden
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3 -translate-y-1/2"
-            strokeWidth={1.8}
-          />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search discovered models"
-            className="h-7 pointer-coarse:min-h-11 rounded-full pl-7 text-xs pointer-coarse:text-base"
-          />
-        </label>
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {loading
-            ? "Checking…"
-            : `${models.length} waiting${search ? ` of ${updated}` : ""}`}
-        </span>
-        {models.length > 6 && (
-          <button
-            type="button"
-            onClick={() => setShowAll((value) => !value)}
-            className="text-muted-foreground hover:text-foreground text-xs font-medium"
-          >
-            {showAll ? "Show less" : `Show all ${models.length}`}
-          </button>
+      <div className="border-border/40 space-y-2 border-b px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-0 flex-1 sm:max-w-xs">
+            <span className="sr-only">Search new models</span>
+            <Search
+              aria-hidden
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3 -translate-y-1/2"
+              strokeWidth={1.8}
+            />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search discovered models"
+              className="h-7 pointer-coarse:min-h-11 rounded-full pl-7 text-xs pointer-coarse:text-base"
+            />
+          </label>
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {loading
+              ? "Checking…"
+              : `${models.length} waiting${providerFilter !== "all" || search ? ` (${totalWaiting} total)` : ""}`}
+          </span>
+          {models.length > 12 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((value) => !value)}
+              className="text-muted-foreground hover:text-foreground text-xs font-medium"
+            >
+              {showAll ? "Show less" : `Show all ${models.length}`}
+            </button>
+          )}
+        </div>
+        {providerCounts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setProviderFilter("all")
+                setShowAll(false)
+              }}
+              className={cn(
+                "inline-flex h-6 items-center rounded-full border px-2.5 text-[11px] font-medium transition-colors",
+                providerFilter === "all"
+                  ? "border-foreground/30 bg-foreground text-background"
+                  : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
+              )}
+            >
+              All ({totalWaiting})
+            </button>
+            {providerCounts.map(([api, count]) => (
+              <button
+                key={api}
+                type="button"
+                onClick={() => {
+                  setProviderFilter(api)
+                  setShowAll(false)
+                }}
+                className={cn(
+                  "inline-flex h-6 items-center rounded-full border px-2.5 text-[11px] font-medium transition-colors",
+                  providerFilter === api
+                    ? "border-foreground/30 bg-foreground text-background"
+                    : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {api.replace(/^via\s+/, "")} ({count})
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
@@ -359,18 +414,41 @@ function PendingModels({
         </div>
       ) : visible.length === 0 ? (
         <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
-          {models.length
-            ? "No discovered model matches this search."
-            : "No new models from GPU Router or MartLLM."}
+          {totalWaiting
+            ? "No discovered model matches this filter."
+            : "No new models from OpenRouter, GPU Router, or MartLLM."}
         </p>
       ) : (
         <div className="divide-border/40 divide-y">
           {visible.map((model) => {
-            const tier = tiers[model.id] ?? "off"
+            const tier =
+              tiers[model.id] ??
+              (model.defaultTier as Tier | undefined) ??
+              "free"
+            const pin = modelPriceIn(model)
+            const pout = modelPriceOut(model)
+            const weightRaw = weightDrafts[model.id]
+            const weightParsed =
+              weightRaw !== undefined ? Number(weightRaw) : NaN
+            const weightVal = Number.isFinite(weightParsed)
+              ? clampWeight(weightParsed)
+              : 1
+            const gateway = isGatewayPending(model)
+            const inStr = inDrafts[model.id]
+            const outStr = outDrafts[model.id]
+            const effectiveIn =
+              inStr !== undefined && inStr.trim() !== "" && Number.isFinite(Number(inStr))
+                ? Math.max(0, Number(inStr)) / 1_000_000
+                : pin
+            const effectiveOut =
+              outStr !== undefined && outStr.trim() !== "" && Number.isFinite(Number(outStr))
+                ? Math.max(0, Number(outStr)) / 1_000_000
+                : pout
+
             return (
               <div
                 key={model.id}
-                className="flex flex-col gap-2 px-3.5 py-2.5 xl:flex-row xl:items-center"
+                className="flex flex-col gap-2.5 px-3.5 py-2.5 xl:flex-row xl:items-center"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div className="bg-muted/50 border-border/50 mt-0.5 grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border">
@@ -399,16 +477,94 @@ function PendingModels({
                     <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
                       {model.id}
                     </p>
-                    <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
-                      {moneyPerMillion(model.in)} in /{" "}
-                      {moneyPerMillion(model.out)} out
-                      {model.context
-                        ? ` · ${model.context.toLocaleString()} context`
-                        : ""}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums">
+                      <span className="bg-muted/45 border-border/50 inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-medium">
+                        <span>In: {formatMoneyPerMillion(effectiveIn)}/1M</span>
+                        <span className="text-muted-foreground">·</span>
+                        <span>Out: {formatMoneyPerMillion(effectiveOut)}/1M</span>
+                      </span>
+                      {weightVal !== 1 && (
+                        <span className="text-muted-foreground">
+                          {estimatedChargeLabel(
+                            {
+                              in: effectiveIn,
+                              out: effectiveOut,
+                              unlimited: Boolean(unlimitedMap[model.id] ?? model.unlimited),
+                            },
+                            weightVal
+                          )}
+                        </span>
+                      )}
+                      {model.context ? (
+                        <span className="text-muted-foreground">
+                          {model.context.toLocaleString()} ctx
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  {gateway && (
+                    <div
+                      className="border-border/60 bg-background flex h-7 pointer-coarse:min-h-11 items-center gap-1 rounded-full border px-2 text-[11px] tabular-nums"
+                      title="Input / Output USD per 1M tokens"
+                    >
+                      <span className="text-muted-foreground">In $</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="—"
+                        aria-label={`Input $/1M for ${model.name}`}
+                        value={inStr ?? formatPriceInput(pin)}
+                        onChange={(e) =>
+                          setInDrafts((prev) => ({
+                            ...prev,
+                            [model.id]: e.target.value,
+                          }))
+                        }
+                        className="text-foreground w-12 bg-transparent text-right outline-none"
+                      />
+                      <span className="text-muted-foreground/60">/</span>
+                      <span className="text-muted-foreground">Out $</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="—"
+                        aria-label={`Output $/1M for ${model.name}`}
+                        value={outStr ?? formatPriceInput(pout)}
+                        onChange={(e) =>
+                          setOutDrafts((prev) => ({
+                            ...prev,
+                            [model.id]: e.target.value,
+                          }))
+                        }
+                        className="text-foreground w-12 bg-transparent text-right outline-none"
+                      />
+                    </div>
+                  )}
+                  <div
+                    className="border-border/60 bg-background flex h-7 pointer-coarse:min-h-11 items-center gap-1 rounded-full border px-2 text-xs tabular-nums"
+                    title="Chat usage multiplier (0.1× to 500×)"
+                  >
+                    <input
+                      type="number"
+                      min="0.1"
+                      max="500"
+                      step="0.1"
+                      aria-label={`Multiplier for ${model.name}`}
+                      value={weightRaw ?? "1"}
+                      onChange={(e) =>
+                        setWeightDrafts((prev) => ({
+                          ...prev,
+                          [model.id]: e.target.value,
+                        }))
+                      }
+                      className="text-foreground w-10 bg-transparent text-right text-xs outline-none"
+                    />
+                    <span className="text-muted-foreground text-[11px]">×</span>
+                  </div>
                   <button
                     type="button"
                     aria-pressed={Boolean(unlimitedMap[model.id] ?? model.unlimited)}
@@ -454,7 +610,16 @@ function PendingModels({
                       void onApprove(
                         model,
                         tier,
-                        Boolean(unlimitedMap[model.id] ?? model.unlimited)
+                        Boolean(unlimitedMap[model.id] ?? model.unlimited),
+                        {
+                          ...(weightVal !== 1 ? { usageWeight: weightVal } : {}),
+                          ...(gateway && inStr !== undefined && inStr.trim() !== ""
+                            ? { inPerToken: effectiveIn }
+                            : {}),
+                          ...(gateway && outStr !== undefined && outStr.trim() !== ""
+                            ? { outPerToken: effectiveOut }
+                            : {}),
+                        }
                       )
                     }
                     disabled={busy}
@@ -482,7 +647,7 @@ function PendingModels({
 
       <div className="border-border/40 text-muted-foreground flex items-center gap-1.5 border-t px-3.5 py-2 text-xs">
         <Download className="size-3" strokeWidth={1.8} />
-        Approval sets the plan tier and adds the model to Orlon.
+        Approval sets the plan tier, multiplier, and adds the model to Orlon.
       </div>
     </Panel>
   )
@@ -498,40 +663,53 @@ export default function ModelsPage() {
   const queryClient = useQueryClient()
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState<"all" | Tier | "removed">("all")
+  const [apiFilter, setApiFilter] = useState<string>("all")
   const [editing, setEditing] = useState<AdminModel | null>(null)
   const [checking, setChecking] = useState(false)
   const [checkError, setCheckError] = useState<Error | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [draftWeights, setDraftWeights] = useState<Record<string, string>>({})
 
-  const filterModel = (model: AdminModel) => {
-    const raw = config.data
-    if (!raw) return false
-    const removed = isRemoved(model, raw.config)
-    if (filter === "removed" && !removed) return false
-    if (filter !== "removed" && removed) return false
-    if (
-      filter !== "all" &&
-      filter !== "removed" &&
-      tierOf(model, raw.config) !== filter
-    ) {
-      return false
+  const apiOptions = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const model of config.data?.models ?? []) {
+      const api = sourceApiOf(model)
+      counts.set(api, (counts.get(api) ?? 0) + 1)
     }
-    const query = search.trim().toLowerCase()
-    if (!query) return true
-    return `${model.name} ${model.id} ${model.provider ?? ""}`
-      .toLowerCase()
-      .includes(query)
-  }
+    return [...counts.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([api, count]) => ({
+        value: api,
+        label: `${api.replace(/^via\s+/, "")} (${count})`,
+      }))
+  }, [config.data])
 
   const models = useMemo(() => {
     const raw = config.data
     if (!raw) return []
+    const query = search.trim().toLowerCase()
     return raw.models
-      .filter(filterModel)
+      .filter((model) => {
+        const removed = isRemoved(model, raw.config)
+        if (filter === "removed" && !removed) return false
+        if (filter !== "removed" && removed) return false
+        if (
+          filter !== "all" &&
+          filter !== "removed" &&
+          tierOf(model, raw.config) !== filter
+        ) {
+          return false
+        }
+        if (apiFilter !== "all" && sourceApiOf(model) !== apiFilter) {
+          return false
+        }
+        if (!query) return true
+        return `${model.name} ${model.id} ${model.provider ?? ""} ${sourceApiOf(model)}`
+          .toLowerCase()
+          .includes(query)
+      })
       .sort((a, b) => a.name.localeCompare(b.name))
-    // filterModel closes over config/filter/search, all listed here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.data, filter, search])
+  }, [config.data, filter, apiFilter, search])
 
   const counts = useMemo(() => {
     const raw = config.data
@@ -561,6 +739,40 @@ export default function ModelsPage() {
       setMessage(`${model.name} moved to ${TIER_LABEL[tier]}.`)
     } catch {
       // The action error is rendered below.
+    }
+  }
+
+  const setWeight = async (
+    model: AdminModel,
+    tier: Tier,
+    nextWeight: number
+  ) => {
+    const clamped = clampWeight(nextWeight)
+    setDraftWeights((prev) => {
+      const copy = { ...prev }
+      delete copy[model.id]
+      return copy
+    })
+    const previous = queryClient.getQueryData<AdminConfig>(["admin", "config"])
+    queryClient.setQueryData<AdminConfig>(["admin", "config"], (old) =>
+      old
+        ? {
+            ...old,
+            models: old.models.map((m) =>
+              m.id === model.id ? { ...m, usageWeight: clamped } : m
+            ),
+            chatWeights: { ...(old.chatWeights ?? {}), [model.id]: clamped },
+          }
+        : old
+    )
+    try {
+      await action.mutateAsync({
+        path: "/models/tier",
+        body: { id: model.id, tier, usageWeight: clamped },
+      })
+      setMessage(`${model.name} multiplier set to ${formatWeight(clamped)}.`)
+    } catch {
+      if (previous) queryClient.setQueryData(["admin", "config"], previous)
     }
   }
 
@@ -611,14 +823,28 @@ export default function ModelsPage() {
     }
   }
 
-  const approve = async (model: AdminNewModel, tier: string, unlimited = false) => {
+  const approve = async (
+    model: AdminNewModel,
+    tier: string,
+    unlimited = false,
+    opts?: { usageWeight?: number; inPerToken?: number; outPerToken?: number }
+  ) => {
     try {
       await action.mutateAsync({
         path: "/models/approve",
-        body: { id: model.id, tier, unlimited },
+        body: {
+          id: model.id,
+          tier,
+          unlimited,
+          ...(opts?.usageWeight !== undefined
+            ? { usageWeight: opts.usageWeight }
+            : {}),
+          ...(opts?.inPerToken !== undefined ? { in: opts.inPerToken } : {}),
+          ...(opts?.outPerToken !== undefined ? { out: opts.outPerToken } : {}),
+        },
       })
       setMessage(
-        `${model.name} approved for ${TIER_LABEL[tier as Tier] ?? tier}${unlimited ? " (Unlimited)" : ""}.`
+        `${model.name} approved for ${TIER_LABEL[tier as Tier] ?? tier}${unlimited ? " (Unlimited)" : ""}${opts?.usageWeight && opts.usageWeight !== 1 ? ` · ${formatWeight(opts.usageWeight)}` : ""}.`
       )
     } catch {
       // The action error is rendered below.
@@ -680,7 +906,7 @@ export default function ModelsPage() {
     <div className="space-y-4">
       <PageHead
         title="Models"
-        description="What people can use, which plan it belongs to, and what it costs."
+        description="What people can use, which plan it belongs to, what it costs, and its usage multiplier."
       >
         <div className="flex items-center gap-1.5 text-xs">
           <Chip>{counts.live} live</Chip>
@@ -710,7 +936,7 @@ export default function ModelsPage() {
           value={filter}
           onValueChange={(v) => setFilter(v as typeof filter)}
           options={[
-            { value: "all", label: "All models" },
+            { value: "all", label: "All plans" },
             { value: "free", label: "Free" },
             { value: "go", label: "Go" },
             { value: "plus", label: "Plus" },
@@ -719,8 +945,23 @@ export default function ModelsPage() {
             { value: "removed", label: "Removed" },
           ]}
           className="w-auto rounded-full px-3 text-xs"
-          aria-label="Filter models"
+          aria-label="Filter models by plan"
         />
+        {apiOptions.length > 1 && (
+          <AdminSelect
+            value={apiFilter}
+            onValueChange={setApiFilter}
+            options={[
+              {
+                value: "all",
+                label: `All providers (${config.data?.models.length ?? 0})`,
+              },
+              ...apiOptions,
+            ]}
+            className="w-auto rounded-full px-3 text-xs"
+            aria-label="Filter models by provider"
+          />
+        )}
         <p className="text-muted-foreground ml-auto text-xs">
           {config.data ? `${models.length} shown` : "Loading"}
         </p>
@@ -784,6 +1025,17 @@ export default function ModelsPage() {
               const removed = isRemoved(model, config.data.config)
               const tier = tierOf(model, config.data.config)
               const unlimited = isUnlimited(model, config.data.config)
+              const currentWeight = clampWeight(
+                model.usageWeight ?? config.data.chatWeights?.[model.id] ?? 1
+              )
+              const draftRaw = draftWeights[model.id]
+              const draftParsed = draftRaw !== undefined ? Number(draftRaw) : NaN
+              const liveWeight = Number.isFinite(draftParsed)
+                ? clampWeight(draftParsed)
+                : currentWeight
+              const pin = modelPriceIn(model)
+              const pout = modelPriceOut(model)
+
               return (
                 <div
                   key={model.id}
@@ -828,11 +1080,21 @@ export default function ModelsPage() {
                     </div>
                   </div>
                   <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
-                    <span title="Input / output per million tokens">
-                      {moneyPerMillion(model.in)} / {moneyPerMillion(model.out)}
+                    <span title="Base input / output per million tokens">
+                      {formatMoneyPerMillion(pin)} / {formatMoneyPerMillion(pout)}
+                    </span>
+                    <span
+                      className="text-foreground/75"
+                      title="Estimated weighted usage charge per million tokens"
+                    >
+                      {estimatedChargeLabel(model, liveWeight, unlimited)}
                     </span>
                     {!canManage ? (
-                      <Chip>{removed ? "Removed" : TIER_LABEL[tier]}</Chip>
+                      <Chip>
+                        {removed
+                          ? "Removed"
+                          : `${TIER_LABEL[tier]} · ${formatWeight(currentWeight)}`}
+                      </Chip>
                     ) : removed ? (
                       <Button
                         size="sm"
@@ -844,7 +1106,31 @@ export default function ModelsPage() {
                         Restore
                       </Button>
                     ) : (
-                      <>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <UsageWeightControl
+                          modelName={model.name}
+                          weight={currentWeight}
+                          draftValue={draftWeights[model.id]}
+                          disabled={action.isPending}
+                          unlimited={unlimited}
+                          busy={action.isPending}
+                          onDraftChange={(v) =>
+                            setDraftWeights((prev) => ({
+                              ...prev,
+                              [model.id]: v,
+                            }))
+                          }
+                          onDraftClear={() =>
+                            setDraftWeights((prev) => {
+                              const copy = { ...prev }
+                              delete copy[model.id]
+                              return copy
+                            })
+                          }
+                          onCommit={(nextWeight) =>
+                            void setWeight(model, tier, nextWeight)
+                          }
+                        />
                         <button
                           type="button"
                           aria-pressed={unlimited}
@@ -902,7 +1188,7 @@ export default function ModelsPage() {
                             Remove
                           </Button>
                         </AdminConfirm>
-                      </>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -913,8 +1199,8 @@ export default function ModelsPage() {
       )}
 
       <p className="text-muted-foreground text-xs leading-4">
-        New models come from GPU Router and MartLLM; each row shows the API
-        that serves it. Approvals take effect immediately.
+        New models come from OpenRouter, GPU Router, and MartLLM; each row shows
+        the API that serves it and lets you set its plan, multiplier, and price.
         {!canManage &&
           " Your access is view-only; ask the owner to add model management."}
       </p>

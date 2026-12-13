@@ -491,13 +491,16 @@ export async function POST(req: Request) {
       model.startsWith("martllm:")
     const allModels = needsLocalConfig ? await getAllModels() : []
     let modelConfig = allModels.find((m) => m.id === model)
-    // Approved MartLLM models live in the local curation store, not the
-    // static catalog — load them on demand for the direct path.
-    if (!modelConfig && model.startsWith("martllm:")) {
-      const { getApprovedMartLLMModels } = await import(
-        "@/lib/admin/martllm-models-server"
+    // Approved gateway models (MartLLM / GPU Router) live in the local curation
+    // store — load them on demand for the direct path.
+    if (
+      !modelConfig &&
+      (model.startsWith("martllm:") || model.startsWith("gpurouter:"))
+    ) {
+      const { getApprovedGatewayModels } = await import(
+        "@/lib/admin/gateway-models-server"
       )
-      const approved = await getApprovedMartLLMModels()
+      const approved = await getApprovedGatewayModels()
       modelConfig = approved.find((m) => m.id === model)
     }
     const capabilities = normalizeCapabilities(modelConfig)

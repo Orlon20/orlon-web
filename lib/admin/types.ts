@@ -242,6 +242,7 @@ export type AdminModel = {
   relativeCost?: number
   in?: number
   out?: number
+  usageWeight?: number
   protected?: boolean
 }
 
@@ -336,9 +337,13 @@ export type AdminConfig = {
     removed?: string[]
     names?: Record<string, string>
     unlimited?: string[]
+    chatWeights?: Record<string, number>
+    codeTiers?: Record<string, string>
+    codeWeights?: Record<string, number>
     plans?: Partial<Record<AdminPlan, Partial<AdminPlanSpec>>>
   }
   models: AdminModel[]
+  chatWeights?: Record<string, number>
   plans?: Partial<Record<AdminPlan, AdminPlanInfo>>
   guestMessages?: number
   network?: { daily?: number; weekly?: number; monthly?: number }

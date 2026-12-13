@@ -1,0 +1,239 @@
+import { d1Mutate, d1Read, d1Ready } from "@/lib/server/d1"
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
+import path from "node:path"
+import { normalizeUsageWeight } from "./unlimited-store.ts"
+
+/**
+ * Shared curation state for dynamic gateway providers (`martllm:`, `gpurouter:`).
+ *
+ * The upstream proxy console (/v1/console) does not know local gateway ids,
+ * so approval, edits, removal, multipliers, and dismissals are persisted here
+ * (D1 `app_state` on Cloudflare Workers, local JSON file otherwise).
+ */
+
+export type GatewayApprovedModel = {
+  id: string
+  catalogId: string
+  name: string
+  tier: string
+  unlimited: boolean
+  /** Multiplier on token usage metering (0.1x to 500x). Defaults to 1. */
+  usageWeight?: number
+  vision: boolean
+  reasoning: boolean
+  tools: boolean
+  context?: number
+  /** USD per 1M tokens. */
+  inputUsd?: number
+  outputUsd?: number
+  description?: string
+}
+
+export type GatewayModelState = {
+  approved: GatewayApprovedModel[]
+  dismissed: string[]
+  /** Approved models hidden from chat via the admin Removed list. */
+  removed: string[]
+}
+
+const EMPTY: GatewayModelState = { approved: [], dismissed: [], removed: [] }
+const TIERS = new Set(["free", "go", "plus", "pro"])
+
+function cleanString(value: unknown, max = 160): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : ""
+}
+
+function cleanNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : undefined
+}
+
+export type GatewayModelStoreConfig = {
+  /** Namespace prefix including trailing colon, e.g. `"martllm:"` or `"gpurouter:"`. */
+  prefix: string
+  /** D1 `app_state` key name. */
+  storageKey: string
+  /** Local fallback filename under `.data/` (or `ORLON_ADMIN_DATA_DIR`). */
+  localFilename: string
+  /** Human-readable gateway label for error messages. */
+  label: string
+}
+
+/** Creates an isolated D1 + file-backed curation store for one gateway prefix. */
+export function createGatewayModelStore(config: GatewayModelStoreConfig) {
+  const { prefix, storageKey, localFilename, label } = config
+
+  function localPath(): string {
+    const dir = process.env.ORLON_ADMIN_DATA_DIR || path.join(process.cwd(), ".data")
+    return path.join(dir, localFilename)
+  }
+
+  function normalizeApproved(raw: unknown): GatewayApprovedModel | null {
+    if (!raw || typeof raw !== "object") return null
+    const o = raw as Record<string, unknown>
+    const catalogId = cleanString(o.catalogId)
+    const id = cleanString(o.id) || (catalogId ? `${prefix}${catalogId}` : "")
+    const name = cleanString(o.name, 120)
+    if (!id.startsWith(prefix) || !catalogId || !name) return null
+    const tier = cleanString(o.tier, 16)
+    const weight =
+      o.usageWeight !== undefined ? normalizeUsageWeight(o.usageWeight) : null
+    return {
+      id,
+      catalogId,
+      name,
+      tier: TIERS.has(tier) ? tier : "free",
+      unlimited: o.unlimited === true,
+      ...(weight !== null && weight !== 1 ? { usageWeight: weight } : {}),
+      vision: o.vision === true,
+      reasoning: o.reasoning === true,
+      tools: o.tools === true,
+      context: cleanNumber(o.context),
+      inputUsd: cleanNumber(o.inputUsd) ?? cleanNumber(o.in),
+      outputUsd: cleanNumber(o.outputUsd) ?? cleanNumber(o.out),
+      description: cleanString(o.description, 240) || undefined,
+    }
+  }
+
+  function normalizeState(raw: unknown): GatewayModelState {
+    if (!raw || typeof raw !== "object") return EMPTY
+    const o = raw as Record<string, unknown>
+    const approved: GatewayApprovedModel[] = []
+    const seen = new Set<string>()
+    if (Array.isArray(o.approved)) {
+      for (const item of o.approved) {
+        const model = normalizeApproved(item)
+        if (model && !seen.has(model.id)) {
+          seen.add(model.id)
+          approved.push(model)
+        }
+      }
+    }
+    const ids = (rawList: unknown): string[] =>
+      Array.isArray(rawList)
+        ? [
+            ...new Set(
+              rawList
+                .filter((x): x is string => typeof x === "string")
+                .map((s) => s.trim().slice(0, 200))
+                .filter((s) => s.startsWith(prefix))
+            ),
+          ]
+        : []
+    return { approved, dismissed: ids(o.dismissed), removed: ids(o.removed) }
+  }
+
+  async function readState(): Promise<GatewayModelState> {
+    try {
+      if (await d1Ready()) {
+        const row = await d1Read<GatewayModelState>(storageKey)
+        return normalizeState(row?.value)
+      }
+    } catch {
+      /* fall back to local file */
+    }
+    try {
+      const raw = await readFile(localPath(), "utf8")
+      return normalizeState(JSON.parse(raw))
+    } catch {
+      return EMPTY
+    }
+  }
+
+  async function mutateState(
+    updater: (current: GatewayModelState) => GatewayModelState
+  ): Promise<GatewayModelState> {
+    try {
+      if (await d1Ready()) {
+        return await d1Mutate<GatewayModelState, GatewayModelState>(
+          storageKey,
+          EMPTY,
+          (current) => {
+            const next = normalizeState(updater(normalizeState(current)))
+            return { value: next, result: next }
+          }
+        )
+      }
+    } catch {
+      /* fall back to local file */
+    }
+    const current = await readState()
+    const next = normalizeState(updater(current))
+    const file = localPath()
+    await mkdir(path.dirname(file), { recursive: true })
+    const tmp = `${file}.${process.pid}.tmp`
+    await writeFile(tmp, JSON.stringify(next, null, 2), "utf8")
+    await rename(tmp, file)
+    return next
+  }
+
+  async function approveModel(model: GatewayApprovedModel): Promise<GatewayModelState> {
+    const clean = normalizeApproved(model)
+    if (!clean) throw new Error(`Invalid ${label} model.`)
+    return mutateState((curr) => ({
+      approved: [...curr.approved.filter((m) => m.id !== clean.id), clean],
+      dismissed: curr.dismissed.filter((id) => id !== clean.id),
+      removed: curr.removed.filter((id) => id !== clean.id),
+    }))
+  }
+
+  async function dismissModel(id: string): Promise<GatewayModelState> {
+    const cleanId = cleanString(id, 200)
+    if (!cleanId.startsWith(prefix)) throw new Error(`Invalid ${label} model id.`)
+    return mutateState((curr) => ({
+      approved: curr.approved.filter((m) => m.id !== cleanId),
+      dismissed: [...new Set([...curr.dismissed, cleanId])],
+      removed: curr.removed.filter((d) => d !== cleanId),
+    }))
+  }
+
+  async function editModel(
+    id: string,
+    patch: Partial<GatewayApprovedModel>
+  ): Promise<GatewayModelState> {
+    const cleanId = cleanString(id, 200)
+    let found = false
+    const state = await mutateState((curr) => ({
+      ...curr,
+      approved: curr.approved.map((m) => {
+        if (m.id !== cleanId) return m
+        found = true
+        const next = normalizeApproved({ ...m, ...patch, id: m.id, catalogId: m.catalogId })
+        return next ?? m
+      }),
+    }))
+    if (!found) throw new Error(`${label} model not found.`)
+    return state
+  }
+
+  async function removeModel(id: string): Promise<GatewayModelState> {
+    const cleanId = cleanString(id, 200)
+    return mutateState((curr) => ({
+      approved: curr.approved,
+      dismissed: curr.dismissed.filter((d) => d !== cleanId),
+      removed: [...new Set([...curr.removed, cleanId])],
+    }))
+  }
+
+  async function setRemovedList(ids: string[]): Promise<GatewayModelState> {
+    const clean = [
+      ...new Set(
+        ids
+          .filter((x): x is string => typeof x === "string")
+          .map((s) => s.trim().slice(0, 200))
+          .filter((s) => s.startsWith(prefix))
+      ),
+    ]
+    return mutateState((curr) => ({ ...curr, removed: clean }))
+  }
+
+  return {
+    readState,
+    approveModel,
+    dismissModel,
+    editModel,
+    removeModel,
+    setRemovedList,
+  }
+}

@@ -1,3 +1,5 @@
+import { GPU_ROUTER_BASE_URL } from "@/lib/gpurouter"
+import { resolveGpuRouterApiKey } from "@/lib/gpurouter-server"
 import { MARTLLM_BASE_URL } from "@/lib/martllm"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { SESSION_COOKIE } from "@/lib/orlon/session"
@@ -9,6 +11,38 @@ export const dynamic = "force-dynamic"
 
 const DEVICE_RE = /^[a-f0-9]{32}$/
 const MAX_BODY = 8 * 1024 * 1024
+
+type GatewayTarget = {
+  prefix: "martllm:" | "gpurouter:"
+  name: string
+  baseUrl: string
+  errorCode: string
+  resolveKey: () => Promise<string | undefined>
+}
+
+const GATEWAYS: GatewayTarget[] = [
+  {
+    prefix: "gpurouter:",
+    name: "GPU Router",
+    baseUrl: GPU_ROUTER_BASE_URL,
+    errorCode: "gpurouter_unavailable",
+    resolveKey: () => resolveGpuRouterApiKey(),
+  },
+  {
+    prefix: "martllm:",
+    name: "MartLLM",
+    baseUrl: MARTLLM_BASE_URL,
+    errorCode: "martllm_unavailable",
+    resolveKey: () => resolveMartLLMApiKey(),
+  },
+]
+
+function targetForModel(model: string): GatewayTarget {
+  return (
+    GATEWAYS.find((g) => model.startsWith(g.prefix)) ??
+    GATEWAYS[1]
+  )
+}
 
 function openAIError(message: string, status: number, code = "orlon_error") {
   return NextResponse.json(
@@ -45,10 +79,10 @@ function readCookie(request: Request, name: string): string | null {
 }
 
 /**
- * Proxy for MartLLM Code completions. Orlon Code models with a `martllm:`
- * id get this as their per-model baseURL (see packages/core deriveModel), so
- * only signed-in desktop requests reach MartLLM. The outgoing model id is
- * the bare catalog id; the platform MartLLM key stays server-side.
+ * Proxy for gateway Code completions (`martllm:` / `gpurouter:`). Orlon Code
+ * models with a gateway id get this as their per-model baseURL (see
+ * packages/core deriveModel), so only signed-in desktop requests reach the
+ * gateway with platform keys kept server-side.
  */
 export async function POST(
   request: Request,
@@ -74,15 +108,6 @@ export async function POST(
     return openAIError("Too many requests. Try again shortly.", 429, "rate_limited")
   }
 
-  const apiKey = await resolveMartLLMApiKey()
-  if (!apiKey) {
-    return openAIError(
-      "MartLLM is not configured. Add a key in Admin → API keys.",
-      503,
-      "martllm_unavailable"
-    )
-  }
-
   let raw: string
   try {
     raw = await request.text()
@@ -104,10 +129,22 @@ export async function POST(
   if (!model) {
     return openAIError("Missing model.", 400, "invalid_request")
   }
-  // `martllm:<catalogId>` is the public id; MartLLM wants the bare catalog id.
-  const catalogId = model.startsWith("martllm:") ? model.slice("martllm:".length) : model
+
+  const gateway = targetForModel(model)
+  const catalogId = model.startsWith(gateway.prefix)
+    ? model.slice(gateway.prefix.length)
+    : model
   if (!catalogId) {
     return openAIError("Missing model.", 400, "invalid_request")
+  }
+
+  const apiKey = await gateway.resolveKey()
+  if (!apiKey) {
+    return openAIError(
+      `${gateway.name} is not configured. Add a key in Admin → API keys.`,
+      503,
+      gateway.errorCode
+    )
   }
 
   // Preferred: stream through when the client asked for it, otherwise buffer so
@@ -117,7 +154,7 @@ export async function POST(
 
   let upstream: Response
   try {
-    upstream = await fetch(`${MARTLLM_BASE_URL}/chat/completions`, {
+    upstream = await fetch(`${gateway.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -135,15 +172,15 @@ export async function POST(
       return openAIError("Request cancelled.", 499, "cancelled")
     }
     return openAIError(
-      err instanceof Error ? err.message : "MartLLM is unavailable.",
+      err instanceof Error ? err.message : `${gateway.name} is unavailable.`,
       502,
-      "martllm_unavailable"
+      gateway.errorCode
     )
   }
 
   if (!upstream.ok) {
     const text = await upstream.text().catch(() => "")
-    let message = `MartLLM ${upstream.status}`
+    let message = `${gateway.name} ${upstream.status}`
     let code = "upstream_error"
     try {
       const parsed = JSON.parse(text) as {

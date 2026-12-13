@@ -34,14 +34,23 @@ import {
 import { pingGpuRouter } from "@/lib/gpurouter"
 import { resolveGpuRouterApiKey } from "@/lib/gpurouter-server"
 import {
+  approveGpuRouterModel,
+  dismissGpuRouterModel,
+  editGpuRouterModel,
+  readGpuRouterModelState,
+  removeGpuRouterModel,
+  setGpuRouterRemovedList,
+} from "@/lib/admin/gpurouter-model-store"
+import {
   approveMartLLMModel,
   dismissMartLLMModel,
   editMartLLMModel,
   readMartLLMModelState,
   removeMartLLMModel,
   setMartLLMRemovedList,
-  type MartLLMApprovedModel,
 } from "@/lib/admin/martllm-model-store"
+import type { GatewayApprovedModel, GatewayModelState } from "@/lib/admin/gateway-model-store"
+import { fetchEnrichedGpuRouterCatalog } from "@/lib/admin/gateway-models-server"
 import { fetchMartLLMCatalog, pingMartLLM } from "@/lib/martllm"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { invalidateOrlonCatalog } from "@/lib/orlon/catalog"
@@ -279,15 +288,78 @@ async function handleMartLLMPlatformKey(
   return null
 }
 
-const MARTLLM_TIERS = new Set(["free", "go", "plus", "pro"])
+const GATEWAY_TIERS = new Set(["free", "go", "plus", "pro"])
+
+type GatewayCatalogItem = {
+  catalogId: string
+  name: string
+  context?: number
+  inputUsd?: number
+  outputUsd?: number
+  vision: boolean
+  reasoning: boolean
+  tools: boolean
+  created?: number
+}
+
+type GatewayDefinition = {
+  prefix: "martllm:" | "gpurouter:"
+  providerName: "MartLLM" | "GPU Router"
+  sourceApi: "via MartLLM" | "via GPU Router"
+  readState: () => Promise<GatewayModelState>
+  approveModel: (model: GatewayApprovedModel) => Promise<GatewayModelState>
+  dismissModel: (id: string) => Promise<GatewayModelState>
+  editModel: (id: string, patch: Partial<GatewayApprovedModel>) => Promise<GatewayModelState>
+  removeModel: (id: string) => Promise<GatewayModelState>
+  setRemovedList: (ids: string[]) => Promise<GatewayModelState>
+  fetchCatalog: (opts?: { force?: boolean; martCatalog?: GatewayCatalogItem[] }) => Promise<GatewayCatalogItem[]>
+}
+
+const GATEWAY_DEFS: GatewayDefinition[] = [
+  {
+    prefix: "martllm:",
+    providerName: "MartLLM",
+    sourceApi: "via MartLLM",
+    readState: readMartLLMModelState,
+    approveModel: approveMartLLMModel,
+    dismissModel: dismissMartLLMModel,
+    editModel: editMartLLMModel,
+    removeModel: removeMartLLMModel,
+    setRemovedList: setMartLLMRemovedList,
+    fetchCatalog: async (opts) =>
+      fetchMartLLMCatalog(
+        await resolveMartLLMApiKey().catch(() => undefined),
+        { force: opts?.force }
+      ),
+  },
+  {
+    prefix: "gpurouter:",
+    providerName: "GPU Router",
+    sourceApi: "via GPU Router",
+    readState: readGpuRouterModelState,
+    approveModel: approveGpuRouterModel,
+    dismissModel: dismissGpuRouterModel,
+    editModel: editGpuRouterModel,
+    removeModel: removeGpuRouterModel,
+    setRemovedList: setGpuRouterRemovedList,
+    fetchCatalog: async (opts) =>
+      fetchEnrichedGpuRouterCatalog(
+        await resolveGpuRouterApiKey().catch(() => undefined),
+        { force: opts?.force, martCatalog: opts?.martCatalog }
+      ),
+  },
+]
+
+function gatewayForId(id: string): GatewayDefinition | null {
+  return GATEWAY_DEFS.find((g) => id.startsWith(g.prefix)) ?? null
+}
 
 /**
- * MartLLM models are curated manually in Admin → Models. The upstream
- * console does not know `martllm:` ids, so approve/dismiss/edit for those
- * ids are handled locally against the MartLLM model store; everything else
- * keeps proxying upstream unchanged.
+ * MartLLM and GPU Router models are curated manually in Admin → Models.
+ * The upstream console does not know `martllm:` or `gpurouter:` ids, so
+ * approve/dismiss/edit/tier/remove for those ids are handled locally.
  */
-async function handleMartLLMModelAction(
+async function handleGatewayModelAction(
   method: string,
   path: string,
   body: string | undefined
@@ -304,36 +376,63 @@ async function handleMartLLMModelAction(
   }
   const payload = parseBodyJson(body)
   const id = typeof payload.id === "string" ? payload.id.trim() : ""
-  if (!id.startsWith("martllm:")) return null
+  const gateway = gatewayForId(id)
+  if (!gateway) return null
 
   try {
     if (path === "/models/dismiss") {
-      await dismissMartLLMModel(id)
+      await gateway.dismissModel(id)
       invalidateOrlonCatalog()
       return authJson({ ok: true, id }, 200)
     }
 
     if (path === "/models/tier") {
+      const state = await gateway.readState()
+      const existing = state.approved.find((m) => m.id === id)
       const tier =
-        typeof payload.tier === "string" && MARTLLM_TIERS.has(payload.tier)
-          ? payload.tier
-          : null
+        payload.tier === undefined
+          ? existing?.tier ?? "free"
+          : typeof payload.tier === "string" && GATEWAY_TIERS.has(payload.tier)
+            ? payload.tier
+            : null
       if (!tier) {
         return authJson({ error: "Pick Free, Go, Plus or Pro." }, 400)
       }
-      await editMartLLMModel(id, { tier })
+      const patch: Partial<GatewayApprovedModel> = { tier }
+      if (payload.usageWeight !== undefined) {
+        const w = normalizeUsageWeight(payload.usageWeight)
+        if (w === null) {
+          return authJson(
+            {
+              error: `Usage weight must be between ${MIN_USAGE_WEIGHT}x and ${MAX_USAGE_WEIGHT}x.`,
+            },
+            400
+          )
+        }
+        patch.usageWeight = w
+      }
+      const updated = await gateway.editModel(id, patch)
+      const savedModel = updated.approved.find((m) => m.id === id)
       invalidateOrlonCatalog()
-      return authJson({ ok: true, id, tier }, 200)
+      return authJson(
+        {
+          ok: true,
+          id,
+          tier,
+          usageWeight: savedModel?.usageWeight ?? 1,
+        },
+        200
+      )
     }
 
     if (path === "/models/remove") {
-      await removeMartLLMModel(id)
+      await gateway.removeModel(id)
       invalidateOrlonCatalog()
       return authJson({ ok: true, id }, 200)
     }
 
     if (path === "/models/edit") {
-      const patch: Partial<MartLLMApprovedModel> = {}
+      const patch: Partial<GatewayApprovedModel> = {}
       if (typeof payload.name === "string" && payload.name.trim()) {
         patch.name = payload.name.trim()
       }
@@ -350,33 +449,45 @@ async function handleMartLLMModelAction(
         patch.inputUsd = Math.max(0, input) * 1_000_000
       if (Number.isFinite(output))
         patch.outputUsd = Math.max(0, output) * 1_000_000
-      await editMartLLMModel(id, patch)
+      await gateway.editModel(id, patch)
       invalidateOrlonCatalog()
       return authJson({ ok: true, id }, 200)
     }
 
-    // /models/approve — { id, tier, unlimited }
-    const catalogId = id.slice("martllm:".length)
-    const entries = await fetchMartLLMCatalog(
-      await resolveMartLLMApiKey().catch(() => undefined)
-    ).catch(() => [])
+    // /models/approve — { id, tier, unlimited, usageWeight?, in?, out? }
+    const catalogId = id.slice(gateway.prefix.length)
+    const entries = await gateway.fetchCatalog().catch(() => [])
     const found = entries.find((e) => e.catalogId === catalogId)
     const tier =
-      typeof payload.tier === "string" && MARTLLM_TIERS.has(payload.tier)
+      typeof payload.tier === "string" && GATEWAY_TIERS.has(payload.tier)
         ? payload.tier
         : "free"
-    await approveMartLLMModel({
+    const weight =
+      payload.usageWeight !== undefined
+        ? normalizeUsageWeight(payload.usageWeight)
+        : null
+    const overrideIn = Number(payload.in)
+    const overrideOut = Number(payload.out)
+    const inputUsd = Number.isFinite(overrideIn) && overrideIn >= 0
+      ? Math.round(overrideIn * 1_000_000 * 1e6) / 1e6
+      : found?.inputUsd
+    const outputUsd = Number.isFinite(overrideOut) && overrideOut >= 0
+      ? Math.round(overrideOut * 1_000_000 * 1e6) / 1e6
+      : found?.outputUsd
+
+    await gateway.approveModel({
       id,
       catalogId,
       name: found?.name ?? catalogId.split("/").pop() ?? catalogId,
       tier,
       unlimited: payload.unlimited === true,
+      ...(weight !== null && weight !== 1 ? { usageWeight: weight } : {}),
       vision: found?.vision ?? false,
       reasoning: found?.reasoning ?? false,
       tools: found?.tools ?? true,
       context: found?.context,
-      inputUsd: found?.inputUsd,
-      outputUsd: found?.outputUsd,
+      inputUsd,
+      outputUsd,
     })
     invalidateOrlonCatalog()
     return authJson({ ok: true, id, tier }, 200)
@@ -394,50 +505,79 @@ async function handleMartLLMModelAction(
 }
 
 /**
- * Merges live MartLLM catalog entries (minus approved/dismissed ids) into
- * the upstream pending list, so the owner approves them manually in
- * Admin → Models instead of the whole catalog landing in chat.
+ * Merges live MartLLM and GPU Router catalog entries (minus approved/dismissed
+ * ids) into the upstream pending list so the owner can inspect prices and
+ * approve from any provider in Admin → Models.
  */
-async function mergeMartLLMPendingIntoNewModels(
-  text: string
-): Promise<string> {
+async function mergeGatewayPendingIntoNewModels(text: string): Promise<string> {
   try {
     const parsed = JSON.parse(text) as Record<string, unknown>
-    const models = Array.isArray(parsed.models)
-      ? (parsed.models as Array<Record<string, unknown>>)
+    const models: Array<Record<string, unknown>> = Array.isArray(parsed.models)
+      ? (parsed.models as Array<Record<string, unknown>>).map((m) => {
+          const id = typeof m?.id === "string" ? m.id : ""
+          const provider = typeof m?.provider === "string" ? m.provider : undefined
+          return {
+            ...m,
+            provider: provider || "openrouter",
+            sourceApi:
+              typeof m?.sourceApi === "string"
+                ? m.sourceApi
+                : sourceApiOfAdmin(id, provider || "openrouter"),
+          }
+        })
       : []
     const known = new Set(
       models
         .map((m) => (typeof m?.id === "string" ? m.id : ""))
         .filter(Boolean)
     )
-    const state = await readMartLLMModelState()
-    const hidden = new Set([
-      ...state.dismissed,
-      ...state.approved.map((m) => m.id),
+
+    const [martState, gpuState, martEntries] = await Promise.all([
+      GATEWAY_DEFS[0].readState(),
+      GATEWAY_DEFS[1].readState(),
+      GATEWAY_DEFS[0].fetchCatalog().catch(() => []),
     ])
-    const entries = await fetchMartLLMCatalog(
-      await resolveMartLLMApiKey().catch(() => undefined)
-    ).catch(() => [])
-    const extra = entries
-      .map((e) => `martllm:${e.catalogId}`)
-      .filter((id) => !known.has(id) && !hidden.has(id))
-    if (extra.length === 0) return text
-    const byId = new Map(entries.map((e) => [`martllm:${e.catalogId}`, e]))
-    const pending = extra.map((id) => {
-      const e = byId.get(id)!
-      return {
-        id,
-        name: e.name,
-        provider: "MartLLM",
-        vision: e.vision,
-        reasoning: e.reasoning,
-        created: e.created,
-        context: e.context,
-        in: e.inputUsd !== undefined ? e.inputUsd / 1_000_000 : undefined,
-        out: e.outputUsd !== undefined ? e.outputUsd / 1_000_000 : undefined,
+    const gpuEntries = await GATEWAY_DEFS[1]
+      .fetchCatalog({ martCatalog: martEntries })
+      .catch(() => [])
+
+    const states = [martState, gpuState]
+    const catalogs = [martEntries, gpuEntries]
+    const pending: Array<Record<string, unknown>> = []
+
+    GATEWAY_DEFS.forEach((gateway, idx) => {
+      const state = states[idx]
+      const entries = catalogs[idx]
+      const hidden = new Set([
+        ...state.dismissed,
+        ...state.approved.map((m) => m.id),
+      ])
+      for (const e of entries) {
+        const id = `${gateway.prefix}${e.catalogId}`
+        if (known.has(id) || hidden.has(id)) continue
+        known.add(id)
+        pending.push({
+          id,
+          name: e.name,
+          provider: gateway.providerName,
+          sourceApi: gateway.sourceApi,
+          vision: e.vision,
+          reasoning: e.reasoning,
+          tools: e.tools,
+          created: e.created,
+          context: e.context,
+          in: e.inputUsd !== undefined ? e.inputUsd / 1_000_000 : undefined,
+          out: e.outputUsd !== undefined ? e.outputUsd / 1_000_000 : undefined,
+          inputUsd: e.inputUsd,
+          outputUsd: e.outputUsd,
+        })
       }
     })
+
+    if (pending.length === 0 && models.length === (Array.isArray(parsed.models) ? parsed.models.length : 0)) {
+      parsed.models = models
+      return JSON.stringify(parsed)
+    }
     parsed.models = [...models, ...pending]
     return JSON.stringify(parsed)
   } catch {
@@ -445,15 +585,34 @@ async function mergeMartLLMPendingIntoNewModels(
   }
 }
 
+const DIRECT_PROVIDER_LABELS: Record<string, string> = {
+  cloudflare: "via Cloudflare",
+  refuseless: "via Refuseless",
+  groq: "via Groq",
+  cerebras: "via Cerebras",
+  gemini: "via Gemini",
+  mistral: "via Mistral",
+  sambanova: "via SambaNova",
+  nim: "via NVIDIA NIM",
+  huggingface: "via Hugging Face",
+  github: "via GitHub Models",
+  openrouter: "via OpenRouter",
+}
+
 /** Which API serves a model, for pills in the admin menu + model adder. */
 function sourceApiOfAdmin(id: string, provider?: string): string {
   if (id.startsWith("martllm:")) return "via MartLLM"
   if (id.startsWith("gpurouter:")) return "via GPU Router"
-  return provider || id.split("/")[0] || "Direct"
+  const norm = provider?.trim().toLowerCase()
+  if (norm && DIRECT_PROVIDER_LABELS[norm]) return DIRECT_PROVIDER_LABELS[norm]
+  const idVendor = id.includes("/") ? id.split("/")[0].toLowerCase() : ""
+  if (norm && norm === idVendor) return "via OpenRouter"
+  return provider ? `via ${provider}` : "via OpenRouter"
 }
 
-function approvedMartLLMAdminModel(
-  m: MartLLMApprovedModel,
+function approvedGatewayAdminModel(
+  m: GatewayApprovedModel,
+  gateway: GatewayDefinition,
   live?: { inputUsd?: number; outputUsd?: number; context?: number }
 ) {
   const inputUsd = live?.inputUsd ?? m.inputUsd
@@ -461,12 +620,13 @@ function approvedMartLLMAdminModel(
   return {
     id: m.id,
     name: m.name,
-    provider: "MartLLM",
-    sourceApi: "via MartLLM",
+    provider: gateway.providerName,
+    sourceApi: gateway.sourceApi,
     description: m.description,
     vision: m.vision,
     reasoning: m.reasoning,
     unlimited: m.unlimited,
+    usageWeight: m.usageWeight ?? 1,
     defaultTier: m.tier,
     context: live?.context ?? m.context,
     in: inputUsd !== undefined ? inputUsd / 1_000_000 : undefined,
@@ -608,8 +768,8 @@ async function forward(
     { run: handleMartLLMPlatformKey, label: "martllm-platform-key" },
     {
       run: (_req: NextRequest, m: string, p: string, b: string | undefined) =>
-        handleMartLLMModelAction(m, p, b),
-      label: "martllm-model",
+        handleGatewayModelAction(m, p, b),
+      label: "gateway-model",
     },
   ]
   for (const handler of localHandlers) {
@@ -717,189 +877,179 @@ async function forward(
   }
 
   if (upstream.ok && method === "GET" && path === "/models/new") {
-    text = await mergeMartLLMPendingIntoNewModels(text)
+    text = await mergeGatewayPendingIntoNewModels(text)
   }
 
   if (upstream.ok) {
-    if (method === "GET" && path === "/config") {
-      try {
-        const parsed = JSON.parse(text) as Record<string, unknown>
-        const [store, martState] = await Promise.all([
-          readUnlimitedModels(),
-          readMartLLMModelState(),
-        ])
-        const cfg =
-          parsed.config && typeof parsed.config === "object"
-            ? (parsed.config as Record<string, unknown>)
-            : {}
-        const existing = Array.isArray(cfg.unlimited)
-          ? (cfg.unlimited as unknown[]).filter((x): x is string => typeof x === "string")
-          : []
-        const merged = [...new Set([...existing, ...store.chat])]
-        const removedExisting = Array.isArray(cfg.removed)
-          ? (cfg.removed as unknown[]).filter((x): x is string => typeof x === "string")
-          : []
-        parsed.config = {
-          ...cfg,
-          unlimited: merged,
-          removed: [...new Set([...removedExisting, ...martState.removed])],
-        }
-        const liveModels = Array.isArray(parsed.models)
-          ? (parsed.models as Array<Record<string, unknown>>)
-          : []
-        const knownIds = new Set(
-          liveModels
-            .map((m) => (typeof m?.id === "string" ? m.id : ""))
-            .filter(Boolean)
-        )
-        const needsMartCatalog =
-          martState.approved.length > 0 ||
-          liveModels.some(
-            (m) => typeof m?.id === "string" && m.id.startsWith("martllm:")
-          )
-        const liveCatalog = needsMartCatalog
-          ? await fetchMartLLMCatalog(undefined, { force: true }).catch(() => [])
-          : []
-        const liveById = new Map(liveCatalog.map((e) => [e.catalogId, e]))
-        // Stamp source pills + live prices on every row.
-        const stampedModels = liveModels.map((m) => {
-          const id = typeof m?.id === "string" ? m.id : ""
-          const provider =
-            typeof m?.provider === "string" ? m.provider : undefined
-          const out: Record<string, unknown> = {
-            ...m,
-            sourceApi:
-              typeof m?.sourceApi === "string"
-                ? m.sourceApi
-                : sourceApiOfAdmin(id, provider),
-          }
-          if (id.startsWith("martllm:")) {
-            const live = liveById.get(id.slice("martllm:".length))
-            if (live) {
-              if (live.inputUsd !== undefined) {
-                out.in = live.inputUsd / 1_000_000
-                out.inputUsd = live.inputUsd
-              }
-              if (live.outputUsd !== undefined) {
-                out.out = live.outputUsd / 1_000_000
-                out.outputUsd = live.outputUsd
-              }
-              if (typeof m.context !== "number" && live.context)
-                out.context = live.context
-            }
-          }
-          return out
-        })
-        const remappedIds = new Set(
-          stampedModels
-            .map((m) => (typeof m?.id === "string" ? m.id : ""))
-            .filter(Boolean)
-        )
-        const extra = martState.approved
-          .filter((m) => !remappedIds.has(m.id) && !knownIds.has(m.id))
-          .map((m) => approvedMartLLMAdminModel(m, liveById.get(m.catalogId)))
-        parsed.models = extra.length > 0 ? [...stampedModels, ...extra] : stampedModels
-        text = JSON.stringify(parsed)
-      } catch {
-        /* keep original upstream response */
-      }
-    } else if (method === "GET" && path === "/code/models") {
+    if (method === "GET" && (path === "/config" || path === "/code/models")) {
       try {
         const parsed = JSON.parse(text) as Record<string, unknown>
         const rawModels = Array.isArray(parsed.models)
           ? (parsed.models as Array<Record<string, unknown>>)
           : []
-        const [store, martState] = await Promise.all([
+        const [store, martState, gpuState] = await Promise.all([
           readUnlimitedModels().catch(() => ({
             chat: [] as string[],
             code: [] as string[],
             codeWeights: {} as Record<string, number>,
           })),
-          readMartLLMModelState().catch(() => ({
-            approved: [] as MartLLMApprovedModel[],
+          GATEWAY_DEFS[0].readState().catch(() => ({
+            approved: [] as GatewayApprovedModel[],
+            dismissed: [] as string[],
+            removed: [] as string[],
+          })),
+          GATEWAY_DEFS[1].readState().catch(() => ({
+            approved: [] as GatewayApprovedModel[],
             dismissed: [] as string[],
             removed: [] as string[],
           })),
         ])
-        const needsMartCatalog =
-          martState.approved.length > 0 ||
-          rawModels.some(
-            (m) => typeof m?.id === "string" && m.id.startsWith("martllm:")
-          )
-        const liveCatalog = needsMartCatalog
-          ? await fetchMartLLMCatalog(undefined, { force: true }).catch(() => [])
+        const states = [martState, gpuState]
+        const needsCatalog = GATEWAY_DEFS.map(
+          (g, idx) =>
+            states[idx].approved.length > 0 ||
+            rawModels.some(
+              (m) => typeof m?.id === "string" && m.id.startsWith(g.prefix)
+            )
+        )
+        const martLive = needsCatalog[0]
+          ? await GATEWAY_DEFS[0].fetchCatalog({ force: true }).catch(() => [])
           : []
-        const codeSet = new Set(store.code)
-        const storeWeights = store.codeWeights ?? {}
-        const mergedWeights: Record<string, number> = {
-          ...(parsed.codeWeights && typeof parsed.codeWeights === "object"
-            ? (parsed.codeWeights as Record<string, number>)
-            : {}),
-          ...storeWeights,
+        const gpuLive = needsCatalog[1]
+          ? await GATEWAY_DEFS[1]
+              .fetchCatalog({ force: true, martCatalog: martLive })
+              .catch(() => [])
+          : []
+
+        const liveById = new Map<string, GatewayCatalogItem>()
+        for (const e of martLive) liveById.set(`martllm:${e.catalogId}`, e)
+        for (const e of gpuLive) liveById.set(`gpurouter:${e.catalogId}`, e)
+
+        const overlayRow = (
+          m: Record<string, unknown>,
+          extraFields: Record<string, unknown>
+        ) => {
+          const id = typeof m?.id === "string" ? m.id : ""
+          const provider =
+            typeof m?.provider === "string" ? m.provider : undefined
+          const out: Record<string, unknown> = {
+            ...m,
+            ...extraFields,
+            sourceApi:
+              typeof m?.sourceApi === "string"
+                ? m.sourceApi
+                : sourceApiOfAdmin(id, provider),
+            ...(provider ? {} : { provider: id.split("/")[0] || undefined }),
+          }
+          const live = liveById.get(id)
+          if (live) {
+            if (live.inputUsd !== undefined) {
+              out.in = live.inputUsd / 1_000_000
+              out.inputUsd = live.inputUsd
+            }
+            if (live.outputUsd !== undefined) {
+              out.out = live.outputUsd / 1_000_000
+              out.outputUsd = live.outputUsd
+            }
+            if (typeof m.context !== "number" && live.context) {
+              out.context = live.context
+            }
+          }
+          return out
         }
-        const liveById = new Map(liveCatalog.map((e) => [e.catalogId, e]))
-        if (Array.isArray(parsed.models)) {
-          parsed.models = parsed.models.map((m) => {
-            if (!m || typeof m !== "object") return m
-            const entry = m as Record<string, unknown>
-            const id = typeof entry.id === "string" ? entry.id : ""
-            const w =
-              (id ? storeWeights[id] : undefined) ??
-              normalizeUsageWeight(entry.usageWeight) ??
-              1
-            const provider =
-              typeof entry.provider === "string" ? entry.provider : undefined
-            const out: Record<string, unknown> = {
-              ...entry,
-              unlimited: entry.unlimited === true || codeSet.has(id),
-              usageWeight: w,
-              sourceApi:
-                typeof entry.sourceApi === "string"
-                  ? entry.sourceApi
-                  : sourceApiOfAdmin(id, provider),
-              ...(provider ? {} : { provider: id.split("/")[0] || undefined }),
-            }
-            // Live price overlay: MartLLM list prices win over any stored copy.
-            if (id.startsWith("martllm:")) {
-              const live = liveById.get(id.slice("martllm:".length))
-              if (live) {
-                if (live.inputUsd !== undefined) {
-                  out.in = live.inputUsd / 1_000_000
-                  out.inputUsd = live.inputUsd
-                }
-                if (live.outputUsd !== undefined) {
-                  out.out = live.outputUsd / 1_000_000
-                  out.outputUsd = live.outputUsd
-                }
-                if (typeof entry.context !== "number" && live.context)
-                  out.context = live.context
-              }
-            }
-            return out
-          })
-          // Append approved MartLLM models upstream does not list yet.
+
+        if (path === "/config") {
+          const cfg =
+            parsed.config && typeof parsed.config === "object"
+              ? (parsed.config as Record<string, unknown>)
+              : {}
+          const existingUnlimited = Array.isArray(cfg.unlimited)
+            ? (cfg.unlimited as unknown[]).filter(
+                (x): x is string => typeof x === "string"
+              )
+            : []
+          const removedExisting = Array.isArray(cfg.removed)
+            ? (cfg.removed as unknown[]).filter(
+                (x): x is string => typeof x === "string"
+              )
+            : []
+          parsed.config = {
+            ...cfg,
+            unlimited: [...new Set([...existingUnlimited, ...store.chat])],
+            removed: [
+              ...new Set([
+                ...removedExisting,
+                ...martState.removed,
+                ...gpuState.removed,
+              ]),
+            ],
+          }
+          const stampedModels = rawModels.map((m) =>
+            overlayRow(m, {
+              usageWeight: normalizeUsageWeight(m.usageWeight) ?? 1,
+            })
+          )
           const knownIds = new Set(
-            (parsed.models as Array<{ id?: unknown }>)
-              .map((m) => (typeof m?.id === "string" ? m.id : ""))
+            stampedModels
+              .map((m) => (typeof m.id === "string" ? m.id : ""))
               .filter(Boolean)
           )
-          const removed = new Set(martState.removed)
-          const extra = martState.approved
-            .filter((m) => !knownIds.has(m.id) && !removed.has(m.id))
-            .map((m) => {
-              const live = liveById.get(m.catalogId)
-              const base = approvedMartLLMAdminModel(m, live)
-              return {
-                ...base,
-                tier: m.tier,
-                eligible: true,
-                enabled: true,
-                usageWeight: storeWeights[m.id] ?? 1,
-                unlimited: base.unlimited || codeSet.has(m.id),
-              }
+          const extra = GATEWAY_DEFS.flatMap((g, idx) =>
+            states[idx].approved
+              .filter((m) => !knownIds.has(m.id))
+              .map((m) =>
+                approvedGatewayAdminModel(m, g, liveById.get(m.id))
+              )
+          )
+          parsed.models =
+            extra.length > 0 ? [...stampedModels, ...extra] : stampedModels
+          text = JSON.stringify(parsed)
+        } else {
+          const codeSet = new Set(store.code)
+          const storeWeights = store.codeWeights ?? {}
+          const mergedWeights: Record<string, number> = {
+            ...(parsed.codeWeights && typeof parsed.codeWeights === "object"
+              ? (parsed.codeWeights as Record<string, number>)
+              : {}),
+            ...storeWeights,
+          }
+          const stamped = rawModels.map((m) => {
+            if (!m || typeof m !== "object") return m
+            const id = typeof m.id === "string" ? m.id : ""
+            const w =
+              (id ? storeWeights[id] : undefined) ??
+              normalizeUsageWeight(m.usageWeight) ??
+              1
+            return overlayRow(m, {
+              unlimited: m.unlimited === true || codeSet.has(id),
+              usageWeight: w,
             })
-          if (extra.length > 0)
-            parsed.models = [...(parsed.models as unknown[]), ...extra]
+          })
+          const knownIds = new Set(
+            stamped
+              .map((m) => (typeof m.id === "string" ? m.id : ""))
+              .filter(Boolean)
+          )
+          const removedSet = new Set([
+            ...martState.removed,
+            ...gpuState.removed,
+          ])
+          const extra = GATEWAY_DEFS.flatMap((g, idx) =>
+            states[idx].approved
+              .filter((m) => !knownIds.has(m.id) && !removedSet.has(m.id))
+              .map((m) => {
+                const base = approvedGatewayAdminModel(m, g, liveById.get(m.id))
+                return {
+                  ...base,
+                  tier: m.tier,
+                  eligible: true,
+                  enabled: true,
+                  usageWeight: storeWeights[m.id] ?? 1,
+                  unlimited: base.unlimited || codeSet.has(m.id),
+                }
+              })
+          )
+          parsed.models = extra.length > 0 ? [...stamped, ...extra] : stamped
           parsed.codeWeights = mergedWeights
           text = JSON.stringify(parsed)
         }
@@ -915,9 +1065,13 @@ async function forward(
           )
         }
         if (path === "/config" && Array.isArray(payload.removed)) {
-          await setMartLLMRemovedList(
-            payload.removed.filter((x): x is string => typeof x === "string")
+          const removedList = payload.removed.filter(
+            (x): x is string => typeof x === "string"
           )
+          await Promise.all([
+            setMartLLMRemovedList(removedList),
+            setGpuRouterRemovedList(removedList),
+          ])
         }
         if (
           path === "/models/approve" &&

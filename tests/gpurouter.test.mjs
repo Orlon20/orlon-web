@@ -9,9 +9,9 @@ import { test } from "node:test"
 
 const {
   GPU_ROUTER_BASE_URL,
-  createGpuRouter,
   gpuRouterApiKey,
   isGpuRouterConfigured,
+  parseGpuRouterCatalog,
   pingGpuRouter,
 } = await import("../lib/gpurouter.ts")
 const { getProviderForModel } = await import(
@@ -132,6 +132,50 @@ test("ping without a key fails with a clear, actionable error", async () => {
     if (saved !== undefined) process.env.GPU_ROUTER_API_KEY = saved
     if (savedAlt !== undefined) process.env.GPUROUTER_API_KEY = savedAlt
   }
+})
+
+test("parseGpuRouterCatalog extracts chat models, capabilities, and skips audio/embedding routes", () => {
+  const entries = parseGpuRouterCatalog({
+    object: "list",
+    data: [
+      {
+        id: "anthropic/claude-sonnet-5",
+        context_length: 200000,
+        supported_parameters: ["tools", "reasoning"],
+      },
+      {
+        id: "openai/whisper-large-v3",
+      },
+      {
+        id: "baai/bge-m3-embed",
+      },
+      {
+        id: "qwen/qwen3-coder-480b:batch",
+      },
+      {
+        id: "qwen/qwen2.5-vl-72b",
+        supported_parameters: ["tools"],
+      },
+      {
+        id: "google/gemini-2.5-flash",
+        pricing: { prompt: "0.00000015", completion: "0.0000006" },
+      },
+    ],
+  })
+  assert.deepEqual(
+    entries.map((e) => e.catalogId),
+    [
+      "anthropic/claude-sonnet-5",
+      "qwen/qwen2.5-vl-72b",
+      "google/gemini-2.5-flash",
+    ]
+  )
+  assert.equal(entries[0].tools, true)
+  assert.equal(entries[0].reasoning, true)
+  assert.equal(entries[0].vision, true)
+  assert.equal(entries[1].vision, true)
+  assert.equal(entries[2].inputUsd, 0.15)
+  assert.equal(entries[2].outputUsd, 0.6)
 })
 
 test("live ping (opt-in)", { skip: !process.env.GPU_ROUTER_LIVE }, async () => {

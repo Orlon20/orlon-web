@@ -19,6 +19,17 @@ process.env.ORLON_ADMIN_SECRET = "test-admin-secret-for-martllm-models"
 
 const store = await import("../lib/admin/martllm-model-store.ts")
 const server = await import("../lib/admin/martllm-models-server.ts")
+const gpuStore = await import("../lib/admin/gpurouter-model-store.ts")
+const gpuServer = await import("../lib/admin/gpurouter-models-server.ts")
+const gatewayServer = await import("../lib/admin/gateway-models-server.ts")
+const weightUi = readFileSync(
+  new URL("../app/admin/model-weight-ui.tsx", import.meta.url),
+  "utf8"
+)
+const modelsPage = readFileSync(
+  new URL("../app/admin/models/page.tsx", import.meta.url),
+  "utf8"
+)
 const route = readFileSync(
   new URL("../app/api/admin/[...path]/route.ts", import.meta.url),
   "utf8"
@@ -111,22 +122,61 @@ test("approved model converts to a direct MartLLM ModelConfig", async () => {
   assert.equal(sdkModel.modelId, "anthropic/claude-sonnet-5")
 })
 
-test("admin proxy handles martllm approve/dismiss/edit/tier/remove and preserves stampedModels", () => {
-  assert.match(route, /handleMartLLMModelAction/)
-  assert.match(route, /mergeMartLLMPendingIntoNewModels/)
+test("gpurouter manual store persists price overrides and usageWeight and merges into gateway catalog", async () => {
+  await gpuStore.approveGpuRouterModel({
+    id: "gpurouter:qwen/qwen3-32b",
+    catalogId: "qwen/qwen3-32b",
+    name: "Qwen 3 32B",
+    tier: "go",
+    unlimited: false,
+    usageWeight: 2.25,
+    vision: false,
+    reasoning: true,
+    tools: true,
+    context: 131072,
+    inputUsd: 0.25,
+    outputUsd: 0.75,
+  })
+  const [gpuModel] = await gpuServer.getApprovedGpuRouterModels()
+  assert.equal(gpuModel.id, "gpurouter:qwen/qwen3-32b")
+  assert.equal(gpuModel.providerId, "gpu-router")
+  assert.equal(gpuModel.orlonTier, "go")
+  assert.equal(gpuModel.inputCost, 0.25)
+  assert.equal(gpuModel.outputCost, 0.75)
+
+  const combined = await gatewayServer.getApprovedGatewayModels()
+  assert.ok(combined.some((m) => m.id === sample.id))
+  assert.ok(combined.some((m) => m.id === "gpurouter:qwen/qwen3-32b"))
+
+  await gpuStore.removeGpuRouterModel("gpurouter:qwen/qwen3-32b")
+  assert.equal((await gpuServer.getApprovedGpuRouterModels()).length, 0)
+})
+
+test("admin proxy handles gateway approve/dismiss/edit/tier/remove and preserves stampedModels", () => {
+  assert.match(route, /handleGatewayModelAction/)
+  assert.match(route, /mergeGatewayPendingIntoNewModels/)
   assert.match(route, /path === "\/models\/approve"/)
   assert.match(route, /path === "\/models\/tier"/)
   assert.match(route, /path === "\/models\/remove"/)
   assert.match(route, /stampedModels/)
-  assert.match(route, /needsMartCatalog/)
   assert.match(route, /invalidateOrlonCatalog/)
   assert.match(route, /fetchMartLLMCatalog/)
+  assert.match(route, /fetchEnrichedGpuRouterCatalog/)
 })
 
-test("chat catalog and gate serve approved MartLLM models", () => {
-  assert.match(catalog, /getApprovedMartLLMModels/)
-  assert.match(chatRoute, /model\.startsWith\("martllm:"\)/)
-  assert.match(chatRoute, /getApprovedMartLLMModels/)
+test("chat catalog and gate serve approved gateway models", () => {
+  assert.match(catalog, /getApprovedGatewayModels/)
+  assert.match(chatRoute, /model\.startsWith\("martllm:"\) \|\| model\.startsWith\("gpurouter:"\)/)
+  assert.match(chatRoute, /getApprovedGatewayModels/)
+})
+
+test("admin UI exposes provider filters, in/out price badges, and chat multipliers", () => {
+  assert.match(weightUi, /formatMoneyPerMillion/)
+  assert.match(weightUi, /UsageWeightControl/)
+  assert.match(modelsPage, /All providers/)
+  assert.match(modelsPage, /setWeight/)
+  assert.match(modelsPage, /modelPriceIn/)
+  assert.match(modelsPage, /modelPriceOut/)
 })
 
 test("chat selector groups by company and hides router source badges from users", () => {
