@@ -1,4 +1,4 @@
-import { d1Mutate, d1Read, d1Ready } from "@/lib/server/d1"
+import { d1, d1Mutate, d1Read, d1Ready } from "@/lib/server/d1"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { normalizeUsageWeight } from "./unlimited-store.ts"
@@ -16,9 +16,13 @@ export type GatewayApprovedModel = {
   catalogId: string
   name: string
   tier: string
+  /** Optional independent Orlon Code tier (`free` | `go` | `plus` | `pro` | `off`). */
+  codeTier?: string
   unlimited: boolean
+  codeUnlimited?: boolean
   /** Multiplier on token usage metering (0.1x to 500x). Defaults to 1. */
   usageWeight?: number
+  codeUsageWeight?: number
   vision: boolean
   reasoning: boolean
   tools: boolean
@@ -26,6 +30,8 @@ export type GatewayApprovedModel = {
   /** USD per 1M tokens. */
   inputUsd?: number
   outputUsd?: number
+  /** When true, manual Admin price edits take precedence over live catalog prices. */
+  priceOverride?: boolean
   description?: string
 }
 
@@ -37,7 +43,7 @@ export type GatewayModelState = {
 }
 
 const EMPTY: GatewayModelState = { approved: [], dismissed: [], removed: [] }
-const TIERS = new Set(["free", "go", "plus", "pro"])
+const TIERS = new Set(["free", "go", "plus", "pro", "off"])
 
 function cleanString(value: unknown, max = 160): string {
   return typeof value === "string" ? value.trim().slice(0, max) : ""
@@ -65,8 +71,10 @@ export function createGatewayModelStore(config: GatewayModelStoreConfig) {
   const { prefix, storageKey, localFilename, label } = config
 
   function localPath(): string {
-    const dir = process.env.ORLON_ADMIN_DATA_DIR || path.join(process.cwd(), ".data")
-    return path.join(dir, localFilename)
+    const dir =
+      process.env.ORLON_ADMIN_DATA_DIR ||
+      path.join(/*turbopackIgnore: true*/ process.cwd(), ".data")
+    return path.join(/*turbopackIgnore: true*/ dir, localFilename)
   }
 
   function normalizeApproved(raw: unknown): GatewayApprovedModel | null {
@@ -77,21 +85,34 @@ export function createGatewayModelStore(config: GatewayModelStoreConfig) {
     const name = cleanString(o.name, 120)
     if (!id.startsWith(prefix) || !catalogId || !name) return null
     const tier = cleanString(o.tier, 16)
+    const codeTier = cleanString(o.codeTier, 16)
     const weight =
       o.usageWeight !== undefined ? normalizeUsageWeight(o.usageWeight) : null
+    const codeWeight =
+      o.codeUsageWeight !== undefined
+        ? normalizeUsageWeight(o.codeUsageWeight)
+        : null
     return {
       id,
       catalogId,
       name,
       tier: TIERS.has(tier) ? tier : "free",
+      ...(TIERS.has(codeTier) ? { codeTier } : {}),
       unlimited: o.unlimited === true,
+      ...(typeof o.codeUnlimited === "boolean"
+        ? { codeUnlimited: o.codeUnlimited }
+        : {}),
       ...(weight !== null && weight !== 1 ? { usageWeight: weight } : {}),
+      ...(codeWeight !== null && codeWeight !== 1
+        ? { codeUsageWeight: codeWeight }
+        : {}),
       vision: o.vision === true,
       reasoning: o.reasoning === true,
       tools: o.tools === true,
       context: cleanNumber(o.context),
       inputUsd: cleanNumber(o.inputUsd) ?? cleanNumber(o.in),
       outputUsd: cleanNumber(o.outputUsd) ?? cleanNumber(o.out),
+      ...(o.priceOverride === true ? { priceOverride: true } : {}),
       description: cleanString(o.description, 240) || undefined,
     }
   }
@@ -126,7 +147,7 @@ export function createGatewayModelStore(config: GatewayModelStoreConfig) {
 
   async function readState(): Promise<GatewayModelState> {
     try {
-      if (await d1Ready()) {
+      if (await d1()) {
         const row = await d1Read<GatewayModelState>(storageKey)
         return normalizeState(row?.value)
       }
@@ -134,7 +155,7 @@ export function createGatewayModelStore(config: GatewayModelStoreConfig) {
       /* fall back to local file */
     }
     try {
-      const raw = await readFile(localPath(), "utf8")
+      const raw = await readFile(/*turbopackIgnore: true*/ localPath(), "utf8")
       return normalizeState(JSON.parse(raw))
     } catch {
       return EMPTY

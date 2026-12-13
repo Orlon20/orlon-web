@@ -94,13 +94,22 @@ export async function GET(request: Request) {
   const hasApprovedGateway =
     martState.approved.length > 0 || gpuState.approved.length > 0
 
+  const refresh = new URL(request.url).searchParams.get("refresh") === "1"
+  const martPromise = needsMartCatalog
+    ? fetchMartLLMCatalog(undefined, { force: refresh }).catch(() => [])
+    : Promise.resolve([])
+  const gpuPromise = needsGpuCatalog
+    ? (needsMartCatalog
+        ? martPromise.then((martCatalog) =>
+            fetchEnrichedGpuRouterCatalog(undefined, { force: refresh, martCatalog })
+          )
+        : fetchEnrichedGpuRouterCatalog(undefined, { force: refresh })
+      ).catch(() => [])
+    : Promise.resolve([])
+
   const [martCatalog, gpuCatalog, viewerPlan] = await Promise.all([
-    needsMartCatalog
-      ? fetchMartLLMCatalog(undefined, { force: true }).catch(() => [])
-      : Promise.resolve([]),
-    needsGpuCatalog
-      ? fetchEnrichedGpuRouterCatalog(undefined, { force: true }).catch(() => [])
-      : Promise.resolve([]),
+    martPromise,
+    gpuPromise,
     hasApprovedGateway && headers.has("authorization")
       ? apiFetch("/v1/auth/me", {
           method: "GET",
@@ -166,12 +175,22 @@ export async function GET(request: Request) {
   )
   const viewerRank = PLAN_RANK[viewerPlan.toLowerCase()] ?? 0
   const extra = [...martState.approved, ...gpuState.approved]
-    .filter((m) => !removed.has(m.id) && !known.has(m.id))
+    .filter((m) => {
+      const codeTier = m.codeTier ?? m.tier
+      return !removed.has(m.id) && !known.has(m.id) && codeTier !== "off"
+    })
     .map((m) => {
       const live = liveGatewayMap.get(m.id)
-      const inputUsd = live?.inputUsd ?? m.inputUsd
-      const outputUsd = live?.outputUsd ?? m.outputUsd
-      const tierRank = PLAN_RANK[m.tier] ?? 0
+      const inputUsd =
+        m.priceOverride && m.inputUsd !== undefined
+          ? m.inputUsd
+          : (live?.inputUsd ?? m.inputUsd)
+      const outputUsd =
+        m.priceOverride && m.outputUsd !== undefined
+          ? m.outputUsd
+          : (live?.outputUsd ?? m.outputUsd)
+      const effectiveTier = m.codeTier ?? m.tier
+      const tierRank = PLAN_RANK[effectiveTier] ?? 0
       const company = companyLabelForId(null, m.catalogId)
       return {
         id: m.id,
@@ -179,8 +198,9 @@ export async function GET(request: Request) {
         name: cleanModelDisplayName(m.name),
         owned_by: m.catalogId.split("/")[0] || "orlon",
         provider: company,
-        tier: m.tier,
-        unlimited: m.unlimited || codeSet.has(m.id),
+        sourceApi: m.id.startsWith("martllm:") ? "via MartLLM" : "via GPU Router",
+        tier: effectiveTier,
+        unlimited: (m.codeUnlimited ?? m.unlimited) || codeSet.has(m.id),
         locked: viewerRank < tierRank,
         context_length: live?.context ?? m.context ?? 200_000,
         capabilities: {
@@ -191,7 +211,7 @@ export async function GET(request: Request) {
         ...(m.description ? { description: m.description } : {}),
         ...(inputUsd !== undefined ? { inputUsd } : {}),
         ...(outputUsd !== undefined ? { outputUsd } : {}),
-        usageWeight: codeWeights[m.id] ?? 1,
+        usageWeight: codeWeights[m.id] ?? m.codeUsageWeight ?? m.usageWeight ?? 1,
       }
     })
 

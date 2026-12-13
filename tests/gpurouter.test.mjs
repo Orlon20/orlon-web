@@ -66,6 +66,8 @@ test("catalog entries build a LanguageModelV1 with the catalog id", () => {
   const model = first.apiSdk("gpu_sk_test")
   assert.equal(model.modelId, "anthropic/claude-sonnet-5")
   assert.match(model.provider, /^gpurouter(\.chat)?$/)
+  const o3 = gpurouterModels.find((m) => m.id === "gpurouter:openai/o3-mini")
+  assert.equal(o3?.apiSdk("gpu_sk_test").modelId, "openai/o3-mini")
 })
 
 test("openproviders() factory routes gpurouter: ids to GPU Router", () => {

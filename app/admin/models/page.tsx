@@ -103,16 +103,29 @@ function ModelEditDialog({
   const [vision, setVision] = useState(Boolean(model.vision))
   const [reasoning, setReasoning] = useState(Boolean(model.reasoning))
 
+  const isGateway =
+    model.id.startsWith("martllm:") || model.id.startsWith("gpurouter:")
+
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
+    const inNum = input.trim() !== "" ? Number(input) : NaN
+    const outNum = output.trim() !== "" ? Number(output) : NaN
     await action.mutateAsync({
       path: "/models/edit",
       body: {
         id: model.id,
         name: name.trim(),
         description: description.trim(),
-        in: Number(input) / 1_000_000,
-        out: Number(output) / 1_000_000,
+        ...(Number.isFinite(inNum) && inNum >= 0
+          ? { in: inNum / 1_000_000 }
+          : !isGateway
+            ? { in: 0 }
+            : {}),
+        ...(Number.isFinite(outNum) && outNum >= 0
+          ? { out: outNum / 1_000_000 }
+          : !isGateway
+            ? { out: 0 }
+            : {}),
         vision,
         reasoning,
       },
@@ -156,10 +169,11 @@ function ModelEditDialog({
                 type="number"
                 min="0"
                 step="any"
+                placeholder={isGateway ? "Optional" : undefined}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
-                required
+                required={!isGateway}
               />
             </label>
             <label className="grid gap-1.5 text-xs">
@@ -168,10 +182,11 @@ function ModelEditDialog({
                 type="number"
                 min="0"
                 step="any"
+                placeholder={isGateway ? "Optional" : undefined}
                 value={output}
                 onChange={(event) => setOutput(event.target.value)}
                 className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
-                required
+                required={!isGateway}
               />
             </label>
           </div>
@@ -586,7 +601,7 @@ function PendingModels({
                       ? tier === "free" || model.free
                         ? "Free | Unlimited"
                         : "Unlimited"
-                      : "Unlimited"}
+                      : "Standard"}
                   </button>
                   <AdminSelect
                     value={tier}

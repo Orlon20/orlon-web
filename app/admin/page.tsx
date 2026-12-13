@@ -167,7 +167,7 @@ export default function AdminOverviewPage() {
         .slice(0, 6)
         .map(([id, model]) => ({
           id,
-          name: id.replace("cloudflare/@cf/", ""),
+          name: id.replace("cloudflare/@cf/", "").replace(/^(?:gpurouter|martllm):/, ""),
           provider: providerName(id),
           requests: model.n || 0,
           errors: model.err || 0,
@@ -178,7 +178,7 @@ export default function AdminOverviewPage() {
       failing: Object.entries(now.models)
         .map(([id, model]) => ({
           id,
-          name: id.replace("cloudflare/@cf/", ""),
+          name: id.replace("cloudflare/@cf/", "").replace(/^(?:gpurouter|martllm):/, ""),
           requests: model.n || 0,
           errors: model.err || 0,
         }))

@@ -412,7 +412,7 @@ export const gpurouterModels: ModelConfig[] = [
     apiDocs: "https://gpurouter.io/models",
     modelPage: "https://gpurouter.io/models",
     icon: "openai",
-    apiSdk: gpu("o3-mini"),
+    apiSdk: gpu("openai/o3-mini"),
   },
   {
     id: "gpurouter:openai/gpt-4.1-nano",

@@ -15,7 +15,7 @@ import { fetchClient } from "@/lib/fetch"
 import { EASE_STANDARD } from "@/lib/motion"
 import { SmartUiScopeProvider } from "@/lib/orlon-ui/scope"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
-import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
+import { displayAssistantText, orlonTurnOf } from "@/lib/orlon/chat-annotations"
 import { AnswerRating, taskKindOf } from "./answer-rating"
 import { browserSpeechAvailable, speechChunks, speechText } from "@/lib/speech"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
@@ -88,11 +88,11 @@ export function MessageAssistant({
   // its corrected final text when that differs from what streamed.
   const turn = useMemo(() => orlonTurnOf(annotations), [annotations])
   // When Orlon redid a thin answer, only the redo shows.
-  const children =
-    turn?.content ??
-    (turn?.cutAt != null
-      ? streamedText.slice(turn.cutAt).trimStart()
-      : streamedText)
+  // When Orlon redid a thin answer, only the redo shows.
+  const children = useMemo(
+    () => displayAssistantText(streamedText, annotations),
+    [annotations, streamedText]
+  )
   const orlonSources = turn?.sources ?? []
   const sources = orlonSources.length
     ? (orlonSources.map((s) => ({

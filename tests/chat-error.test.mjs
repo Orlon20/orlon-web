@@ -123,3 +123,12 @@ test("image chat errors surface mapped upstream codes cleanly", async () => {
   assert.match(imageTs, /safeUpstreamMessage/)
   assert.doesNotMatch(imageTs, /"The image request could not be completed\."/)
 })
+
+test("generic file or image words without an attachment error preserve retry", () => {
+  const err = describeChatError({
+    phase: "send",
+    raw: "Could not load user profile image cache right now",
+  })
+  assert.notEqual(err.category, "attachment")
+  assert.ok(err.retry)
+})

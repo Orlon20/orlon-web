@@ -13,7 +13,10 @@ import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js"
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js"
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js"
 import { finishMaterial, surfaceMapsFrom } from "./materials"
+import { FINISHES, type ExportKind } from "./finishes"
 import type { Part } from "./types"
+
+export { FINISHES, type ExportKind }
 
 /**
  * The 3D Creator viewport. A model is a list of checked parts (known shapes,
@@ -21,23 +24,6 @@ import type { Part } from "./types"
  * evaluates generated code. Renders on demand, pauses when hidden, and frees
  * every geometry, material and texture it made.
  */
-
-export const FINISHES = {
-  wood: [0, 0.62],
-  metal: [1, 0.32],
-  fabric: [0, 0.95],
-  stone: [0, 0.82],
-  leather: [0, 0.6],
-  rubber: [0, 0.88],
-  ceramic: [0, 0.3],
-  stoneware: [0, 0.55],
-  plastic: [0, 0.42],
-  glass: [0, 0.05],
-  marble: [0, 0.22],
-  concrete: [0, 0.9],
-  clay: [0, 0.85],
-  plain: [0, 0.6],
-}
 
 const radiusOf = (size) => Math.max(size.length() / 2, 0.2)
 const reducedMotion = () =>

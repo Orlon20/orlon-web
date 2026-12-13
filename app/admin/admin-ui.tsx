@@ -466,7 +466,10 @@ function adminLogoSlug(model: {
   if (direct && direct !== "cloudflare" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(direct)) {
     return direct
   }
-  const id = model.id.trim().toLowerCase()
+  const id = model.id
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:gpurouter|martllm):/, "")
   if (id.startsWith("cloudflare/@cf/")) {
     const cfOrg = id.slice("cloudflare/@cf/".length).split("/")[0]
     if (cfOrg && /^[a-z0-9][a-z0-9-]{1,39}$/.test(cfOrg)) return cfOrg

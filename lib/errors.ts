@@ -547,10 +547,11 @@ export function normalizeError({
 
   if (
     surface !== "image" &&
-    has(
-      lower,
-      /attach|attachment|\bfiles?\b|image|vision|no_vision|jpeg|png|webp|pdf|unsupported file|file type/
-    )
+    (normalizedCode === "no_vision" ||
+      has(
+        lower,
+        /no_vision|unsupported (?:file|attachment|image|media)|(?:file|image|attachment) (?:isn't|is not|not|type|format|too) (?:supported|allowed|valid)|can't (?:see|read|open) (?:images|attachments|files)|must not contain image|invalid attachment/
+      ))
   ) {
     return {
       ...base,

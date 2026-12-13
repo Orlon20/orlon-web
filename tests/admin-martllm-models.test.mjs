@@ -148,6 +148,22 @@ test("gpurouter manual store persists price overrides and usageWeight and merges
   assert.ok(combined.some((m) => m.id === sample.id))
   assert.ok(combined.some((m) => m.id === "gpurouter:qwen/qwen3-32b"))
 
+  await gpuStore.editGpuRouterModel("gpurouter:qwen/qwen3-32b", {
+    tier: "off",
+    codeTier: "plus",
+    codeUsageWeight: 1.5,
+    priceOverride: true,
+  })
+  assert.equal((await gpuServer.getApprovedGpuRouterModels()).length, 0)
+  const storedAfterOff = await gpuStore.readGpuRouterModelState()
+  const savedRow = storedAfterOff.approved.find(
+    (m) => m.id === "gpurouter:qwen/qwen3-32b"
+  )
+  assert.equal(savedRow?.tier, "off")
+  assert.equal(savedRow?.codeTier, "plus")
+  assert.equal(savedRow?.codeUsageWeight, 1.5)
+  assert.equal(savedRow?.priceOverride, true)
+
   await gpuStore.removeGpuRouterModel("gpurouter:qwen/qwen3-32b")
   assert.equal((await gpuServer.getApprovedGpuRouterModels()).length, 0)
 })
@@ -158,10 +174,25 @@ test("admin proxy handles gateway approve/dismiss/edit/tier/remove and preserves
   assert.match(route, /path === "\/models\/approve"/)
   assert.match(route, /path === "\/models\/tier"/)
   assert.match(route, /path === "\/models\/remove"/)
+  assert.match(route, /path === "\/code\/models"/)
+  assert.match(route, /GATEWAY_TIERS = new Set\(\["free", "go", "plus", "pro", "off"\]\)/)
   assert.match(route, /stampedModels/)
   assert.match(route, /invalidateOrlonCatalog/)
   assert.match(route, /fetchMartLLMCatalog/)
   assert.match(route, /fetchEnrichedGpuRouterCatalog/)
+})
+
+test("code-chat gateway requires verified bearer session, explicit prefix, and approved tier gating", () => {
+  const codeChatRoute = readFileSync(
+    new URL("../app/api/orlon/code-chat/[[...path]]/route.ts", import.meta.url),
+    "utf8"
+  )
+  assert.match(codeChatRoute, /isValidToken/)
+  assert.match(codeChatRoute, /getSession/)
+  assert.doesNotMatch(codeChatRoute, /readCookie/)
+  assert.match(codeChatRoute, /if \(!gateway\)/)
+  assert.match(codeChatRoute, /effectiveTier === "off"/)
+  assert.match(codeChatRoute, /PLAN_RANK\[session\.user\.plan\]/)
 })
 
 test("chat catalog and gate serve approved gateway models", () => {

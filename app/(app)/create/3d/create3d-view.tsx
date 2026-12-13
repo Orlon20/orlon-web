@@ -69,12 +69,17 @@ import {
   Plus,
   Shapes,
 } from "lucide-react"
+import { EXPORTS } from "@/lib/create3d/finishes"
 import { AnimatePresence, motion } from "motion/react"
+import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Create3DComposer } from "./composer"
 import { LibraryDialog } from "./library"
 import { PartPanel } from "./part-panel"
-import { EXPORTS, Stage } from "./stage"
+
+const Stage = dynamic(() => import("./stage").then((m) => m.Stage), {
+  ssr: false,
+})
 
 type Turn = {
   id: number

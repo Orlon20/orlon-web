@@ -262,7 +262,7 @@ export async function serveCodeArtifact(
     return NextResponse.json(
       {
         error:
-          "Installer binary is not available. Configure a public R2/CDN URL in Admin → Code models.",
+          "Installer binary is not available. Configure a public R2/CDN URL in Admin → Releases.",
       },
       { status: 404 }
     )

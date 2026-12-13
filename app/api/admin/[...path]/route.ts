@@ -288,7 +288,7 @@ async function handleMartLLMPlatformKey(
   return null
 }
 
-const GATEWAY_TIERS = new Set(["free", "go", "plus", "pro"])
+const GATEWAY_TIERS = new Set(["free", "go", "plus", "pro", "off"])
 
 type GatewayCatalogItem = {
   catalogId: string
@@ -370,7 +370,8 @@ async function handleGatewayModelAction(
     path !== "/models/dismiss" &&
     path !== "/models/edit" &&
     path !== "/models/tier" &&
-    path !== "/models/remove"
+    path !== "/models/remove" &&
+    path !== "/code/models"
   ) {
     return null
   }
@@ -386,6 +387,49 @@ async function handleGatewayModelAction(
       return authJson({ ok: true, id }, 200)
     }
 
+    if (path === "/code/models") {
+      const state = await gateway.readState()
+      const existing = state.approved.find((m) => m.id === id)
+      const tier =
+        payload.tier === undefined
+          ? existing?.codeTier ?? existing?.tier ?? "free"
+          : typeof payload.tier === "string" && GATEWAY_TIERS.has(payload.tier)
+            ? payload.tier
+            : null
+      if (!tier) {
+        return authJson({ error: "Pick Free, Go, Plus, Pro or Off." }, 400)
+      }
+      const patch: Partial<GatewayApprovedModel> = { codeTier: tier }
+      if (typeof payload.unlimited === "boolean") {
+        patch.codeUnlimited = payload.unlimited
+      }
+      if (payload.usageWeight !== undefined) {
+        const w = normalizeUsageWeight(payload.usageWeight)
+        if (w === null) {
+          return authJson(
+            {
+              error: `Usage weight must be between ${MIN_USAGE_WEIGHT}x and ${MAX_USAGE_WEIGHT}x.`,
+            },
+            400
+          )
+        }
+        patch.codeUsageWeight = w
+      }
+      const updated = await gateway.editModel(id, patch)
+      const savedModel = updated.approved.find((m) => m.id === id)
+      invalidateOrlonCatalog()
+      return authJson(
+        {
+          ok: true,
+          id,
+          tier,
+          unlimited: savedModel?.codeUnlimited ?? savedModel?.unlimited ?? false,
+          usageWeight: savedModel?.codeUsageWeight ?? savedModel?.usageWeight ?? 1,
+        },
+        200
+      )
+    }
+
     if (path === "/models/tier") {
       const state = await gateway.readState()
       const existing = state.approved.find((m) => m.id === id)
@@ -396,7 +440,7 @@ async function handleGatewayModelAction(
             ? payload.tier
             : null
       if (!tier) {
-        return authJson({ error: "Pick Free, Go, Plus or Pro." }, 400)
+        return authJson({ error: "Pick Free, Go, Plus, Pro or Off." }, 400)
       }
       const patch: Partial<GatewayApprovedModel> = { tier }
       if (payload.usageWeight !== undefined) {
@@ -443,35 +487,51 @@ async function handleGatewayModelAction(
       if (typeof payload.reasoning === "boolean") {
         patch.reasoning = payload.reasoning
       }
-      const input = Number(payload.in)
-      const output = Number(payload.out)
-      if (Number.isFinite(input))
-        patch.inputUsd = Math.max(0, input) * 1_000_000
-      if (Number.isFinite(output))
-        patch.outputUsd = Math.max(0, output) * 1_000_000
+      const input = typeof payload.in === "number" ? payload.in : NaN
+      const output = typeof payload.out === "number" ? payload.out : NaN
+      if (Number.isFinite(input) && input >= 0) {
+        patch.inputUsd = Math.round(input * 1_000_000 * 1e6) / 1e6
+        patch.priceOverride = true
+      }
+      if (Number.isFinite(output) && output >= 0) {
+        patch.outputUsd = Math.round(output * 1_000_000 * 1e6) / 1e6
+        patch.priceOverride = true
+      }
       await gateway.editModel(id, patch)
       invalidateOrlonCatalog()
       return authJson({ ok: true, id }, 200)
     }
 
-    // /models/approve — { id, tier, unlimited, usageWeight?, in?, out? }
+    // /models/approve — { id, tier, unlimited, usageWeight?, in?, out?, target? }
     const catalogId = id.slice(gateway.prefix.length)
     const entries = await gateway.fetchCatalog().catch(() => [])
     const found = entries.find((e) => e.catalogId === catalogId)
-    const tier =
+    const requestedTier =
       typeof payload.tier === "string" && GATEWAY_TIERS.has(payload.tier)
         ? payload.tier
         : "free"
+    const forCode = payload.target === "code"
+    const tier = forCode ? "off" : requestedTier
     const weight =
       payload.usageWeight !== undefined
         ? normalizeUsageWeight(payload.usageWeight)
         : null
-    const overrideIn = Number(payload.in)
-    const overrideOut = Number(payload.out)
-    const inputUsd = Number.isFinite(overrideIn) && overrideIn >= 0
+    const overrideIn =
+      typeof payload.in === "number" ||
+      (typeof payload.in === "string" && payload.in.trim() !== "")
+        ? Number(payload.in)
+        : NaN
+    const overrideOut =
+      typeof payload.out === "number" ||
+      (typeof payload.out === "string" && payload.out.trim() !== "")
+        ? Number(payload.out)
+        : NaN
+    const hasCustomIn = Number.isFinite(overrideIn) && overrideIn >= 0
+    const hasCustomOut = Number.isFinite(overrideOut) && overrideOut >= 0
+    const inputUsd = hasCustomIn
       ? Math.round(overrideIn * 1_000_000 * 1e6) / 1e6
       : found?.inputUsd
-    const outputUsd = Number.isFinite(overrideOut) && overrideOut >= 0
+    const outputUsd = hasCustomOut
       ? Math.round(overrideOut * 1_000_000 * 1e6) / 1e6
       : found?.outputUsd
 
@@ -480,17 +540,23 @@ async function handleGatewayModelAction(
       catalogId,
       name: found?.name ?? catalogId.split("/").pop() ?? catalogId,
       tier,
-      unlimited: payload.unlimited === true,
-      ...(weight !== null && weight !== 1 ? { usageWeight: weight } : {}),
+      ...(forCode ? { codeTier: requestedTier } : {}),
+      unlimited: forCode ? false : payload.unlimited === true,
+      ...(forCode ? { codeUnlimited: payload.unlimited === true } : {}),
+      ...(!forCode && weight !== null && weight !== 1 ? { usageWeight: weight } : {}),
+      ...(forCode && weight !== null && weight !== 1
+        ? { codeUsageWeight: weight }
+        : {}),
       vision: found?.vision ?? false,
       reasoning: found?.reasoning ?? false,
       tools: found?.tools ?? true,
       context: found?.context,
       inputUsd,
       outputUsd,
+      ...(hasCustomIn || hasCustomOut ? { priceOverride: true } : {}),
     })
     invalidateOrlonCatalog()
-    return authJson({ ok: true, id, tier }, 200)
+    return authJson({ ok: true, id, tier: requestedTier }, 200)
   } catch (error) {
     return authJson(
       {
@@ -615,8 +681,14 @@ function approvedGatewayAdminModel(
   gateway: GatewayDefinition,
   live?: { inputUsd?: number; outputUsd?: number; context?: number }
 ) {
-  const inputUsd = live?.inputUsd ?? m.inputUsd
-  const outputUsd = live?.outputUsd ?? m.outputUsd
+  const inputUsd =
+    m.priceOverride && m.inputUsd !== undefined
+      ? m.inputUsd
+      : (live?.inputUsd ?? m.inputUsd)
+  const outputUsd =
+    m.priceOverride && m.outputUsd !== undefined
+      ? m.outputUsd
+      : (live?.outputUsd ?? m.outputUsd)
   return {
     id: m.id,
     name: m.name,
@@ -633,6 +705,7 @@ function approvedGatewayAdminModel(
     out: outputUsd !== undefined ? outputUsd / 1_000_000 : undefined,
     inputUsd,
     outputUsd,
+    priceOverride: m.priceOverride === true,
     added: true,
   }
 }
@@ -912,14 +985,19 @@ async function forward(
               (m) => typeof m?.id === "string" && m.id.startsWith(g.prefix)
             )
         )
-        const martLive = needsCatalog[0]
-          ? await GATEWAY_DEFS[0].fetchCatalog({ force: true }).catch(() => [])
-          : []
-        const gpuLive = needsCatalog[1]
-          ? await GATEWAY_DEFS[1]
-              .fetchCatalog({ force: true, martCatalog: martLive })
-              .catch(() => [])
-          : []
+        const refresh = request.nextUrl.searchParams.get("refresh") === "1"
+        const martPromise = needsCatalog[0]
+          ? GATEWAY_DEFS[0].fetchCatalog({ force: refresh }).catch(() => [])
+          : Promise.resolve([])
+        const gpuPromise = needsCatalog[1]
+          ? (needsCatalog[0]
+              ? martPromise.then((martCatalog) =>
+                  GATEWAY_DEFS[1].fetchCatalog({ force: refresh, martCatalog })
+                )
+              : GATEWAY_DEFS[1].fetchCatalog({ force: refresh })
+            ).catch(() => [])
+          : Promise.resolve([])
+        const [martLive, gpuLive] = await Promise.all([martPromise, gpuPromise])
 
         const liveById = new Map<string, GatewayCatalogItem>()
         for (const e of martLive) liveById.set(`martllm:${e.catalogId}`, e)
@@ -939,10 +1017,18 @@ async function forward(
               typeof m?.sourceApi === "string"
                 ? m.sourceApi
                 : sourceApiOfAdmin(id, provider),
-            ...(provider ? {} : { provider: id.split("/")[0] || undefined }),
+            ...(provider
+              ? {}
+              : {
+                  provider: id.startsWith("martllm:")
+                    ? "MartLLM"
+                    : id.startsWith("gpurouter:")
+                      ? "GPU Router"
+                      : id.split("/")[0] || undefined,
+                }),
           }
           const live = liveById.get(id)
-          if (live) {
+          if (live && m?.priceOverride !== true) {
             if (live.inputUsd !== undefined) {
               out.in = live.inputUsd / 1_000_000
               out.inputUsd = live.inputUsd
@@ -1039,13 +1125,18 @@ async function forward(
               .filter((m) => !knownIds.has(m.id) && !removedSet.has(m.id))
               .map((m) => {
                 const base = approvedGatewayAdminModel(m, g, liveById.get(m.id))
+                const effectiveTier = m.codeTier ?? m.tier
+                const effectiveUnlimited =
+                  (m.codeUnlimited ?? m.unlimited) || codeSet.has(m.id)
+                const effectiveWeight =
+                  storeWeights[m.id] ?? m.codeUsageWeight ?? m.usageWeight ?? 1
                 return {
                   ...base,
-                  tier: m.tier,
+                  tier: effectiveTier,
                   eligible: true,
-                  enabled: true,
-                  usageWeight: storeWeights[m.id] ?? 1,
-                  unlimited: base.unlimited || codeSet.has(m.id),
+                  enabled: effectiveTier !== "off",
+                  usageWeight: effectiveWeight,
+                  unlimited: effectiveUnlimited,
                 }
               })
           )

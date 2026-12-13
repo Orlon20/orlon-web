@@ -24,7 +24,7 @@ import {
 import { GreetingReveal } from "@/components/ui/greeting-reveal"
 import type { MascotMood } from "@/components/icons/orlon-mascot"
 import { GreetingMascotStage } from "./greeting-mascot"
-import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
+import { displayAssistantText, orlonTurnOf } from "@/lib/orlon/chat-annotations"
 import { AdultConfirm } from "./adult-confirm"
 import { CanvasPane } from "./canvas-pane"
 import { toNormalizedError } from "@/lib/chat-error"
@@ -363,7 +363,8 @@ export function Chat({
     (e) => (e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "c",
     () => {
       const last = [...messages].reverse().find((m) => m.role === "assistant")
-      const text = typeof last?.content === "string" ? last.content.trim() : ""
+      const raw = typeof last?.content === "string" ? last.content : ""
+      const text = last ? displayAssistantText(raw, last.annotations).trim() : ""
       if (!text) return
       void copyText(text).then((ok) => {
         if (ok) toast({ title: "Copied last response", status: "success" })
@@ -935,7 +936,7 @@ export function Chat({
                 visible={showScrollButton}
                 onClick={() => scrollState?.scrollToBottom()}
               />
-              <ChatInput {...chatInputProps} />
+              <ChatInput {...chatInputProps} hideSuggestion={Boolean(sendError)} />
             </div>
           }
           suggestions={suggestions}

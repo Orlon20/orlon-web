@@ -1,6 +1,5 @@
 "use client"
 
-import { Stage } from "@/app/(app)/create/3d/stage"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { create3dApi, saveFile } from "@/lib/create3d/api"
@@ -9,8 +8,14 @@ import type { ExportKind, Viewport } from "@/lib/create3d/engine"
 import { stageInlineModelForCreator } from "@/lib/create3d/inspect"
 import type { Part } from "@/lib/create3d/types"
 import { ArrowUpRight, Box, Loader2 } from "lucide-react"
+import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
+
+const Stage = dynamic(
+  () => import("@/app/(app)/create/3d/stage").then((m) => m.Stage),
+  { ssr: false }
+)
 
 export function InlineModel3D({ model }: { model: ChatModel3d }) {
   const router = useRouter()

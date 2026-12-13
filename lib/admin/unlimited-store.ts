@@ -33,8 +33,10 @@ function normalizeWeights(raw: unknown): Record<string, number> {
 }
 
 function localPath(): string {
-  const dir = process.env.ORLON_ADMIN_DATA_DIR || path.join(process.cwd(), ".data")
-  return path.join(dir, "unlimited-models.json")
+  const dir =
+    process.env.ORLON_ADMIN_DATA_DIR ||
+    path.join(/*turbopackIgnore: true*/ process.cwd(), ".data")
+  return path.join(/*turbopackIgnore: true*/ dir, "unlimited-models.json")
 }
 
 function normalizeIds(raw: unknown): string[] {
@@ -62,7 +64,7 @@ export async function readUnlimitedModels(): Promise<UnlimitedState> {
     /* fall back to local file */
   }
   try {
-    const raw = await readFile(localPath(), "utf8")
+    const raw = await readFile(/*turbopackIgnore: true*/ localPath(), "utf8")
     return normalizeState(JSON.parse(raw))
   } catch {
     return EMPTY

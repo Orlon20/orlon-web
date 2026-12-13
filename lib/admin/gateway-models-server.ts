@@ -95,7 +95,7 @@ export async function getApprovedForGateway(
     const state = await meta.readState()
     const removed = new Set(state.removed)
     return state.approved
-      .filter((m) => !removed.has(m.id))
+      .filter((m) => !removed.has(m.id) && m.tier !== "off")
       .map((m) => gatewayApprovedToModelConfig(m, meta))
   } catch {
     return []
@@ -118,11 +118,13 @@ type PriceHint = {
   context?: number
 }
 
-let openRouterPriceCache: {
+type OpenRouterPriceMaps = {
   at: number
   exact: Map<string, PriceHint>
   normalized: Map<string, PriceHint>
-} | null = null
+}
+
+let openRouterPriceCache: OpenRouterPriceMaps | null = null
 const OPENROUTER_PRICE_CACHE_MS = 5 * 60 * 1000
 
 function normalizeLookupSlug(id: string): string {
@@ -140,6 +142,8 @@ function normalizeFullSlug(id: string): string {
     .replace(/[^a-z0-9]+/g, "")
 }
 
+let openRouterPriceInflight: Promise<OpenRouterPriceMaps> | null = null
+
 async function getOpenRouterPriceMaps() {
   if (
     openRouterPriceCache &&
@@ -147,57 +151,66 @@ async function getOpenRouterPriceMaps() {
   ) {
     return openRouterPriceCache
   }
-  const exact = new Map<string, PriceHint>()
-  const normalized = new Map<string, PriceHint>()
-  try {
-    const res = await fetch("https://openrouter.ai/api/v1/models", {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(8_000),
-    })
-    if (res.ok) {
-      const json = (await res.json()) as { data?: unknown[] }
-      for (const raw of Array.isArray(json?.data) ? json.data : []) {
-        if (!raw || typeof raw !== "object") continue
-        const m = raw as Record<string, unknown>
-        const id = typeof m.id === "string" ? m.id.trim() : ""
-        if (!id) continue
-        const pricing =
-          m.pricing && typeof m.pricing === "object"
-            ? (m.pricing as Record<string, unknown>)
-            : {}
-        const pIn = Number(pricing.prompt)
-        const pOut = Number(pricing.completion)
-        if (!Number.isFinite(pIn) || pIn < 0 || !Number.isFinite(pOut) || pOut < 0) {
-          continue
-        }
-        const arch =
-          m.architecture && typeof m.architecture === "object"
-            ? (m.architecture as Record<string, unknown>)
-            : {}
-        const ins = Array.isArray(arch.input_modalities) ? arch.input_modalities : []
-        const rawName = typeof m.name === "string" ? m.name.replace(/^[^:]+:\s*/, "").trim() : undefined
-        const hint: PriceHint = {
-          inputUsd: Math.round(pIn * 1_000_000 * 1e6) / 1e6,
-          outputUsd: Math.round(pOut * 1_000_000 * 1e6) / 1e6,
-          name: rawName || undefined,
-          vision: ins.includes("image"),
-          context:
-            typeof m.context_length === "number" && m.context_length > 0
-              ? Math.floor(m.context_length)
-              : undefined,
-        }
-        exact.set(id.toLowerCase(), hint)
-        normalized.set(normalizeFullSlug(id), hint)
-        const short = normalizeLookupSlug(id)
-        if (short && !normalized.has(short)) normalized.set(short, hint)
-      }
-    }
-  } catch {
-    /* keep partial/empty map */
+  if (openRouterPriceInflight) {
+    return openRouterPriceInflight
   }
-  openRouterPriceCache = { at: Date.now(), exact, normalized }
-  return openRouterPriceCache
+  const load = (async () => {
+    const exact = new Map<string, PriceHint>()
+    const normalized = new Map<string, PriceHint>()
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/models", {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(8_000),
+      })
+      if (res.ok) {
+        const json = (await res.json()) as { data?: unknown[] }
+        for (const raw of Array.isArray(json?.data) ? json.data : []) {
+          if (!raw || typeof raw !== "object") continue
+          const m = raw as Record<string, unknown>
+          const id = typeof m.id === "string" ? m.id.trim() : ""
+          if (!id) continue
+          const pricing =
+            m.pricing && typeof m.pricing === "object"
+              ? (m.pricing as Record<string, unknown>)
+              : {}
+          const pIn = Number(pricing.prompt)
+          const pOut = Number(pricing.completion)
+          if (!Number.isFinite(pIn) || pIn < 0 || !Number.isFinite(pOut) || pOut < 0) {
+            continue
+          }
+          const arch =
+            m.architecture && typeof m.architecture === "object"
+              ? (m.architecture as Record<string, unknown>)
+              : {}
+          const ins = Array.isArray(arch.input_modalities) ? arch.input_modalities : []
+          const rawName = typeof m.name === "string" ? m.name.replace(/^[^:]+:\s*/, "").trim() : undefined
+          const hint: PriceHint = {
+            inputUsd: Math.round(pIn * 1_000_000 * 1e6) / 1e6,
+            outputUsd: Math.round(pOut * 1_000_000 * 1e6) / 1e6,
+            name: rawName || undefined,
+            vision: ins.includes("image"),
+            context:
+              typeof m.context_length === "number" && m.context_length > 0
+                ? Math.floor(m.context_length)
+                : undefined,
+          }
+          exact.set(id.toLowerCase(), hint)
+          normalized.set(normalizeFullSlug(id), hint)
+          const short = normalizeLookupSlug(id)
+          if (short && !normalized.has(short)) normalized.set(short, hint)
+        }
+      }
+    } catch {
+      /* keep partial/empty map */
+    }
+    openRouterPriceCache = { at: Date.now(), exact, normalized }
+    return openRouterPriceCache
+  })()
+  openRouterPriceInflight = load.finally(() => {
+    if (openRouterPriceInflight === load) openRouterPriceInflight = null
+  })
+  return load
 }
 
 /**

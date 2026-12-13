@@ -351,6 +351,7 @@ export function ModelSelector({
           onOpenChange={(open) => {
             if (open) dismissKeyboard()
             setIsDrawerOpen(open)
+            if (!open) setSearchQuery("")
           }}
         >
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
@@ -452,6 +453,9 @@ export function ModelSelector({
             if (open) dismissKeyboard()
             setIsDropdownOpen(open)
             if (!open) setSearchQuery("")
+            else if (window.matchMedia("(pointer: fine)").matches) {
+              setTimeout(() => searchInputRef.current?.focus(), 0)
+            }
           }}
         >
           <TooltipTrigger asChild>
@@ -549,6 +553,11 @@ export function ModelSelector({
                             <ModelIcon model={model} />
                             <div className="flex min-w-0 items-center gap-2">
                               <span className="truncate text-sm">{cleanModelDisplayName(model.name)}</span>
+                              {model.unlimited && (
+                                <span className="bg-success/12 text-success border-success/25 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
+                                  {model.free || model.orlonTier === "free" ? "Free" : "Unlimited"}
+                                </span>
+                              )}
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">

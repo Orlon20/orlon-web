@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { FINISHES } from "@/lib/create3d/engine"
+import { FINISHES } from "@/lib/create3d/finishes"
 import { STUDIO_FINISH_PRESETS } from "@/lib/create3d/inspect"
 import type { Part } from "@/lib/create3d/types"
 import { EASE_STANDARD } from "@/lib/motion"

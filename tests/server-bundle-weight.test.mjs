@@ -20,6 +20,18 @@ test("server code does not load jsdom", () => {
   assert.doesNotMatch(read("lib/sanitize.ts"), /from ["']jsdom["']/)
 })
 
+test("Three.js 3D engine stays behind dynamic client-only Stage boundaries", () => {
+  assert.doesNotMatch(read("app/(app)/create/3d/part-panel.tsx"), /create3d\/engine/)
+  for (const file of [
+    "app/(app)/create/3d/create3d-view.tsx",
+    "app/components/chat/inline-model3d.tsx",
+  ]) {
+    const src = read(file)
+    assert.doesNotMatch(src, /from ["'][^"']*\/stage["']/)
+    assert.match(src, /dynamic\([\s\S]*?\/stage["'][\s\S]*?ssr:\s*false/)
+  }
+})
+
 test("stored messages keep their text and lose only control characters", async () => {
   const { sanitizeUserInput } = await import("../lib/sanitize.ts")
   assert.equal(

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { useModel } from "@/lib/model-store/provider"
 import type { ModelConfig } from "@/lib/models/types"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
+import { cleanModelDisplayName, companyLabelForModel } from "@/lib/orlon/provider-label"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import {
   CaretDownIcon,
@@ -58,24 +59,29 @@ export function ModelsSettings() {
       return {}
     }
 
+    const q = searchQuery.trim().toLowerCase()
     const availableModels = models
       .filter(
         (model) =>
           !currentFavoriteModels.includes(model.id) && !isModelHidden(model.id)
       )
-      .filter((model) =>
-        model.name.toLowerCase().includes(searchQuery.toLowerCase())
+      .filter(
+        (model) =>
+          !q ||
+          cleanModelDisplayName(model.name).toLowerCase().includes(q) ||
+          companyLabelForModel(model).toLowerCase().includes(q) ||
+          model.id.toLowerCase().includes(q)
       )
 
     return availableModels.reduce(
       (acc, model) => {
-        const iconKey = model.icon || "unknown"
+        const company = companyLabelForModel(model)
 
-        if (!acc[iconKey]) {
-          acc[iconKey] = []
+        if (!acc[company]) {
+          acc[company] = []
         }
 
-        acc[iconKey].push(model)
+        acc[company].push(model)
 
         return acc
       },
@@ -182,10 +188,10 @@ export function ModelsSettings() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-medium">
-                            {model.name}
+                            {cleanModelDisplayName(model.name)}
                           </span>
                           <div className="text-muted-foreground shrink-0 text-xs">
-                            {model.provider}
+                            {companyLabelForModel(model)}
                           </div>
                         </div>
                         {model.description && (
@@ -251,7 +257,7 @@ export function ModelsSettings() {
                   <div className="flex items-center gap-2">
                     <ModelIcon model={firstModel} className="size-5" />
                     <h4 className="font-medium">
-                      {firstModel.provider || iconKey}
+                      {companyLabelForModel(firstModel)}
                     </h4>
                     <span className="text-muted-foreground text-sm">
                       ({modelsGroup.length}{" "}
@@ -272,9 +278,9 @@ export function ModelsSettings() {
                       >
                         <div className="flex min-w-0 flex-col">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="text-sm">{model.name}</span>
+                            <span className="text-sm">{cleanModelDisplayName(model.name)}</span>
                             <span className="text-muted-foreground text-xs">
-                              {model.provider}
+                              {companyLabelForModel(model)}
                             </span>
                           </div>
                           {model.description && (

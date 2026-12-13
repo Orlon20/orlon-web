@@ -86,6 +86,7 @@ type ChatInputProps = {
   onEditQueued?: (id: string) => void
   mascotMood?: MascotMood
   onComposerActivity?: () => void
+  hideSuggestion?: boolean
 }
 
 export function ChatInput({
@@ -112,6 +113,7 @@ export function ChatInput({
   onEditQueued,
   mascotMood,
   onComposerActivity,
+  hideSuggestion,
 }: ChatInputProps) {
   // The live catalog first (Orlon's models aren't in the static list).
   const { models: catalogModels } = useModel()
@@ -532,7 +534,7 @@ export function ChatInput({
       onDrop={handleDrop}
     >
       <PageDropZone onFiles={handleFilesAdded} />
-      {suggestion && (
+      {suggestion && !hideSuggestion && (
         <button
           type="button"
           aria-label={`Accept suggestion: ${suggestion.trim()}`}

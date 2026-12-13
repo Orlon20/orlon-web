@@ -15,7 +15,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import type { CameraMode, ExportKind, Viewport } from "@/lib/create3d/engine"
+import type { CameraMode, Viewport } from "@/lib/create3d/engine"
+import { EXPORTS, type ExportKind } from "@/lib/create3d/finishes"
 import {
   analyzePrintReadiness,
   formatDimensionsLine,
@@ -48,11 +49,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 const ICON = { className: "size-[18px]", strokeWidth: 1.8 } as const
 
-export const EXPORTS: { kind: ExportKind; label: string; hint: string }[] = [
-  { kind: "glb", label: "GLB", hint: "Colours and materials" },
-  { kind: "stl", label: "STL", hint: "Shape only, for 3D printing" },
-  { kind: "obj", label: "OBJ", hint: "Shape only, widely supported" },
-]
+export { EXPORTS }
 
 function ToolButton({
   label,

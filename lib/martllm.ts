@@ -133,6 +133,7 @@ export function parseMartLLMCatalog(payload: unknown): MartLLMCatalogEntry[] {
 }
 
 let catalogCache: { at: number; entries: MartLLMCatalogEntry[] } | null = null
+let catalogInflight: Promise<MartLLMCatalogEntry[]> | null = null
 const CATALOG_CACHE_MS = 5 * 60 * 1000
 
 export async function fetchMartLLMCatalog(
@@ -142,21 +143,32 @@ export async function fetchMartLLMCatalog(
   if (!opts?.force && catalogCache && Date.now() - catalogCache.at < CATALOG_CACHE_MS) {
     return catalogCache.entries
   }
-  const key = martllmApiKey(apiKey)
-  const res = await fetch(`${MARTLLM_BASE_URL}/models`, {
-    headers: {
-      Accept: "application/json",
-      ...(key ? { Authorization: `Bearer ${key}` } : {}),
-    },
-    cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
-  })
-  if (!res.ok) {
-    throw new Error(`MartLLM catalog request failed (${res.status})`)
+  if (!opts?.force && catalogInflight) {
+    return catalogInflight
   }
-  const entries = parseMartLLMCatalog(await res.json())
-  catalogCache = { at: Date.now(), entries }
-  return entries
+  const load = (async () => {
+    const key = martllmApiKey(apiKey)
+    const res = await fetch(`${MARTLLM_BASE_URL}/models`, {
+      headers: {
+        Accept: "application/json",
+        ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (!res.ok) {
+      throw new Error(`MartLLM catalog request failed (${res.status})`)
+    }
+    const entries = parseMartLLMCatalog(await res.json())
+    catalogCache = { at: Date.now(), entries }
+    return entries
+  })()
+  if (!opts?.force) {
+    catalogInflight = load.finally(() => {
+      if (catalogInflight === load) catalogInflight = null
+    })
+  }
+  return load
 }
 
 /** True when a key exists (BYOK or environment), so selection can fail soft. */
@@ -191,6 +203,7 @@ export async function pingMartLLM(
       messages: [{ role: "user", content: "Reply with exactly: ok" }],
       max_tokens: 512,
     }),
+    signal: AbortSignal.timeout(15_000),
   })
   const body = (await res.json().catch(() => ({}))) as {
     choices?: { message?: { content?: string } }[]

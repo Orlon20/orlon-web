@@ -1,8 +1,10 @@
+import { readGpuRouterModelState } from "@/lib/admin/gpurouter-model-store"
+import { readMartLLMModelState } from "@/lib/admin/martllm-model-store"
 import { GPU_ROUTER_BASE_URL } from "@/lib/gpurouter"
 import { resolveGpuRouterApiKey } from "@/lib/gpurouter-server"
 import { MARTLLM_BASE_URL } from "@/lib/martllm"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
-import { SESSION_COOKIE } from "@/lib/orlon/session"
+import { getSession, isValidToken, SESSION_COOKIE } from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
 import { randomBytes } from "node:crypto"
@@ -11,6 +13,7 @@ export const dynamic = "force-dynamic"
 
 const DEVICE_RE = /^[a-f0-9]{32}$/
 const MAX_BODY = 8 * 1024 * 1024
+const PLAN_RANK: Record<string, number> = { free: 0, go: 1, plus: 2, pro: 3 }
 
 type GatewayTarget = {
   prefix: "martllm:" | "gpurouter:"
@@ -18,6 +21,7 @@ type GatewayTarget = {
   baseUrl: string
   errorCode: string
   resolveKey: () => Promise<string | undefined>
+  readState: () => ReturnType<typeof readGpuRouterModelState>
 }
 
 const GATEWAYS: GatewayTarget[] = [
@@ -27,6 +31,7 @@ const GATEWAYS: GatewayTarget[] = [
     baseUrl: GPU_ROUTER_BASE_URL,
     errorCode: "gpurouter_unavailable",
     resolveKey: () => resolveGpuRouterApiKey(),
+    readState: () => readGpuRouterModelState(),
   },
   {
     prefix: "martllm:",
@@ -34,14 +39,12 @@ const GATEWAYS: GatewayTarget[] = [
     baseUrl: MARTLLM_BASE_URL,
     errorCode: "martllm_unavailable",
     resolveKey: () => resolveMartLLMApiKey(),
+    readState: () => readMartLLMModelState(),
   },
 ]
 
-function targetForModel(model: string): GatewayTarget {
-  return (
-    GATEWAYS.find((g) => model.startsWith(g.prefix)) ??
-    GATEWAYS[1]
-  )
+function targetForModel(model: string): GatewayTarget | null {
+  return GATEWAYS.find((g) => model.startsWith(g.prefix)) ?? null
 }
 
 function openAIError(message: string, status: number, code = "orlon_error") {
@@ -69,15 +72,6 @@ function deviceFor(request: Request) {
   return DEVICE_RE.test(raw) ? raw : randomBytes(16).toString("hex").slice(0, 32)
 }
 
-function readCookie(request: Request, name: string): string | null {
-  const cookie = request.headers.get("cookie") ?? ""
-  for (const part of cookie.split(";")) {
-    const [k, ...v] = part.trim().split("=")
-    if (k === name) return decodeURIComponent(v.join("=") || "")
-  }
-  return null
-}
-
 /**
  * Proxy for gateway Code completions (`martllm:` / `gpurouter:`). Orlon Code
  * models with a gateway id get this as their per-model baseURL (see
@@ -95,14 +89,29 @@ export async function POST(
     return openAIError("Unsupported Orlon endpoint.", 404, "not_found")
   }
 
-  const token = bearerToken(request) || readCookie(request, SESSION_COOKIE)
-  if (!token) {
+  // Only an explicit verified bearer token counts (never cookie auth, preventing CSRF).
+  const token = bearerToken(request)
+  if (!isValidToken(token)) {
     return openAIError("Sign in to Orlon to use this model.", 401, "unauthorized")
+  }
+  const session = await getSession(
+    new Request(request.url, {
+      headers: { cookie: `${SESSION_COOKIE}=${token}` },
+    })
+  )
+  if (session.state === "unsure") {
+    return openAIError("Orlon could not confirm your sign-in. Try again.", 503, "session_unavailable")
+  }
+  if (session.state !== "signedIn") {
+    return openAIError("Sign in to Orlon to use this model.", 401, "unauthorized")
+  }
+  if (session.user.plan === null) {
+    return openAIError("Orlon could not confirm your plan just now. Try again shortly.", 503, "plan_unavailable")
   }
 
   const rl = await checkRateLimit(
     "RATE_API",
-    `code-chat:${clientNetworkKey(request)}:${token.slice(0, 8)}`
+    `code-chat:${session.user.username.toLowerCase()}:${clientNetworkKey(request)}`
   )
   if (!rl.success) {
     return openAIError("Too many requests. Try again shortly.", 429, "rate_limited")
@@ -131,11 +140,31 @@ export async function POST(
   }
 
   const gateway = targetForModel(model)
-  const catalogId = model.startsWith(gateway.prefix)
-    ? model.slice(gateway.prefix.length)
-    : model
+  if (!gateway) {
+    return openAIError("That model route is not handled by this gateway.", 400, "model_not_allowed")
+  }
+  const catalogId = model.slice(gateway.prefix.length)
   if (!catalogId) {
     return openAIError("Missing model.", 400, "invalid_request")
+  }
+
+  const state = await gateway.readState().catch(() => null)
+  if (!state) {
+    return openAIError("Orlon could not verify model access right now. Try again.", 503, "catalog_unavailable")
+  }
+  const approved = state.approved.find((m) => m.id === model)
+  const effectiveTier = approved ? (approved.codeTier ?? approved.tier) : "off"
+  if (!approved || state.removed.includes(model) || effectiveTier === "off") {
+    return openAIError("That model is not available in Orlon Code.", 403, "model_not_allowed")
+  }
+  const userRank = PLAN_RANK[session.user.plan] ?? 0
+  const modelRank = PLAN_RANK[effectiveTier] ?? 99
+  if (userRank < modelRank) {
+    return openAIError(
+      `${approved.name} requires a higher Orlon plan. Upgrade to use it.`,
+      403,
+      "plan_required"
+    )
   }
 
   const apiKey = await gateway.resolveKey()

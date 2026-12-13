@@ -48,7 +48,11 @@ export async function validateAndTrackUsage({
     // For authenticated users, check API key requirements
     const provider = getProviderForModel(model)
 
-    if (provider !== "ollama") {
+    if (
+      provider !== "ollama" &&
+      provider !== "gpu-router" &&
+      provider !== "martllm"
+    ) {
       const userApiKey = await getUserKey(
         userId,
         provider as ProviderWithoutOllama

@@ -137,6 +137,17 @@ export function orlonTurnOf(annotations: unknown): OrlonTurn | null {
   return found ? turn : null
 }
 
+/** Displayed reply text after any Orlon pipeline redo (`content` / `cutAt`). */
+export function displayAssistantText(
+  streamedText: string,
+  annotations: unknown
+): string {
+  const turn = orlonTurnOf(annotations)
+  if (typeof turn?.content === "string") return turn.content
+  if (turn?.cutAt != null) return streamedText.slice(turn.cutAt).trimStart()
+  return streamedText
+}
+
 /** The Orlon conversation a chat's messages belong to (newest wins). */
 export function conversationOf(messages: { annotations?: unknown }[]): string | null {
   for (let i = messages.length - 1; i >= 0; i--) {
