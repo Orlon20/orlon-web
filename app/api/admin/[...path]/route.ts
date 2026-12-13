@@ -423,18 +423,34 @@ async function mergeMartLLMPendingIntoNewModels(
   }
 }
 
-function approvedMartLLMAdminModel(m: MartLLMApprovedModel) {
+/** Which API serves a model, for pills in the admin menu + model adder. */
+function sourceApiOfAdmin(id: string, provider?: string): string {
+  if (id.startsWith("martllm:")) return "via MartLLM"
+  if (id.startsWith("gpurouter:")) return "via GPU Router"
+  return provider || id.split("/")[0] || "Direct"
+}
+
+function approvedMartLLMAdminModel(
+  m: MartLLMApprovedModel,
+  live?: { inputUsd?: number; outputUsd?: number; context?: number }
+) {
+  const inputUsd = live?.inputUsd ?? m.inputUsd
+  const outputUsd = live?.outputUsd ?? m.outputUsd
   return {
     id: m.id,
     name: m.name,
     provider: "MartLLM",
+    sourceApi: "via MartLLM",
     description: m.description,
     vision: m.vision,
     reasoning: m.reasoning,
     unlimited: m.unlimited,
     defaultTier: m.tier,
-    in: m.inputUsd !== undefined ? m.inputUsd / 1_000_000 : undefined,
-    out: m.outputUsd !== undefined ? m.outputUsd / 1_000_000 : undefined,
+    context: live?.context ?? m.context,
+    in: inputUsd !== undefined ? inputUsd / 1_000_000 : undefined,
+    out: outputUsd !== undefined ? outputUsd / 1_000_000 : undefined,
+    inputUsd,
+    outputUsd,
     added: true,
   }
 }
@@ -714,9 +730,47 @@ async function forward(
             .map((m) => (typeof m?.id === "string" ? m.id : ""))
             .filter(Boolean)
         )
+        const liveCatalog = await fetchMartLLMCatalog(undefined, {
+          force: true,
+        }).catch(() => [])
+        const liveById = new Map(liveCatalog.map((e) => [e.catalogId, e]))
+        // Stamp source pills + live prices on every row.
+        parsed.models = liveModels.map((m) => {
+          const id = typeof m?.id === "string" ? m.id : ""
+          const provider =
+            typeof m?.provider === "string" ? m.provider : undefined
+          const out: Record<string, unknown> = {
+            ...m,
+            sourceApi:
+              typeof m?.sourceApi === "string"
+                ? m.sourceApi
+                : sourceApiOfAdmin(id, provider),
+          }
+          if (id.startsWith("martllm:")) {
+            const live = liveById.get(id.slice("martllm:".length))
+            if (live) {
+              if (live.inputUsd !== undefined) {
+                out.in = live.inputUsd / 1_000_000
+                out.inputUsd = live.inputUsd
+              }
+              if (live.outputUsd !== undefined) {
+                out.out = live.outputUsd / 1_000_000
+                out.outputUsd = live.outputUsd
+              }
+              if (typeof m.context !== "number" && live.context)
+                out.context = live.context
+            }
+          }
+          return out
+        })
+        const remappedIds = new Set(
+          (parsed.models as Array<{ id?: unknown }>)
+            .map((m) => (typeof m?.id === "string" ? m.id : ""))
+            .filter(Boolean)
+        )
         const extra = martState.approved
-          .filter((m) => !knownIds.has(m.id))
-          .map(approvedMartLLMAdminModel)
+          .filter((m) => !remappedIds.has(m.id) && !knownIds.has(m.id))
+          .map((m) => approvedMartLLMAdminModel(m, liveById.get(m.catalogId)))
         if (extra.length > 0) parsed.models = [...liveModels, ...extra]
         text = JSON.stringify(parsed)
       } catch {
@@ -725,7 +779,19 @@ async function forward(
     } else if (method === "GET" && path === "/code/models") {
       try {
         const parsed = JSON.parse(text) as Record<string, unknown>
-        const store = await readUnlimitedModels()
+        const [store, martState, liveCatalog] = await Promise.all([
+          readUnlimitedModels().catch(() => ({
+            chat: [] as string[],
+            code: [] as string[],
+            codeWeights: {} as Record<string, number>,
+          })),
+          readMartLLMModelState().catch(() => ({
+            approved: [] as MartLLMApprovedModel[],
+            dismissed: [] as string[],
+            removed: [] as string[],
+          })),
+          fetchMartLLMCatalog(undefined, { force: true }).catch(() => []),
+        ])
         const codeSet = new Set(store.code)
         const storeWeights = store.codeWeights ?? {}
         const mergedWeights: Record<string, number> = {
@@ -734,6 +800,7 @@ async function forward(
             : {}),
           ...storeWeights,
         }
+        const liveById = new Map(liveCatalog.map((e) => [e.catalogId, e]))
         if (Array.isArray(parsed.models)) {
           parsed.models = parsed.models.map((m) => {
             if (!m || typeof m !== "object") return m
@@ -743,12 +810,59 @@ async function forward(
               (id ? storeWeights[id] : undefined) ??
               normalizeUsageWeight(entry.usageWeight) ??
               1
-            return {
+            const provider =
+              typeof entry.provider === "string" ? entry.provider : undefined
+            const out: Record<string, unknown> = {
               ...entry,
               unlimited: entry.unlimited === true || codeSet.has(id),
               usageWeight: w,
+              sourceApi:
+                typeof entry.sourceApi === "string"
+                  ? entry.sourceApi
+                  : sourceApiOfAdmin(id, provider),
+              ...(provider ? {} : { provider: id.split("/")[0] || undefined }),
             }
+            // Live price overlay: MartLLM list prices win over any stored copy.
+            if (id.startsWith("martllm:")) {
+              const live = liveById.get(id.slice("martllm:".length))
+              if (live) {
+                if (live.inputUsd !== undefined) {
+                  out.in = live.inputUsd / 1_000_000
+                  out.inputUsd = live.inputUsd
+                }
+                if (live.outputUsd !== undefined) {
+                  out.out = live.outputUsd / 1_000_000
+                  out.outputUsd = live.outputUsd
+                }
+                if (typeof entry.context !== "number" && live.context)
+                  out.context = live.context
+              }
+            }
+            return out
           })
+          // Append approved MartLLM models upstream does not list yet.
+          const knownIds = new Set(
+            (parsed.models as Array<{ id?: unknown }>)
+              .map((m) => (typeof m?.id === "string" ? m.id : ""))
+              .filter(Boolean)
+          )
+          const removed = new Set(martState.removed)
+          const extra = martState.approved
+            .filter((m) => !knownIds.has(m.id) && !removed.has(m.id))
+            .map((m) => {
+              const live = liveById.get(m.catalogId)
+              const base = approvedMartLLMAdminModel(m, live)
+              return {
+                ...base,
+                tier: m.tier,
+                eligible: true,
+                enabled: true,
+                usageWeight: storeWeights[m.id] ?? 1,
+                unlimited: base.unlimited || codeSet.has(m.id),
+              }
+            })
+          if (extra.length > 0)
+            parsed.models = [...(parsed.models as unknown[]), ...extra]
           parsed.codeWeights = mergedWeights
           text = JSON.stringify(parsed)
         }

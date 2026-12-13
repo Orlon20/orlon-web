@@ -84,7 +84,12 @@ function moneyPerMillion(value: number | undefined) {
  * provider (upstream catalog). Derived from the id so discovered and live
  * rows are always labelled, even before upstream names a provider.
  */
-function sourceApiOf(model: { id: string; provider?: string }) {
+function sourceApiOf(model: {
+  id: string
+  provider?: string
+  sourceApi?: string
+}) {
+  if (model.sourceApi) return model.sourceApi
   if (model.id.startsWith("martllm:")) return "via MartLLM"
   if (model.id.startsWith("gpurouter:")) return "via GPU Router"
   return model.provider || model.id.split("/")[0] || "Direct"

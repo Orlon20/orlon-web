@@ -225,6 +225,11 @@ export type AdminModel = {
   name: string
   usualName?: string
   provider?: string
+  /** Which API serves the model ("via MartLLM" / "via GPU Router" / provider name). */
+  sourceApi?: string
+  /** USD per 1M tokens (live MartLLM price when known). */
+  inputUsd?: number
+  outputUsd?: number
   logo?: string
   description?: string
   vision?: boolean
@@ -245,6 +250,11 @@ export type AdminCodeModel = {
   name: string
   usualName?: string
   provider?: string
+  /** Which API serves the model ("via MartLLM" / "via GPU Router" / provider name). */
+  sourceApi?: string
+  /** USD per 1M tokens (live MartLLM price when known). */
+  inputUsd?: number
+  outputUsd?: number
   /** The tier in Orlon Code. */
   tier: string
   /** The tier in chat, shown only as context. */
@@ -278,6 +288,9 @@ export type AdminNewModel = {
   id: string
   name: string
   provider?: string
+  sourceApi?: string
+  inputUsd?: number
+  outputUsd?: number
   description?: string
   vision?: boolean
   reasoning?: boolean

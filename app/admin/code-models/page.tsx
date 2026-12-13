@@ -38,6 +38,29 @@ function moneyPerMillion(value: number | undefined) {
   return `$${((value as number) * 1_000_000).toFixed(2)}`
 }
 
+/**
+ * Which API serves a model: namespaced gateway ids (`martllm:` /
+ * `gpurouter:`) label the gateway; anything else is served by its direct
+ * provider. Mirrors app/admin/models/page.tsx.
+ */
+function sourceApiOf(model: {
+  id: string
+  provider?: string
+  sourceApi?: string
+}) {
+  if (model.sourceApi) return model.sourceApi
+  if (model.id.startsWith("martllm:")) return "via MartLLM"
+  if (model.id.startsWith("gpurouter:")) return "via GPU Router"
+  return model.provider || model.id.split("/")[0] || "Direct"
+}
+
+function priceIn(model: AdminCodeModel) {
+  return model.in ?? (model.inputUsd !== undefined ? model.inputUsd / 1_000_000 : undefined)
+}
+function priceOut(model: AdminCodeModel) {
+  return model.out ?? (model.outputUsd !== undefined ? model.outputUsd / 1_000_000 : undefined)
+}
+
 const MIN_WEIGHT = 0.1
 const MAX_WEIGHT = 500
 const SLIDER_MAX = 1000
@@ -67,10 +90,10 @@ function formatWeight(weight: number): string {
 function estimatedChargeLabel(model: AdminCodeModel, weight: number): string {
   if (model.unlimited) return "Est. $0 (Unlimited)"
   const w = clampWeight(weight)
-  if (!model.in && !model.out) return `Free × ${formatWeight(w)}`
-  return `Est. ${moneyPerMillion(
-    model.in !== undefined ? model.in * w : undefined
-  )} / ${moneyPerMillion(model.out !== undefined ? model.out * w : undefined)}`
+  const pin = priceIn(model)
+  const pout = priceOut(model)
+  if (!pin && !pout) return `Free × ${formatWeight(w)}`
+  return `Est. ${moneyPerMillion(pin !== undefined ? pin * w : undefined)} / ${moneyPerMillion(pout !== undefined ? pout * w : undefined)}`
 }
 
 export default function CodeModelsPage() {
@@ -340,7 +363,7 @@ export default function CodeModelsPage() {
                           {model.name}
                         </p>
                         <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
-                          {model.provider || model.id.split("/")[0]}
+                          {sourceApiOf(model)}
                         </span>
                         {model.vision && (
                           <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
@@ -375,7 +398,7 @@ export default function CodeModelsPage() {
                   </div>
                   <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
                     <span title="Base input / output per million tokens">
-                      {moneyPerMillion(model.in)} / {moneyPerMillion(model.out)}
+                      {moneyPerMillion(priceIn(model))} / {moneyPerMillion(priceOut(model))}
                     </span>
                     <span
                       className="text-foreground/75"
