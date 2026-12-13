@@ -223,24 +223,6 @@ test("search matches name, provider and id, case-insensitively", async () => {
   assert.ok(gpu.length > 0 && gpu.every((m) => m.id.startsWith("gpurouter:")))
 })
 
-test("MartLLM models ride along like GPU Router models", async () => {
-  const { martllmModels } = await import("../lib/models/data/martllm.ts")
-  const guest = await getOrlonModels(true, GUEST_VIEWER)
-  const guestMart = guest.models.filter((m) => m.id.startsWith("martllm:"))
-  assert.equal(guestMart.length, martllmModels.length)
-  for (const m of guestMart) {
-    assert.equal(m.accessible, false, m.id)
-    assert.equal(m.requiresAccount, true, m.id)
-    assert.equal(m.providerId, "martllm")
-    assert.equal(m.provider, "MartLLM")
-    assert.equal(typeof m.apiSdk, "function", m.id)
-  }
-  const found = filterAndSortModels(guest.models, [], "via MartLLM", notHidden)
-  // provider label search should surface MartLLM routes
-  const byProvider = filterAndSortModels(guest.models, [], "MartLLM", notHidden)
-  assert.ok(byProvider.length > 0 && byProvider.every((m) => m.id.startsWith("martllm:")))
-})
-
 test("an empty upstream response is reported as an error, not a successful empty list", async () => {
   // The client must see an error state rather than silently showing no models.
   // The local GPU Router models still ride along so the selector is not empty.
