@@ -25,12 +25,11 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { signOutAdmin } from "@/lib/admin/client"
+import { toast } from "@/components/ui/toast"
 import { initialsOf } from "@/lib/admin/format"
 import { type AdminPermission } from "@/lib/admin/permissions"
 import { tabMatches, visibleGroups } from "./areas"
 import { cn } from "@/lib/utils"
-import { EASE_STANDARD } from "@/lib/motion"
-import { motion, useReducedMotion } from "motion/react"
 import {
   ChevronUp,
   ExternalLink,
@@ -60,7 +59,6 @@ export function AdminSidebar({
   const pathname = usePathname() || "/admin"
   const router = useRouter()
   const { setOpenMobile } = useSidebar()
-  const reducedMotion = useReducedMotion()
   const [signingOut, setSigningOut] = useState(false)
   const role = admin.isOwner ? "Owner" : "Admin"
   const displayName = admin.name || `@${admin.username}`
@@ -74,6 +72,12 @@ export function AdminSidebar({
     try {
       await signOutAdmin()
       router.refresh()
+    } catch {
+      toast({
+        title: "Couldn’t sign out of the console",
+        description: "Try again in a moment.",
+        status: "error",
+      })
     } finally {
       setSigningOut(false)
     }
@@ -89,7 +93,8 @@ export function AdminSidebar({
         <div className="flex h-10 items-center gap-1.5">
           <Link
             href={home}
-            className="focus-visible:ring-ring hover:bg-accent active:scale-[0.98] flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-1.5 transition-[background-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+            onNavigate={() => setOpenMobile(false)}
+            className="focus-visible:ring-ring hover:bg-accent flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 transition-colors outline-none focus-visible:ring-2"
           >
             <OrlonIcon className="text-foreground size-[18px] shrink-0" />
             <span className="text-sm font-semibold">Orlon Console</span>
@@ -105,52 +110,42 @@ export function AdminSidebar({
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="px-1 py-2">
-        {groups.map((group) => (
-          <SidebarGroup key={group.label} className="py-1.5">
-            <SidebarGroupLabel className="text-muted-foreground/70 h-7 pointer-coarse:min-h-11 px-2.5 text-xs font-medium">
-              {group.label}
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-0.5">
-                {group.areas.map((area) => {
-                  const isActive = area.tabs.some((tab) =>
-                    tabMatches(tab, pathname)
-                  )
-                  return (
-                    <SidebarMenuItem key={area.title} className="relative">
-                      {isActive && (
-                        <motion.span
-                          layoutId={reducedMotion ? undefined : "admin-nav-active"}
-                          transition={
-                            reducedMotion
-                              ? { duration: 0 }
-                              : { duration: 0.2, ease: EASE_STANDARD }
-                          }
-                          className="bg-selected border-border/55 pointer-events-none absolute inset-0 rounded-[10px] border"
-                        />
-                      )}
-                      <SidebarMenuButton
-                        asChild
-                        isActive={isActive}
-                        tooltip={area.title}
-                        className="relative z-10 h-9 rounded-[10px] bg-transparent transition-[color,background-color,transform] duration-(--duration-hover) hover:bg-accent/70 active:scale-[0.985] data-[active=true]:bg-transparent data-[active=true]:font-medium max-md:min-h-11 pointer-coarse:min-h-11"
-                      >
-                        <Link
-                          href={area.tabs[0].href}
-                          aria-current={isActive ? "page" : undefined}
+      <SidebarContent className="gap-0 py-3">
+        <nav aria-label="Console navigation" className="space-y-4 px-2">
+          {groups.map((group) => (
+            <SidebarGroup key={group.label} className="p-0">
+              <SidebarGroupLabel className="text-muted-foreground h-6 min-h-0 px-3 md:min-h-0">
+                {group.label}
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-0.5">
+                  {group.areas.map((area) => {
+                    const href = area.tabs[0].href
+                    const isActive = area.tabs.some((tab) => tabMatches(tab, pathname))
+                    return (
+                      <SidebarMenuItem key={area.title}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={isActive}
+                          className="h-9 gap-3 rounded-lg px-3 transition-colors data-[active=true]:bg-selected focus-visible:ring-inset"
                         >
-                          <area.icon className="size-4" strokeWidth={1.8} />
-                          <span>{area.title}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  )
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+                          <Link
+                            href={href}
+                            onNavigate={() => setOpenMobile(false)}
+                            aria-current={pathname === href ? "page" : isActive ? "location" : undefined}
+                          >
+                            <area.icon className="size-4" strokeWidth={1.8} />
+                            <span>{area.title}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+        </nav>
       </SidebarContent>
 
       <SidebarFooter className="border-border/50 gap-2 border-t p-2.5">
@@ -158,9 +153,10 @@ export function AdminSidebar({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="group/account border-border/60 bg-card/75 hover:bg-accent hover:border-border focus-visible:ring-ring flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-[background-color,border-color,transform] duration-(--duration-hover) outline-none focus-visible:ring-[3px] active:scale-[0.985]"
+              aria-label={`Account menu for ${displayName}`}
+              className="group/account hover:bg-accent aria-expanded:bg-accent focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors outline-none focus-visible:ring-2"
             >
-              <Avatar className="size-8 pointer-coarse:size-11 shrink-0">
+              <Avatar className="size-8 shrink-0">
                 {admin.image && !avatarFailed ? (
                   <AvatarImage
                     src={admin.image}
@@ -185,7 +181,7 @@ export function AdminSidebar({
                   {displayName}
                 </span>
                 <span className="text-muted-foreground block truncate text-[11px] leading-4">
-                  {role} · @{admin.username}
+                  {role}{admin.name && ` · @${admin.username}`}
                 </span>
               </span>
               <ChevronUp
@@ -217,7 +213,7 @@ export function AdminSidebar({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/admin/security" className="cursor-pointer">
+              <Link href="/admin/security" onNavigate={() => setOpenMobile(false)} className="cursor-pointer">
                 <ShieldCheck className="size-4" strokeWidth={1.8} />
                 <span>Security & MFA</span>
               </Link>

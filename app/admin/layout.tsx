@@ -131,7 +131,7 @@ export default async function AdminLayout({
             home={home}
           />
           <SidebarInset className="min-h-0 overflow-y-auto md:rounded-2xl md:border md:border-(--workspace-border) md:[box-shadow:var(--workspace-shadow)]">
-            <AdminHeader />
+            <AdminHeader home={home} />
             <div className="flex-1">
               <div className="@container mx-auto w-full max-w-7xl px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:px-6 md:py-6">
                 {children}

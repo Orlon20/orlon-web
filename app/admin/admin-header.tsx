@@ -1,19 +1,18 @@
 "use client"
 
-import { SidebarTrigger } from "@/components/ui/sidebar"
-import { EASE_STANDARD } from "@/lib/motion"
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 import { ArrowUpRight, ChevronRight } from "lucide-react"
-import { motion, useReducedMotion } from "motion/react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useAdminPermissions } from "./admin-permissions"
 import { areaFor, tabMatches, visibleGroups } from "./areas"
 
-export function AdminHeader() {
+export function AdminHeader({ home }: { home: string }) {
   const pathname = usePathname() || "/admin"
   const { isOwner, permissions } = useAdminPermissions()
-  const reducedMotion = useReducedMotion()
+  const { open, openMobile, isMobile } = useSidebar()
+  const menuOpen = isMobile ? openMobile : open
   const current = areaFor(pathname)
   const area = current
     ? visibleGroups(isOwner, permissions)
@@ -30,18 +29,19 @@ export function AdminHeader() {
       : null
 
   return (
-    <header className="bg-background/80 supports-[backdrop-filter]:bg-background/65 border-border/55 sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b px-3 pt-[env(safe-area-inset-top)] backdrop-blur-md md:rounded-t-2xl md:px-5">
+    <header className="bg-background border-border/60 sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-x-2 border-b px-3 pt-[env(safe-area-inset-top)] sm:flex-nowrap md:rounded-t-2xl md:px-5">
       <SidebarTrigger
         className="-ml-0.5 size-9 max-md:size-11 pointer-coarse:size-11"
-        aria-label="Toggle admin menu"
+        aria-label={menuOpen ? "Close console navigation" : "Open console navigation"}
+        aria-expanded={menuOpen}
       />
       <span aria-hidden className="bg-border/70 mx-0.5 h-4 w-px" />
       <nav
         aria-label="Breadcrumb"
-        className="flex min-w-0 items-center gap-1.5 text-[13px]"
+        className="flex h-14 min-w-0 flex-1 items-center gap-1.5 text-sm sm:flex-initial"
       >
         <Link
-          href="/admin"
+          href={home}
           className="text-muted-foreground hover:text-foreground hidden transition-colors sm:inline"
         >
           Console
@@ -77,7 +77,7 @@ export function AdminHeader() {
       {tabs.length > 1 && !userDetail && (
         <nav
           aria-label={`${area?.title} pages`}
-          className="bg-muted/60 border-border/50 ml-2 flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-[10px] border p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="orlon-no-scrollbar order-last mb-2 flex w-full min-w-0 items-center gap-1 overflow-x-auto sm:order-none sm:mb-0 sm:ml-2 sm:w-auto"
         >
           {tabs.map((tab) => {
             const active = tabMatches(tab, pathname)
@@ -87,24 +87,13 @@ export function AdminHeader() {
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "focus-visible:ring-ring relative h-7 shrink-0 rounded-[8px] px-3 text-[12.5px] leading-7 font-medium whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] max-md:h-11 pointer-coarse:h-11 max-md:leading-11 pointer-coarse:leading-11",
+                  "focus-visible:ring-ring inline-flex h-8 shrink-0 items-center rounded-md px-3 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset max-md:h-11 pointer-coarse:h-11",
                   active
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "bg-selected text-foreground font-medium"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId={reducedMotion ? undefined : "admin-tab-active"}
-                    transition={
-                      reducedMotion
-                        ? { duration: 0 }
-                        : { duration: 0.2, ease: EASE_STANDARD }
-                    }
-                    className="bg-card border-border/60 absolute inset-0 rounded-[8px] border shadow-[0_1px_2px_rgb(0_0_0/0.25)]"
-                  />
-                )}
-                <span className="relative">{tab.title}</span>
+                {tab.title}
               </Link>
             )
           })}
