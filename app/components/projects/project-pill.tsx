@@ -9,7 +9,7 @@ import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 
 const PILL =
-  "bg-background/80 border-border/70 text-foreground/85 supports-[backdrop-filter]:bg-background/60 pointer-events-auto flex h-8 max-w-[min(60vw,22rem)] items-center gap-1.5 rounded-full border text-[13px] shadow-xs backdrop-blur-md"
+  "text-foreground/85 pointer-events-auto flex h-11 max-w-full items-center gap-1.5 rounded-[10px] text-sm font-medium md:h-9 pointer-coarse:min-h-11"
 
 /**
  * Where this chat lives, in the header's centre: "New chat in X" while
@@ -42,7 +42,7 @@ export function ProjectPill({ className }: { className?: string }) {
           className={`min-w-0 ${className ?? ""}`}
         >
           {starting ? (
-            <div className={`${PILL} pr-1 pl-3`}>
+            <div className={`${PILL} pl-2`}>
               <FolderOpen
                 className="text-muted-foreground size-3.5 shrink-0"
                 strokeWidth={1.8}
@@ -56,7 +56,7 @@ export function ProjectPill({ className }: { className?: string }) {
               <Link
                 href="/"
                 aria-label="Start a chat outside this project"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent grid size-11 shrink-0 place-items-center rounded-full transition-colors md:size-6"
+                className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 shrink-0 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px] md:size-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 <X className="size-3.5" strokeWidth={2} />
               </Link>
@@ -64,7 +64,8 @@ export function ProjectPill({ className }: { className?: string }) {
           ) : (
             <Link
               href={`/p/${project.id}`}
-              className={`${PILL} hover:text-foreground hover:border-border px-3 transition-colors`}
+              title={project.name}
+              className={`${PILL} hover:text-foreground hover:bg-accent focus-visible:ring-ring px-2 transition-colors outline-none focus-visible:ring-[3px] md:px-3`}
             >
               <FolderOpen
                 className="text-muted-foreground size-3.5 shrink-0"

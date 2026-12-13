@@ -1,8 +1,9 @@
 const GUEST_CHAT_KEY = "guestChatId"
 
-export function clearGuestChatId() {
+export function clearGuestChatId(deleted?: Set<string>) {
   if (typeof window === "undefined") return
   try {
+    if (deleted && !deleted.has(localStorage.getItem(GUEST_CHAT_KEY) ?? "")) return
     localStorage.removeItem(GUEST_CHAT_KEY)
   } catch {
     // Private mode with storage disabled.

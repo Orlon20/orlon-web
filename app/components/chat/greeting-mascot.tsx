@@ -15,7 +15,7 @@ import {
 import type { OruAccessory, OruSize } from "@/lib/orlon/oru-preferences-config"
 import { useDeviceValue } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
-import { useReducedMotion } from "motion/react"
+import { useSystemReducedMotion } from "@/app/hooks/use-system-reduced-motion"
 import {
   useCallback,
   useEffect,
@@ -169,7 +169,7 @@ export function GreetingMascotStage({
   const accessory = accessoryOverride ?? prefAccessory
   const show = shouldShowOruOnSurface(prefEnabled, placement, "greeting")
   const [reduceSetting] = useDeviceValue("reduce-motion")
-  const prefersReduced = useReducedMotion()
+  const prefersReduced = useSystemReducedMotion()
   const systemReduced = reduceSetting === "on" || prefersReduced === true
   const effectiveMotion = resolveEffectiveOruMotion(motion, systemReduced)
   const reduceMotion =

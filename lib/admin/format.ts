@@ -35,7 +35,13 @@ export function toMs(value: number | null | undefined): number | null {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return null
   }
-  return value < 1e12 ? value * 1000 : value
+  const ms = new Date(value < 1e12 ? value * 1000 : value).getTime()
+  return Number.isFinite(ms) ? ms : null
+}
+
+export function csvDate(value: number | null | undefined) {
+  const ms = toMs(value)
+  return ms ? new Date(ms).toISOString().slice(0, 10) : ""
 }
 
 export function formatDate(value: number | null | undefined) {

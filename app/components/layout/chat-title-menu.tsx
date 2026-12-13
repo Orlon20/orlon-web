@@ -18,9 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { useChats } from "@/lib/chat-store/chats/provider"
-import { useMessages } from "@/lib/chat-store/messages/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
-import { deleteOrlonCopy } from "@/lib/orlon/delete-conversation"
 import { cn } from "@/lib/utils"
 import { ChevronDown, Pencil, Pin, PinOff, Trash2 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
@@ -36,7 +34,6 @@ export function ChatTitleMenu({ className }: { className?: string }) {
   const router = useRouter()
   const { chatId } = useChatSession()
   const { getChatById, updateTitle, togglePinned, deleteChat } = useChats()
-  const { deleteMessages } = useMessages()
   const chat = chatId ? getChatById(chatId) : undefined
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState("")
@@ -67,7 +64,8 @@ export function ChatTitleMenu({ className }: { className?: string }) {
                 <button
                   type="button"
                   aria-label={`Chat options for ${title}`}
-                  className="text-foreground/90 hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-2.5 pl-3.5 text-[14px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:h-11"
+                  title={title}
+                  className="text-foreground/90 hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring flex h-11 max-w-full min-w-0 items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:h-9 md:px-3 pointer-coarse:min-h-11"
                 >
                   <span className="truncate">{title}</span>
                   <ChevronDown className="text-muted-foreground size-3.5 shrink-0" strokeWidth={2} />
@@ -139,8 +137,6 @@ export function ChatTitleMenu({ className }: { className?: string }) {
           setIsOpen={setDeleting}
           chatTitle={title}
           onConfirmDelete={async () => {
-            await deleteOrlonCopy(chat.id)
-            await deleteMessages(chat.id)
             await deleteChat(chat.id, chatId ?? undefined, () => router.push("/"))
           }}
         />

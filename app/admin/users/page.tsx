@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
   countryOf,
+  csvDate,
   displayName,
   formatAgo,
   formatDate,
@@ -73,8 +74,8 @@ function exportCsv(users: AdminUser[]) {
       displayName(user),
       user.email ?? "",
       PLAN_LABEL[planOf(user)],
-      user.created ? new Date(user.created).toISOString().slice(0, 10) : "",
-      user.lastSeen ? new Date(user.lastSeen).toISOString().slice(0, 10) : "",
+      csvDate(user.created),
+      csvDate(user.lastSeen),
       String(user.requests ?? 0),
       String(user.chats ?? 0),
       isSuspended(user) ? "suspended" : "active",
@@ -383,8 +384,9 @@ export default function AccountsPage() {
   ]
   const total = users.data?.pages.at(-1)?.total ?? 0
   const loading = users.hasNextPage && !users.isFetchNextPageError
-  const stalled = users.isFetchNextPageError
-  const loadRest = users.fetchNextPage
+  const incomplete = loaded.length < total
+  const stalled = users.isFetchNextPageError || (!users.hasNextPage && incomplete)
+  const exportReady = !users.isFetching && !users.isError && !users.hasNextPage && !incomplete && query === search && (!adminsOnly || admins.isSuccess)
   const filtered = loaded.filter((user) => {
     if (plan !== "all" && planOf(user) !== plan) return false
     const suspended = isSuspended(user)
@@ -491,8 +493,8 @@ export default function AccountsPage() {
             variant="outline"
             className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
             onClick={() => exportCsv(filtered)}
-            disabled={loading}
-            title={loading ? "Available once every account has loaded" : undefined}
+            disabled={!exportReady}
+            title={!exportReady ? "Available once every matching account has loaded" : undefined}
           >
             <Download className="size-3.5" strokeWidth={1.8} />
             Export CSV
@@ -509,6 +511,8 @@ export default function AccountsPage() {
               <Loader2 className="size-3 animate-spin" strokeWidth={1.8} />
               Loading {formatNumber(loaded.length)} of {formatNumber(total)}
             </>
+          ) : stalled ? (
+            `Loaded ${formatNumber(loaded.length)} of ${formatNumber(total)} accounts`
           ) : (
             `${formatNumber(filtered.length)} of ${formatNumber(loaded.length)} accounts`
           )}
@@ -517,9 +521,9 @@ export default function AccountsPage() {
 
       {users.isPending ? (
         <AdminSkeleton rows={5} />
-      ) : users.isError ? (
+      ) : users.isError && !users.isFetchNextPageError ? (
         <AdminQueryError error={users.error} onRetry={() => users.refetch()} />
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && !stalled ? (
         <AdminEmpty
           icon={Users}
           title="No accounts match"
@@ -768,7 +772,7 @@ export default function AccountsPage() {
                 variant="outline"
                 size="sm"
                 className="h-7 min-h-11 rounded-full px-3 text-xs md:min-h-7"
-                onClick={() => void loadRest()}
+                onClick={() => void (users.hasNextPage ? users.fetchNextPage() : users.refetch())}
               >
                 Try again
               </Button>

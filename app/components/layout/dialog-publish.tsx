@@ -19,6 +19,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
+import { toast } from "@/components/ui/toast"
 import {
   Tooltip,
   TooltipContent,
@@ -26,14 +27,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useChatSession } from "@/lib/chat-store/session/provider"
-import { APP_DOMAIN } from "@/lib/config"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { Check, Copy, Globe, Spinner } from "@phosphor-icons/react"
 import type React from "react"
 import { useState } from "react"
 
 export function DialogPublish() {
-  const [openDialog, setOpenDialog] = useState(false)
+  const [published, setPublished] = useState<{ id: string; url: string } | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const { chatId } = useChatSession()
   const isMobile = useBreakpoint(768)
@@ -47,43 +47,48 @@ export function DialogPublish() {
     return null
   }
 
-  const publicLink = `${APP_DOMAIN}/share/${chatId}`
+  const openDialog = published?.id === chatId
+  const publicLink = published?.url ?? ""
+  const setOpenDialog = (open: boolean) => {
+    if (!open) setPublished(null)
+  }
 
   const openPage = () => {
     setOpenDialog(false)
 
-    window.open(publicLink, "_blank")
+    window.open(publicLink, "_blank", "noopener,noreferrer")
   }
 
   const shareOnX = () => {
     setOpenDialog(false)
 
     const X_TEXT = `Check out this public page I created with Orlon! ${publicLink}`
-    window.open(`https://x.com/intent/tweet?text=${X_TEXT}`, "_blank")
+    window.open(`https://x.com/intent/tweet?text=${encodeURIComponent(X_TEXT)}`, "_blank", "noopener,noreferrer")
   }
 
   const handlePublish = async () => {
     setIsLoading(true)
 
-    const published = await setChatPublic(chatId, true)
-
-    setIsLoading(false)
-
-    if (!published) {
-      console.error("Failed to publish chat")
-      return
+    try {
+      if (!(await setChatPublic(chatId, true))) throw new Error("Publish not confirmed")
+      setCopied(false)
+      setPublished({ id: chatId, url: `${window.location.origin}/share/${encodeURIComponent(chatId)}` })
+    } catch {
+      toast({ title: "Couldn't publish this chat. Try again.", status: "error" })
+    } finally {
+      setIsLoading(false)
     }
-
-    setOpenDialog(true)
   }
 
-  const copyLink = () => {
-    navigator.clipboard.writeText(publicLink)
-
-    setCopied(true)
-    setTimeout(() => {
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(publicLink)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
       setCopied(false)
-    }, 2000)
+      toast({ title: "Couldn't copy the link. Select it and copy manually.", status: "error" })
+    }
   }
 
   const trigger = (
@@ -93,7 +98,7 @@ export function DialogPublish() {
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-icon hover:text-foreground hover:bg-muted active:bg-muted/70 bg-background rounded-full transition-colors"
+            className="text-muted-icon hover:text-foreground hover:bg-accent size-11 rounded-[10px] transition-colors md:size-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             onClick={handlePublish}
             disabled={isLoading}
           >

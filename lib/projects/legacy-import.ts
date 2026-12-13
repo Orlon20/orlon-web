@@ -3,21 +3,12 @@
 import {
   cleanProjectInstructions,
   cleanProjectName,
+  projectTimestamp,
   type LocalProject,
 } from "./model"
 import { readProjects, writeProjects } from "./store"
 
 const MARKER = "orlon-projects-imported:v1:"
-
-function dateOf(value: unknown) {
-  if (typeof value === "string" && Number.isFinite(Date.parse(value))) {
-    return value
-  }
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return new Date(value < 1e12 ? value * 1000 : value).toISOString()
-  }
-  return null
-}
 
 /**
  * The old interface kept project definitions in localStorage under
@@ -75,8 +66,8 @@ export async function importLegacyProjects(username?: string | null) {
     const id = typeof value.id === "string" ? value.id.slice(0, 80) : ""
     const name = cleanProjectName(value.name)
     if (!id || !name || byId.has(id)) continue
-    const created = dateOf(value.createdAt) || new Date().toISOString()
-    const updated = dateOf(value.updatedAt) || created
+    const created = projectTimestamp(value.createdAt) ?? projectTimestamp(value.updatedAt) ?? new Date().toISOString()
+    const updated = projectTimestamp(value.updatedAt) ?? created
     const project: LocalProject = {
       id,
       name,
