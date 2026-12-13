@@ -151,6 +151,47 @@ const KNOWN_TIERS = new Set<OrlonTier>(["free", "go", "plus", "pro"])
  * reach them through the direct path in /api/chat once the platform key (or
  * their own BYOK key) is available.
  */
+/**
+ * Orlon Pro lineup overrides, applied to the upstream catalog at map time.
+ *
+ * Upstream (`api.orlon.org/v1/models`) owns tiers, display names and
+ * `relativeCost` (the unit the pipeline charges). These overrides are the
+ * local 2026-12 Pro lineup changes; each keeps the model reachable while
+ * adjusting tier/price or removing it from the served catalog:
+ *
+ * - `cloudflare/@cf/qwen/qwen3.8-27b` ("Qwen 3.8 27B"): pro → go, and its
+ *   charge multiplier 1.25 → 2.0 — locally encoded as relativeCost
+ *   68 × (2.0/1.25) = 108.8.
+ * - `amazon/ergo-1.0` ("Ergo 1.0"): pro → go, multiplier 1.3 → 2.0 —
+ *   relativeCost 65 × (2.0/1.3) = 100.
+ * - `anthropic/claude-sonnet-5.5`: stays pro, multiplier 2 → 2.5 —
+ *   relativeCost 244.9 × 1.25 = 306.125.
+ * - `moonshotai/kimi-k3`: renamed "Kimi K3.1 Pro" → "Kimi K3" (matches the
+ *   id), promoted plus → pro, multiplier 2 → 4.0 — relativeCost 47.6 × 2 =
+ *   95.2. (No `moonshotai/kimi-k3.1-pro` duplicate exists upstream, so there
+ *   is nothing to delete.)
+ * - `cloudflare/@cf/zai-org/glm-5.3` ("GLM 5.3"): superseded — the lineup
+ *   ships `z-ai/glm-5.4` (pro, already upstream at 136.1) instead, with the
+ *   full 1.5 → 3.0 upgrade applied: 136.1 × 2 = 272.2. Flagged: the
+ *   cloudflare route's base rate is unknown locally, so the doubled value
+ *   assumes the same 136.1 base.
+ *
+ * `anthropic/claude-opus-5.5` is absent upstream; it is available via GPU
+ * Router (`gpurouter:anthropic/claude-opus-5.5`, multiplier 2.5 in the local
+ * catalog) and stays there until upstream lists it.
+ */
+const PRO_LINEUP_OVERRIDES: Record<
+  string,
+  { name?: string; tier?: OrlonTier; relativeCost?: number; remove?: boolean }
+> = {
+  "cloudflare/@cf/qwen/qwen3.8-27b": { tier: "go", relativeCost: 108.8 },
+  "amazon/ergo-1.0": { tier: "go", relativeCost: 100 },
+  "anthropic/claude-sonnet-5.5": { tier: "pro", relativeCost: 306.125 },
+  "moonshotai/kimi-k3": { name: "Kimi K3", tier: "pro", relativeCost: 95.2 },
+  "cloudflare/@cf/zai-org/glm-5.3": { remove: true },
+  "z-ai/glm-5.4": { tier: "pro", relativeCost: 272.2 },
+}
+
 function withGpuRouterModels(
   models: ModelConfig[],
   viewer: CatalogViewer
@@ -204,9 +245,12 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
   if (!id || !name) return null
 
   const logo = cleanLogo(model.logo)
-  const tier = KNOWN_TIERS.has(model.tier as OrlonTier)
-    ? (model.tier as OrlonTier)
-    : undefined
+  const override = PRO_LINEUP_OVERRIDES[id]
+  if (override?.remove) return null
+  const tier = override?.tier ??
+    (KNOWN_TIERS.has(model.tier as OrlonTier)
+      ? (model.tier as OrlonTier)
+      : undefined)
   const context =
     typeof model.context === "number" &&
     Number.isFinite(model.context) &&
@@ -216,7 +260,7 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
 
   return {
     id,
-    name,
+    name: override?.name ?? name,
     provider: providerLabel(logo, id),
     providerId: logo || id.split("/")[0] || "orlon",
     baseProviderId: logo || id.split("/")[0] || "orlon",
@@ -240,10 +284,11 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
     uncensored: model.uncensored === true,
     orlonTier: tier,
     relativeCost:
-      typeof model.relativeCost === "number" &&
+      override?.relativeCost ??
+      (typeof model.relativeCost === "number" &&
       Number.isFinite(model.relativeCost)
         ? model.relativeCost
-        : undefined,
+        : undefined),
   }
 }
 

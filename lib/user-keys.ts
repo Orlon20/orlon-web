@@ -55,7 +55,6 @@ export async function getEffectiveApiKey(
     google: env.GOOGLE_GENERATIVE_AI_API_KEY,
     anthropic: env.ANTHROPIC_API_KEY,
     xai: env.XAI_API_KEY,
-    openrouter: env.OPENROUTER_API_KEY,
     "gpu-router": gpuRouterKey || env.GPU_ROUTER_API_KEY || undefined,
   }
 

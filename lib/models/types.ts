@@ -45,6 +45,12 @@ type ModelConfig = {
   /** An adult-only model: the server needs an 18+ confirmation with each turn. */
   uncensored?: boolean
   relativeCost?: number
+  /**
+   * Profit-first pricing multiplier over the provider base rate (USD per 1M).
+   * The estimated (multiplied) user rate is `base × multiplier`. Upstream
+   * models have no local multiplier — their charge comes from `relativeCost`.
+   */
+  pricingMultiplier?: number
 
   // apiSdk?: () => LanguageModelV1 // "openai("gpt-4.1-nano")"
   apiSdk?: (

@@ -10,8 +10,7 @@ export const DAILY_LIMIT_PRO_MODELS = 500
 export const NON_AUTH_ALLOWED_MODELS = ["gpt-4.1-nano"]
 
 export const FREE_MODELS_IDS = [
-  "openrouter:deepseek/deepseek-r1:free",
-  "openrouter:meta-llama/llama-3.3-8b-instruct:free",
+  "gpurouter:meta-llama/llama-3.3-70b-instruct",
   "pixtral-large-latest",
   "mistral-large-latest",
   "gpt-4.1-nano",

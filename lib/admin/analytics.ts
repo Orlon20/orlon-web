@@ -419,7 +419,6 @@ const PROVIDER_NAMES: Record<string, string> = {
   "bytedance-seed": "ByteDance",
   stepfun: "StepFun",
   upstage: "Upstage",
-  openrouter: "OpenRouter",
   "gpu-router": "GPU Router",
   "cloudflare/@cf": "Cloudflare",
   orlon: "Orlon",

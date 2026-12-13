@@ -32,8 +32,7 @@ OPENAI_API_KEY=your_openai_api_key
 # Mistral
 MISTRAL_API_KEY=your_mistral_api_key
 
-# OpenRouter
-OPENROUTER_API_KEY=your_openrouter_api_key
+# GPU Router
 GPU_ROUTER_API_KEY=your_gpu_router_api_key
 
 # CSRF Protection

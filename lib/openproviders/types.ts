@@ -112,15 +112,6 @@ export type XaiModel =
   | "grok-vision-beta"
   | "grok-beta"
 
-export type OpenRouterModel =
-  | "openrouter:deepseek/deepseek-r1:free"
-  | "openrouter:anthropic/claude-3.7-sonnet:thinking"
-  | "openrouter:google/gemini-2.5-pro-preview"
-  | "openrouter:openai/gpt-4.1"
-  | "openrouter:openai/o4-mini"
-  | "openrouter:x-ai/grok-3-mini-beta"
-  | "openrouter:google/gemini-2.5-flash-preview-05-20"
-
 export type GpuRouterModel =
   | "gpurouter:anthropic/claude-sonnet-5"
   | "gpurouter:anthropic/claude-sonnet-4.6"
@@ -145,7 +136,6 @@ export type Provider =
   | "anthropic"
   | "xai"
   | "ollama"
-  | "openrouter"
   | "gpu-router"
 
 export type SupportedModel =
@@ -156,5 +146,4 @@ export type SupportedModel =
   | AnthropicModel
   | XaiModel
   | OllamaModel
-  | OpenRouterModel
   | GpuRouterModel

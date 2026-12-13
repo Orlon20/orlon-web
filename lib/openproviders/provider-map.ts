@@ -151,9 +151,6 @@ function isOllamaModel(modelId: string): boolean {
 }
 
 export function getProviderForModel(model: SupportedModel): Provider {
-  if (model.startsWith("openrouter:")) {
-    return "openrouter"
-  }
   if (model.startsWith("gpurouter:")) {
     return "gpu-router"
   }

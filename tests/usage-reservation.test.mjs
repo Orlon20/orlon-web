@@ -99,7 +99,7 @@ test("a burst cannot spend more messages than the allowance", async () => {
 
   const attempts = await Promise.allSettled(
     Array.from({ length: 8 }, () =>
-      reserveUsage(client, "user-1", "openrouter:meta-llama/llama-3.3-8b-instruct:free", true)
+      reserveUsage(client, "user-1", "gpurouter:meta-llama/llama-3.3-70b-instruct", true)
     )
   )
 
@@ -114,7 +114,7 @@ test("every granted slot is counted exactly once", async () => {
 
   const attempts = await Promise.all(
     Array.from({ length: count }, () =>
-      reserveUsage(client, "user-1", "openrouter:meta-llama/llama-3.3-8b-instruct:free", true)
+      reserveUsage(client, "user-1", "gpurouter:meta-llama/llama-3.3-70b-instruct", true)
     )
   )
 
@@ -127,7 +127,7 @@ test("a released slot is given back exactly once", async () => {
   const reservation = await reserveUsage(
     client,
     "user-1",
-    "openrouter:meta-llama/llama-3.3-8b-instruct:free",
+    "gpurouter:meta-llama/llama-3.3-70b-instruct",
     true
   )
   assert.equal(state.daily_message_count, 4)
@@ -151,7 +151,7 @@ test("a new UTC day starts the count again", async () => {
   await reserveUsage(
     client,
     "user-1",
-    "openrouter:meta-llama/llama-3.3-8b-instruct:free",
+    "gpurouter:meta-llama/llama-3.3-70b-instruct",
     true
   )
   assert.equal(state.daily_message_count, 1)
@@ -177,7 +177,7 @@ test("an exhausted allowance is refused, not granted", async () => {
       reserveUsage(
         client,
         "user-1",
-        "openrouter:meta-llama/llama-3.3-8b-instruct:free",
+        "gpurouter:meta-llama/llama-3.3-70b-instruct",
         true
       ),
     (error) => error.code === "DAILY_LIMIT_REACHED"
@@ -213,7 +213,7 @@ test("a row that never settles gives up instead of granting twice", async () => 
       reserveUsage(
         client,
         "user-1",
-        "openrouter:meta-llama/llama-3.3-8b-instruct:free",
+        "gpurouter:meta-llama/llama-3.3-70b-instruct",
         true
       ),
     (error) => error instanceof UsageBusyError
@@ -225,7 +225,7 @@ test("a refund never gives back a message someone else spent", async () => {
   const first = await reserveUsage(
     client,
     "user-1",
-    "openrouter:meta-llama/llama-3.3-8b-instruct:free",
+    "gpurouter:meta-llama/llama-3.3-70b-instruct",
     true
   )
   assert.equal(state.daily_message_count, 4)
@@ -234,7 +234,7 @@ test("a refund never gives back a message someone else spent", async () => {
   await reserveUsage(
     client,
     "user-1",
-    "openrouter:meta-llama/llama-3.3-8b-instruct:free",
+    "gpurouter:meta-llama/llama-3.3-70b-instruct",
     true
   )
   assert.equal(state.daily_message_count, 5)
@@ -255,7 +255,7 @@ test("a refund after midnight does not touch today's count", async () => {
   const reservation = await reserveUsage(
     client,
     "user-1",
-    "openrouter:meta-llama/llama-3.3-8b-instruct:free",
+    "gpurouter:meta-llama/llama-3.3-70b-instruct",
     true
   )
   // The reservation reset the day and took the first message of it.

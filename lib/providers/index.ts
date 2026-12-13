@@ -9,7 +9,6 @@ import Meta from "@/components/icons/meta"
 import Mistral from "@/components/icons/mistral"
 import Ollama from "@/components/icons/ollama"
 import OpenAI from "@/components/icons/openai"
-import OpenRouter from "@/components/icons/openrouter"
 import Preplexity from "@/components/icons/perplexity"
 import Xai from "@/components/icons/xai"
 
@@ -21,11 +20,6 @@ export type Provider = {
 }
 
 export const PROVIDERS: Provider[] = [
-  {
-    id: "openrouter",
-    name: "OpenRouter",
-    icon: OpenRouter,
-  },
   {
     id: "gpu-router",
     name: "GPU Router",

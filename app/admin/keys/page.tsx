@@ -71,7 +71,7 @@ function CheckLine({ result }: { result: CheckResult }) {
         {low && (
           <p className="text-warning">
             This key has almost reached its own limit, so requests are refused even if the account has money.
-            Raise the key’s limit on OpenRouter, or save a key without one.
+            Raise the key’s usage limit at its provider, or save a key without one.
           </p>
         )}
       </div>
@@ -292,7 +292,7 @@ export default function PlatformKeysPage() {
     )
 
   const list = keys.data?.keys ?? []
-  const main = list.filter((k) => ["OPENROUTER_KEY", "REFUSELESS_KEY", "RESEND_KEY"].includes(k.name))
+  const main = list.filter((k) => ["REFUSELESS_KEY", "RESEND_KEY"].includes(k.name))
   const direct = list.filter((k) => !main.includes(k))
 
   return (
