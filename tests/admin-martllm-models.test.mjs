@@ -216,6 +216,50 @@ test("chat selector groups by company and hides router source badges from users"
   assert.match(selector, /cleanModelDisplayName/)
 })
 
+test("gateway catalog fetchers retry unauthenticated when an invalid key returns 401", async () => {
+  const { fetchMartLLMCatalog } = await import("../lib/martllm.ts")
+  const { fetchGpuRouterCatalog } = await import("../lib/gpurouter.ts")
+  const prevFetch = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    const auth = new Headers(init?.headers).get("Authorization")
+    calls.push({ url: String(url), hasAuth: Boolean(auth) })
+    if (auth) {
+      return new Response(JSON.stringify({ error: { message: "Invalid key" } }), {
+        status: 401,
+      })
+    }
+    return new Response(
+      JSON.stringify({
+        data: [
+          {
+            id: "openai/gpt-4.1",
+            available: true,
+            type: "chat",
+            endpoints: ["/v1/chat/completions"],
+            pricing: { list_input_usd: 2, list_output_usd: 8 },
+          },
+        ],
+      }),
+      { status: 200 }
+    )
+  }
+  try {
+    const mart = await fetchMartLLMCatalog("bad_key", { force: true })
+    assert.equal(mart.length, 1)
+    assert.equal(mart[0].catalogId, "openai/gpt-4.1")
+    const gpu = await fetchGpuRouterCatalog("bad_key", { force: true })
+    assert.equal(gpu.length, 1)
+    assert.equal(gpu[0].catalogId, "openai/gpt-4.1")
+    assert.deepEqual(
+      calls.map((c) => c.hasAuth),
+      [true, false, true, false]
+    )
+  } finally {
+    globalThis.fetch = prevFetch
+  }
+})
+
 test("cleanup temp data dir", () => {
   rmSync(dataDir, { recursive: true, force: true })
 })

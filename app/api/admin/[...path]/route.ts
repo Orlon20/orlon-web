@@ -535,6 +535,14 @@ async function handleGatewayModelAction(
       ? Math.round(overrideOut * 1_000_000 * 1e6) / 1e6
       : found?.outputUsd
 
+    const priceChanged =
+      (hasCustomIn &&
+        (found?.inputUsd === undefined ||
+          Math.abs((inputUsd ?? 0) - found.inputUsd) > 1e-6)) ||
+      (hasCustomOut &&
+        (found?.outputUsd === undefined ||
+          Math.abs((outputUsd ?? 0) - found.outputUsd) > 1e-6))
+
     await gateway.approveModel({
       id,
       catalogId,
@@ -553,7 +561,7 @@ async function handleGatewayModelAction(
       context: found?.context,
       inputUsd,
       outputUsd,
-      ...(hasCustomIn || hasCustomOut ? { priceOverride: true } : {}),
+      ...(priceChanged ? { priceOverride: true } : {}),
     })
     invalidateOrlonCatalog()
     return authJson({ ok: true, id, tier: requestedTier }, 200)
@@ -575,7 +583,10 @@ async function handleGatewayModelAction(
  * ids) into the upstream pending list so the owner can inspect prices and
  * approve from any provider in Admin → Models.
  */
-async function mergeGatewayPendingIntoNewModels(text: string): Promise<string> {
+async function mergeGatewayPendingIntoNewModels(
+  text: string,
+  refresh = false
+): Promise<string> {
   try {
     const parsed = JSON.parse(text) as Record<string, unknown>
     const models: Array<Record<string, unknown>> = Array.isArray(parsed.models)
@@ -598,14 +609,32 @@ async function mergeGatewayPendingIntoNewModels(text: string): Promise<string> {
         .filter(Boolean)
     )
 
+    const emptyState = (): GatewayModelState => ({
+      approved: [],
+      dismissed: [],
+      removed: [],
+    })
+    const gatewayErrors: string[] = []
     const [martState, gpuState, martEntries] = await Promise.all([
-      GATEWAY_DEFS[0].readState(),
-      GATEWAY_DEFS[1].readState(),
-      GATEWAY_DEFS[0].fetchCatalog().catch(() => []),
+      GATEWAY_DEFS[0].readState().catch(emptyState),
+      GATEWAY_DEFS[1].readState().catch(emptyState),
+      GATEWAY_DEFS[0]
+        .fetchCatalog({ force: refresh })
+        .catch((err) => {
+          gatewayErrors.push(
+            `MartLLM: ${err instanceof Error ? err.message : "catalog unavailable"}`
+          )
+          return [] as GatewayCatalogItem[]
+        }),
     ])
     const gpuEntries = await GATEWAY_DEFS[1]
-      .fetchCatalog({ martCatalog: martEntries })
-      .catch(() => [])
+      .fetchCatalog({ force: refresh, martCatalog: martEntries })
+      .catch((err) => {
+        gatewayErrors.push(
+          `GPU Router: ${err instanceof Error ? err.message : "catalog unavailable"}`
+        )
+        return [] as GatewayCatalogItem[]
+      })
 
     const states = [martState, gpuState]
     const catalogs = [martEntries, gpuEntries]
@@ -640,11 +669,16 @@ async function mergeGatewayPendingIntoNewModels(text: string): Promise<string> {
       }
     })
 
-    if (pending.length === 0 && models.length === (Array.isArray(parsed.models) ? parsed.models.length : 0)) {
+    if (
+      pending.length === 0 &&
+      gatewayErrors.length === 0 &&
+      models.length === (Array.isArray(parsed.models) ? parsed.models.length : 0)
+    ) {
       parsed.models = models
       return JSON.stringify(parsed)
     }
     parsed.models = [...models, ...pending]
+    if (gatewayErrors.length > 0) parsed.gatewayErrors = gatewayErrors
     return JSON.stringify(parsed)
   } catch {
     return text
@@ -950,7 +984,8 @@ async function forward(
   }
 
   if (upstream.ok && method === "GET" && path === "/models/new") {
-    text = await mergeGatewayPendingIntoNewModels(text)
+    const refresh = request.nextUrl.searchParams.get("refresh") === "1"
+    text = await mergeGatewayPendingIntoNewModels(text, refresh)
   }
 
   if (upstream.ok) {

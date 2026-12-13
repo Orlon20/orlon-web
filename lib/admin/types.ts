@@ -295,6 +295,8 @@ export type AdminNewModel = {
   description?: string
   vision?: boolean
   reasoning?: boolean
+  tools?: boolean
+  priceUnknown?: boolean
   created?: number
   context?: number
   in?: number
@@ -360,6 +362,7 @@ export type AdminConfig = {
 
 export type AdminNewModels = {
   autoSynced?: boolean
+  gatewayErrors?: string[]
   models: AdminNewModel[]
 }
 

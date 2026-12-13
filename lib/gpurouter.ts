@@ -181,14 +181,21 @@ export async function fetchGpuRouterCatalog(
   }
   const load = (async () => {
     const key = gpuRouterApiKey(apiKey)
-    const res = await fetch(`${GPU_ROUTER_BASE_URL}/models`, {
-      headers: {
-        Accept: "application/json",
-        ...(key ? { Authorization: `Bearer ${key}` } : {}),
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
-    })
+    const requestCatalog = (bearer?: string) =>
+      fetch(`${GPU_ROUTER_BASE_URL}/models`, {
+        headers: {
+          Accept: "application/json",
+          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      })
+    let res = await requestCatalog(key)
+    // GPU Router's /v1/models listing is public; fall back cleanly if a saved/env key fails auth.
+    if (key && (res.status === 401 || res.status === 403)) {
+      await res.body?.cancel().catch(() => undefined)
+      res = await requestCatalog(undefined)
+    }
     if (!res.ok) {
       throw new Error(`GPU Router catalog request failed (${res.status})`)
     }

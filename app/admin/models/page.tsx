@@ -314,7 +314,7 @@ function PendingModels({
   return (
     <Panel
       title="New models"
-      hint="Model adder — live OpenRouter, GPU Router, and MartLLM models available to review and price"
+      hint="Model adder — live OpenRouter, GPU Router, MartLLM, and configured provider models available to review and price"
       action={
         <div className="flex items-center gap-1.5">
           {data?.autoSynced && <Chip tone="success">Auto-sync on</Chip>}
@@ -405,6 +405,15 @@ function PendingModels({
         )}
       </div>
 
+      {data?.gatewayErrors && data.gatewayErrors.length > 0 && (
+        <div
+          role="status"
+          className="border-warning/35 bg-warning/10 text-warning border-b px-3.5 py-2 text-xs"
+        >
+          Some catalog providers could not be loaded: {data.gatewayErrors.join(" · ")}
+        </div>
+      )}
+
       {error ? (
         <div className="flex items-center gap-2 px-3.5 py-3 text-xs">
           <p className="text-destructive min-w-0 flex-1">{error.message}</p>
@@ -431,7 +440,7 @@ function PendingModels({
         <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
           {totalWaiting
             ? "No discovered model matches this filter."
-            : "No new models from OpenRouter, GPU Router, or MartLLM."}
+            : "No new models from OpenRouter, GPU Router, MartLLM, or configured providers."}
         </p>
       ) : (
         <div className="divide-border/40 divide-y">
@@ -449,6 +458,12 @@ function PendingModels({
               ? clampWeight(weightParsed)
               : 1
             const gateway = isGatewayPending(model)
+            const editablePrice =
+              gateway ||
+              (typeof model.provider === "string" && model.provider.toLowerCase() !== "openrouter") ||
+              model.priceUnknown === true ||
+              pin === undefined ||
+              pout === undefined
             const inStr = inDrafts[model.id]
             const outStr = outDrafts[model.id]
             const effectiveIn =
@@ -459,6 +474,8 @@ function PendingModels({
               outStr !== undefined && outStr.trim() !== "" && Number.isFinite(Number(outStr))
                 ? Math.max(0, Number(outStr)) / 1_000_000
                 : pout
+            const needsPrice =
+              effectiveIn === undefined || effectiveOut === undefined
 
             return (
               <div
@@ -488,6 +505,7 @@ function PendingModels({
                         </span>
                       )}
                       {model.free && <Chip tone="success">Free</Chip>}
+                      {needsPrice && <Chip tone="warning">Needs price</Chip>}
                     </div>
                     <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
                       {model.id}
@@ -519,7 +537,7 @@ function PendingModels({
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  {gateway && (
+                  {editablePrice && (
                     <div
                       className="border-border/60 bg-background flex h-7 pointer-coarse:min-h-11 items-center gap-1 rounded-full border px-2 text-[11px] tabular-nums"
                       title="Input / Output USD per 1M tokens"
@@ -628,10 +646,10 @@ function PendingModels({
                         Boolean(unlimitedMap[model.id] ?? model.unlimited),
                         {
                           ...(weightVal !== 1 ? { usageWeight: weightVal } : {}),
-                          ...(gateway && inStr !== undefined && inStr.trim() !== ""
+                          ...(editablePrice && effectiveIn !== undefined
                             ? { inPerToken: effectiveIn }
                             : {}),
-                          ...(gateway && outStr !== undefined && outStr.trim() !== ""
+                          ...(editablePrice && effectiveOut !== undefined
                             ? { outPerToken: effectiveOut }
                             : {}),
                         }
@@ -1214,8 +1232,9 @@ export default function ModelsPage() {
       )}
 
       <p className="text-muted-foreground text-xs leading-4">
-        New models come from OpenRouter, GPU Router, and MartLLM; each row shows
-        the API that serves it and lets you set its plan, multiplier, and price.
+        New models come from OpenRouter, GPU Router, MartLLM, and configured direct
+        providers; each row shows the API that serves it and lets you set its plan,
+        multiplier, and price.
         {!canManage &&
           " Your access is view-only; ask the owner to add model management."}
       </p>
