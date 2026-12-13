@@ -58,14 +58,10 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { redirect, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Conversation } from "./conversation"
 import { useChatCore } from "./use-chat-core"
 import { useChatOperations } from "./use-chat-operations"
 import { useFileUpload } from "./use-file-upload"
-
-const Conversation = dynamic(
-  () => import("./conversation").then((mod) => mod.Conversation),
-  { loading: () => <div className="h-full w-full" aria-busy="true" /> }
-)
 
 const FeedbackWidget = dynamic(
   () => import("./feedback-widget").then((mod) => mod.FeedbackWidget),
@@ -752,23 +748,6 @@ export function Chat({
   useEffect(() => {
     if (showOnboarding) rememberGreeting(stableGreeting, greetingName)
   }, [showOnboarding, stableGreeting, greetingName])
-
-  // Warm the conversation's chunk (the markdown pipeline: about 147 KB of
-  // compressed JS) once the home screen is idle, so the first message renders
-  // immediately instead of waiting for a download. On a chat with history the
-  // component is already mounted and this is a no-op.
-  useEffect(() => {
-    const warm = () => {
-      void import("./conversation").catch(() => {})
-    }
-    const idle = window.requestIdleCallback?.bind(window)
-    if (idle) {
-      const handle = idle(warm, { timeout: 2500 })
-      return () => window.cancelIdleCallback?.(handle)
-    }
-    const timer = window.setTimeout(warm, 1500)
-    return () => window.clearTimeout(timer)
-  }, [])
 
   // Once a message has been on screen, the greeting stays gone for the rest
   // of that turn. Back at an idle home screen it is a new visit again.

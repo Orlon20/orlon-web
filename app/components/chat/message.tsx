@@ -1,9 +1,15 @@
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
 import { Message as MessageType } from "@ai-sdk/react"
-import React, { useState } from "react"
-import { MessageAssistant } from "./message-assistant"
+import dynamic from "next/dynamic"
+import { useState } from "react"
 import { MessageUser } from "./message-user"
+import { ModelStatus } from "./search-activity"
+
+const MessageAssistant = dynamic(
+  () => import("./message-assistant").then((mod) => mod.MessageAssistant),
+  { loading: () => <ModelStatus label="Loading response" /> }
+)
 
 type MessageProps = {
   variant: MessageType["role"]

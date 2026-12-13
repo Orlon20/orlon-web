@@ -195,6 +195,7 @@ export function MessageUser({
             animateIn && "orlon-msg-user-in"
           )}
           markdown={true}
+          markdownFallback={children}
           ref={contentRef}
           components={{
             code: ({ children }) => <React.Fragment>{children}</React.Fragment>,

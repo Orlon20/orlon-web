@@ -5,9 +5,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import dynamic from "next/dynamic"
+import { lazy, Suspense } from "react"
 
-const Markdown = dynamic(() => import("./markdown").then((mod) => mod.Markdown))
+const Markdown = lazy(() => import("./markdown").then(({ Markdown }) => ({ default: Markdown })))
 
 export type MessageProps = {
   children: React.ReactNode
@@ -48,6 +48,7 @@ const MessageAvatar = ({
 export type MessageContentProps = {
   children: React.ReactNode
   markdown?: boolean
+  markdownFallback?: React.ReactNode
   className?: string
 } & React.ComponentProps<typeof Markdown> &
   React.HTMLProps<HTMLDivElement>
@@ -55,6 +56,7 @@ export type MessageContentProps = {
 const MessageContent = ({
   children,
   markdown = false,
+  markdownFallback,
   className,
   ...props
 }: MessageContentProps) => {
@@ -64,9 +66,15 @@ const MessageContent = ({
   )
 
   return markdown ? (
-    <Markdown className={classNames} {...props}>
-      {children as string}
-    </Markdown>
+    <Suspense
+      fallback={markdownFallback == null ? null : (
+        <div className={cn(classNames, "whitespace-pre-wrap")}>{markdownFallback}</div>
+      )}
+    >
+      <Markdown className={classNames} {...props}>
+        {children as string}
+      </Markdown>
+    </Suspense>
   ) : (
     <div className={classNames} {...props}>
       {children}

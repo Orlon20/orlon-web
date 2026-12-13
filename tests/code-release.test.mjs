@@ -25,7 +25,8 @@ test("the download dialog and admin use the same release version", async (t) => 
   const file = "orlon-code-win-x64.exe"
   await writeFile(join(folder, file), "fixture")
 
-  const publicVersion = async () => (await (await GET()).json()).version
+  const publicVersion = async () =>
+    (await (await GET(new Request("https://orlon.local/api/orlon/code-release"))).json()).version
   assert.equal(
     await publicVersion(),
     null,
