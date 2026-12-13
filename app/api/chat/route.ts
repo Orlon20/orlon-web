@@ -481,10 +481,12 @@ export async function POST(req: Request) {
     const finishRoute = timer.stage("route")
 
     // Hosted models all route through Orlon's pipeline, so only explicit local
-    // Ollama models ever need the local catalog. Skipping getAllModels() for
-    // hosted models keeps cold catalog reads and Ollama probes off first-token.
-    const isLocalOllama = model.startsWith("ollama:")
-    const allModels = isLocalOllama ? await getAllModels() : []
+    // Ollama models and GPU Router models (direct SDK, never pipeline-hosted)
+    // ever need the local catalog. Skipping getAllModels() for hosted models
+    // keeps cold catalog reads and Ollama probes off first-token.
+    const needsLocalConfig =
+      model.startsWith("ollama:") || model.startsWith("gpurouter:")
+    const allModels = needsLocalConfig ? await getAllModels() : []
     const modelConfig = allModels.find((m) => m.id === model)
     const capabilities = normalizeCapabilities(modelConfig)
     const thinkingEffort = parseThinkingEffort(requestedThinkingEffort)
@@ -600,8 +602,12 @@ export async function POST(req: Request) {
       .join("\n")
 
     // Route all hosted models through the Orlon API pipeline (sources, research, Smart UI, unified billing);
-    // only explicit local Ollama models use a direct local SDK adapter.
-    if (modelConfig?.providerId !== "ollama" || !modelConfig.apiSdk) {
+    // only explicit local Ollama models and GPU Router models (direct SDK,
+    // never pipeline-hosted) use a direct local SDK adapter.
+    const isDirectLocalModel =
+      modelConfig?.apiSdk &&
+      (modelConfig.providerId === "ollama" || modelConfig.providerId === "gpu-router")
+    if (!isDirectLocalModel) {
       if (useComposioForTurn && signedInUsername) {
         const composioResponse = await orlonComposioStream({
           request: req,
@@ -1025,7 +1031,7 @@ export async function POST(req: Request) {
       timeZone,
       complexity: intent.complexity,
     })
-    const provider = modelConfig.apiSdk(apiKey, { enableSearch: searching })
+    const provider = modelConfig.apiSdk!(apiKey, { enableSearch: searching })
     let localTools: ToolSet = {}
     let localComposioNote = ""
     if (useComposioForTurn && signedInUsername && activeConnectedApps.length > 0) {

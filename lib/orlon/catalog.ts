@@ -1,3 +1,4 @@
+import { gpurouterModels } from "@/lib/models/data/gpurouter"
 import type { ModelConfig } from "@/lib/models/types"
 import { keepAlive } from "@/lib/server/background"
 
@@ -138,6 +139,33 @@ const PROVIDER_LABELS: Record<string, string> = {
 
 const KNOWN_TIERS = new Set<OrlonTier>(["free", "go", "plus", "pro"])
 
+/**
+ * GPU Router models ride along on the upstream catalog, appended after it.
+ *
+ * Their `gpurouter:` ids are namespaced, so they can never collide with an
+ * upstream id — and if upstream ever serves one itself, the upstream entry
+ * wins (the local copy is skipped). The local entries are direct-SDK models
+ * (see `apiSdk` in lib/models/data/gpurouter.ts), never hosted by the Orlon
+ * pipeline, so they must stay out of `/v1/models` requests. Locking mirrors
+ * the guest rule below: guests see them listed but locked; signed-in users
+ * reach them through the direct path in /api/chat once the platform key (or
+ * their own BYOK key) is available.
+ */
+function withGpuRouterModels(
+  models: ModelConfig[],
+  viewer: CatalogViewer
+): ModelConfig[] {
+  const known = new Set(models.map((m) => m.id))
+  const extra = gpurouterModels.filter((m) => !known.has(m.id))
+  if (extra.length === 0) return models
+  const mapped = extra.map((m) =>
+    viewer.token
+      ? { ...m, accessible: true, requiresAccount: false }
+      : { ...m, accessible: false, requiresAccount: true }
+  )
+  return [...models, ...mapped]
+}
+
 function cleanText(value: unknown, max = 240): string {
   if (typeof value !== "string") return ""
   return value
@@ -264,10 +292,11 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
       throw new Error("Orlon returned an empty model catalog")
     }
 
+    const merged = withGpuRouterModels(models, viewer)
     const fetchedAt = Date.now()
     if (caches.size > 200) caches.clear()
-    caches.set(viewer.key, { models, fetchedAt })
-    return { models, fetchedAt, stale: false }
+    caches.set(viewer.key, { models: merged, fetchedAt })
+    return { models: merged, fetchedAt, stale: false }
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load Orlon models"
@@ -282,7 +311,14 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
       }
     }
 
-    return { models: [], fetchedAt: null, stale: false, error: message }
+    // The upstream list is down: still offer the direct GPU Router models,
+    // so the selector keeps eight real models instead of an error state.
+    return {
+      models: withGpuRouterModels([], viewer),
+      fetchedAt: null,
+      stale: false,
+      error: message,
+    }
   }
 }
 
