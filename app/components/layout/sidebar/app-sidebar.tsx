@@ -358,6 +358,8 @@ export function AppSidebar() {
         setSettingsTab("appearance")
       } else if (detail?.tab && detail.tab !== "subscription" && detail.tab !== "apps") {
         setSettingsTab(detail.tab as SettingsTab)
+      } else {
+        setSettingsTab(undefined)
       }
       setSettingsOpen(true)
     }

@@ -98,7 +98,7 @@ export function DialogPublish() {
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-icon hover:text-foreground hover:bg-muted active:bg-muted/70 bg-background rounded-full transition-colors"
+            className="text-muted-icon hover:text-foreground hover:bg-accent size-11 rounded-[10px] transition-colors md:size-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             onClick={handlePublish}
             disabled={isLoading}
           >

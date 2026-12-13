@@ -64,7 +64,8 @@ export function ChatTitleMenu({ className }: { className?: string }) {
                 <button
                   type="button"
                   aria-label={`Chat options for ${title}`}
-                  className="text-foreground/90 hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-2.5 pl-3.5 text-[14px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:h-11"
+                  title={title}
+                  className="text-foreground/90 hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring flex h-11 max-w-full min-w-0 items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:h-9 md:px-3 pointer-coarse:min-h-11"
                 >
                   <span className="truncate">{title}</span>
                   <ChevronDown className="text-muted-foreground size-3.5 shrink-0" strokeWidth={2} />

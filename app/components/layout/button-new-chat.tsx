@@ -32,10 +32,12 @@ export function ButtonNewChat() {
       <TooltipTrigger asChild>
         <Link
           href="/"
-          onClick={() => triggerNewChat({ signedIn })}
-          className="bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90 active:bg-sidebar-primary/80 focus-visible:ring-ring grid size-11 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px]"
+          onNavigate={(event) => {
+            if (!triggerNewChat({ signedIn })) event.preventDefault()
+          }}
+          className="text-foreground/85 hover:bg-accent active:bg-selected focus-visible:ring-ring grid size-11 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px]"
           prefetch
-          aria-label="New Chat"
+          aria-label="New chat"
         >
           <SquarePen className="size-5" strokeWidth={1.8} />
         </Link>
