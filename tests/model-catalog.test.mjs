@@ -31,6 +31,7 @@ function loadTs(relativePath, name) {
 function loadCatalog(name) {
   const source = readFileSync(join(root, "lib/orlon/catalog.ts"), "utf8")
     .replaceAll("@/lib/models/data/gpurouter", "./gpurouter-lib-data.mjs")
+    .replaceAll("@/lib/models/data/martllm", "./martllm-lib-data.mjs")
     .replaceAll("@/lib/models/types", "./model-types.mjs")
     .replaceAll("@/lib/server/background", "./background.mjs")
   const { outputText } = ts.transpileModule(source, {
@@ -43,6 +44,7 @@ function loadCatalog(name) {
 
 const utilsFile = loadTs("lib/model-store/utils.ts", "utils")
 const gpurouterLibFile = loadTs("lib/gpurouter.ts", "gpurouter-lib")
+const martllmLibFile = loadTs("lib/martllm.ts", "martllm-lib")
 
 // gpurouter.ts (the data file) imports createGpuRouter from "@/lib/gpurouter".
 {
@@ -52,6 +54,14 @@ const gpurouterLibFile = loadTs("lib/gpurouter.ts", "gpurouter-lib")
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   })
   writeFileSync(join(workDir, "gpurouter-lib-data.mjs"), outputText)
+}
+{
+  const source = readFileSync(join(root, "lib/models/data/martllm.ts"), "utf8")
+    .replaceAll("@/lib/martllm", "./martllm-lib.mjs")
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  })
+  writeFileSync(join(workDir, "martllm-lib-data.mjs"), outputText)
 }
 loadTs("lib/models/types.ts", "model-types")
 loadTs("lib/server/background.ts", "background")
@@ -99,7 +109,7 @@ const notHidden = () => false
 
 test("catalog keeps every upstream model, including locked ones", async () => {
   const result = await getOrlonModels(true, GUEST_VIEWER)
-  const upstream = result.models.filter((m) => !m.id.startsWith("gpurouter:"))
+  const upstream = result.models.filter((m) => !m.id.startsWith("gpurouter:") && !m.id.startsWith("martllm:"))
   assert.equal(upstream.length, upstreamModels.length)
   assert.deepEqual(
     upstream.map((m) => m.id).sort(),
@@ -195,7 +205,7 @@ test("hidden model preferences remove only the hidden models", async () => {
 
 test("search matches name, provider and id, case-insensitively", async () => {
   const { models } = await getOrlonModels(true, GUEST_VIEWER)
-  const upstreamOnly = models.filter((m) => !m.id.startsWith("gpurouter:"))
+  const upstreamOnly = models.filter((m) => !m.id.startsWith("gpurouter:") && !m.id.startsWith("martllm:"))
   assert.deepEqual(
     filterAndSortModels(upstreamOnly, [], "GEMINI", notHidden).map((m) => m.id),
     ["google/gemini-free"]
@@ -213,6 +223,24 @@ test("search matches name, provider and id, case-insensitively", async () => {
   assert.ok(gpu.length > 0 && gpu.every((m) => m.id.startsWith("gpurouter:")))
 })
 
+test("MartLLM models ride along like GPU Router models", async () => {
+  const { martllmModels } = await import("../lib/models/data/martllm.ts")
+  const guest = await getOrlonModels(true, GUEST_VIEWER)
+  const guestMart = guest.models.filter((m) => m.id.startsWith("martllm:"))
+  assert.equal(guestMart.length, martllmModels.length)
+  for (const m of guestMart) {
+    assert.equal(m.accessible, false, m.id)
+    assert.equal(m.requiresAccount, true, m.id)
+    assert.equal(m.providerId, "martllm")
+    assert.equal(m.provider, "MartLLM")
+    assert.equal(typeof m.apiSdk, "function", m.id)
+  }
+  const found = filterAndSortModels(guest.models, [], "via MartLLM", notHidden)
+  // provider label search should surface MartLLM routes
+  const byProvider = filterAndSortModels(guest.models, [], "MartLLM", notHidden)
+  assert.ok(byProvider.length > 0 && byProvider.every((m) => m.id.startsWith("martllm:")))
+})
+
 test("an empty upstream response is reported as an error, not a successful empty list", async () => {
   // The client must see an error state rather than silently showing no models.
   // The local GPU Router models still ride along so the selector is not empty.
@@ -227,7 +255,7 @@ test("an empty upstream response is reported as an error, not a successful empty
   try {
     const result = await emptyCatalog.getOrlonModels(true, { token: null, key: "empty" })
     assert.ok(result.models.length > 0, "GPU Router models still ride along")
-    assert.ok(result.models.every((m) => m.id.startsWith("gpurouter:")))
+    assert.ok(result.models.every((m) => m.id.startsWith("gpurouter:") || m.id.startsWith("martllm:")))
     assert.equal(result.stale, false)
     assert.match(result.error ?? "", /empty model catalog/)
   } finally {

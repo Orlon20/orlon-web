@@ -78,6 +78,18 @@ function moneyPerMillion(value: number | undefined) {
   return `$${((value as number) * 1_000_000).toFixed(2)}`
 }
 
+/**
+ * Which API serves a model: namespaced gateway ids (`martllm:` /
+ * `gpurouter:`) label the gateway; anything else is served by its direct
+ * provider (upstream catalog). Derived from the id so discovered and live
+ * rows are always labelled, even before upstream names a provider.
+ */
+function sourceApiOf(model: { id: string; provider?: string }) {
+  if (model.id.startsWith("martllm:")) return "via MartLLM"
+  if (model.id.startsWith("gpurouter:")) return "via GPU Router"
+  return model.provider || model.id.split("/")[0] || "Direct"
+}
+
 function ModelEditDialog({
   model,
   onClose,
@@ -188,7 +200,9 @@ function ModelEditDialog({
             </label>
           </div>
           <div className="border-border/50 bg-muted/40 rounded-md border px-2.5 py-2 text-xs leading-4">
-            <p className="font-medium">Provider: {model.provider || "—"}</p>
+            <p className="font-medium">
+              Provider: {model.provider || "—"} · {sourceApiOf(model)}
+            </p>
             <p className="text-muted-foreground mt-0.5">
               Provider credentials and endpoints stay in the deployment. The
               owner API edits the public catalogue entry, not secrets.
@@ -265,7 +279,7 @@ function PendingModels({
   return (
     <Panel
       title="New models"
-      hint="Live GPU Router models available for review"
+      hint="Live GPU Router and MartLLM models available for review"
       action={
         <div className="flex items-center gap-1.5">
           {data?.autoSynced && <Chip tone="success">Auto-sync on</Chip>}
@@ -343,7 +357,7 @@ function PendingModels({
         <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
           {models.length
             ? "No discovered model matches this search."
-            : "No new models from GPU Router."}
+            : "No new models from GPU Router or MartLLM."}
         </p>
       ) : (
         <div className="divide-border/40 divide-y">
@@ -364,7 +378,7 @@ function PendingModels({
                         {model.name}
                       </p>
                       <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
-                        {model.provider || model.id.split("/")[0]}
+                        {sourceApiOf(model)}
                       </span>
                       {model.vision && (
                         <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
@@ -584,7 +598,7 @@ export default function ModelsPage() {
       setCheckError(
         error instanceof Error
           ? error
-          : new Error("Could not refresh the GPU Router catalog.")
+          : new Error("Could not refresh the gateway catalog.")
       )
     } finally {
       setChecking(false)
@@ -779,7 +793,7 @@ export default function ModelsPage() {
                           {model.name}
                         </p>
                         <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
-                          {model.provider || model.id.split("/")[0]}
+                          {sourceApiOf(model)}
                         </span>
                         {model.vision && (
                           <span className="bg-muted/55 text-muted-foreground rounded-md px-1.5 py-0.5 text-[11px]">
@@ -893,7 +907,8 @@ export default function ModelsPage() {
       )}
 
       <p className="text-muted-foreground text-xs leading-4">
-        New models come from GPU Router. Approvals take effect immediately.
+        New models come from GPU Router and MartLLM; each row shows the API
+        that serves it. Approvals take effect immediately.
         {!canManage &&
           " Your access is view-only; ask the owner to add model management."}
       </p>

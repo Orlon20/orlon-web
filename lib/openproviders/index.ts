@@ -1,5 +1,6 @@
 import { anthropic, createAnthropic } from "@ai-sdk/anthropic"
 import { createGpuRouter } from "@/lib/gpurouter"
+import { createMartLLM } from "@/lib/martllm"
 import { createGoogleGenerativeAI, google } from "@ai-sdk/google"
 import { createMistral, mistral } from "@ai-sdk/mistral"
 import { createOpenAI, openai } from "@ai-sdk/openai"
@@ -11,6 +12,7 @@ import type {
   AnthropicModel,
   GeminiModel,
   GpuRouterModel,
+  MartLLMModel,
   MistralModel,
   OllamaModel,
   OpenAIModel,
@@ -29,6 +31,9 @@ type OllamaProviderSettings = OpenAIChatSettings // Ollama uses OpenAI-compatibl
 type GpuRouterProviderSettings = Parameters<
   ReturnType<typeof createGpuRouter>
 >[1]
+type MartLLMProviderSettings = Parameters<
+  ReturnType<typeof createMartLLM>
+>[1]
 
 type ModelSettings<T extends SupportedModel> = T extends OpenAIModel
   ? OpenAIChatSettings
@@ -46,7 +51,9 @@ type ModelSettings<T extends SupportedModel> = T extends OpenAIModel
               ? OllamaProviderSettings
               : T extends GpuRouterModel
                 ? GpuRouterProviderSettings
-                : never
+                : T extends MartLLMModel
+                  ? MartLLMProviderSettings
+                  : never
 
 export type OpenProvidersOptions<T extends SupportedModel> = ModelSettings<T>
 
@@ -169,6 +176,15 @@ export function openproviders<T extends SupportedModel>(
     return gpuRouterProvider(
       catalogId,
       settings as GpuRouterProviderSettings
+    )
+  }
+
+  if (provider === "martllm") {
+    const catalogId = (modelId as string).replace(/^martllm:/, "")
+    const martllmProvider = createMartLLM(apiKey)
+    return martllmProvider(
+      catalogId,
+      settings as MartLLMProviderSettings
     )
   }
 

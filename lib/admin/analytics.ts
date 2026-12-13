@@ -420,6 +420,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   stepfun: "StepFun",
   upstage: "Upstage",
   "gpu-router": "GPU Router",
+  martllm: "MartLLM",
   "cloudflare/@cf": "Cloudflare",
   orlon: "Orlon",
   perception: "Perception",

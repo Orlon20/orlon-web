@@ -48,6 +48,13 @@ export async function getEffectiveApiKey(
           .catch(() => null)
       : null
 
+  const martllmKey =
+    provider === "martllm"
+      ? await import("./admin/martllm-key-store.ts")
+          .then((m) => m.dashboardMartLLMKey())
+          .catch(() => null)
+      : null
+
   const envKeyMap: Record<ProviderWithoutOllama, string | undefined> = {
     openai: env.OPENAI_API_KEY,
     mistral: env.MISTRAL_API_KEY,
@@ -56,6 +63,7 @@ export async function getEffectiveApiKey(
     anthropic: env.ANTHROPIC_API_KEY,
     xai: env.XAI_API_KEY,
     "gpu-router": gpuRouterKey || env.GPU_ROUTER_API_KEY || undefined,
+    martllm: martllmKey || env.MARTLLM_API_KEY || undefined,
   }
 
   return envKeyMap[provider] || null

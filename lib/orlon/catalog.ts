@@ -1,4 +1,5 @@
 import { gpurouterModels } from "@/lib/models/data/gpurouter"
+import { martllmModels } from "@/lib/models/data/martllm"
 import type { ModelConfig } from "@/lib/models/types"
 import { keepAlive } from "@/lib/server/background"
 
@@ -197,7 +198,9 @@ function withGpuRouterModels(
   viewer: CatalogViewer
 ): ModelConfig[] {
   const known = new Set(models.map((m) => m.id))
-  const extra = gpurouterModels.filter((m) => !known.has(m.id))
+  const extra = [...gpurouterModels, ...martllmModels].filter(
+    (m) => !known.has(m.id)
+  )
   if (extra.length === 0) return models
   const mapped = extra.map((m) =>
     viewer.token
@@ -356,8 +359,8 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
       }
     }
 
-    // The upstream list is down: still offer the direct GPU Router models,
-    // so the selector keeps eight real models instead of an error state.
+    // The upstream list is down: still offer the direct GPU Router and
+    // MartLLM models, so the selector keeps real models instead of an error.
     return {
       models: withGpuRouterModels([], viewer),
       fetchedAt: null,

@@ -3,6 +3,7 @@ import Claude from "@/components/icons/claude"
 import DeepSeek from "@/components/icons/deepseek"
 import Gemini from "@/components/icons/gemini"
 import GpuRouter from "@/components/icons/gpurouter"
+import MartLLM from "@/components/icons/martllm"
 import Google from "@/components/icons/google"
 import Grok from "@/components/icons/grok"
 import Meta from "@/components/icons/meta"
@@ -24,6 +25,11 @@ export const PROVIDERS: Provider[] = [
     id: "gpu-router",
     name: "GPU Router",
     icon: GpuRouter,
+  },
+  {
+    id: "martllm",
+    name: "MartLLM",
+    icon: MartLLM,
   },
   {
     id: "openai",

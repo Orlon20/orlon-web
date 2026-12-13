@@ -602,11 +602,13 @@ export async function POST(req: Request) {
       .join("\n")
 
     // Route all hosted models through the Orlon API pipeline (sources, research, Smart UI, unified billing);
-    // only explicit local Ollama models and GPU Router models (direct SDK,
-    // never pipeline-hosted) use a direct local SDK adapter.
+    // only explicit local Ollama models and GPU Router / MartLLM models
+    // (direct SDK, never pipeline-hosted) use a direct local SDK adapter.
     const isDirectLocalModel =
       modelConfig?.apiSdk &&
-      (modelConfig.providerId === "ollama" || modelConfig.providerId === "gpu-router")
+      (modelConfig.providerId === "ollama" ||
+        modelConfig.providerId === "gpu-router" ||
+        modelConfig.providerId === "martllm")
     if (!isDirectLocalModel) {
       if (useComposioForTurn && signedInUsername) {
         const composioResponse = await orlonComposioStream({

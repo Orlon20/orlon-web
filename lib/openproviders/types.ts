@@ -122,6 +122,16 @@ export type GpuRouterModel =
   | "gpurouter:deepseek/deepseek-v4-flash"
   | "gpurouter:x-ai/grok-4.3"
 
+export type MartLLMModel =
+  | "martllm:anthropic/claude-sonnet-5"
+  | "martllm:anthropic/claude-sonnet-4.6"
+  | "martllm:anthropic/claude-haiku-4.5"
+  | "martllm:openai/gpt-4.1"
+  | "martllm:openai/gpt-4.1-mini"
+  | "martllm:google/gemini-2.5-flash-lite"
+  | "martllm:deepseek/deepseek-v4-flash"
+  | "martllm:x-ai/grok-4.3"
+
 // Static Ollama models for type safety
 export type StaticOllamaModel = "llama3.2:latest" | "qwen2.5-coder:latest"
 
@@ -137,6 +147,7 @@ export type Provider =
   | "xai"
   | "ollama"
   | "gpu-router"
+  | "martllm"
 
 export type SupportedModel =
   | OpenAIModel
@@ -147,3 +158,4 @@ export type SupportedModel =
   | XaiModel
   | OllamaModel
   | GpuRouterModel
+  | MartLLMModel

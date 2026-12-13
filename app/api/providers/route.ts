@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
       xai: process.env.XAI_API_KEY,
       "gpu-router":
         process.env.GPU_ROUTER_API_KEY || process.env.GPUROUTER_API_KEY,
+      martllm: process.env.MARTLLM_API_KEY,
     }
 
     return NextResponse.json({

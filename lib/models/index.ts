@@ -3,6 +3,7 @@ import { claudeModels } from "./data/claude"
 import { deepseekModels } from "./data/deepseek"
 import { geminiModels } from "./data/gemini"
 import { gpurouterModels } from "./data/gpurouter"
+import { martllmModels } from "./data/martllm"
 import { grokModels } from "./data/grok"
 import { mistralModels } from "./data/mistral"
 import { getOllamaModels, ollamaModels } from "./data/ollama"
@@ -21,6 +22,7 @@ const STATIC_MODELS: ModelConfig[] = [
   ...geminiModels,
   ...ollamaModels, // Static fallback Ollama models
   ...gpurouterModels,
+  ...martllmModels,
 ]
 
 // Dynamic models cache
