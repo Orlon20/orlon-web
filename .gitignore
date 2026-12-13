@@ -49,6 +49,7 @@ next-env.d.ts
 
 # local admin access grants, MFA secrets and security log
 .orlon-admin/
+/.data/
 
 # bun
 bun.lockb

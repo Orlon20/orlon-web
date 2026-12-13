@@ -126,7 +126,7 @@ test("ping without a key fails with a clear, actionable error", async () => {
   try {
     await assert.rejects(
       () => pingGpuRouter("anthropic/claude-sonnet-5"),
-      /GPU_ROUTER_API_KEY is not set/
+      /No GPU Router key is set/
     )
   } finally {
     if (saved !== undefined) process.env.GPU_ROUTER_API_KEY = saved

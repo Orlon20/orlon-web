@@ -17,6 +17,14 @@ import {
   setCodeModelWeight,
   setCodeUnlimitedModel,
 } from "@/lib/admin/unlimited-store"
+import {
+  deleteGpuRouterKey,
+  GPU_ROUTER_PLATFORM_KEY_NAME,
+  gpuRouterKeyView,
+  readGpuRouterKeyRecord,
+  saveGpuRouterKey,
+} from "@/lib/admin/gpu-router-key-store"
+import { pingGpuRouter, resolveGpuRouterApiKey } from "@/lib/gpurouter"
 import { invalidateOrlonCatalog } from "@/lib/orlon/catalog"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -24,6 +32,153 @@ export const dynamic = "force-dynamic"
 
 const MAX_BODY = 1_000_000
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"])
+const GPU_ROUTER_CHECK_MODEL = "openai/gpt-4.1-mini"
+
+type PlatformKeyView = {
+  name: string
+  label: string
+  use: string
+  source: "dashboard" | "cloudflare" | "missing"
+  lastFour: string | null
+  changedAt: number | null
+  unreadable: boolean
+}
+
+function parseBodyJson(body: string | undefined): Record<string, unknown> {
+  if (!body) return {}
+  try {
+    const parsed = JSON.parse(body) as unknown
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * GPU Router is not known to the upstream console's platform-keys list, so
+ * its row (and its save/delete/check) is handled here against the local
+ * encrypted store. Every other key keeps proxying upstream unchanged.
+ */
+async function handleGpuRouterPlatformKey(
+  request: NextRequest,
+  method: string,
+  path: string,
+  body: string | undefined
+): Promise<NextResponse | null> {
+  const isList = path === "/platform-keys"
+  const isCheck = path === "/platform-keys/check"
+  if (!isList && !isCheck) return null
+
+  // GET /platform-keys proxies upstream and merges this key into the list
+  // (see appendGpuRouterKeyToList); only writes/checks for this one key are
+  // handled locally here.
+  if (method === "GET") return null
+
+  if (method === "POST" && isList) {
+    const payload = parseBodyJson(body)
+    if (payload.name !== GPU_ROUTER_PLATFORM_KEY_NAME) return null
+    const value = typeof payload.value === "string" ? payload.value : ""
+    if (!value.trim()) {
+      return authJson({ error: "Paste the GPU Router key first." }, 400)
+    }
+    try {
+      const record = await saveGpuRouterKey(value)
+      return authJson(
+        {
+          ok: true,
+          name: GPU_ROUTER_PLATFORM_KEY_NAME,
+          source: "dashboard",
+          lastFour: record.lastFour,
+          changedAt: record.changedAt,
+        },
+        200
+      )
+    } catch (error) {
+      return authJson(
+        {
+          error:
+            error instanceof Error
+              ? error.message
+              : "Couldn’t save that key. Try again.",
+        },
+        400
+      )
+    }
+  }
+
+  if (method === "DELETE" && isList) {
+    const name = request.nextUrl.searchParams.get("name")
+    if (name !== GPU_ROUTER_PLATFORM_KEY_NAME) return null
+    const existed = await deleteGpuRouterKey().catch(() => false)
+    return authJson(
+      { ok: true, name: GPU_ROUTER_PLATFORM_KEY_NAME, removed: existed },
+      200
+    )
+  }
+
+  if (method === "POST" && isCheck) {
+    const payload = parseBodyJson(body)
+    if (payload.name !== GPU_ROUTER_PLATFORM_KEY_NAME) return null
+    const candidate = typeof payload.value === "string" ? payload.value.trim() : ""
+    const key = candidate || (await resolveGpuRouterApiKey())
+    if (!key) {
+      return authJson(
+        {
+          ok: false,
+          detail:
+            "No GPU Router key is set. Add one here, or set GPU_ROUTER_API_KEY on the server.",
+        },
+        200
+      )
+    }
+    try {
+      const { text, model } = await pingGpuRouter(GPU_ROUTER_CHECK_MODEL, key)
+      void text
+      return authJson(
+        {
+          ok: true,
+          detail: `This key works — GPU Router answered with ${model}.`,
+        },
+        200
+      )
+    } catch (error) {
+      return authJson(
+        {
+          ok: false,
+          detail:
+            error instanceof Error
+              ? error.message
+              : "GPU Router didn’t answer. Check the key and try again.",
+        },
+        200
+      )
+    }
+  }
+
+  return null
+}
+
+async function appendGpuRouterKeyToList(
+  text: string
+): Promise<{ text: string; appended: boolean }> {
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>
+    const keys = Array.isArray(parsed.keys)
+      ? (parsed.keys as PlatformKeyView[])
+      : []
+    if (keys.some((k) => k?.name === GPU_ROUTER_PLATFORM_KEY_NAME)) {
+      return { text, appended: false }
+    }
+    const record = await readGpuRouterKeyRecord().catch(() => null)
+    const view = await gpuRouterKeyView(record)
+    parsed.keys = [...keys, view]
+    return { text: JSON.stringify(parsed), appended: true }
+  } catch {
+    return { text, appended: false }
+  }
+}
 
 async function forward(
   request: NextRequest,
@@ -108,6 +263,29 @@ async function forward(
     }
   }
 
+  // GPU Router's platform key is stored locally (the upstream console does
+  // not know this provider). Its check/save/delete never leave this server;
+  // the audit trail below still records the write.
+  {
+    const local = await handleGpuRouterPlatformKey(request, method, path, body)
+    if (local) {
+      if (method !== "GET") {
+        await appendAudit({
+          actorId: String(gate.user.created),
+          actorUsername: gate.user.username,
+          action: "api.write.finished",
+          target: path,
+          detail: {
+            method,
+            status: local.status,
+            local: "gpu-router-platform-key",
+          },
+        }).catch(() => undefined)
+      }
+      return local
+    }
+  }
+
   let serverKey: string
   try {
     serverKey = ownerApiKey()
@@ -165,6 +343,14 @@ async function forward(
       target: path,
       detail: { method, reason: "unreachable" },
     }).catch(() => undefined)
+    if (method === "GET" && path === "/platform-keys") {
+      const record = await readGpuRouterKeyRecord().catch(() => null)
+      const view = await gpuRouterKeyView(record)
+      return authJson(
+        { keys: [view], refreshSeconds: 30, degraded: true },
+        200
+      )
+    }
     return authJson(
       { error: "The admin API can’t be reached right now. Try again." },
       503
@@ -172,6 +358,11 @@ async function forward(
   }
 
   let text = await upstream.text()
+
+  if (upstream.ok && method === "GET" && path === "/platform-keys") {
+    const merged = await appendGpuRouterKeyToList(text)
+    text = merged.text
+  }
 
   if (upstream.ok) {
     if (method === "GET" && path === "/config") {

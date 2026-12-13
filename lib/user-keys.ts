@@ -39,6 +39,15 @@ export async function getEffectiveApiKey(
     if (userKey) return userKey
   }
 
+  // A GPU Router key saved in the admin console (/admin/keys) sits between a
+  // per-user BYOK key and the environment variable, matching the panel.
+  const gpuRouterKey =
+    provider === "gpu-router"
+      ? await import("./admin/gpu-router-key-store.ts")
+          .then((m) => m.dashboardGpuRouterKey())
+          .catch(() => null)
+      : null
+
   const envKeyMap: Record<ProviderWithoutOllama, string | undefined> = {
     openai: env.OPENAI_API_KEY,
     mistral: env.MISTRAL_API_KEY,
@@ -47,7 +56,7 @@ export async function getEffectiveApiKey(
     anthropic: env.ANTHROPIC_API_KEY,
     xai: env.XAI_API_KEY,
     openrouter: env.OPENROUTER_API_KEY,
-    "gpu-router": env.GPU_ROUTER_API_KEY || undefined,
+    "gpu-router": gpuRouterKey || env.GPU_ROUTER_API_KEY || undefined,
   }
 
   return envKeyMap[provider] || null
