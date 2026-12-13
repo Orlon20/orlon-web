@@ -45,3 +45,14 @@ test("stored projects are validated, de-duplicated and sorted newest first", () 
   assert.equal(list[1].instructions, "")
   assert.deepEqual(parseProjects("nope"), [])
 })
+
+test("out-of-range epochs fall back without losing the project list", () => {
+  const valid = "2026-01-01T00:00:00.000Z"
+  for (const invalid of [1e20, "99999999999999999999"]) {
+    const [project] = parseProjects([
+      { id: "a", name: "Notes", created_at: invalid, updated_at: valid },
+    ])
+    assert.equal(project.created_at, valid)
+    assert.equal(project.updated_at, valid)
+  }
+})

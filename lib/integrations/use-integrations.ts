@@ -73,13 +73,33 @@ export function openConnectWindow(url: string, onSettled?: () => void) {
   }
 }
 
-export function useIntegrations(search = "") {
+export function useIntegrationDirectory(search = "", enabled = true) {
   const { account } = useOrlonAccount()
-  const queryClient = useQueryClient()
-  const signedIn = account.state === "signedIn"
-  const username = signedIn ? account.user.username : null
+  const username = account.state === "signedIn" ? account.user.username : null
   const trimmedSearch = search.trim()
-  const queryKey = ["orlon-integrations", username, trimmedSearch]
+  return useQuery({
+    queryKey: ["orlon-integrations", username, trimmedSearch],
+    enabled: enabled && Boolean(username),
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async ({ signal }): Promise<IntegrationsDirectoryResponse> => {
+      const qs = new URLSearchParams()
+      if (trimmedSearch) qs.set("q", trimmedSearch)
+      const url = qs.size ? `/api/integrations?${qs.toString()}` : "/api/integrations"
+      const response = await fetch(url, { signal })
+      if (!response.ok) {
+        throw new Error(await parseErrorMessage(response, "Apps are unavailable right now."))
+      }
+      return response.json()
+    },
+  })
+}
+
+export function useIntegrations() {
+  const { account } = useOrlonAccount()
+  const signedIn = account.state === "signedIn"
+  const queryClient = useQueryClient()
+  const query = useIntegrationDirectory()
 
   const invalidateAll = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ["orlon-integrations"] })
@@ -109,23 +129,6 @@ export function useIntegrations(search = "") {
       channel?.close()
     }
   }, [signedIn, invalidateAll])
-
-  const query = useQuery({
-    queryKey,
-    enabled: Boolean(username),
-    staleTime: 30_000,
-    retry: false,
-    queryFn: async ({ signal }): Promise<IntegrationsDirectoryResponse> => {
-      const qs = new URLSearchParams()
-      if (trimmedSearch) qs.set("q", trimmedSearch)
-      const url = qs.size ? `/api/integrations?${qs.toString()}` : "/api/integrations"
-      const response = await fetch(url, { signal })
-      if (!response.ok) {
-        throw new Error(await parseErrorMessage(response, "Apps are unavailable right now."))
-      }
-      return response.json()
-    },
-  })
 
   const connect = useMutation({
     mutationFn: async (toolkit: string) => {

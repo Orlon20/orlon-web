@@ -108,8 +108,8 @@ export function Delta({
   if (Math.abs(rounded) < 1) {
     return (
       <span className="text-muted-foreground inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums">
-        <Minus className="size-3" strokeWidth={2} />
-        {label ?? "flat"}
+        <Minus aria-hidden className="size-3" strokeWidth={2} />
+        0% {label && <span className="sr-only">{label}</span>}
       </span>
     )
   }
@@ -124,8 +124,9 @@ export function Delta({
       )}
       title={label}
     >
-      <Icon className="size-3" strokeWidth={2} />
-      {Math.abs(rounded)}%
+      <Icon aria-hidden className="size-3" strokeWidth={2} />
+      {up ? "+" : "−"}{Math.abs(rounded)}%
+      {label && <span className="sr-only"> {label}</span>}
     </span>
   )
 }

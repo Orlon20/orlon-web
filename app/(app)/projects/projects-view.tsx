@@ -11,6 +11,9 @@ import {
   ProjectFormDialog,
 } from "@/app/components/projects/project-dialogs"
 import { useDelayedLoading } from "@/app/hooks/use-delayed-loading"
+import { WorkspacePage } from "@/app/components/layout/workspace-page"
+import { SearchField } from "@/components/ui/search-field"
+import { formatProjectDate } from "@/lib/projects/format"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,33 +29,13 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
-  Search,
-  SlidersHorizontal,
   SquarePen,
   Trash2,
-  X,
 } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 
 const ICON = { className: "size-4 shrink-0", strokeWidth: 1.8 } as const
-
-/** "Today", "Yesterday", "3 days ago", then a date. */
-export function whenOf(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ""
-  const start = (x: Date) =>
-    new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
-  const days = Math.round((start(new Date()) - start(d)) / 86_400_000)
-  if (days <= 0) return "Today"
-  if (days === 1) return "Yesterday"
-  if (days < 7) return `${days} days ago`
-  return d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }),
-  })
-}
 
 function ProjectCard({
   project,
@@ -66,18 +49,18 @@ function ProjectCard({
   onDelete: () => void
 }) {
   return (
-    <li className="group/card relative">
-      <div className="bg-card/80 hover:bg-accent/55 ease-standard flex h-full flex-col rounded-3xl transition-colors duration-(--duration-hover)">
+    <li className="group/card relative min-w-0">
+      <div className="bg-card border-border/65 hover:border-border hover:bg-accent/40 ease-standard flex h-full flex-col rounded-2xl border transition-colors duration-(--duration-hover)">
         <Link
           href={`/p/${project.id}`}
-          className="focus-visible:ring-ring flex flex-1 flex-col gap-3 rounded-3xl p-4.5 outline-none focus-visible:ring-[3px] sm:p-5"
+          className="focus-visible:ring-ring flex flex-1 flex-col gap-4 rounded-2xl p-4 outline-none focus-visible:ring-[3px] sm:p-5"
         >
           <span className="flex items-center gap-3 pr-9">
-            <span className="bg-(--chip) text-foreground/80 grid size-10 shrink-0 place-items-center rounded-2xl">
+            <span className="bg-(--chip) text-foreground/80 grid size-10 shrink-0 place-items-center rounded-xl">
               <FolderOpen {...ICON} data-icon-motion="folder-open" />
             </span>
             <span className="min-w-0">
-              <span className="text-foreground block truncate text-[14.5px] leading-tight font-medium">
+              <span className="text-foreground block truncate text-base leading-5 font-medium">
                 {project.name}
               </span>
               <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums">
@@ -85,26 +68,13 @@ function ProjectCard({
                   {count} {count === 1 ? "chat" : "chats"}
                 </span>
                 <span aria-hidden>·</span>
-                <span>{whenOf(project.updated_at)}</span>
+                <time dateTime={project.updated_at}>{formatProjectDate(project.updated_at)}</time>
               </span>
             </span>
           </span>
-          <span
-            className={cn(
-              "line-clamp-2 min-h-10 text-[13px] leading-5",
-              project.instructions
-                ? "text-foreground/75"
-                : "text-muted-foreground/65"
-            )}
-          >
-            {project.instructions || "No custom instructions yet."}
+          <span className="text-muted-foreground line-clamp-2 text-sm leading-5 wrap-anywhere">
+            {project.instructions || "No project instructions"}
           </span>
-          {project.instructions && (
-            <span className="text-muted-foreground mt-auto inline-flex w-fit items-center gap-1.5 pt-0.5 text-[11.5px] font-medium">
-              <SlidersHorizontal className="size-3" strokeWidth={1.8} />
-              Custom instructions
-            </span>
-          )}
         </Link>
       </div>
       <DropdownMenu modal={false}>
@@ -154,13 +124,8 @@ export function ProjectsView() {
   const showSkeleton = useDelayedLoading(isLoading && projects.length === 0)
   const filteredProjects = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const sorted = [...projects].sort(
-      (a, b) =>
-        +new Date(b.updated_at || b.created_at || 0) -
-        +new Date(a.updated_at || a.created_at || 0)
-    )
-    if (!q) return sorted
-    return sorted.filter(
+    if (!q) return projects
+    return projects.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         (p.instructions || "").toLowerCase().includes(q)
@@ -205,7 +170,7 @@ export function ProjectsView() {
         <EmptyState
           icon={<FolderOpen strokeWidth={1.8} data-icon-motion="folder-open" />}
           title="Projects"
-          description="Keep related chats together, with instructions every chat in the project follows. Projects are saved on this device."
+          description="Group related chats and give them shared instructions. Projects are saved on this device."
         >
           <button type="button" className={EMPTY_PRIMARY} onClick={openNew}>
             <Plus {...ICON} />
@@ -222,18 +187,14 @@ export function ProjectsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-16 md:px-6 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
-      <div
-        aria-hidden
-        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
-      />
+    <WorkspacePage>
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
             Projects
           </h1>
-          <p className="text-muted-foreground text-[0.875rem] leading-5">
-            Related chats and their instructions, kept together on this device.
+          <p className="text-muted-foreground mt-1 text-sm leading-5">
+            Chats and shared instructions, saved on this device.
           </p>
         </div>
         <button
@@ -247,38 +208,8 @@ export function ProjectsView() {
         </button>
       </div>
 
-      {projects.length >= 4 && (
-        <div className="relative mt-4">
-          <Search
-            aria-hidden
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2"
-            strokeWidth={1.8}
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && query) {
-                e.preventDefault()
-                setQuery("")
-              }
-            }}
-            placeholder="Search projects..."
-            aria-label="Search projects"
-            className="bg-card border-border/60 placeholder:text-muted-foreground focus:border-border focus:ring-ring/30 h-11 w-full rounded-full border pr-10 pl-10 text-[15px] transition-[border-color,box-shadow] outline-none focus:ring-[3px] pointer-coarse:h-11 pointer-coarse:text-base [@media(hover:hover)_and_(pointer:fine)]:h-10 [@media(hover:hover)_and_(pointer:fine)]:text-sm"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
-            >
-              <X className="size-3.5" strokeWidth={2} />
-            </button>
-          )}
-        </div>
+      {(projects.length >= 4 || query !== "") && (
+        <SearchField label="Search projects" value={query} onChange={setQuery} className="mt-5" />
       )}
 
       {filteredProjects.length > 0 ? (
@@ -320,6 +251,6 @@ export function ProjectsView() {
           onOpenChange={setDeleteOpen}
         />
       )}
-    </div>
+    </WorkspacePage>
   )
 }

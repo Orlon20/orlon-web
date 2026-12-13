@@ -1,6 +1,8 @@
 "use client"
 
-import { whenOf } from "@/app/(app)/projects/projects-view"
+import { WorkspacePage } from "@/app/components/layout/workspace-page"
+import { SearchField } from "@/components/ui/search-field"
+import { formatProjectDate } from "@/lib/projects/format"
 import {
   EMPTY_SECONDARY,
   EmptyState,
@@ -18,7 +20,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useChats } from "@/lib/chat-store/chats/provider"
-import { EASE_STANDARD } from "@/lib/motion"
 import { useProjects } from "@/lib/projects/provider"
 import {
   ChevronLeft,
@@ -27,13 +28,10 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
-  Search,
   SlidersHorizontal,
   Trash2,
-  X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { AnimatePresence, motion } from "motion/react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
@@ -91,12 +89,10 @@ export function ProjectView({ projectId }: { projectId: string }) {
     )
   }
 
+  const longInstructions = project.instructions.length > 220 || project.instructions.split("\n").length > 4
+
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-20 md:px-6 md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))]">
-      <div
-        aria-hidden
-        className="bg-background pointer-events-none sticky top-0 z-(--z-raised) -mx-4 h-[calc(var(--spacing-app-header)+env(safe-area-inset-top)+0.25rem)] mask-b-from-60% md:-mx-6 md:h-8"
-      />
+    <WorkspacePage narrow>
 
       <header className="flex flex-col gap-3.5">
         <Link
@@ -119,8 +115,8 @@ export function ProjectView({ projectId }: { projectId: string }) {
               {project.name}
             </h1>
             <p className="text-muted-foreground text-[0.875rem] tabular-nums">
-              {chats.length} {chats.length === 1 ? "chat" : "chats"} · Updated{" "}
-              {whenOf(project.updated_at)}
+              {chats.length} {chats.length === 1 ? "chat" : "chats"} ·{" "}
+              <time dateTime={project.updated_at}>{formatProjectDate(project.updated_at)}</time>
             </p>
           </div>
           <DropdownMenu modal={false}>
@@ -191,14 +187,13 @@ export function ProjectView({ projectId }: { projectId: string }) {
           <div>
             <p
               className={cn(
-                "text-foreground/80 mt-2 text-[0.875rem] leading-5 whitespace-pre-line",
-                !expandedInstructions && "line-clamp-4"
+                "text-foreground/80 mt-2 text-sm leading-5 whitespace-pre-line wrap-anywhere",
+                longInstructions && !expandedInstructions && "line-clamp-4"
               )}
             >
               {project.instructions}
             </p>
-            {(project.instructions.length > 220 ||
-              project.instructions.split("\n").length > 4) && (
+            {longInstructions && (
               <button
                 type="button"
                 onClick={() => setExpandedInstructions((v) => !v)}
@@ -227,60 +222,17 @@ export function ProjectView({ projectId }: { projectId: string }) {
             Chats{chats.length > 0 ? ` (${chats.length})` : ""}
           </h2>
         </div>
-        {chats.length >= 5 && (
-          <div className="relative mb-3">
-            <Search
-              aria-hidden
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2"
-              strokeWidth={1.8}
-            />
-            <input
-              type="search"
-              value={chatQuery}
-              onChange={(e) => setChatQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && chatQuery) {
-                  e.preventDefault()
-                  setChatQuery("")
-                }
-              }}
-              placeholder="Search chats in this project..."
-              aria-label="Search chats in this project"
-              className="bg-card border-border/60 placeholder:text-muted-foreground focus:border-border focus:ring-ring/30 h-10 w-full rounded-full border pr-10 pl-9 text-base transition-[border-color,box-shadow] outline-none focus:ring-[3px] pointer-coarse:min-h-11 md:text-sm"
-            />
-            {chatQuery && (
-              <button
-                type="button"
-                onClick={() => setChatQuery("")}
-                aria-label="Clear search"
-                className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
-              >
-                <X className="size-3.5" strokeWidth={2} />
-              </button>
-            )}
-          </div>
+        {(chats.length >= 5 || chatQuery !== "") && (
+          <SearchField label="Search chats in this project" value={chatQuery} onChange={setChatQuery} className="mb-3" />
         )}
         {chats.length ? (
           filteredChats.length ? (
             <ul className="flex flex-col gap-0.5">
-              <AnimatePresence initial={false}>
-                {filteredChats.map((chat, i) => (
-                  <motion.li
-                    key={chat.id}
-                    layout
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{
-                      duration: 0.28,
-                      ease: EASE_STANDARD,
-                      delay: Math.min(i, 10) * 0.025,
-                    }}
-                  >
-                    <ProjectChatItem chat={chat} formatDate={whenOf} />
-                  </motion.li>
-                ))}
-              </AnimatePresence>
+              {filteredChats.map((chat) => (
+                <li key={chat.id}>
+                  <ProjectChatItem chat={chat} formatDate={formatProjectDate} />
+                </li>
+              ))}
             </ul>
           ) : (
             <div className="border-border/60 flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-8 text-center">
@@ -325,6 +277,6 @@ export function ProjectView({ projectId }: { projectId: string }) {
           router.push("/projects")
         }}
       />
-    </div>
+    </WorkspacePage>
   )
 }

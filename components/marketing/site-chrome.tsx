@@ -1,11 +1,9 @@
 "use client"
 
 import { OrlonIcon, OrlonWordmark } from "@/components/icons/orlon"
-import { EASE_STANDARD } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { ArrowUpRight, Menu, X } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 const FOOTER_LINK =
   "ease-standard inline-flex min-h-11 items-center py-1.5 text-[13.5px] text-white/64 transition-colors duration-(--duration-hover) outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 max-sm:py-2 [@media(hover:hover)_and_(pointer:fine)]:min-h-6"
@@ -22,7 +20,24 @@ export function SiteHeader({
   hideMobileChatAction?: boolean
 }) {
   const [mobileMenu, setMobileMenu] = useState(false)
-  const reduce = useReducedMotion()
+  const header = useRef<HTMLElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const menuId = useId()
+
+  useEffect(() => {
+    if (!mobileMenu) return
+    const desktop = window.matchMedia("(min-width: 48rem)")
+    const onResize = () => { if (desktop.matches) setMobileMenu(false) }
+    const onOutsidePress = (event: PointerEvent) => {
+      if (!header.current?.contains(event.target as Node)) setMobileMenu(false)
+    }
+    desktop.addEventListener("change", onResize)
+    document.addEventListener("pointerdown", onOutsidePress)
+    return () => {
+      desktop.removeEventListener("change", onResize)
+      document.removeEventListener("pointerdown", onOutsidePress)
+    }
+  }, [mobileMenu])
 
   return (
     <>
@@ -35,7 +50,20 @@ export function SiteHeader({
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[#08080a]/72 shadow-[inset_0_-1px_0_rgba(255,255,255,0.02)] backdrop-blur-xl">
+      <header
+        ref={header}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setMobileMenu(false)
+        }}
+        onKeyDown={(event) => {
+          if (mobileMenu && event.key === "Escape") {
+            event.preventDefault()
+            setMobileMenu(false)
+            toggle.current?.focus()
+          }
+        }}
+        className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#08080a]/95 backdrop-blur-sm"
+      >
       <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-3 px-4 sm:h-[60px] sm:gap-6 sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr]">
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- separate shell trees */}
         <a
@@ -49,7 +77,7 @@ export function SiteHeader({
 
         <nav
           aria-label="Primary"
-          className="hidden items-center justify-center gap-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] p-1 text-[13px] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:flex"
+          className="hidden items-center justify-center gap-1 text-sm md:flex"
         >
           {anchors.map((anchor) => (
             <a
@@ -80,9 +108,11 @@ export function SiteHeader({
           </a>
           <button
             type="button"
+            ref={toggle}
             onClick={() => setMobileMenu((v) => !v)}
             aria-label={mobileMenu ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenu}
+            aria-controls={menuId}
             className="grid size-11 place-items-center rounded-lg text-white/90 outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-white/60 md:hidden"
           >
             {mobileMenu ? (
@@ -94,13 +124,9 @@ export function SiteHeader({
         </div>
       </div>
 
-      <AnimatePresence>
-        {mobileMenu && (
-          <motion.div
-            initial={reduce ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reduce ? undefined : { opacity: 0 }}
-            transition={{ duration: 0.15, ease: EASE_STANDARD }}
+          <div
+            id={menuId}
+            hidden={!mobileMenu}
             className="absolute inset-x-0 top-full border-b border-white/[0.08] bg-black/95 backdrop-blur-xl md:hidden"
           >
             <nav
@@ -125,9 +151,7 @@ export function SiteHeader({
                 Open Orlon Chat
               </a>
             </nav>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
       </header>
     </>
   )

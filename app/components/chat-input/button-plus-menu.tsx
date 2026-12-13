@@ -70,7 +70,7 @@ export function ButtonPlusMenu({
   const filesInputRef = useRef<HTMLInputElement>(null)
   const imagesInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
-  const integrations = useIntegrations("")
+  const integrations = useIntegrations()
   const installedApps =
     onApps && isAuthenticated && integrations.query.data?.configured !== false
       ? (integrations.query.data?.connected ?? [])

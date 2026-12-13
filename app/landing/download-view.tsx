@@ -24,12 +24,9 @@ import {
   CaretDown,
   Check,
   Copy,
-  Desktop,
   DownloadSimple,
   Globe,
   LinuxLogo,
-  Sparkle,
-  PlugsConnected,
   WindowsLogo,
   type Icon,
 } from "@phosphor-icons/react"
@@ -50,11 +47,11 @@ const MANIFEST = "font-mono text-xs text-white/50 tabular-nums"
 const ICON = "size-[18px] shrink-0"
 
 const PRIMARY =
-  "ease-standard inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-6 text-[14.5px] font-medium text-[#09090b] shadow-[0_1px_2px_rgba(0,0,0,0.45),0_0_28px_-6px_rgba(255,255,255,0.35)] transition-[background-color,transform,box-shadow] duration-150 outline-none hover:bg-white hover:shadow-[0_4px_16px_-2px_rgba(255,255,255,0.28)] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b] active:scale-[0.975]"
+  "ease-standard inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-6 text-sm font-medium text-[#09090b] transition-colors duration-150 outline-none hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b]"
 const SECONDARY =
   "ease-standard inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/[0.11] bg-[#16161a] px-4 text-sm font-medium text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-[background-color,border-color,transform] duration-150 outline-none hover:border-white/[0.2] hover:bg-[#222228] focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.97] pointer-coarse:h-11"
 const QUIET_LINK =
-  "ease-standard inline-flex h-11 items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-5 text-[14px] font-medium text-white/80 backdrop-blur-sm transition-[background-color,border-color,color,transform] duration-150 outline-none hover:border-white/[0.18] hover:bg-white/[0.06] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.98]"
+  "ease-standard inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-white/75 transition-colors duration-150 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
 
 const SECTION_HEADING =
   "text-[30px] leading-[1.12] font-medium tracking-[-0.025em] text-balance text-[#f4f4f5] sm:text-[40px]"
@@ -301,7 +298,6 @@ export function DownloadView() {
     setPickedPlatform(PLATFORM_TABS[next].id)
     tabRefs.current[next]?.focus()
   }
-  const rise = (ms: number) => ({ "--rise-delay": `${ms}ms` }) as React.CSSProperties
 
   return (
     <div className="dark min-h-svh w-full min-w-0 flex-1 overflow-x-clip bg-[#08080a] font-sans text-[#f4f4f5] antialiased [color-scheme:dark]">
@@ -329,43 +325,30 @@ export function DownloadView() {
               sizes="100vw"
               className="object-cover object-[center_74%] opacity-60"
             />
-            <div className="absolute inset-0 bg-[radial-gradient(64%_54%_at_50%_18%,rgba(56,189,140,0.13),transparent_72%)]" />
             <div className="absolute inset-0 bg-gradient-to-b from-[#08080a]/90 via-[#08080a]/65 to-[#08080a]" />
-            <div
-              className="absolute inset-0 opacity-20"
-              style={{
-                backgroundImage:
-                  "linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)",
-                backgroundSize: "56px 56px",
-                maskImage: "radial-gradient(65% 60% at 50% 25%, black, transparent)",
-              }}
-            />
           </div>
 
           <div className={cn(PAGE, "flex flex-col items-center pt-16 pb-20 text-center sm:pt-24 sm:pb-24 lg:pt-28")}>
             <h1
               id="landing-heading"
-              style={rise(20)}
-              className="orlon-rise max-w-[16ch] text-[42px] leading-[1.04] font-semibold tracking-[-0.035em] text-white sm:text-[60px] lg:text-[72px]"
+              className="max-w-[16ch] text-[40px] leading-[1.04] font-medium tracking-[-0.035em] text-white sm:text-[60px] lg:text-[72px]"
             >
               Download Orlon
             </h1>
             <p
-              style={rise(60)}
-              className="orlon-rise mt-5 max-w-[36rem] text-[16.5px] leading-7 text-white/68 sm:text-[18px]"
+              className="mt-4 max-w-lg text-base leading-7 text-balance text-white/75 sm:text-lg"
             >
-              Research, write, code, and connect your tools from desktop, Android, or the browser.
+              Get Orlon Code for your desktop, or use Orlon Chat on Android and the web.
             </p>
 
             {/* Interactive Platform Selector Dock */}
             <div
-              style={rise(90)}
-              className="orlon-rise mt-9 w-full max-w-[660px] rounded-3xl border border-white/[0.11] bg-[#101014]/85 p-3 shadow-[0_28px_80px_-24px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:p-4"
+              className="mt-8 w-full max-w-[660px] rounded-2xl border border-white/[0.12] bg-[#111114] p-3 sm:p-4"
             >
               <div
                 role="radiogroup"
                 aria-label="Choose your platform"
-                className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.06] bg-black/45 p-1 sm:grid-cols-4"
+                className="grid grid-cols-2 gap-1 rounded-xl bg-black/45 p-1 sm:grid-cols-4"
               >
                 {PLATFORM_TABS.map((tab, index) => {
                   const IconComp = tab.icon
@@ -420,7 +403,7 @@ export function DownloadView() {
               </div>
             </div>
 
-            <div style={rise(120)} className="orlon-rise mt-6 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4">
               <a href="#orlon-code" className={QUIET_LINK}>
                 All desktop builds
                 <ArrowRight aria-hidden className="size-3.5" />
@@ -431,36 +414,20 @@ export function DownloadView() {
               </a>
             </div>
 
-            {/* Bento Highlights */}
-            <div style={rise(150)} className="orlon-rise mt-14 grid w-full gap-3.5 text-left sm:grid-cols-3">
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-sm transition-[border-color,background-color] duration-150 hover:border-white/[0.15] hover:bg-white/[0.04]">
-                <div className="mb-3 inline-flex size-9 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-emerald-300">
-                  <PlugsConnected className="size-[18px]" />
-                </div>
-                <h2 className="text-[14.5px] font-medium text-[#f4f4f5]">Works with your apps</h2>
-                <p className="mt-1.5 text-[13px] leading-5 text-white/60">
-                  Connect Gmail, Calendar, GitHub, Slack, and Drive so Orlon reads context and takes action directly.
-                </p>
+            <dl className="mt-12 grid w-full gap-6 border-t border-white/10 pt-6 text-left sm:grid-cols-3 sm:gap-8">
+              <div>
+                <dt className="text-sm font-medium">Connected apps</dt>
+                <dd className="mt-2 text-sm leading-6 text-white/65">Use Gmail, Calendar, GitHub, Slack, and Drive from chat.</dd>
               </div>
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-sm transition-[border-color,background-color] duration-150 hover:border-white/[0.15] hover:bg-white/[0.04]">
-                <div className="mb-3 inline-flex size-9 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-amber-300">
-                  <Sparkle className="size-[18px]" />
-                </div>
-                <h2 className="text-[14.5px] font-medium text-[#f4f4f5]">Crafted interface</h2>
-                <p className="mt-1.5 text-[13px] leading-5 text-white/60">
-                  Fluid gestures, curated dark and seasonal themes, and an Oru companion you can customize.
-                </p>
+              <div>
+                <dt className="text-sm font-medium">Themes and Oru</dt>
+                <dd className="mt-2 text-sm leading-6 text-white/65">Choose a workspace theme and customize Oru, your chat companion.</dd>
               </div>
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-sm transition-[border-color,background-color] duration-150 hover:border-white/[0.15] hover:bg-white/[0.04]">
-                <div className="mb-3 inline-flex size-9 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-sky-300">
-                  <Desktop className="size-[18px]" />
-                </div>
-                <h2 className="text-[14.5px] font-medium text-[#f4f4f5]">Shared across devices</h2>
-                <p className="mt-1.5 text-[13px] leading-5 text-white/60">
-                  Sign in once to share your allowance and app connections across Web, Android, and desktop.
-                </p>
+              <div>
+                <dt className="text-sm font-medium">One account across devices</dt>
+                <dd className="mt-2 text-sm leading-6 text-white/65">Your allowance and app connections follow your account on web, Android, and desktop.</dd>
               </div>
-            </div>
+            </dl>
           </div>
         </section>
 

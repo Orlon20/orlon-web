@@ -35,15 +35,15 @@ export function cleanProjectInstructions(value: unknown): string {
  * Anything unreadable is null so the caller can choose a fallback.
  */
 function stamp(value: unknown): string | null {
-  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-    return new Date(value < 1e12 ? value * 1000 : value).toISOString()
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value <= 0) return null
+    // A finite epoch can still be outside the range Date can represent.
+    return new Date(value < 1e12 ? value * 1000 : value).toJSON()
   }
   if (typeof value === "string" && value) {
     // Numeric strings are epoch values, not dates.
     if (/^\d+(?:\.\d+)?$/.test(value)) {
-      const n = Number(value)
-      if (!Number.isFinite(n) || n <= 0) return null
-      return new Date(n < 1e12 ? n * 1000 : n).toISOString()
+      return stamp(Number(value))
     }
     const ms = Date.parse(value)
     return Number.isNaN(ms) ? null : new Date(ms).toISOString()
