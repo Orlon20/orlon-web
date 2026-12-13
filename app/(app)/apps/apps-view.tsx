@@ -120,7 +120,7 @@ export function AppsView() {
     )
   }
 
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return (
       <div className={EMPTY_PAGE}>
         <EmptyState
@@ -372,12 +372,12 @@ export function AppsView() {
 
         {searching ? (
           <p role="status" className="text-muted-foreground py-8 text-center text-sm">Searching apps…</p>
-        ) : results.isError ? (
+        ) : results.isError && !results.isFetchNextPageError ? (
           <div className="border-border/60 rounded-xl border p-6 text-center">
             <p role="status" className="text-muted-foreground text-sm">Couldn’t load search results.</p>
             <button className={cn(EMPTY_SECONDARY, "mt-3")} onClick={() => void results.refetch()}>Try again</button>
           </div>
-        ) : available.length === 0 ? (
+        ) : available.length === 0 && !results.hasNextPage ? (
           <div className="bg-card border-border/60 rounded-xl border px-4 py-10 text-center">
             <p role="status" className="text-muted-foreground text-sm wrap-anywhere">
               {debouncedSearch
@@ -437,6 +437,16 @@ export function AppsView() {
               )
             })}
           </ul>
+        )}
+        {!searching && results.hasNextPage && (
+          <div className="mt-4 flex flex-col items-center gap-2">
+            {results.isFetchNextPageError && (
+              <p role="status" className="text-muted-foreground text-sm">Couldn’t load more apps. The apps above are still available.</p>
+            )}
+            <Button type="button" variant="secondary" disabled={results.isFetching} onClick={() => void results.fetchNextPage()}>
+              {results.isFetchingNextPage ? "Loading more apps…" : results.isFetchNextPageError ? "Retry loading more apps" : "Load more apps"}
+            </Button>
+          </div>
         )}
       </section>
     </WorkspacePage>
