@@ -7,12 +7,10 @@ export const dynamic = "force-dynamic"
 const PUBLIC_CACHE =
   "public, max-age=30, s-maxage=60, stale-while-revalidate=300"
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const rl = await checkRateLimit(
     "RATE_API",
-    `code-release:${clientNetworkKey(
-      request ?? new Request("https://orlon.local/api/orlon/code-release")
-    )}`
+    `code-release:${clientNetworkKey(request)}`
   )
   if (!rl.success) {
     return NextResponse.json(

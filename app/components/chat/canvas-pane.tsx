@@ -1,7 +1,6 @@
 "use client"
 
 import { CodeBlockView } from "@/components/prompt-kit/code-block"
-import { Markdown } from "@/components/prompt-kit/markdown"
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
 import { EASE_STANDARD } from "@/lib/motion"
@@ -37,7 +36,11 @@ import {
   X,
 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
-import { useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useState } from "react"
+
+const Markdown = lazy(() =>
+  import("@/components/prompt-kit/markdown").then(({ Markdown }) => ({ default: Markdown }))
+)
 
 type ViewportPreset = "full" | "tablet" | "mobile"
 
@@ -479,12 +482,11 @@ function CanvasSession({
               <div className="flex min-h-[260px] flex-1 justify-center overflow-auto p-4">
                 {previewKind === "markdown" ? (
                   <div className="w-full max-w-2xl">
-                    <Markdown
-                      className="prose dark:prose-invert max-w-none text-sm"
-                      streaming={false}
-                    >
-                      {debouncedCode}
-                    </Markdown>
+                    <Suspense fallback={<div className="text-sm whitespace-pre-wrap">{debouncedCode}</div>}>
+                      <Markdown className="prose dark:prose-invert max-w-none text-sm" streaming={false}>
+                        {debouncedCode}
+                      </Markdown>
+                    </Suspense>
                   </div>
                 ) : (
                   <div

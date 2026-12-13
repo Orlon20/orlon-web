@@ -47,7 +47,9 @@ function targetForModel(model: string): GatewayTarget | null {
   return GATEWAYS.find((g) => model.startsWith(g.prefix)) ?? null
 }
 
-function openAIError(message: string, status: number, code = "orlon_error") {
+function openAIError(message: string, status: number, code = "orlon_error", retryAfter?: number) {
+  const headers = new Headers({ "Cache-Control": "no-store" })
+  if (retryAfter !== undefined) headers.set("Retry-After", String(retryAfter))
   return NextResponse.json(
     {
       error: {
@@ -56,7 +58,7 @@ function openAIError(message: string, status: number, code = "orlon_error") {
         code,
       },
     },
-    { status, headers: { "Cache-Control": "no-store" } }
+    { status, headers }
   )
 }
 
@@ -114,7 +116,8 @@ export async function POST(
     `code-chat:${session.user.username.toLowerCase()}:${clientNetworkKey(request)}`
   )
   if (!rl.success) {
-    return openAIError("Too many requests. Try again shortly.", 429, "rate_limited")
+    // RATE_API uses a 60-second window. Let desktop retries wait for the next window.
+    return openAIError("Too many requests. Try again shortly.", 429, "rate_limited", 60)
   }
 
   let raw: string
