@@ -111,10 +111,15 @@ test("approved model converts to a direct MartLLM ModelConfig", async () => {
   assert.equal(sdkModel.modelId, "anthropic/claude-sonnet-5")
 })
 
-test("admin proxy handles martllm approve/dismiss/edit locally", () => {
+test("admin proxy handles martllm approve/dismiss/edit/tier/remove and preserves stampedModels", () => {
   assert.match(route, /handleMartLLMModelAction/)
   assert.match(route, /mergeMartLLMPendingIntoNewModels/)
   assert.match(route, /path === "\/models\/approve"/)
+  assert.match(route, /path === "\/models\/tier"/)
+  assert.match(route, /path === "\/models\/remove"/)
+  assert.match(route, /stampedModels/)
+  assert.match(route, /needsMartCatalog/)
+  assert.match(route, /invalidateOrlonCatalog/)
   assert.match(route, /fetchMartLLMCatalog/)
 })
 

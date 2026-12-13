@@ -521,6 +521,11 @@ export async function orlonComposioStream(options: {
       let executedActionCount = 0
 
       writer.writeMessageAnnotation({
+        type: ORLON_ANNOTATION.turn,
+        model: options.model,
+        research: false,
+      })
+      writer.writeMessageAnnotation({
         type: ORLON_ANNOTATION.activity,
         step: { id: "model", phase: "apps", state: "active", status: "Connecting to your apps" },
       })
@@ -550,7 +555,16 @@ export async function orlonComposioStream(options: {
           })
 
           if (!upstream.ok || !upstream.body) {
-            throw new Error(`Upstream model returned ${upstream.status}`)
+            const errPayload = await upstream.json().catch(() => null) as {
+              error?: unknown
+              code?: unknown
+            } | null
+            throw new Error(
+              safeUpstreamMessage(errPayload?.error, {
+                status: upstream.status,
+                code: typeof errPayload?.code === "string" ? errPayload.code : undefined,
+              })
+            )
           }
 
           const reader = upstream.body.getReader()

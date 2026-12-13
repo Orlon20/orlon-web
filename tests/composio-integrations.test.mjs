@@ -212,10 +212,16 @@ test("Composio integration uses native fetch without heavy SDK or committed keys
     new URL("../lib/integrations/composio.ts", import.meta.url),
     "utf8"
   )
+  const composioStreamTs = readFileSync(
+    new URL("../app/api/chat/composio-stream.ts", import.meta.url),
+    "utf8"
+  )
   const pkgJson = readFileSync(
     new URL("../package.json", import.meta.url),
     "utf8"
   )
   assert.doesNotMatch(pkgJson, /@composio\/core/)
   assert.doesNotMatch(composioTs, /ak_[A-Za-z0-9]{12,}/)
+  assert.match(composioStreamTs, /ORLON_ANNOTATION\.turn/)
+  assert.match(composioStreamTs, /safeUpstreamMessage/)
 })

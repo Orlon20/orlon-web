@@ -95,6 +95,11 @@ function sourceApiOf(model: {
   return model.provider || model.id.split("/")[0] || "Direct"
 }
 
+function formatPriceInput(perToken: number | undefined): string {
+  if (perToken === undefined || !Number.isFinite(perToken)) return ""
+  return String(parseFloat((perToken * 1_000_000).toFixed(4)))
+}
+
 function ModelEditDialog({
   model,
   onClose,
@@ -105,14 +110,8 @@ function ModelEditDialog({
   const action = useAdminAction()
   const [name, setName] = useState(model.name)
   const [description, setDescription] = useState(model.description ?? "")
-  const [input, setInput] = useState(
-    model.in === undefined ? "" : ((model.in as number) * 1_000_000).toFixed(2)
-  )
-  const [output, setOutput] = useState(
-    model.out === undefined
-      ? ""
-      : ((model.out as number) * 1_000_000).toFixed(2)
-  )
+  const [input, setInput] = useState(formatPriceInput(model.in))
+  const [output, setOutput] = useState(formatPriceInput(model.out))
   const [vision, setVision] = useState(Boolean(model.vision))
   const [reasoning, setReasoning] = useState(Boolean(model.reasoning))
 
@@ -168,7 +167,7 @@ function ModelEditDialog({
               <Input
                 type="number"
                 min="0"
-                step="0.01"
+                step="any"
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
@@ -180,7 +179,7 @@ function ModelEditDialog({
               <Input
                 type="number"
                 min="0"
-                step="0.01"
+                step="any"
                 value={output}
                 onChange={(event) => setOutput(event.target.value)}
                 className="h-8 pointer-coarse:min-h-11 text-[12px] pointer-coarse:text-base"
@@ -554,12 +553,11 @@ export default function ModelsPage() {
   }
 
   const setTier = async (model: AdminModel, tier: Tier) => {
-    const base = config.data?.config ?? {}
-    const next = { ...(base.models ?? {}) }
-    if (tier === model.defaultTier) delete next[model.id]
-    else next[model.id] = tier
     try {
-      await update({ ...base, models: next })
+      await action.mutateAsync({
+        path: "/models/tier",
+        body: { id: model.id, tier },
+      })
       setMessage(`${model.name} moved to ${TIER_LABEL[tier]}.`)
     } catch {
       // The action error is rendered below.
@@ -567,12 +565,15 @@ export default function ModelsPage() {
   }
 
   const remove = async (model: AdminModel) => {
-    const base = config.data?.config ?? {}
-    await update({
-      ...base,
-      removed: [...new Set([...(base.removed ?? []), model.id])],
-    })
-    setMessage(`${model.name} removed. Restore it from the Removed filter.`)
+    try {
+      await action.mutateAsync({
+        path: "/models/remove",
+        body: { id: model.id },
+      })
+      setMessage(`${model.name} removed. Restore it from the Removed filter.`)
+    } catch {
+      // The action error is rendered below.
+    }
   }
 
   const restore = async (model: AdminModel) => {

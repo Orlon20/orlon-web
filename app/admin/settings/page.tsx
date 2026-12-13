@@ -4,12 +4,12 @@ import { AdminConfirm } from "@/app/admin/admin-confirm"
 import { useAdminPermissions } from "@/app/admin/admin-permissions"
 import { AdminQueryError, AdminSkeleton } from "@/app/admin/admin-state"
 import { AdminSelect, PageHead, Panel, SectionLocked } from "@/app/admin/admin-ui"
-import { useAdminAction, useAdminControls } from "@/app/admin/use-admin"
+import { useAdminAction, useAdminConfig, useAdminControls } from "@/app/admin/use-admin"
 import { Button } from "@/components/ui/button"
 import { SpecularButton } from "@/components/ui/specular-button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import type { AdminControls } from "@/lib/admin/types"
+import type { AdminConfig, AdminControls, AdminPlan, AdminPlanSpec } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
 import { Loader2, Megaphone, RefreshCw, ShieldAlert, Users } from "lucide-react"
 import { useState } from "react"
@@ -349,12 +349,206 @@ function MaintenancePanel() {
   )
 }
 
+const PLAN_ORDER: AdminPlan[] = ["free", "go", "plus", "pro"]
+const PLAN_FIELDS = [
+  { key: "daily", label: "Daily ($)", step: "0.005" },
+  { key: "window", label: "5h window ($)", step: "0.005" },
+  { key: "weekly", label: "Weekly ($)", step: "0.05" },
+  { key: "monthly", label: "Monthly ($)", step: "0.1" },
+  { key: "requestMax", label: "Max / req ($)", step: "0.005" },
+  { key: "imageDaily", label: "Images / day", step: "1" },
+  { key: "maxTokens", label: "Max tokens", step: "256" },
+] as const satisfies ReadonlyArray<{
+  key: keyof Pick<
+    AdminPlanSpec,
+    "daily" | "window" | "weekly" | "monthly" | "requestMax" | "imageDaily" | "maxTokens"
+  >
+  label: string
+  step: string
+}>
+
+type PlanDrafts = Record<AdminPlan, Record<string, string>>
+
+function buildPlanDrafts(plans: AdminConfig["plans"] | undefined): PlanDrafts {
+  const drafts = {} as PlanDrafts
+  for (const id of PLAN_ORDER) {
+    const now = plans?.[id]?.now
+    drafts[id] = Object.fromEntries(
+      PLAN_FIELDS.map(({ key }) => [key, now?.[key] !== undefined ? String(now[key]) : ""])
+    )
+  }
+  return drafts
+}
+
+function PlanAllowancesPanel({
+  configData,
+  readOnly,
+}: {
+  configData: AdminConfig
+  readOnly: boolean
+}) {
+  return (
+    <PlanAllowancesForm
+      key={JSON.stringify(configData.plans ?? {})}
+      configData={configData}
+      readOnly={readOnly}
+    />
+  )
+}
+
+function PlanAllowancesForm({
+  configData,
+  readOnly,
+}: {
+  configData: AdminConfig
+  readOnly: boolean
+}) {
+  const action = useAdminAction()
+  const [drafts, setDrafts] = useState<PlanDrafts>(() =>
+    buildPlanDrafts(configData.plans)
+  )
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const freeDaily = Number(drafts.free?.daily) || configData.plans?.free?.now?.daily || 0.03
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setMessage(null)
+    setError(null)
+
+    const nextPlans: Partial<Record<AdminPlan, Partial<AdminPlanSpec>>> = {}
+    for (const id of PLAN_ORDER) {
+      const base = configData.plans?.[id]?.now
+      if (!base) continue
+      const row: Record<string, number> = {}
+      for (const { key, label } of PLAN_FIELDS) {
+        const parsed = Number(drafts[id]?.[key])
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          setError(`${configData.plans?.[id]?.name ?? id}: enter a valid ${label.toLowerCase()}.`)
+          return
+        }
+        row[key] =
+          key === "imageDaily" || key === "maxTokens"
+            ? Math.round(parsed)
+            : parsed
+      }
+      nextPlans[id] = {
+        ...base,
+        ...row,
+      }
+    }
+
+    try {
+      const baseCfg = configData.config ?? {}
+      await action.mutateAsync({
+        path: "/config",
+        body: { ...baseCfg, plans: nextPlans },
+      })
+      setMessage("Plan allowances updated.")
+    } catch {
+      // Action error is rendered below.
+    }
+  }
+
+  return (
+    <Panel
+      title="Plan allowances & multipliers"
+      hint="Daily multiplier scales relative to Free. Monthly caps bound maximum cost per subscriber."
+    >
+      <form onSubmit={save} className="space-y-3">
+        <div className="space-y-2.5">
+          {PLAN_ORDER.map((id) => {
+            const info = configData.plans?.[id]
+            if (!info) return null
+            const dayVal = Number(drafts[id]?.daily)
+            const mult =
+              id !== "free" && freeDaily > 0 && Number.isFinite(dayVal)
+                ? `${Math.max(1, Math.round(dayVal / freeDaily))}× Free`
+                : id === "free"
+                  ? "Base"
+                  : null
+            return (
+              <div
+                key={id}
+                className="border-border/50 rounded-xl border p-3"
+              >
+                <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 font-medium">
+                    <span>{info.name}</span>
+                    {info.price && (
+                      <span className="text-muted-foreground tabular-nums">
+                        ${info.price}/mo
+                      </span>
+                    )}
+                  </div>
+                  {mult && (
+                    <span className="text-muted-foreground font-mono text-[11px] tabular-nums">
+                      {mult}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                  {PLAN_FIELDS.map(({ key, label, step }) => (
+                    <label key={key} className="grid gap-1 text-[11px]">
+                      <span className="text-muted-foreground truncate">{label}</span>
+                      <Input
+                        type="number"
+                        step={step}
+                        min={key === "imageDaily" ? 0 : key === "maxTokens" ? 256 : 0.001}
+                        disabled={readOnly || action.isPending}
+                        value={drafts[id]?.[key] ?? ""}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setDrafts((prev) => ({
+                            ...prev,
+                            [id]: { ...prev[id], [key]: val },
+                          }))
+                        }}
+                        className="h-8 text-xs tabular-nums"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        {!readOnly && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="submit"
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-full px-3 text-xs"
+              disabled={action.isPending}
+            >
+              {action.isPending && <Loader2 className="size-3.5 animate-spin" />}
+              Save plan limits
+            </Button>
+            {message && (
+              <span className="text-muted-foreground text-xs">{message}</span>
+            )}
+            {(error || action.isError) && (
+              <span className="text-destructive text-xs">
+                {error || action.error?.message}
+              </span>
+            )}
+          </div>
+        )}
+      </form>
+    </Panel>
+  )
+}
+
 export default function ControlsPage() {
   const { can, isOwner } = useAdminPermissions()
   const allowed = can("controls.view")
   const canManage = can("controls.manage")
   const canMaintain = isOwner || can("models.manage")
+  const canViewPlans = isOwner || can("models.view") || can("analytics.view")
   const controls = useAdminControls(allowed)
+  const config = useAdminConfig(allowed && canViewPlans)
 
   if (!allowed) {
     return (
@@ -392,6 +586,12 @@ export default function ControlsPage() {
           : "View-only access. Ask the owner for controls management to change these switches."}
       </div>
       <ControlsPanel data={controls.data} readOnly={!canManage} />
+      {config.data?.plans && (
+        <PlanAllowancesPanel
+          configData={config.data}
+          readOnly={!canMaintain}
+        />
+      )}
       {canMaintain && <MaintenancePanel />}
     </div>
   )

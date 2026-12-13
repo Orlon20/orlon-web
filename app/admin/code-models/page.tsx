@@ -400,15 +400,22 @@ export default function CodeModelsPage() {
                     <span title="Base input / output per million tokens">
                       {moneyPerMillion(priceIn(model))} / {moneyPerMillion(priceOut(model))}
                     </span>
-                    <span
-                      className="text-foreground/75"
-                      title="Estimated weighted usage charge per million tokens"
-                    >
-                      {estimatedChargeLabel(
-                        model,
-                        model.usageWeight ?? 1
-                      )}
-                    </span>
+                    {(() => {
+                      const draftRaw = draftWeights[model.id]
+                      const parsedDraft =
+                        draftRaw !== undefined ? Number(draftRaw) : NaN
+                      const liveWeight = Number.isFinite(parsedDraft)
+                        ? clampWeight(parsedDraft)
+                        : clampWeight(model.usageWeight ?? 1)
+                      return (
+                        <span
+                          className="text-foreground/75"
+                          title="Estimated weighted usage charge per million tokens"
+                        >
+                          {estimatedChargeLabel(model, liveWeight)}
+                        </span>
+                      )
+                    })()}
                     {!canManage ? (
                       <Chip>
                         {model.eligible
@@ -439,7 +446,15 @@ export default function CodeModelsPage() {
                               action.isPending || Boolean(model.unlimited)
                             }
                             aria-label={`Usage weight slider for ${model.name}`}
-                            value={weightToSlider(model.usageWeight ?? 1)}
+                            value={weightToSlider(
+                              (() => {
+                                const raw = draftWeights[model.id]
+                                const n = raw !== undefined ? Number(raw) : NaN
+                                return Number.isFinite(n)
+                                  ? clampWeight(n)
+                                  : clampWeight(model.usageWeight ?? 1)
+                              })()
+                            )}
                             onChange={(e) => {
                               const w = sliderToWeight(Number(e.target.value))
                               setDraftWeights((prev) => ({

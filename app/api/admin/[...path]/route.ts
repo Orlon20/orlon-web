@@ -38,6 +38,7 @@ import {
   dismissMartLLMModel,
   editMartLLMModel,
   readMartLLMModelState,
+  removeMartLLMModel,
   setMartLLMRemovedList,
   type MartLLMApprovedModel,
 } from "@/lib/admin/martllm-model-store"
@@ -295,7 +296,9 @@ async function handleMartLLMModelAction(
   if (
     path !== "/models/approve" &&
     path !== "/models/dismiss" &&
-    path !== "/models/edit"
+    path !== "/models/edit" &&
+    path !== "/models/tier" &&
+    path !== "/models/remove"
   ) {
     return null
   }
@@ -306,6 +309,25 @@ async function handleMartLLMModelAction(
   try {
     if (path === "/models/dismiss") {
       await dismissMartLLMModel(id)
+      invalidateOrlonCatalog()
+      return authJson({ ok: true, id }, 200)
+    }
+
+    if (path === "/models/tier") {
+      const tier =
+        typeof payload.tier === "string" && MARTLLM_TIERS.has(payload.tier)
+          ? payload.tier
+          : null
+      if (!tier) {
+        return authJson({ error: "Pick Free, Go, Plus or Pro." }, 400)
+      }
+      await editMartLLMModel(id, { tier })
+      invalidateOrlonCatalog()
+      return authJson({ ok: true, id, tier }, 200)
+    }
+
+    if (path === "/models/remove") {
+      await removeMartLLMModel(id)
       invalidateOrlonCatalog()
       return authJson({ ok: true, id }, 200)
     }
@@ -730,12 +752,17 @@ async function forward(
             .map((m) => (typeof m?.id === "string" ? m.id : ""))
             .filter(Boolean)
         )
-        const liveCatalog = await fetchMartLLMCatalog(undefined, {
-          force: true,
-        }).catch(() => [])
+        const needsMartCatalog =
+          martState.approved.length > 0 ||
+          liveModels.some(
+            (m) => typeof m?.id === "string" && m.id.startsWith("martllm:")
+          )
+        const liveCatalog = needsMartCatalog
+          ? await fetchMartLLMCatalog(undefined, { force: true }).catch(() => [])
+          : []
         const liveById = new Map(liveCatalog.map((e) => [e.catalogId, e]))
         // Stamp source pills + live prices on every row.
-        parsed.models = liveModels.map((m) => {
+        const stampedModels = liveModels.map((m) => {
           const id = typeof m?.id === "string" ? m.id : ""
           const provider =
             typeof m?.provider === "string" ? m.provider : undefined
@@ -764,14 +791,14 @@ async function forward(
           return out
         })
         const remappedIds = new Set(
-          (parsed.models as Array<{ id?: unknown }>)
+          stampedModels
             .map((m) => (typeof m?.id === "string" ? m.id : ""))
             .filter(Boolean)
         )
         const extra = martState.approved
           .filter((m) => !remappedIds.has(m.id) && !knownIds.has(m.id))
           .map((m) => approvedMartLLMAdminModel(m, liveById.get(m.catalogId)))
-        if (extra.length > 0) parsed.models = [...liveModels, ...extra]
+        parsed.models = extra.length > 0 ? [...stampedModels, ...extra] : stampedModels
         text = JSON.stringify(parsed)
       } catch {
         /* keep original upstream response */
@@ -779,7 +806,10 @@ async function forward(
     } else if (method === "GET" && path === "/code/models") {
       try {
         const parsed = JSON.parse(text) as Record<string, unknown>
-        const [store, martState, liveCatalog] = await Promise.all([
+        const rawModels = Array.isArray(parsed.models)
+          ? (parsed.models as Array<Record<string, unknown>>)
+          : []
+        const [store, martState] = await Promise.all([
           readUnlimitedModels().catch(() => ({
             chat: [] as string[],
             code: [] as string[],
@@ -790,8 +820,15 @@ async function forward(
             dismissed: [] as string[],
             removed: [] as string[],
           })),
-          fetchMartLLMCatalog(undefined, { force: true }).catch(() => []),
         ])
+        const needsMartCatalog =
+          martState.approved.length > 0 ||
+          rawModels.some(
+            (m) => typeof m?.id === "string" && m.id.startsWith("martllm:")
+          )
+        const liveCatalog = needsMartCatalog
+          ? await fetchMartLLMCatalog(undefined, { force: true }).catch(() => [])
+          : []
         const codeSet = new Set(store.code)
         const storeWeights = store.codeWeights ?? {}
         const mergedWeights: Record<string, number> = {
@@ -918,8 +955,13 @@ async function forward(
     if (
       upstream.ok &&
       (path === "/config" ||
+        path === "/controls" ||
+        path === "/caches/clear" ||
         path === "/models/approve" ||
         path === "/models/dismiss" ||
+        path === "/models/tier" ||
+        path === "/models/edit" ||
+        path === "/models/remove" ||
         path === "/code/models")
     ) {
       invalidateOrlonCatalog()

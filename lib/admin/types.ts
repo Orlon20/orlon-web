@@ -270,7 +270,7 @@ export type AdminCodeModel = {
   out?: number
   eligible: boolean
   enabled: boolean
-  plans?: { free: boolean; plus: boolean; pro: boolean }
+  plans?: { free: boolean; go: boolean; plus: boolean; pro: boolean }
   reason?: string
 }
 
@@ -305,15 +305,41 @@ export type AdminNewModel = {
   cost?: number
 }
 
+export type AdminPlanSpec = {
+  daily: number
+  window: number
+  windowOn: boolean
+  weekly: number
+  monthly: number
+  requestMax: number
+  voiceDaily?: number
+  voiceWeekly?: number
+  voiceMonthly?: number
+  imageDaily: number
+  imageWeekly: number
+  imageMonthly: number
+  model3dDaily?: number
+  draft3dDaily?: number
+  maxTokens: number
+  efforts?: string[]
+}
+
+export type AdminPlanInfo = {
+  name: string
+  price?: string | null
+  now: AdminPlanSpec
+}
+
 export type AdminConfig = {
   config?: Record<string, unknown> & {
     models?: Record<string, string>
     removed?: string[]
     names?: Record<string, string>
     unlimited?: string[]
+    plans?: Partial<Record<AdminPlan, Partial<AdminPlanSpec>>>
   }
   models: AdminModel[]
-  plans?: Record<string, unknown>
+  plans?: Partial<Record<AdminPlan, AdminPlanInfo>>
   guestMessages?: number
   network?: { daily?: number; weekly?: number; monthly?: number }
   moderation?: boolean

@@ -1,6 +1,7 @@
 import { GET as galleryImage } from "@/app/api/orlon/gallery/[[...path]]/route"
 import { startImageJob } from "@/lib/orlon/image-service"
 import { ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { CHAT_IMAGE, extractChatImage } from "@/lib/create-image/chat"
 import { createDataStreamResponse, formatDataStreamPart } from "ai"
 import { createErrorResponse } from "./utils"
@@ -67,7 +68,10 @@ export async function chatImage(
           step: { id: "image", phase: "creation", state: "failed" },
         })
         writer.write(formatDataStreamPart("error", JSON.stringify({
-          error: "The image request could not be completed.",
+          error: safeUpstreamMessage(result?.error, {
+            status: response.status,
+            code: typeof result?.code === "string" ? result.code : undefined,
+          }),
           status: response.status,
           code: typeof result?.code === "string" && /^[a-z0-9_]{1,60}$/.test(result.code)
             ? result.code : "image_generation_failed",

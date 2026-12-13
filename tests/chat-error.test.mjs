@@ -113,3 +113,13 @@ test("unknown failures are generic and carry a copyable reference", () => {
   assert.match(error.reference, /^ORL-[A-Z0-9]{8}$/)
   assert.ok(!error.message.includes("internal row"))
 })
+
+test("image chat errors surface mapped upstream codes cleanly", async () => {
+  const { readFileSync } = await import("node:fs")
+  const imageTs = readFileSync(
+    new URL("../app/api/chat/image.ts", import.meta.url),
+    "utf8"
+  )
+  assert.match(imageTs, /safeUpstreamMessage/)
+  assert.doesNotMatch(imageTs, /"The image request could not be completed\."/)
+})
