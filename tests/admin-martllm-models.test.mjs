@@ -101,7 +101,7 @@ test("removed list hides approved models from the served catalog", async () => {
 test("approved model converts to a direct MartLLM ModelConfig", async () => {
   const [model] = await server.getApprovedMartLLMModels()
   assert.equal(model.id, sample.id)
-  assert.equal(model.provider, "MartLLM")
+  assert.equal(model.provider, "Anthropic")
   assert.equal(model.providerId, "martllm")
   assert.equal(model.contextWindow, 1000000)
   assert.equal(model.inputCost, 2.5)
@@ -124,10 +124,10 @@ test("chat catalog and gate serve approved MartLLM models", () => {
   assert.match(chatRoute, /getApprovedMartLLMModels/)
 })
 
-test("chat selector shows a source-API badge for gateway models", () => {
-  assert.match(selector, /SourceApiBadge/)
-  assert.match(selector, /"MartLLM"/)
-  assert.match(selector, /"GPU Router"/)
+test("chat selector groups by company and hides router source badges from users", () => {
+  assert.doesNotMatch(selector, /SourceApiBadge/)
+  assert.match(selector, /companyLabelForModel/)
+  assert.match(selector, /cleanModelDisplayName/)
 })
 
 test("cleanup temp data dir", () => {

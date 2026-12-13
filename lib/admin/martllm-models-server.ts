@@ -1,5 +1,6 @@
 import { createMartLLM } from "@/lib/martllm"
 import type { ModelConfig } from "@/lib/models/types"
+import { cleanModelDisplayName, companyLabelForId } from "@/lib/orlon/provider-label"
 import {
   readMartLLMModelState,
   type MartLLMApprovedModel,
@@ -13,8 +14,8 @@ export function martllmApprovedToModelConfig(
 ): ModelConfig {
   return {
     id: m.id,
-    name: m.name,
-    provider: "MartLLM",
+    name: cleanModelDisplayName(m.name),
+    provider: companyLabelForId(null, m.catalogId),
     providerId: "martllm",
     modelFamily: m.catalogId.split("/")[0],
     baseProviderId: "martllm",

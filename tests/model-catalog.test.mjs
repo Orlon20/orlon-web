@@ -30,10 +30,11 @@ function loadTs(relativePath, name) {
 // at the transpiled copies so the test runs without the Next.js bundler.
 function loadCatalog(name) {
   const source = readFileSync(join(root, "lib/orlon/catalog.ts"), "utf8")
-    .replaceAll("@/lib/models/data/gpurouter", "./gpurouter-lib-data.mjs")
     .replaceAll("@/lib/models/data/martllm", "./martllm-lib-data.mjs")
+    .replaceAll("@/lib/orlon/provider-label", "./provider-label.mjs")
     .replaceAll("@/lib/models/types", "./model-types.mjs")
     .replaceAll("@/lib/server/background", "./background.mjs")
+    .replaceAll("@/lib/admin/martllm-models-server", "./martllm-server.mjs")
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   })
@@ -43,18 +44,9 @@ function loadCatalog(name) {
 }
 
 const utilsFile = loadTs("lib/model-store/utils.ts", "utils")
-const gpurouterLibFile = loadTs("lib/gpurouter.ts", "gpurouter-lib")
 const martllmLibFile = loadTs("lib/martllm.ts", "martllm-lib")
+loadTs("lib/orlon/provider-label.ts", "provider-label")
 
-// gpurouter.ts (the data file) imports createGpuRouter from "@/lib/gpurouter".
-{
-  const source = readFileSync(join(root, "lib/models/data/gpurouter.ts"), "utf8")
-    .replaceAll("@/lib/gpurouter", "./gpurouter-lib.mjs")
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  })
-  writeFileSync(join(workDir, "gpurouter-lib-data.mjs"), outputText)
-}
 {
   const source = readFileSync(join(root, "lib/models/data/martllm.ts"), "utf8")
     .replaceAll("@/lib/martllm", "./martllm-lib.mjs")
@@ -63,6 +55,10 @@ const martllmLibFile = loadTs("lib/martllm.ts", "martllm-lib")
   })
   writeFileSync(join(workDir, "martllm-lib-data.mjs"), outputText)
 }
+writeFileSync(
+  join(workDir, "martllm-server.mjs"),
+  `export async function getApprovedMartLLMModels() { return []; }\n`
+)
 loadTs("lib/models/types.ts", "model-types")
 loadTs("lib/server/background.ts", "background")
 
@@ -136,37 +132,29 @@ test("guests may use only Orlon Auto and guest-allowed models", async () => {
   assert.equal(byId["openai/gpt-pro"].accessible, false)
 })
 
-test("GPU Router models are appended additively, never replacing upstream models", async () => {
-  const { gpurouterModels } = await import("../lib/models/data/gpurouter.ts")
-  const result = await getOrlonModels(true, { token: "user-token", key: "merged:user" })
+test("public catalog does not inject un-curated local GPU Router models", async () => {
+  const result = await getOrlonModels(true, { token: "user-token", key: "merged:pro" })
   const ids = result.models.map((m) => m.id)
-  const gpuIds = ids.filter((id) => id.startsWith("gpurouter:"))
-  assert.equal(gpuIds.length, gpurouterModels.length, "all local GPU Router models ride along")
+  assert.equal(ids.some((id) => id.startsWith("gpurouter:")), false)
   for (const model of upstreamModels) {
     assert.ok(ids.includes(model.id), `upstream model kept: ${model.id}`)
   }
   assert.equal(new Set(ids).size, ids.length, "no duplicate ids")
 })
 
-test("GPU Router models are locked for guests and open for signed-in users", async () => {
-  const guest = await getOrlonModels(true, GUEST_VIEWER)
-  const guestGpu = guest.models.filter((m) => m.id.startsWith("gpurouter:"))
-  assert.ok(guestGpu.length > 0)
-  for (const m of guestGpu) {
-    assert.equal(m.accessible, false, m.id)
-    assert.equal(m.requiresAccount, true, m.id)
-    assert.equal(m.providerId, "gpu-router")
-    assert.equal(m.provider, "GPU Router")
-    assert.equal(typeof m.apiSdk, "function", m.id)
-  }
-
-  const signedIn = await getOrlonModels(true, { token: "user-token", key: "merged:user2" })
-  const userGpu = signedIn.models.filter((m) => m.id.startsWith("gpurouter:"))
-  assert.equal(userGpu.length, guestGpu.length)
-  for (const m of userGpu) {
-    assert.equal(m.accessible, true, m.id)
-    assert.equal(m.requiresAccount, false, m.id)
-  }
+test("company label resolves underlying AI company instead of router vendor", async () => {
+  const { cleanModelDisplayName, companyLabelForModel } = await import(
+    `${pathToFileURL(join(workDir, "provider-label.mjs")).href}`
+  )
+  assert.equal(
+    companyLabelForModel({ id: "gpurouter:anthropic/claude-sonnet-5", provider: "GPU Router" }),
+    "Anthropic"
+  )
+  assert.equal(
+    companyLabelForModel({ id: "martllm:openai/gpt-6.2-sol", provider: "MartLLM" }),
+    "OpenAI"
+  )
+  assert.equal(cleanModelDisplayName("Claude Sonnet 5 (GPU Router)"), "Claude Sonnet 5")
 })
 
 test("favorites never hide non-favorited models", async () => {
@@ -218,14 +206,10 @@ test("search matches name, provider and id, case-insensitively", async () => {
     filterAndSortModels(upstreamOnly, [], "qwen3.8", notHidden).map((m) => m.id),
     ["qwen/qwen3.8-27b"]
   )
-  // GPU Router rides along too: searching its provider finds its models.
-  const gpu = filterAndSortModels(models, [], "GPU Router", notHidden)
-  assert.ok(gpu.length > 0 && gpu.every((m) => m.id.startsWith("gpurouter:")))
 })
 
 test("an empty upstream response is reported as an error, not a successful empty list", async () => {
   // The client must see an error state rather than silently showing no models.
-  // The local GPU Router models still ride along so the selector is not empty.
   const emptyServer = createServer((req, res) => {
     res.writeHead(200, { "content-type": "application/json" })
     res.end(JSON.stringify({ models: [] }))
@@ -236,8 +220,7 @@ test("an empty upstream response is reported as an error, not a successful empty
   const emptyCatalog = await import(`${pathToFileURL(emptyFile).href}?empty`)
   try {
     const result = await emptyCatalog.getOrlonModels(true, { token: null, key: "empty" })
-    assert.ok(result.models.length > 0, "GPU Router models still ride along")
-    assert.ok(result.models.every((m) => m.id.startsWith("gpurouter:") || m.id.startsWith("martllm:")))
+    assert.equal(result.models.length, 0)
     assert.equal(result.stale, false)
     assert.match(result.error ?? "", /empty model catalog/)
   } finally {

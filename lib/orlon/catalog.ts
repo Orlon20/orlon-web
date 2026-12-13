@@ -1,7 +1,7 @@
 import { getApprovedMartLLMModels } from "@/lib/admin/martllm-models-server"
-import { gpurouterModels } from "@/lib/models/data/gpurouter"
 import { martllmModels } from "@/lib/models/data/martllm"
 import type { ModelConfig } from "@/lib/models/types"
+import { cleanModelDisplayName, companyLabelForId } from "@/lib/orlon/provider-label"
 import { keepAlive } from "@/lib/server/background"
 
 const DEFAULT_API_ORIGIN = "https://api.orlon.org"
@@ -105,40 +105,6 @@ export function invalidateOrlonCatalog() {
   caches.clear()
 }
 
-const PROVIDER_LABELS: Record<string, string> = {
-  anthropic: "Anthropic",
-  baidu: "Baidu",
-  cloudflare: "Cloudflare",
-  cohere: "Cohere",
-  deepseek: "DeepSeek",
-  "deepseek-ai": "DeepSeek",
-  google: "Google",
-  "ibm-granite": "IBM Granite",
-  inclusionai: "InclusionAI",
-  liquid: "Liquid AI",
-  meta: "Meta",
-  "meta-llama": "Meta",
-  minimax: "MiniMax",
-  minimaxai: "MiniMax",
-  mistral: "Mistral",
-  mistralai: "Mistral",
-  moonshotai: "Moonshot AI",
-  nousresearch: "Nous Research",
-  nvidia: "NVIDIA",
-  openai: "OpenAI",
-  orlon: "Orlon",
-  qwen: "Qwen",
-  stepfun: "StepFun",
-  "stepfun-ai": "StepFun",
-  tencent: "Tencent",
-  thinkingmachines: "Thinking Machines",
-  "x-ai": "xAI",
-  xai: "xAI",
-  xiaomi: "Xiaomi",
-  "z-ai": "Z.ai",
-  "zai-org": "Z.ai",
-}
-
 const KNOWN_TIERS = new Set<OrlonTier>(["free", "go", "plus", "pro"])
 
 /**
@@ -185,13 +151,13 @@ const KNOWN_TIERS = new Set<OrlonTier>(["free", "go", "plus", "pro"])
 const PRO_LINEUP_OVERRIDES: Record<
   string,
   { name?: string; tier?: OrlonTier; relativeCost?: number; remove?: boolean }
-> = {
-  "cloudflare/@cf/qwen/qwen3.8-27b": { tier: "go", relativeCost: 108.8 },
-  "amazon/ergo-1.0": { tier: "go", relativeCost: 100 },
-  "anthropic/claude-sonnet-5.5": { tier: "pro", relativeCost: 306.125 },
-  "moonshotai/kimi-k3": { name: "Kimi K3", tier: "pro", relativeCost: 95.2 },
-  "cloudflare/@cf/zai-org/glm-5.3": { remove: true },
-  "z-ai/glm-5.4": { tier: "pro", relativeCost: 272.2 },
+> = {}
+
+const PLAN_RANK: Record<OrlonTier, number> = { free: 0, go: 1, plus: 2, pro: 3 }
+
+function viewerPlanFromKey(key: string): OrlonTier {
+  const raw = key.split(":").pop()?.toLowerCase()
+  return raw === "go" || raw === "plus" || raw === "pro" ? raw : "free"
 }
 
 function withGpuRouterModels(
@@ -200,15 +166,23 @@ function withGpuRouterModels(
   approvedMartLLM: ModelConfig[] = []
 ): ModelConfig[] {
   const known = new Set(models.map((m) => m.id))
-  const extra = [...gpurouterModels, ...martllmModels, ...approvedMartLLM].filter(
+  const extra = [...martllmModels, ...approvedMartLLM].filter(
     (m) => !known.has(m.id)
   )
   if (extra.length === 0) return models
-  const mapped = extra.map((m) =>
-    viewer.token
-      ? { ...m, accessible: true, requiresAccount: false }
-      : { ...m, accessible: false, requiresAccount: true }
-  )
+  const viewerPlan = viewerPlanFromKey(viewer.key)
+  const mapped = extra.map((m) => {
+    const tier: OrlonTier = m.orlonTier ?? "free"
+    if (!viewer.token) {
+      return { ...m, orlonTier: tier, accessible: false, requiresAccount: true }
+    }
+    return {
+      ...m,
+      orlonTier: tier,
+      accessible: PLAN_RANK[viewerPlan] >= PLAN_RANK[tier],
+      requiresAccount: false,
+    }
+  })
   return [...models, ...mapped]
 }
 
@@ -227,25 +201,10 @@ function cleanLogo(value: unknown): string | null {
   return /^[a-z0-9][a-z0-9-]{1,39}$/.test(logo) ? logo : null
 }
 
-function providerLabel(logo: string | null, id: string): string {
-  if (logo && PROVIDER_LABELS[logo]) return PROVIDER_LABELS[logo]
-
-  const prefix = id.split("/")[0]
-  if (prefix && PROVIDER_LABELS[prefix]) return PROVIDER_LABELS[prefix]
-
-  if (prefix) {
-    return prefix
-      .split("-")
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(" ")
-  }
-
-  return "Orlon"
-}
-
 function mapOrlonModel(model: OrlonModel): ModelConfig | null {
   const id = cleanText(model.id, 160)
-  const name = cleanText(model.name, 120)
+  const rawName = cleanText(model.name, 120)
+  const name = cleanModelDisplayName(rawName)
 
   if (!id || !name) return null
 
@@ -266,7 +225,7 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
   return {
     id,
     name: override?.name ?? name,
-    provider: providerLabel(logo, id),
+    provider: companyLabelForId(logo, id),
     providerId: logo || id.split("/")[0] || "orlon",
     baseProviderId: logo || id.split("/")[0] || "orlon",
     description: cleanText(model.description, 240) || undefined,

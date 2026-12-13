@@ -32,6 +32,7 @@ import {
 import { useModel } from "@/lib/model-store/provider"
 import { filterAndSortModels } from "@/lib/model-store/utils"
 import type { ModelConfig } from "@/lib/models/types"
+import { cleanModelDisplayName, companyLabelForModel } from "@/lib/orlon/provider-label"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
@@ -80,30 +81,6 @@ function ModelCapabilityCues({ model }: { model: ModelConfig }) {
   )
 }
 
-/** Which API serves a model, shown as a badge on gateway models. */
-function sourceApiBadge(model: ModelConfig): string | null {
-  if (model.id.startsWith("martllm:") || model.providerId === "martllm") {
-    return "MartLLM"
-  }
-  if (
-    model.id.startsWith("gpurouter:") ||
-    model.providerId === "gpu-router"
-  ) {
-    return "GPU Router"
-  }
-  return null
-}
-
-function SourceApiBadge({ model }: { model: ModelConfig }) {
-  const label = sourceApiBadge(model)
-  if (!label) return null
-  return (
-    <span className="border-border/60 bg-muted/40 text-muted-foreground inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
-      {label}
-    </span>
-  )
-}
-
 function restrictedLabel(model: ModelConfig) {
   if (
     model.orlonTier === "go" ||
@@ -121,7 +98,7 @@ function groupModelsByProvider(models: ModelConfig[]): ProviderGroup[] {
   const providerModels = new Map<string, ModelConfig[]>()
 
   for (const model of models) {
-    const provider = model.provider?.trim() || "Other"
+    const provider = companyLabelForModel(model)
     const existing = providerModels.get(provider)
     if (existing) {
       existing.push(model)
@@ -284,8 +261,7 @@ export function ModelSelector({
         <div className="flex min-w-0 items-center gap-3">
           <ModelIcon model={model} />
           <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-sm">{model.name}</span>
-            <SourceApiBadge model={model} />
+            <span className="truncate text-sm">{cleanModelDisplayName(model.name)}</span>
             {model.unlimited && (
               <span className="bg-success/12 text-success border-success/25 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
                 {model.free || model.orlonTier === "free" ? "Free" : "Unlimited"}
@@ -338,7 +314,7 @@ export function ModelSelector({
         {labelModel ? (
           <>
             <ModelIcon model={labelModel as ModelConfig} />
-            <span className="truncate">{labelModel.name}</span>
+            <span className="truncate">{cleanModelDisplayName(labelModel.name)}</span>
           </>
         ) : isLoadingModels ? (
           <>
@@ -572,8 +548,7 @@ export function ModelSelector({
                           <div className="flex min-w-0 items-center gap-3">
                             <ModelIcon model={model} />
                             <div className="flex min-w-0 items-center gap-2">
-                              <span className="truncate text-sm">{model.name}</span>
-                              <SourceApiBadge model={model} />
+                              <span className="truncate text-sm">{cleanModelDisplayName(model.name)}</span>
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
