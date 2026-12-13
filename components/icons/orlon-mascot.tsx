@@ -6,7 +6,7 @@ import type {
 } from "@/lib/orlon/oru-preferences-config"
 import { useDeviceValue } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
-import { useReducedMotion } from "motion/react"
+import { useSystemReducedMotion } from "@/app/hooks/use-system-reduced-motion"
 import { useEffect, useId, useRef, useState } from "react"
 import { OruAccessoryLayer } from "./oru-accessories"
 
@@ -66,7 +66,7 @@ export function OrlonMascot({
   title,
 }: OrlonMascotProps) {
   const maskId = useId()
-  const systemReduceMotion = useReducedMotion()
+  const systemReduceMotion = useSystemReducedMotion()
   const [reduceMotionPref] = useDeviceValue("reduce-motion", "off")
   const motionAllowed = !systemReduceMotion && reduceMotionPref !== "on"
   const animate = motionAllowed && motion !== "minimal"
