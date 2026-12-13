@@ -405,6 +405,7 @@ export function AppSidebar() {
         open={open}
         pathname={pathname}
         onOpen={() => setSidebarOpen(true)}
+        onSearch={openSearch}
         surfaces={surfaces}
         signedIn={signedIn}
       />

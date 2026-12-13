@@ -12,6 +12,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { MORE_NAV } from "./create-nav"
 import { NAV_ICON } from "./nav-styles"
+import { RailTip } from "./rail-tip"
 
 /**
  * The "More" row: destinations people open now and then. It opens beside the
@@ -35,6 +36,23 @@ export function NavMore({
 }) {
   const router = useRouter()
   const current = MORE_NAV.find((item) => item.href === pathname)
+  const label = current ? `More, ${current.label} open` : "More"
+  const trigger = (
+    <DropdownMenuTrigger asChild>
+      <button
+        type="button"
+        aria-label={label}
+        className={cn(
+          className,
+          "aria-expanded:bg-accent aria-expanded:text-foreground",
+          current && activeClassName
+        )}
+      >
+        <Ellipsis {...NAV_ICON} className={cn(NAV_ICON.className, "orlon-more-dots")} />
+        {!iconOnly && <span className="truncate">More</span>}
+      </button>
+    </DropdownMenuTrigger>
+  )
 
   return (
     <DropdownMenu
@@ -47,21 +65,7 @@ export function NavMore({
               router.prefetch(item.href)
       }}
     >
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={current ? `More, ${current.label} open` : "More"}
-          title={iconOnly ? "More" : undefined}
-          className={cn(
-            className,
-            "data-[state=open]:bg-accent data-[state=open]:text-foreground",
-            current && activeClassName
-          )}
-        >
-          <Ellipsis {...NAV_ICON} className={cn(NAV_ICON.className, "orlon-more-dots")} />
-          {!iconOnly && <span className="truncate">More</span>}
-        </button>
-      </DropdownMenuTrigger>
+      {iconOnly ? <RailTip label={label}>{trigger}</RailTip> : trigger}
       <DropdownMenuContent
         side={isMobile ? "bottom" : "right"}
         align="start"

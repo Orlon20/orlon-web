@@ -7,6 +7,7 @@ import {
   NAV_TRANSITION,
   RAIL_BUTTON,
 } from "@/app/components/layout/sidebar/nav-styles"
+import { RailTip } from "@/app/components/layout/sidebar/rail-tip"
 import { UserMenu } from "@/app/components/layout/user-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -19,11 +20,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toast"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { GUEST_OWNER, switchLocalOwner } from "@/lib/chat-store/account-vault"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
@@ -74,23 +70,6 @@ function initials(name: string) {
       ? `${parts[0][0]}${parts[parts.length - 1][0]}`
       : name.trim()[0]
   return (letters || "?").toUpperCase()
-}
-
-function RailTip({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="right" sideOffset={8}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  )
 }
 
 function AccountMenu({
