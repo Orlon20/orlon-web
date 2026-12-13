@@ -1,3 +1,4 @@
+import { getApprovedMartLLMModels } from "@/lib/admin/martllm-models-server"
 import { gpurouterModels } from "@/lib/models/data/gpurouter"
 import { martllmModels } from "@/lib/models/data/martllm"
 import type { ModelConfig } from "@/lib/models/types"
@@ -195,10 +196,11 @@ const PRO_LINEUP_OVERRIDES: Record<
 
 function withGpuRouterModels(
   models: ModelConfig[],
-  viewer: CatalogViewer
+  viewer: CatalogViewer,
+  approvedMartLLM: ModelConfig[] = []
 ): ModelConfig[] {
   const known = new Set(models.map((m) => m.id))
-  const extra = [...gpurouterModels, ...martllmModels].filter(
+  const extra = [...gpurouterModels, ...martllmModels, ...approvedMartLLM].filter(
     (m) => !known.has(m.id)
   )
   if (extra.length === 0) return models
@@ -340,7 +342,11 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
       throw new Error("Orlon returned an empty model catalog")
     }
 
-    const merged = withGpuRouterModels(models, viewer)
+    const merged = withGpuRouterModels(
+      models,
+      viewer,
+      await getApprovedMartLLMModels()
+    )
     const fetchedAt = Date.now()
     if (caches.size > 200) caches.clear()
     caches.set(viewer.key, { models: merged, fetchedAt })
@@ -361,8 +367,9 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
 
     // The upstream list is down: still offer the direct GPU Router and
     // MartLLM models, so the selector keeps real models instead of an error.
+    const approved = await getApprovedMartLLMModels()
     return {
-      models: withGpuRouterModels([], viewer),
+      models: withGpuRouterModels([], viewer, approved),
       fetchedAt: null,
       stale: false,
       error: message,

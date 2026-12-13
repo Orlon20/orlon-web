@@ -33,7 +33,15 @@ import {
 } from "@/lib/admin/martllm-key-store"
 import { pingGpuRouter } from "@/lib/gpurouter"
 import { resolveGpuRouterApiKey } from "@/lib/gpurouter-server"
-import { pingMartLLM } from "@/lib/martllm"
+import {
+  approveMartLLMModel,
+  dismissMartLLMModel,
+  editMartLLMModel,
+  readMartLLMModelState,
+  setMartLLMRemovedList,
+  type MartLLMApprovedModel,
+} from "@/lib/admin/martllm-model-store"
+import { fetchMartLLMCatalog, pingMartLLM } from "@/lib/martllm"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { invalidateOrlonCatalog } from "@/lib/orlon/catalog"
 import { NextRequest, NextResponse } from "next/server"
@@ -270,6 +278,167 @@ async function handleMartLLMPlatformKey(
   return null
 }
 
+const MARTLLM_TIERS = new Set(["free", "go", "plus", "pro"])
+
+/**
+ * MartLLM models are curated manually in Admin → Models. The upstream
+ * console does not know `martllm:` ids, so approve/dismiss/edit for those
+ * ids are handled locally against the MartLLM model store; everything else
+ * keeps proxying upstream unchanged.
+ */
+async function handleMartLLMModelAction(
+  method: string,
+  path: string,
+  body: string | undefined
+): Promise<NextResponse | null> {
+  if (method !== "POST") return null
+  if (
+    path !== "/models/approve" &&
+    path !== "/models/dismiss" &&
+    path !== "/models/edit"
+  ) {
+    return null
+  }
+  const payload = parseBodyJson(body)
+  const id = typeof payload.id === "string" ? payload.id.trim() : ""
+  if (!id.startsWith("martllm:")) return null
+
+  try {
+    if (path === "/models/dismiss") {
+      await dismissMartLLMModel(id)
+      invalidateOrlonCatalog()
+      return authJson({ ok: true, id }, 200)
+    }
+
+    if (path === "/models/edit") {
+      const patch: Partial<MartLLMApprovedModel> = {}
+      if (typeof payload.name === "string" && payload.name.trim()) {
+        patch.name = payload.name.trim()
+      }
+      if (typeof payload.description === "string") {
+        patch.description = payload.description.trim() || undefined
+      }
+      if (typeof payload.vision === "boolean") patch.vision = payload.vision
+      if (typeof payload.reasoning === "boolean") {
+        patch.reasoning = payload.reasoning
+      }
+      const input = Number(payload.in)
+      const output = Number(payload.out)
+      if (Number.isFinite(input))
+        patch.inputUsd = Math.max(0, input) * 1_000_000
+      if (Number.isFinite(output))
+        patch.outputUsd = Math.max(0, output) * 1_000_000
+      await editMartLLMModel(id, patch)
+      invalidateOrlonCatalog()
+      return authJson({ ok: true, id }, 200)
+    }
+
+    // /models/approve — { id, tier, unlimited }
+    const catalogId = id.slice("martllm:".length)
+    const entries = await fetchMartLLMCatalog(
+      await resolveMartLLMApiKey().catch(() => undefined)
+    ).catch(() => [])
+    const found = entries.find((e) => e.catalogId === catalogId)
+    const tier =
+      typeof payload.tier === "string" && MARTLLM_TIERS.has(payload.tier)
+        ? payload.tier
+        : "free"
+    await approveMartLLMModel({
+      id,
+      catalogId,
+      name: found?.name ?? catalogId.split("/").pop() ?? catalogId,
+      tier,
+      unlimited: payload.unlimited === true,
+      vision: found?.vision ?? false,
+      reasoning: found?.reasoning ?? false,
+      tools: found?.tools ?? true,
+      context: found?.context,
+      inputUsd: found?.inputUsd,
+      outputUsd: found?.outputUsd,
+    })
+    invalidateOrlonCatalog()
+    return authJson({ ok: true, id, tier }, 200)
+  } catch (error) {
+    return authJson(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Couldn’t save that model. Try again.",
+      },
+      400
+    )
+  }
+}
+
+/**
+ * Merges live MartLLM catalog entries (minus approved/dismissed ids) into
+ * the upstream pending list, so the owner approves them manually in
+ * Admin → Models instead of the whole catalog landing in chat.
+ */
+async function mergeMartLLMPendingIntoNewModels(
+  text: string
+): Promise<string> {
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>
+    const models = Array.isArray(parsed.models)
+      ? (parsed.models as Array<Record<string, unknown>>)
+      : []
+    const known = new Set(
+      models
+        .map((m) => (typeof m?.id === "string" ? m.id : ""))
+        .filter(Boolean)
+    )
+    const state = await readMartLLMModelState()
+    const hidden = new Set([
+      ...state.dismissed,
+      ...state.approved.map((m) => m.id),
+    ])
+    const entries = await fetchMartLLMCatalog(
+      await resolveMartLLMApiKey().catch(() => undefined)
+    ).catch(() => [])
+    const extra = entries
+      .map((e) => `martllm:${e.catalogId}`)
+      .filter((id) => !known.has(id) && !hidden.has(id))
+    if (extra.length === 0) return text
+    const byId = new Map(entries.map((e) => [`martllm:${e.catalogId}`, e]))
+    const pending = extra.map((id) => {
+      const e = byId.get(id)!
+      return {
+        id,
+        name: e.name,
+        provider: "MartLLM",
+        vision: e.vision,
+        reasoning: e.reasoning,
+        created: e.created,
+        context: e.context,
+        in: e.inputUsd !== undefined ? e.inputUsd / 1_000_000 : undefined,
+        out: e.outputUsd !== undefined ? e.outputUsd / 1_000_000 : undefined,
+      }
+    })
+    parsed.models = [...models, ...pending]
+    return JSON.stringify(parsed)
+  } catch {
+    return text
+  }
+}
+
+function approvedMartLLMAdminModel(m: MartLLMApprovedModel) {
+  return {
+    id: m.id,
+    name: m.name,
+    provider: "MartLLM",
+    description: m.description,
+    vision: m.vision,
+    reasoning: m.reasoning,
+    unlimited: m.unlimited,
+    defaultTier: m.tier,
+    in: m.inputUsd !== undefined ? m.inputUsd / 1_000_000 : undefined,
+    out: m.outputUsd !== undefined ? m.outputUsd / 1_000_000 : undefined,
+    added: true,
+  }
+}
+
 async function appendGpuRouterKeyToList(
   text: string
 ): Promise<{ text: string; appended: boolean }> {
@@ -399,6 +568,11 @@ async function forward(
   const localHandlers = [
     { run: handleGpuRouterPlatformKey, label: "gpu-router-platform-key" },
     { run: handleMartLLMPlatformKey, label: "martllm-platform-key" },
+    {
+      run: (_req: NextRequest, m: string, p: string, b: string | undefined) =>
+        handleMartLLMModelAction(m, p, b),
+      label: "martllm-model",
+    },
   ]
   for (const handler of localHandlers) {
     const local = await handler.run(request, method, path, body)
@@ -504,11 +678,18 @@ async function forward(
     text = (await appendMartLLMKeyToList(text)).text
   }
 
+  if (upstream.ok && method === "GET" && path === "/models/new") {
+    text = await mergeMartLLMPendingIntoNewModels(text)
+  }
+
   if (upstream.ok) {
     if (method === "GET" && path === "/config") {
       try {
         const parsed = JSON.parse(text) as Record<string, unknown>
-        const store = await readUnlimitedModels()
+        const [store, martState] = await Promise.all([
+          readUnlimitedModels(),
+          readMartLLMModelState(),
+        ])
         const cfg =
           parsed.config && typeof parsed.config === "object"
             ? (parsed.config as Record<string, unknown>)
@@ -517,7 +698,26 @@ async function forward(
           ? (cfg.unlimited as unknown[]).filter((x): x is string => typeof x === "string")
           : []
         const merged = [...new Set([...existing, ...store.chat])]
-        parsed.config = { ...cfg, unlimited: merged }
+        const removedExisting = Array.isArray(cfg.removed)
+          ? (cfg.removed as unknown[]).filter((x): x is string => typeof x === "string")
+          : []
+        parsed.config = {
+          ...cfg,
+          unlimited: merged,
+          removed: [...new Set([...removedExisting, ...martState.removed])],
+        }
+        const liveModels = Array.isArray(parsed.models)
+          ? (parsed.models as Array<Record<string, unknown>>)
+          : []
+        const knownIds = new Set(
+          liveModels
+            .map((m) => (typeof m?.id === "string" ? m.id : ""))
+            .filter(Boolean)
+        )
+        const extra = martState.approved
+          .filter((m) => !knownIds.has(m.id))
+          .map(approvedMartLLMAdminModel)
+        if (extra.length > 0) parsed.models = [...liveModels, ...extra]
         text = JSON.stringify(parsed)
       } catch {
         /* keep original upstream response */
@@ -562,7 +762,13 @@ async function forward(
           await setChatUnlimitedList(
             payload.unlimited.filter((x): x is string => typeof x === "string")
           )
-        } else if (
+        }
+        if (path === "/config" && Array.isArray(payload.removed)) {
+          await setMartLLMRemovedList(
+            payload.removed.filter((x): x is string => typeof x === "string")
+          )
+        }
+        if (
           path === "/models/approve" &&
           typeof payload.id === "string" &&
           typeof payload.unlimited === "boolean"

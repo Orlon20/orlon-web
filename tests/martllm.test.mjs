@@ -13,6 +13,8 @@ const {
   martllmApiKey,
   isMartLLMConfigured,
   pingMartLLM,
+  parseMartLLMCatalog,
+  fetchMartLLMCatalog,
 } = await import("../lib/martllm.ts")
 const { getProviderForModel } = await import(
   "../lib/openproviders/provider-map.ts"
@@ -139,4 +141,89 @@ test("live ping (opt-in)", { skip: !process.env.MARTLLM_LIVE }, async () => {
 
 test("createMartLLM is exported and sane", () => {
   assert.equal(typeof createMartLLM, "function")
+})
+
+test("parseMartLLMCatalog keeps available chat models with list prices", () => {
+  const entries = parseMartLLMCatalog({
+    data: [
+      {
+        id: "anthropic/claude-sonnet-5",
+        display_name: "Claude Sonnet 5",
+        type: "chat",
+        available: true,
+        endpoints: ["/v1/chat/completions", "/v1/messages"],
+        context_length: 1000000,
+        supports_reasoning: true,
+        supports_tools: true,
+        architecture: { input_modalities: ["text", "image"] },
+        pricing: {
+          input_usd: 0.4,
+          output_usd: 2.0,
+          list_input_usd: 3,
+          list_output_usd: 15,
+          unit: "1M tokens",
+        },
+      },
+      {
+        id: "openai/gpt-offline",
+        type: "chat",
+        available: false,
+        endpoints: ["/v1/chat/completions"],
+      },
+      {
+        id: "some/embedder",
+        type: "embedding",
+        available: true,
+        endpoints: ["/v1/embeddings"],
+      },
+      {
+        id: "x-ai/grok-no-chat",
+        type: "chat",
+        available: true,
+        endpoints: ["/v1/responses"],
+      },
+    ],
+  })
+  assert.equal(entries.length, 1)
+  const [e] = entries
+  assert.equal(e.catalogId, "anthropic/claude-sonnet-5")
+  assert.equal(e.name, "Claude Sonnet 5")
+  assert.equal(e.context, 1000000)
+  assert.equal(e.inputUsd, 3)
+  assert.equal(e.outputUsd, 15)
+  assert.equal(e.vision, true)
+  assert.equal(e.reasoning, true)
+  assert.equal(e.tools, true)
+})
+
+test("fetchMartLLMCatalog reads GET /v1/models without requiring a key", async () => {
+  const realFetch = globalThis.fetch
+  let seen
+  globalThis.fetch = async (url, init) => {
+    seen = { url: String(url), init }
+    return new Response(
+      JSON.stringify({
+        data: [
+          {
+            id: "google/gemini-flash",
+            display_name: "Gemini Flash",
+            type: "chat",
+            available: true,
+            endpoints: ["/v1/chat/completions"],
+            context_length: 1048576,
+            pricing: { input_usd: 0.1, output_usd: 0.4, unit: "1M tokens" },
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    )
+  }
+  try {
+    const entries = await fetchMartLLMCatalog(undefined, { force: true })
+    assert.equal(entries.length, 1)
+    assert.equal(entries[0].catalogId, "google/gemini-flash")
+    assert.match(seen.url, /api\.martllm\.com\/v1\/models$/)
+  } finally {
+    globalThis.fetch = realFetch
+  }
 })
