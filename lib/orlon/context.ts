@@ -352,18 +352,17 @@ export function budgetMessages<T extends ContextMessage>(
   const total = messages.length
   if (total === 0) return messages
 
-  // Always strip old UI fences on older assistant messages.
+  // Strip old UI fences and excessive blank-line runs on older messages.
   const normalized = messages.map((msg, index) => {
     const isRecent = index >= total - 4
-    if (msg.role !== "assistant" || isRecent) return msg
-    const raw = extractMessageText(msg)
-    const stripped = stripGeneratedUiBlocks(raw)
-    if (stripped === raw) return msg
-    const nextText = stripped || "[rendered interactive view]"
-    if (typeof msg.content === "string") {
-      return { ...msg, content: nextText }
-    }
-    return msg
+    if (isRecent || typeof msg.content !== "string") return msg
+    const raw = msg.content
+    const compacted =
+      msg.role === "assistant"
+        ? stripGeneratedUiBlocks(raw) || "[rendered interactive view]"
+        : raw.replace(/\n{3,}/g, "\n\n")
+    if (compacted === raw) return msg
+    return { ...msg, content: compacted }
   })
 
   const estimateAll = (list: T[]) =>

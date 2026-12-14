@@ -121,10 +121,15 @@ function textFromDataUrl(url: string): string | null {
   }
 }
 
+const MAX_ATTACHMENT_CHARS = 48_000
+const MAX_TOTAL_ATTACHMENT_CHARS = 72_000
+
 function attachmentText(attachments: IncomingAttachment[] | undefined): string {
   let text = ""
+  let remaining = MAX_TOTAL_ATTACHMENT_CHARS
 
   for (const attachment of attachments || []) {
+    if (remaining <= 0) break
     if (
       typeof attachment.url !== "string" ||
       !attachment.url.startsWith("data:") ||
@@ -133,14 +138,20 @@ function attachmentText(attachments: IncomingAttachment[] | undefined): string {
       continue
     }
 
-    const content = textFromDataUrl(attachment.url)
-    if (!content?.trim()) continue
+    const content = textFromDataUrl(attachment.url)?.trim()
+    if (!content) continue
 
     const name =
       typeof attachment.name === "string" && attachment.name
         ? attachment.name.replace(/[\r\n]+/g, " ").slice(0, 200)
         : "attachment"
-    text += `\n\nAttached file: ${name}\n${content.slice(0, 200_000)}`
+    const cap = Math.min(MAX_ATTACHMENT_CHARS, remaining)
+    const clipped =
+      content.length > cap
+        ? `${content.slice(0, cap)}\n...[trimmed to fit context budget]...`
+        : content
+    text += `\n\nAttached file: ${name}\n${clipped}`
+    remaining -= Math.min(content.length, cap)
   }
 
   return text

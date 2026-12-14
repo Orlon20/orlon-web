@@ -678,11 +678,15 @@ function formatPerk(perk: string): string {
                     >
                       {plan.name}
                     </h2>
-                    {recommended && !isCurrent && (
+                    {isCurrent ? (
+                      <span className="border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 rounded-full border px-2.5 py-0.5 text-[11px] leading-4 font-medium">
+                        Current
+                      </span>
+                    ) : recommended ? (
                       <span className="border-black/[0.08] bg-black/[0.04] text-foreground dark:border-white/[0.14] dark:bg-white/[0.08] rounded-full border px-2.5 py-0.5 text-[11px] leading-4 font-medium">
                         Recommended
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <p className="mt-3 flex min-h-9 flex-wrap items-baseline gap-x-1.5">
                     <span className={cn("font-semibold tabular-nums", price ? "text-[32px] leading-9 tracking-tight" : "text-base leading-9")}>
@@ -910,7 +914,7 @@ function formatPerk(perk: string): string {
 
                   <div className="hidden @min-[56rem]/upgrade:block">
                     <div
-                      className="text-muted-foreground grid gap-2 pb-2.5 text-[11px] font-medium"
+                      className="text-muted-foreground -mx-2 grid gap-2 px-2 pb-2.5 text-[11px] font-medium"
                       style={compareColumns}
                     >
                       <span aria-hidden />
@@ -930,13 +934,13 @@ function formatPerk(perk: string): string {
                         key={group.title}
                         className="border-border/60 border-t"
                       >
-                        <h3 className="text-muted-foreground pt-3 pb-0.5 text-xs font-medium">
+                        <h3 className="text-muted-foreground pt-3 pb-1 text-xs font-medium">
                           {group.title}
                         </h3>
                         {group.rows.map((row) => (
                           <div
                             key={row.label}
-                            className="border-border/40 grid gap-2 border-t py-2.5 text-[13px]"
+                            className="border-border/40 hover:bg-foreground/[0.025] -mx-2 grid gap-2 rounded-lg border-t px-2 py-2.5 text-[13px] transition-colors"
                             style={compareColumns}
                           >
                             <span className="text-muted-foreground">

@@ -362,7 +362,7 @@ export function CodeBlockView({
       <div
         className={cn(
           "relative min-w-0 max-w-full overflow-x-hidden",
-          collapsed && "max-h-[calc(24*1.6*13px+28px)] overflow-y-hidden"
+          collapsed && "max-h-[calc(24*1.65*13px+28px)] overflow-y-hidden"
         )}
       >
         <CodeBody code={text} language={language} complete={complete} wrap={wrap} />
@@ -372,7 +372,7 @@ export function CodeBlockView({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="from-card pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t to-transparent"
+              className="from-card via-card/75 pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t to-transparent"
             />
           )}
         </AnimatePresence>

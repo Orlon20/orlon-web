@@ -793,11 +793,18 @@ export async function POST(req: Request) {
               who === "backup"
             )
           }
+          const directEffort = effortForTurn(thinkingEffort, intent)
+          const directHedgeMs =
+            directEffort === "high"
+              ? 4500
+              : directEffort === "medium"
+                ? 3000
+                : FIRST_WORDS_HEDGE_MS
           const raced = hedgeEligible
             ? await firstResponding({
                 primary: askHedged("primary"),
                 startBackup: () => askHedged("backup"),
-                afterMs: FIRST_WORDS_HEDGE_MS,
+                afterMs: directHedgeMs,
                 usable: (r) => r.type === "response",
                 onLoser: (loser, pending) => {
                   abortOf.get(loser)?.abort()
@@ -813,7 +820,7 @@ export async function POST(req: Request) {
           if (direct.type === "response") {
             // Still silent at the deadline after its headers came back?
             // Hedge the first words the same way, with the time left.
-            const remaining = FIRST_WORDS_HEDGE_MS - raced.elapsedMs
+            const remaining = directHedgeMs - raced.elapsedMs
             const shown =
               hedgeEligible && raced.from === "primary" && !abortOf.has("backup")
                 ? hedgeFirstText({

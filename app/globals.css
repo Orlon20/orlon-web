@@ -106,18 +106,6 @@ html {
     }
   }
 
-  /* A list row settling into place, used by AnimatedList. */
-  @keyframes list-row-in {
-    from {
-      opacity: 0;
-      transform: translate3d(0, 6px, 0);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-
   /* A placeholder card arriving quietly rather than popping in. */
   @keyframes skeleton-in {
     from {
@@ -1244,11 +1232,6 @@ html.theme-changing *::after {
 
     .greeting-halo {
       animation: greeting-halo 6.4s ease-in-out infinite;
-    }
-
-    /* AnimatedList rows settle one after another. */
-    .list-row-in {
-      animation: list-row-in 0.42s var(--ease-standard) both;
     }
 
     /* A placeholder fades in instead of popping. */
@@ -2623,38 +2606,6 @@ html[data-reduce-motion="on"] .oru-sprite .oru-frame:first-child {
 }
 @media (hover: none), (prefers-reduced-motion: reduce) {
   .specular-button::before {
-    display: none;
-  }
-}
-
-/* A card edge that catches the light under the pointer (RefineFrame). One
-   hairline, brightest where the pointer is; nothing on touch or reduced
-   motion, where --refine-on stays 0. */
-.refine-frame {
-  position: relative;
-  isolation: isolate;
-}
-.refine-frame::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  opacity: var(--refine-on, 0);
-  transition: opacity 200ms var(--ease-standard);
-  background: radial-gradient(
-    120px circle at var(--refine-x, 50%) var(--refine-y, 0%),
-    color-mix(in oklab, var(--foreground) 34%, transparent),
-    transparent 70%
-  );
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-}
-@media (hover: none), (prefers-reduced-motion: reduce) {
-  .refine-frame::after {
     display: none;
   }
 }

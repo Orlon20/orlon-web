@@ -4,7 +4,14 @@ import { readMartLLMModelState } from "@/lib/admin/martllm-model-store"
 import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
 import { fetchMartLLMCatalog } from "@/lib/martllm"
 import { apiFetch } from "@/lib/orlon/api-client"
-import { cleanModelDisplayName, companyLabelForId } from "@/lib/orlon/provider-label"
+import {
+  canonicalModelKey,
+  cleanModelDisplayName,
+  companyLabelForId,
+  companySlugForId,
+  normalizedModelNameKey,
+  sanitizePublicDescription,
+} from "@/lib/orlon/provider-label"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
 
@@ -140,46 +147,53 @@ export async function GET(request: Request) {
   const removed = new Set([...martState.removed, ...gpuState.removed])
 
   const mapped = rawData.length
-    ? rawData.map((item) => {
-        if (!item || typeof item !== "object") return item
-        const id = typeof item.id === "string" ? item.id : ""
-        const weight =
-          (id ? codeWeights[id] : undefined) ??
-          (typeof item.usageWeight === "number" ? item.usageWeight : 1)
-        const out: Record<string, unknown> = {
-          ...item,
-          ...(id && codeSet.has(id) ? { unlimited: true } : {}),
-          usageWeight: weight,
-        }
-        const live = liveGatewayMap.get(id)
-        if (live) {
-          if (live.inputUsd !== undefined) out.inputUsd = live.inputUsd
-          if (live.outputUsd !== undefined) out.outputUsd = live.outputUsd
-          if (typeof item.context_length !== "number" && live.context)
-            out.context_length = live.context
-        }
-        return out
-      })
+    ? rawData
+        .map((item) => {
+          if (!item || typeof item !== "object") return null
+          const id = typeof item.id === "string" ? item.id : ""
+          const rawName = typeof item.name === "string" ? item.name : id
+          const name = cleanModelDisplayName(rawName) || id
+          const weight =
+            (id ? codeWeights[id] : undefined) ??
+            (typeof item.usageWeight === "number" ? item.usageWeight : 1)
+          const company = companyLabelForId(null, id)
+          const companySlug = companySlugForId(null, id)
+          const desc = sanitizePublicDescription(
+            typeof item.description === "string" ? item.description : undefined
+          )
+          const out: Record<string, unknown> = {
+            ...item,
+            name,
+            owned_by: id === "orlon/auto" ? "orlon" : companySlug,
+            provider: id === "orlon/auto" ? "Orlon" : company,
+            ...(desc ? { description: desc } : {}),
+            ...(id && codeSet.has(id) ? { unlimited: true } : {}),
+            usageWeight: weight,
+          }
+          delete out.sourceApi
+          if (!desc) delete out.description
+          const live = liveGatewayMap.get(id)
+          if (live) {
+            if (live.inputUsd !== undefined) out.inputUsd = live.inputUsd
+            if (live.outputUsd !== undefined) out.outputUsd = live.outputUsd
+            if (typeof item.context_length !== "number" && live.context)
+              out.context_length = live.context
+          }
+          return out
+        })
+        .filter((x): x is Record<string, unknown> => x !== null)
     : []
 
   // Approved gateway models (MartLLM / GPU Router) are served by the web proxy,
-  // so they ride along on this catalog. Upstream rows win on id collision.
-  const known = new Set(
-    mapped
-      .map((m) =>
-        m && typeof m === "object" && typeof (m as { id?: unknown }).id === "string"
-          ? ((m as { id: string }).id as string)
-          : ""
-      )
-      .filter(Boolean)
-  )
+  // so they ride along on this catalog. Canonical duplicates collapse so users
+  // never see two rows (e.g. Pro locked + Free) for the same model.
   const viewerRank = PLAN_RANK[viewerPlan.toLowerCase()] ?? 0
   const extra = [...martState.approved, ...gpuState.approved]
     .filter((m) => {
       const codeTier = m.codeTier ?? m.tier
-      return !removed.has(m.id) && !known.has(m.id) && codeTier !== "off"
+      return !removed.has(m.id) && codeTier !== "off"
     })
-    .map((m) => {
+    .map((m): Record<string, unknown> => {
       const live = liveGatewayMap.get(m.id)
       const inputUsd =
         m.priceOverride && m.inputUsd !== undefined
@@ -192,13 +206,13 @@ export async function GET(request: Request) {
       const effectiveTier = m.codeTier ?? m.tier
       const tierRank = PLAN_RANK[effectiveTier] ?? 0
       const company = companyLabelForId(null, m.catalogId)
+      const desc = sanitizePublicDescription(m.description)
       return {
         id: m.id,
         object: "model",
         name: cleanModelDisplayName(m.name),
-        owned_by: m.catalogId.split("/")[0] || "orlon",
+        owned_by: companySlugForId(null, m.catalogId),
         provider: company,
-        sourceApi: m.id.startsWith("martllm:") ? "via MartLLM" : "via GPU Router",
         tier: effectiveTier,
         unlimited: (m.codeUnlimited ?? m.unlimited) || codeSet.has(m.id),
         locked: viewerRank < tierRank,
@@ -208,17 +222,64 @@ export async function GET(request: Request) {
           reasoning: m.reasoning,
           tools: m.tools,
         },
-        ...(m.description ? { description: m.description } : {}),
+        ...(desc ? { description: desc } : {}),
         ...(inputUsd !== undefined ? { inputUsd } : {}),
         ...(outputUsd !== undefined ? { outputUsd } : {}),
         usageWeight: codeWeights[m.id] ?? m.codeUsageWeight ?? m.usageWeight ?? 1,
       }
     })
 
-  const data = [...mapped, ...extra]
+  // Deduplicate across proxy and approved gateway routes: unlocked beats locked,
+  // then unlimited/gateway override or lower effective token cost.
+  const modelScore = (row: Record<string, unknown>) => {
+    const unlocked = row.locked === true ? 1 : 0
+    const unlimited = row.unlimited === true ? 0 : 1
+    const tier = typeof row.tier === "string" ? (PLAN_RANK[row.tier.toLowerCase()] ?? 9) : 9
+    const inUsd = typeof row.inputUsd === "number" ? row.inputUsd : Number.POSITIVE_INFINITY
+    const outUsd = typeof row.outputUsd === "number" ? row.outputUsd : Number.POSITIVE_INFINITY
+    const weight = typeof row.usageWeight === "number" ? row.usageWeight : 1
+    const cost = Number.isFinite(inUsd) && Number.isFinite(outUsd) ? (inUsd + 4 * outUsd) * weight : Number.POSITIVE_INFINITY
+    const isGateway = typeof row.id === "string" && (row.id.startsWith("martllm:") || row.id.startsWith("gpurouter:")) ? 0 : 1
+    return [unlocked, unlimited, tier, cost, isGateway] as const
+  }
+  const prefersCandidate = (candidate: Record<string, unknown>, existing: Record<string, unknown>) => {
+    const a = modelScore(candidate)
+    const b = modelScore(existing)
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return a[i] < b[i]
+    }
+    return false
+  }
+
+  const deduped: Record<string, unknown>[] = []
+  const byIdKey = new Map<string, number>()
+  const byNameKey = new Map<string, number>()
+  for (const row of [...mapped, ...extra]) {
+    const id = typeof row.id === "string" ? row.id : ""
+    const name = typeof row.name === "string" ? row.name : id
+    const provider = typeof row.provider === "string" ? row.provider : "Orlon"
+    if (!id) continue
+    if (id === "orlon/auto") {
+      deduped.push(row)
+      continue
+    }
+    const idKey = canonicalModelKey(id)
+    const nameKey = normalizedModelNameKey(name, provider)
+    const existingIdx = byIdKey.get(idKey) ?? (nameKey ? byNameKey.get(nameKey) : undefined)
+    if (existingIdx === undefined) {
+      const idx = deduped.length
+      deduped.push(row)
+      if (idKey) byIdKey.set(idKey, idx)
+      if (nameKey) byNameKey.set(nameKey, idx)
+      continue
+    }
+    if (prefersCandidate(row, deduped[existingIdx])) {
+      deduped[existingIdx] = row
+    }
+  }
 
   return NextResponse.json(
-    { ...(typeof body === "object" && body ? body : {}), data },
+    { ...(typeof body === "object" && body ? body : {}), data: deduped },
     {
       status: 200,
       headers: {
