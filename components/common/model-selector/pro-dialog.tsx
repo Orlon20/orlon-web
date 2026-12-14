@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/drawer"
 import { useModel } from "@/lib/model-store/provider"
 import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
+import { cleanModelDisplayName } from "@/lib/orlon/provider-label"
 import { ArrowRight, LockKeyhole } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
@@ -94,7 +95,7 @@ export function ProModelDialog({
         <span className="bg-muted text-muted-icon mb-1 grid size-11 place-items-center rounded-xl">
           {model ? <ModelIcon model={model} /> : <LockKeyhole aria-hidden="true" className="size-5" />}
         </span>
-        <Title className="pr-8 text-lg font-semibold tracking-tight">{model?.name || "Model access"}</Title>
+        <Title className="pr-8 text-lg font-semibold tracking-tight">{model?.name ? cleanModelDisplayName(model.name) : "Model access"}</Title>
         <Description className="pr-2 leading-5">{detail}</Description>
       </Header>
 

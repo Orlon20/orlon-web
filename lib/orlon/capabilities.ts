@@ -79,8 +79,12 @@ export function prepareModelMessages<
     experimental_attachments?: Array<{ contentType?: string; name?: string }>
   },
 >(messages: T[], capabilities: NormalizedCapabilities): T[] {
-  // Reserve ~28% of the window for system instructions + generated output.
-  const historyBudget = Math.max(2048, Math.floor(capabilities.contextWindow * 0.72))
+  // Reserve ~28% of the window for system instructions + generated output,
+  // and cap general chat history at 48k tokens so 1M-context routes stay lean.
+  const historyBudget = Math.min(
+    48_000,
+    Math.max(2048, Math.floor(capabilities.contextWindow * 0.72))
+  )
   const budgeted = budgetMessages(messages, historyBudget)
 
   if (capabilities.vision) return budgeted

@@ -1,7 +1,13 @@
 import { getApprovedGatewayModels } from "@/lib/admin/gateway-models-server"
 import { martllmModels } from "@/lib/models/data/martllm"
 import type { ModelConfig } from "@/lib/models/types"
-import { cleanModelDisplayName, companyLabelForId } from "@/lib/orlon/provider-label"
+import {
+  canonicalModelKey,
+  cleanModelDisplayName,
+  companyLabelForId,
+  companySlugForId,
+  sanitizePublicDescription,
+} from "@/lib/orlon/provider-label"
 import { keepAlive } from "@/lib/server/background"
 
 const DEFAULT_API_ORIGIN = "https://api.orlon.org"
@@ -160,30 +166,89 @@ function viewerPlanFromKey(key: string): OrlonTier {
   return raw === "go" || raw === "plus" || raw === "pro" ? raw : "free"
 }
 
+function sanitizePublicModel(m: ModelConfig, viewer: CatalogViewer): ModelConfig {
+  const companySlug = m.id === "orlon/auto" ? "orlon" : companySlugForId(m.icon, m.id)
+  const providerLabel = m.id === "orlon/auto" ? "Orlon" : companyLabelForId(m.icon ?? null, m.id)
+  const description = sanitizePublicDescription(m.description)
+  const tier: OrlonTier | undefined = m.orlonTier
+  const viewerPlan = viewerPlanFromKey(viewer.key)
+  const isGateway = m.id.startsWith("martllm:") || m.id.startsWith("gpurouter:")
+  const accessible = isGateway
+    ? Boolean(viewer.token) && PLAN_RANK[viewerPlan] >= PLAN_RANK[tier ?? "free"]
+    : m.accessible
+  const requiresAccount = isGateway ? !viewer.token : m.requiresAccount
+
+  const clean: ModelConfig = {
+    ...m,
+    name: cleanModelDisplayName(m.name),
+    provider: providerLabel,
+    providerId: companySlug,
+    baseProviderId: companySlug,
+    icon: companySlug,
+    ...(description ? { description } : { description: undefined }),
+    ...(tier ? { orlonTier: tier } : {}),
+    accessible,
+    requiresAccount,
+  }
+  delete clean.website
+  delete clean.apiDocs
+  delete clean.modelPage
+  delete clean.apiSdk
+  if (!clean.description) delete clean.description
+  return clean
+}
+
+function modelPreferenceScore(m: ModelConfig) {
+  const locked = m.accessible === false ? 1 : 0
+  const unlimited = m.unlimited === true ? 0 : 1
+  const tier = m.orlonTier ? (PLAN_RANK[m.orlonTier] ?? 9) : 9
+  const cost =
+    typeof m.relativeCost === "number" && Number.isFinite(m.relativeCost)
+      ? m.relativeCost
+      : typeof m.inputCost === "number" && typeof m.outputCost === "number"
+        ? (m.inputCost + 4 * m.outputCost) * (m.pricingMultiplier ?? 1)
+        : Number.POSITIVE_INFINITY
+  const isGateway = m.id.startsWith("martllm:") || m.id.startsWith("gpurouter:") ? 0 : 1
+  return [locked, unlimited, tier, cost, isGateway] as const
+}
+
+function prefersChatCandidate(candidate: ModelConfig, existing: ModelConfig): boolean {
+  const a = modelPreferenceScore(candidate)
+  const b = modelPreferenceScore(existing)
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return a[i] < b[i]
+  }
+  return false
+}
+
 function withGpuRouterModels(
   models: ModelConfig[],
   viewer: CatalogViewer,
   approvedMartLLM: ModelConfig[] = []
 ): ModelConfig[] {
-  const known = new Set(models.map((m) => m.id))
-  const extra = [...martllmModels, ...approvedMartLLM].filter(
-    (m) => !known.has(m.id)
+  const merged = [...models, ...martllmModels, ...approvedMartLLM].map((m) =>
+    sanitizePublicModel(m, viewer)
   )
-  if (extra.length === 0) return models
-  const viewerPlan = viewerPlanFromKey(viewer.key)
-  const mapped = extra.map((m) => {
-    const tier: OrlonTier = m.orlonTier ?? "free"
-    if (!viewer.token) {
-      return { ...m, orlonTier: tier, accessible: false, requiresAccount: true }
+  const deduped: ModelConfig[] = []
+  const byKey = new Map<string, number>()
+
+  for (const model of merged) {
+    if (model.id === "orlon/auto") {
+      deduped.push(model)
+      continue
     }
-    return {
-      ...m,
-      orlonTier: tier,
-      accessible: PLAN_RANK[viewerPlan] >= PLAN_RANK[tier],
-      requiresAccount: false,
+    const key = canonicalModelKey(model.id)
+    const idx = key ? byKey.get(key) : undefined
+    if (idx === undefined) {
+      if (key) byKey.set(key, deduped.length)
+      deduped.push(model)
+      continue
     }
-  })
-  return [...models, ...mapped]
+    if (prefersChatCandidate(model, deduped[idx])) {
+      deduped[idx] = model
+    }
+  }
+  return deduped
 }
 
 function cleanText(value: unknown, max = 240): string {
@@ -222,13 +287,16 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
       ? Math.floor(model.context)
       : undefined
 
+  const description = sanitizePublicDescription(cleanText(model.description, 240))
+  const companySlug = id === "orlon/auto" ? "orlon" : companySlugForId(logo, id)
+
   return {
     id,
     name: override?.name ?? name,
     provider: companyLabelForId(logo, id),
-    providerId: logo || id.split("/")[0] || "orlon",
-    baseProviderId: logo || id.split("/")[0] || "orlon",
-    description: cleanText(model.description, 240) || undefined,
+    providerId: companySlug,
+    baseProviderId: companySlug,
+    description,
     contextWindow: context,
     vision: model.vision === true,
     tools: model.nativeTools === true,
@@ -236,7 +304,7 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
     // Orlon's chat pipeline decides when to search by itself, so there's
     // no separate search switch for these models.
     webSearch: false,
-    icon: logo || "orlon",
+    icon: companySlug,
     iconUrl: logo && logo !== "orlon" ? `/api/orlon/logo/${logo}` : undefined,
     // Access always mirrors the backend catalog; the server enforces it again.
     accessible: model.locked !== true,

@@ -218,12 +218,34 @@ test("an empty upstream response is reported as an error, not a successful empty
   const emptyFile = loadCatalog("catalog-empty")
   process.env.ORLON_API_BASE_URL = `http://127.0.0.1:${emptyServer.address().port}`
   const emptyCatalog = await import(`${pathToFileURL(emptyFile).href}?empty`)
+  await getOrlonModels(true, { token: null, key: "empty" })
   try {
-    const result = await emptyCatalog.getOrlonModels(true, { token: null, key: "empty" })
-    assert.equal(result.models.length, 0)
-    assert.equal(result.stale, false)
-    assert.match(result.error ?? "", /empty model catalog/)
+    const emptyRes = await emptyCatalog.getOrlonModels(true, { token: null, key: "empty" })
+    assert.equal(emptyRes.models.length, 0)
+    assert.equal(emptyRes.stale, false)
+    assert.match(emptyRes.error ?? "", /empty model catalog/)
   } finally {
     emptyServer.close()
   }
+})
+
+test("provider labels sanitize gateway router strings and slugify makers", async () => {
+  const {
+    canonicalModelKey,
+    companySlugForId,
+    sanitizePublicDescription,
+  } = await import(`${pathToFileURL(join(workDir, "provider-label.mjs")).href}`)
+
+  assert.equal(canonicalModelKey("martllm:openai/gpt-6.2-sol"), "openai/gpt-6.2-sol")
+  assert.equal(canonicalModelKey("gpurouter:openai/gpt-6.2-sol"), "openai/gpt-6.2-sol")
+  assert.equal(companySlugForId(null, "martllm:openai/gpt-6.2-sol"), "openai")
+  assert.equal(companySlugForId("gpurouter", "gpurouter:anthropic/claude-sonnet-5"), "anthropic")
+  assert.equal(
+    sanitizePublicDescription("GPT-6.2 Sol via GPU Router — flagship reasoning"),
+    "GPT-6.2 Sol — flagship reasoning"
+  )
+  assert.equal(
+    sanitizePublicDescription("Very fast answers, served by Groq"),
+    "Very fast answers"
+  )
 })

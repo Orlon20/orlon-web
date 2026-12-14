@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils"
 import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
   ChevronRight,
-  RefreshCw,
+  LogIn,
   Search,
   X,
 } from "lucide-react"
@@ -240,7 +240,7 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
             onClick={onSignIn}
             className={SIDEBAR_ROW}
           >
-            <RefreshCw className="text-muted-icon size-[18px] shrink-0" strokeWidth={1.8} />
+            <LogIn className="text-muted-icon size-[18px] shrink-0" strokeWidth={1.8} />
             <span className="flex-1 truncate">Sign in to sync chats</span>
             <ChevronRight
               className="text-muted-icon hidden size-3.5 shrink-0 max-md:block"

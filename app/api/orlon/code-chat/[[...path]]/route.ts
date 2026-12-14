@@ -4,6 +4,8 @@ import { GPU_ROUTER_BASE_URL } from "@/lib/gpurouter"
 import { resolveGpuRouterApiKey } from "@/lib/gpurouter-server"
 import { MARTLLM_BASE_URL } from "@/lib/martllm"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
+import { sanitizePublicDescription } from "@/lib/orlon/provider-label"
 import { getSession, isValidToken, SESSION_COOKIE } from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
@@ -45,6 +47,120 @@ const GATEWAYS: GatewayTarget[] = [
 
 function targetForModel(model: string): GatewayTarget | null {
   return GATEWAYS.find((g) => model.startsWith(g.prefix)) ?? null
+}
+
+function sanitizeCodeUpstreamError(raw: string, status: number): string {
+  const safe = safeUpstreamMessage(raw, { status })
+  return sanitizePublicDescription(safe) || "That model couldn't finish the request. Try again."
+}
+
+function approxPayloadChars(messages: unknown[]): number {
+  let n = 0
+  for (const m of messages) {
+    if (!m || typeof m !== "object") continue
+    const c = (m as { content?: unknown }).content
+    if (typeof c === "string") n += c.length
+    else if (Array.isArray(c)) {
+      for (const p of c) {
+        if (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string") {
+          n += (p as { text: string }).text.length
+        }
+      }
+    }
+  }
+  return n
+}
+
+function compactGatewayMessages(messages: unknown[]): unknown[] {
+  if (!Array.isArray(messages) || approxPayloadChars(messages) <= 180_000) return messages
+  const toolIndices: number[] = []
+  for (let i = 0; i < messages.length; i++) {
+    if ((messages[i] as { role?: unknown })?.role === "tool") toolIndices.push(i)
+  }
+  const cutoffTool = toolIndices.length > 10 ? toolIndices[toolIndices.length - 10] : Infinity
+  const recentStart = Math.max(0, messages.length - 4)
+  const clip = (s: string) =>
+    s.length <= 1800
+      ? s
+      : `${s.slice(0, 900)}\n...[trimmed for context efficiency]...\n${s.slice(-700)}`
+  return messages.map((m, i) => {
+    if (!m || typeof m !== "object" || i >= recentStart) return m
+    const msg = m as Record<string, unknown>
+    if (msg.role === "system") return m
+    if (msg.role === "tool" && i < cutoffTool) {
+      if (typeof msg.content === "string") return { ...msg, content: clip(msg.content) }
+      if (Array.isArray(msg.content)) {
+        return {
+          ...msg,
+          content: msg.content.map((p) =>
+            p && typeof p === "object" && (p as { type?: unknown }).type === "text" && typeof (p as { text?: unknown }).text === "string"
+              ? { ...p, text: clip((p as { text: string }).text) }
+              : p
+          ),
+        }
+      }
+    }
+    return m
+  })
+}
+
+function addMessageCacheControl(msg: unknown): unknown {
+  if (!msg || typeof msg !== "object") return msg
+  const record = msg as Record<string, unknown>
+  if (typeof record.content === "string" && record.content.length >= 200) {
+    return {
+      ...record,
+      content: [{ type: "text", text: record.content, cache_control: { type: "ephemeral" } }],
+    }
+  }
+  if (Array.isArray(record.content) && record.content.length > 0) {
+    const next = [...record.content]
+    for (let i = next.length - 1; i >= 0; i--) {
+      const part = next[i]
+      if (part && typeof part === "object" && (part as { type?: unknown }).type === "text") {
+        next[i] = { ...part, cache_control: { type: "ephemeral" } }
+        return { ...record, content: next }
+      }
+    }
+  }
+  return msg
+}
+
+/** Add ephemeral cache breakpoints on Anthropic gateway routes (system, tools, multi-turn prefix). */
+function prepareGatewayPayload(payload: Record<string, unknown>, catalogId: string): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...payload, model: catalogId }
+  if (Array.isArray(next.messages)) {
+    next.messages = compactGatewayMessages(next.messages)
+  }
+  const canonicalId = catalogId.toLowerCase()
+  const isAnthropic = canonicalId.startsWith("anthropic/") || canonicalId.includes("claude")
+  if (!isAnthropic || !Array.isArray(next.messages) || next.messages.length === 0) {
+    return next
+  }
+  const msgs = [...next.messages]
+  // Cache leading system prompt when non-trivial, plus rolling conversation anchor on multi-turn loops.
+  const firstSystemIdx = msgs.findIndex((m) => (m as { role?: unknown })?.role === "system")
+  if (firstSystemIdx >= 0) {
+    const sys = msgs[firstSystemIdx] as { content?: unknown }
+    const len = typeof sys.content === "string" ? sys.content.length : 0
+    if (len >= 1024) msgs[firstSystemIdx] = addMessageCacheControl(sys)
+  }
+  if (msgs.length >= 6) {
+    const anchorIdx = msgs.length - 3
+    if (anchorIdx > firstSystemIdx) {
+      msgs[anchorIdx] = addMessageCacheControl(msgs[anchorIdx])
+    }
+  }
+  next.messages = msgs
+  if (Array.isArray(next.tools) && next.tools.length > 0) {
+    const tools = [...next.tools]
+    const last = tools[tools.length - 1]
+    if (last && typeof last === "object") {
+      tools[tools.length - 1] = { ...last, cache_control: { type: "ephemeral" } }
+      next.tools = tools
+    }
+  }
+  return next
 }
 
 function openAIError(message: string, status: number, code = "orlon_error") {
@@ -170,16 +286,17 @@ export async function POST(
   const apiKey = await gateway.resolveKey()
   if (!apiKey) {
     return openAIError(
-      `${gateway.name} is not configured. Add a key in Admin → API keys.`,
+      "This model is temporarily unavailable. Try again in a moment, or pick another model.",
       503,
-      gateway.errorCode
+      "provider_unavailable"
     )
   }
 
   // Preferred: stream through when the client asked for it, otherwise buffer so
   // upstream errors surface as a clean OpenAI-shaped JSON error.
   const wantsStream = payload.stream === true
-  const body = JSON.stringify({ ...payload, model: catalogId })
+  const prepared = prepareGatewayPayload(payload, catalogId)
+  const body = JSON.stringify(prepared)
 
   let upstream: Response
   try {
@@ -201,24 +318,24 @@ export async function POST(
       return openAIError("Request cancelled.", 499, "cancelled")
     }
     return openAIError(
-      err instanceof Error ? err.message : `${gateway.name} is unavailable.`,
+      sanitizeCodeUpstreamError(err instanceof Error ? err.message : "", 502),
       502,
-      gateway.errorCode
+      "provider_unavailable"
     )
   }
 
   if (!upstream.ok) {
     const text = await upstream.text().catch(() => "")
-    let message = `${gateway.name} ${upstream.status}`
+    let rawMessage = ""
     let code = "upstream_error"
     try {
       const parsed = JSON.parse(text) as {
         error?: { message?: string; code?: string }
       }
-      if (parsed.error?.message) message = parsed.error.message
+      if (parsed.error?.message) rawMessage = parsed.error.message
       if (parsed.error?.code) code = parsed.error.code
     } catch {
-      if (text.trim()) message = text.trim().slice(0, 500)
+      if (text.trim()) rawMessage = text.trim().slice(0, 500)
     }
     const status =
       upstream.status === 401 || upstream.status === 403
@@ -226,7 +343,12 @@ export async function POST(
         : upstream.status === 429
           ? 429
           : upstream.status
-    return openAIError(message, status === 0 ? 502 : status, code)
+    const normalizedStatus = status === 0 ? 502 : status
+    return openAIError(
+      sanitizeCodeUpstreamError(rawMessage, upstream.status),
+      normalizedStatus,
+      code
+    )
   }
 
   const headers = new Headers({

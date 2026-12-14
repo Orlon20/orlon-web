@@ -124,10 +124,14 @@ function decodeDataUrl(url: string) {
   }
 }
 
+const MAX_PIPELINE_ATTACHMENT_CHARS = 48_000
+const MAX_PIPELINE_TOTAL_CHARS = 72_000
+
 /** This message's files in Orlon's attachment format (images and text). */
 function attachmentsOf(message: IncomingMessage) {
   const out: { name: string; size: number; image?: string; text?: string }[] =
     []
+  let remainingText = MAX_PIPELINE_TOTAL_CHARS
   for (const a of message.experimental_attachments || []) {
     if (
       out.length >= 4 ||
@@ -144,16 +148,24 @@ function attachmentsOf(message: IncomingMessage) {
     ) {
       out.push({ name, size: Math.round(a.url.length * 0.75), image: a.url })
     } else if (
-      !a.contentType ||
-      a.contentType.startsWith("text/") ||
-      a.contentType === "application/json" ||
-      a.contentType === "application/xml" ||
-      a.contentType === "application/javascript" ||
-      a.contentType === "application/typescript"
+      remainingText > 0 &&
+      (!a.contentType ||
+        a.contentType.startsWith("text/") ||
+        a.contentType === "application/json" ||
+        a.contentType === "application/xml" ||
+        a.contentType === "application/javascript" ||
+        a.contentType === "application/typescript")
     ) {
-      const text = decodeDataUrl(a.url)
-      if (text?.trim())
-        out.push({ name, size: text.length, text: text.slice(0, 200_000) })
+      const text = decodeDataUrl(a.url)?.trim()
+      if (text) {
+        const cap = Math.min(MAX_PIPELINE_ATTACHMENT_CHARS, remainingText)
+        const clipped =
+          text.length > cap
+            ? `${text.slice(0, cap)}\n...[trimmed to fit context budget]...`
+            : text
+        out.push({ name, size: text.length, text: clipped })
+        remainingText -= Math.min(text.length, cap)
+      }
     }
   }
   return out
@@ -226,13 +238,13 @@ export function recapOf(messages: IncomingMessage[], lastUserIndex: number) {
     .slice(0, lastUserIndex)
     .filter((message) => (message.role === "user" || message.role === "assistant") && textOf(message))
 
-  const recent = earlier.slice(-8)
+  const recent = earlier.slice(-6)
   const original = earlier.find((message) => message.role === "user")
   const anchor = original && !recent.includes(original)
-    ? `Original request: ${textOf(original).slice(0, 600)}`
+    ? `Original request: ${textOf(original).slice(0, 400)}`
     : ""
   const header = "Earlier in this conversation (for context only):"
-  let remaining = 9000 - header.length - (anchor ? anchor.length + 1 : 0)
+  let remaining = 4500 - header.length - (anchor ? anchor.length + 1 : 0)
   const excerpts: string[] = []
 
   for (const message of recent.reverse()) {
@@ -242,7 +254,7 @@ export function recapOf(messages: IncomingMessage[], lastUserIndex: number) {
       .trim()
     if (!text) continue
     const role = message.role === "user" ? "Person" : "Orlon"
-    const limit = Math.min(1200, remaining - role.length - 4)
+    const limit = Math.min(700, remaining - role.length - 4)
     if (limit < 80) break
     const tail = Math.floor(limit / 3)
     const excerpt = text.length > limit

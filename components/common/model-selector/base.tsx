@@ -42,8 +42,10 @@ import {
   CaretDownIcon,
   Check,
   ImageIcon,
+  LockIcon,
   MagnifyingGlassIcon,
   WrenchIcon,
+  XIcon,
 } from "@phosphor-icons/react"
 import {
   useEffect,
@@ -92,6 +94,43 @@ function restrictedLabel(model: ModelConfig) {
 
   if (model.requiresAccount) return "Sign in"
   return "Restricted"
+}
+
+function ModelRowContent({
+  model,
+  isLocked,
+  isSelected,
+}: {
+  model: ModelConfig
+  isLocked: boolean
+  isSelected: boolean
+}) {
+  return (
+    <>
+      <div className="flex min-w-0 items-center gap-3">
+        <ModelIcon model={model} />
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm">{cleanModelDisplayName(model.name)}</span>
+          {model.unlimited && (
+            <span className="bg-success/12 text-success border-success/25 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
+              {model.free || model.orlonTier === "free" ? "Free" : "Unlimited"}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <ModelCapabilityCues model={model} />
+        {isLocked ? (
+          <span className="border-border/60 bg-muted/75 text-muted-foreground inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
+            <LockIcon className="size-2.5 shrink-0" aria-hidden />
+            {restrictedLabel(model)}
+          </span>
+        ) : isSelected ? (
+          <Check className="size-4 shrink-0" weight="bold" />
+        ) : null}
+      </div>
+    </>
+  )
 }
 
 function groupModelsByProvider(models: ModelConfig[]): ProviderGroup[] {
@@ -258,27 +297,11 @@ export function ModelSelector({
           }
         }}
       >
-        <div className="flex min-w-0 items-center gap-3">
-          <ModelIcon model={model} />
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-sm">{cleanModelDisplayName(model.name)}</span>
-            {model.unlimited && (
-              <span className="bg-success/12 text-success border-success/25 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
-                {model.free || model.orlonTier === "free" ? "Free" : "Unlimited"}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <ModelCapabilityCues model={model} />
-          {isLocked ? (
-            <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
-              {restrictedLabel(model)}
-            </div>
-          ) : selectedModelId === model.id ? (
-            <Check className="size-4 shrink-0" weight="bold" />
-          ) : null}
-        </div>
+        <ModelRowContent
+          model={model}
+          isLocked={isLocked}
+          isSelected={selectedModelId === model.id}
+        />
       </button>
     )
   }
@@ -368,11 +391,28 @@ export function ModelSelector({
                   ref={searchInputRef}
                   aria-label="Search models"
                   placeholder="Search models"
-                  className="h-full rounded-xl border-0 bg-transparent pl-9 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
+                  className={cn(
+                    "h-full rounded-xl border-0 bg-transparent pl-9 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent",
+                    searchQuery && "pr-9"
+                  )}
                   value={searchQuery}
                   onChange={handleSearchChange}
                   onClick={(e) => e.stopPropagation()}
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setSearchQuery("")
+                      searchInputRef.current?.focus()
+                    }}
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-2"
+                  >
+                    <XIcon className="size-3.5" aria-hidden />
+                  </button>
+                )}
               </div>
             </div>
             {models.length > 0 && (supportsThinkingEffort(currentModel) || currentModel?.reasoning) && (
@@ -406,7 +446,7 @@ export function ModelSelector({
               ) : groupedModels.length > 0 ? (
                 groupedModels.map((group) => (
                   <div key={group.provider}>
-                    <div className="text-muted-foreground px-3 pt-3 pb-1 text-[11px] font-medium">
+                    <div className="bg-background/95 text-muted-foreground sticky top-0 z-10 px-3 pt-3 pb-1 text-[11px] font-medium backdrop-blur-sm">
                       {group.provider}
                     </div>
                     {group.models.map((model) => renderModelItem(model))}
@@ -487,13 +527,34 @@ export function ModelSelector({
                     ref={searchInputRef}
                     aria-label="Search models"
                     placeholder="Search models"
-                    className="h-8.5 rounded-xl border-0 bg-transparent pl-8 text-[13px] shadow-none focus-visible:ring-0 dark:bg-transparent pointer-coarse:min-h-11 pointer-coarse:text-base"
+                    className={cn(
+                      "h-8.5 rounded-xl border-0 bg-transparent pl-8 text-[13px] shadow-none focus-visible:ring-0 dark:bg-transparent pointer-coarse:min-h-11 pointer-coarse:text-base",
+                      searchQuery && "pr-8"
+                    )}
                     value={searchQuery}
                     onChange={handleSearchChange}
                     onClick={(e) => e.stopPropagation()}
                     onFocus={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
                   />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onPointerDown={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setSearchQuery("")
+                        searchInputRef.current?.focus()
+                      }}
+                      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-1 inline-flex size-6.5 -translate-y-1/2 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2"
+                    >
+                      <XIcon className="size-3.5" aria-hidden />
+                    </button>
+                  )}
                 </div>
               </div>
               {models.length > 0 && (supportsThinkingEffort(currentModel) || currentModel?.reasoning) && (
@@ -524,7 +585,7 @@ export function ModelSelector({
               ) : groupedModels.length > 0 ? (
                 groupedModels.map((group) => (
                   <DropdownMenuGroup key={group.provider}>
-                    <DropdownMenuLabel className="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-medium">
+                    <DropdownMenuLabel className="bg-popover/95 text-muted-foreground sticky top-0 z-10 px-3 pt-2 pb-1 text-[11px] font-medium backdrop-blur-sm">
                       {group.provider}
                     </DropdownMenuLabel>
                     {group.models.map((model) => {
@@ -549,27 +610,11 @@ export function ModelSelector({
                             setIsDropdownOpen(false)
                           }}
                         >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <ModelIcon model={model} />
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span className="truncate text-sm">{cleanModelDisplayName(model.name)}</span>
-                              {model.unlimited && (
-                                <span className="bg-success/12 text-success border-success/25 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
-                                  {model.free || model.orlonTier === "free" ? "Free" : "Unlimited"}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            <ModelCapabilityCues model={model} />
-                            {isLocked ? (
-                              <div className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
-                                {restrictedLabel(model)}
-                              </div>
-                            ) : selectedModelId === model.id ? (
-                              <Check className="size-4 shrink-0" weight="bold" />
-                            ) : null}
-                          </div>
+                          <ModelRowContent
+                            model={model}
+                            isLocked={isLocked}
+                            isSelected={selectedModelId === model.id}
+                          />
                         </DropdownMenuItem>
                       )
                     })}
