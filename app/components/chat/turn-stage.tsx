@@ -21,21 +21,22 @@ const easeOut = (t: number) => 1 - (1 - t) ** 4
  * is being read, until the reply is longer than the view; from there the
  * conversation follows it as before.
  *
- * The space is the content's own minimum height, so no message is wrapped or
- * remounted for it, and it is never added to a chat that was only opened.
+ * The space is the content's own minimum height and is never added to a chat
+ * that was only opened.
  */
 export function TurnStage({
   turn,
   onGlide,
+  onCancelGlideChange,
 }: {
   /** How many messages the person has sent here; null for a chat just opened. */
   turn: number | null
   onGlide: (gliding: boolean) => void
+  onCancelGlideChange: (cancel: (() => void) | null) => void
 }) {
   const { contentRef, scrollRef, state, scrollToBottom, stopScroll } =
     useStickToBottomContext()
   const shown = useRef(turn)
-  const stop = useRef<(() => void) | null>(null)
 
   const setStage = useCallback(() => {
     const content = contentRef.current
@@ -81,7 +82,7 @@ export function TurnStage({
       cancelAnimationFrame(frame)
       scroller.removeEventListener("wheel", leave)
       scroller.removeEventListener("touchstart", leave)
-      stop.current = null
+      onCancelGlideChange(null)
       onGlide(false)
       if (follow) void scrollToBottom("instant")
     }
@@ -99,10 +100,9 @@ export function TurnStage({
     scroller.addEventListener("wheel", leave, { passive: true })
     scroller.addEventListener("touchstart", leave, { passive: true })
     frame = requestAnimationFrame(step)
-    stop.current = leave
-  }, [onGlide, scrollRef, scrollToBottom, setStage, state, stopScroll, turn])
-
-  useEffect(() => () => stop.current?.(), [])
+    onCancelGlideChange(leave)
+    return leave
+  }, [onCancelGlideChange, onGlide, scrollRef, scrollToBottom, setStage, state, stopScroll, turn])
 
   // The view changes size with the window, the keyboard and the composer.
   useEffect(() => {

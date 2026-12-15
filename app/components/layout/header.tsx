@@ -9,13 +9,17 @@ import {
 import { UserMenu } from "@/app/components/layout/user-menu"
 import { ProjectPill } from "@/app/components/projects/project-pill"
 import { useSidebar } from "@/components/ui/sidebar"
+import { FIND_IN_CHAT_EVENT } from "@/lib/chat-store/messages/find"
+import { useMessages } from "@/lib/chat-store/messages/provider"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
+import { Search } from "lucide-react"
 import { usePathname } from "next/navigation"
 import { Suspense, useState } from "react"
 import { DialogPublish } from "./dialog-publish"
 import { ChatTitleMenu } from "./chat-title-menu"
+import { HeaderAction } from "./header-action"
 import { HolidayLights } from "./holiday-lights"
 
 export function Header() {
@@ -25,6 +29,9 @@ export function Header() {
   const pathname = usePathname()
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const showNewChat = !pathname.startsWith("/create/community")
+  const { messages, isLoading: messagesLoading } = useMessages()
+  const showFind = (pathname === "/" || pathname.startsWith("/c/")) &&
+    !messagesLoading && messages.some((message) => message.role === "user" || message.role === "assistant")
 
   const isLoggedIn = account.state === "signedIn" || Boolean(user && !user.anonymous)
   const showGuestActions = !isLoggedIn && !isInitializing && !pathname.startsWith("/upgrade")
@@ -53,8 +60,17 @@ export function Header() {
     >
       <HolidayLights />
       <div className="relative mx-auto flex h-full w-full max-w-[760px] items-center px-3 sm:px-6">
-        <div className="flex flex-1 items-center gap-1">
+        <div className="flex flex-1 items-center gap-0.5">
           <HeaderSidebarTrigger />
+          {showFind && (
+            <HeaderAction
+              compact
+              icon={Search}
+              label="Find in conversation"
+              className="pointer-events-auto"
+              onClick={() => window.dispatchEvent(new Event(FIND_IN_CHAT_EVENT))}
+            />
+          )}
         </div>
         <div className="flex min-w-0 flex-[2] justify-center">
           {isLoggedIn && (
@@ -66,7 +82,7 @@ export function Header() {
           <ChatTitleMenu className="orlon-header-title max-w-[calc(100vw-11rem)] md:max-w-[28rem]" />
         </div>
         {/* Balances the left group so the project pill stays centred. */}
-        <div className="hidden flex-1 md:block" aria-hidden />
+        <div className={cn("hidden flex-1 md:block", showFind && "max-md:block max-md:min-w-24")} aria-hidden />
       </div>
       {/* Account controls sit in the corner of the window, not at the edge of
           the centred composer column, which left them floating mid-screen. */}

@@ -2,11 +2,12 @@
 
 import { cn } from "@/lib/utils"
 import { useEffect } from "react"
-import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom"
+import { StickToBottom, useStickToBottomContext, type StickToBottomContext } from "use-stick-to-bottom"
 
 export type ChatContainerRootProps = {
   children: React.ReactNode
   className?: string
+  contextRef?: React.Ref<StickToBottomContext>
 } & React.HTMLAttributes<HTMLDivElement>
 
 export type ChatContainerContentProps = {

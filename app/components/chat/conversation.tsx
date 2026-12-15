@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils"
 import { dismissKeyboard, isTouchUI } from "@/lib/viewport"
 import { Message as MessageType } from "@ai-sdk/react"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import { useStickToBottomContext } from "use-stick-to-bottom"
+import { useStickToBottomContext, type StickToBottomContext } from "use-stick-to-bottom"
+import { FindInChat } from "./find-in-chat"
 import { Message } from "./message"
 import { ModelStatus } from "./search-activity"
 import { SelectionQuote } from "./selection-quote"
@@ -107,6 +108,30 @@ export function Conversation({
     messages.findLastIndex((m) => m.role === "user") >= loadedCount
   // The jump button stays away while the view is already on its way down.
   const gliding = useRef(false)
+  const cancelGlide = useRef<(() => void) | null>(null)
+  const registerGlideCancel = useCallback((cancel: (() => void) | null) => {
+    cancelGlide.current = cancel
+  }, [])
+  const scroller = useRef<StickToBottomContext>(null)
+  const [locatedMessage, setLocatedMessage] = useState<string | null>(null)
+  const jumpToMessage = (id: string) => {
+    const context = scroller.current
+    const scroll = context?.scrollRef.current
+    const message = context?.contentRef.current?.querySelector<HTMLElement>(
+      `[data-conversation-message="${CSS.escape(id)}"]`
+    )
+    if (!context || !scroll || !message) return false
+    dismissKeyboard()
+    cancelGlide.current?.()
+    context.stopScroll()
+    const scrollBounds = scroll.getBoundingClientRect()
+    const bounds = message.getBoundingClientRect()
+    const inset = Math.min(64, Math.max(12, (scroll.clientHeight - bounds.height) / 2))
+    context.state.scrollTop += bounds.top - scrollBounds.top - inset
+    message.focus({ preventScroll: true })
+    setLocatedMessage(id)
+    return true
+  }
   const scrollState = useRef<ScrollToBottomState | null>(null)
   const reportScroll = useCallback(
     (state: ScrollToBottomState | null) => {
@@ -143,12 +168,14 @@ export function Conversation({
   return (
     <div className="relative flex h-full w-full flex-col items-center overflow-hidden">
       <SelectionQuote />
+      <FindInChat messages={shown} onJump={jumpToMessage} />
       {/* A short fade on open covers the frame before a saved chat settles at
           the newest message. It is skipped for a fresh send so the composer
           never lands on an empty, still-transparent conversation. This is the
           only scroll container; the wrapper above must stay clipped so mobile
           scrolling cannot bounce between two nested scrollers. */}
       <ChatContainerRoot
+        contextRef={scroller}
         onClick={(event) => {
           if (!isTouchUI() || document.documentElement.dataset.keyboard !== "open") return
           const target = event.target as HTMLElement | null
@@ -166,7 +193,11 @@ export function Conversation({
         {onScrollStateChange && (
           <ScrollStateReporter onChange={reportScroll} />
         )}
-        <TurnStage turn={sentHere ? sentCount : null} onGlide={onGlide} />
+        <TurnStage
+          turn={sentHere ? sentCount : null}
+          onGlide={onGlide}
+          onCancelGlideChange={registerGlideCancel}
+        />
         <ChatContainerContent
           className="flex w-full flex-col items-center pt-3 pb-5 md:pt-14 md:pb-8"
           style={{
@@ -174,34 +205,50 @@ export function Conversation({
           }}
         >
           {shown?.map((message, index) => {
+            if (message.role !== "user" && message.role !== "assistant") return null
             const isLast = index === shown.length - 1 && status !== "submitted"
 
             return (
-              <Message
+              <div
                 key={message.id}
-                id={message.id}
-                variant={message.role}
-                attachments={message.experimental_attachments}
-                isLast={isLast}
-                animateIn={!initialIds.has(message.id)}
-                reply={
-                  shown[index + 1]?.role === "user"
-                    ? shown[index + 1].content
-                    : null
-                }
-                onDelete={onDelete}
-                onEdit={onEdit}
-                onReload={onReload}
-                parts={message.parts}
-                annotations={message.annotations}
-                status={status}
-                messageGroupId={
-                  (message as ExtendedMessageAISDK).message_group_id ?? null
-                }
-                isUserAuthenticated={isUserAuthenticated}
+                data-conversation-message={message.id}
+                role="group"
+                aria-label={message.role === "user" ? "Your message" : "Assistant reply"}
+                tabIndex={-1}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setLocatedMessage(null)
+                }}
+                className={cn(
+                  "flex w-full justify-center rounded-2xl outline-none",
+                  COMPOSER_MAX_WIDTH,
+                  locatedMessage === message.id && "bg-accent/35 ring-primary/45 ring-2 ring-inset"
+                )}
               >
-                {message.content}
-              </Message>
+                <Message
+                  id={message.id}
+                  variant={message.role}
+                  attachments={message.experimental_attachments}
+                  isLast={isLast}
+                  animateIn={!initialIds.has(message.id)}
+                  reply={
+                    shown[index + 1]?.role === "user"
+                      ? shown[index + 1].content
+                      : null
+                  }
+                  onDelete={onDelete}
+                  onEdit={onEdit}
+                  onReload={onReload}
+                  parts={message.parts}
+                  annotations={message.annotations}
+                  status={status}
+                  messageGroupId={
+                    (message as ExtendedMessageAISDK).message_group_id ?? null
+                  }
+                  isUserAuthenticated={isUserAuthenticated}
+                >
+                  {message.content}
+                </Message>
+              </div>
             )
           })}
           {waitingForReply && (
