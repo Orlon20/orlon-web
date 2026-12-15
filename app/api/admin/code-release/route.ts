@@ -20,6 +20,7 @@ import {
   codeInstallerNames,
   readCodeBuildManifest,
   RELEASE_VERSION_RE,
+  stagedCodeArtifactKey,
 } from "@/lib/orlon/code-build"
 import { readInstallerVersion } from "@/lib/orlon/installer-version"
 import { NextRequest } from "next/server"
@@ -175,7 +176,17 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const storageKey = codeArtifactKey(filename, build.sha512)!
+    // Accept installers staged by the previous admin client, too.
+    const storageKey =
+      upload?.stagingId === undefined
+        ? codeArtifactKey(filename, build.sha512)
+        : stagedCodeArtifactKey(filename, build.sha512, upload.stagingId)
+    if (!storageKey) {
+      return authJson(
+        { error: `Upload the ${platform} installer again before publishing.` },
+        400
+      )
+    }
     if (upload && (await uploadedCodeArtifactSize(storageKey)) !== build.size) {
       return authJson(
         {

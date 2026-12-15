@@ -190,7 +190,6 @@ test("chunked upload publishes verified bytes and preserves the feed on checksum
   ])
   const installer = makeInstaller(version)
   const sha512 = await sha512Base64(installer)
-  const upload = { size: installer.length, sha512 }
   const prior = makeInstaller("2.6.10")
   const priorDigest = await sha512Base64(prior)
   const storageKey = codeArtifactKey(filename, priorDigest)
@@ -206,18 +205,20 @@ test("chunked upload publishes verified bytes and preserves the feed on checksum
     const artifact = { filename, sha512 }
     const started = await post(uploadAction, uploadPath, { action: "start", ...artifact })
     assert.equal(started.status, 200)
-    const { uploadId } = await started.json()
+    const { uploadId, stagingId } = await started.json()
     const parts = []
     for (const [index, body] of [bytes.subarray(0, 12), bytes.subarray(12)].entries()) {
-      const query = new URLSearchParams({ ...artifact, uploadId, partNumber: String(index + 1) })
+      const query = new URLSearchParams({ ...artifact, uploadId, stagingId, partNumber: String(index + 1) })
       const response = await uploadPart(new NextRequest(`${origin}${uploadPath}?${query}`, {
         method: "PUT", headers, body,
       }))
       assert.equal(response.status, 200)
       parts.push(await response.json())
     }
-    const completed = await post(uploadAction, uploadPath, { action: "complete", ...artifact, uploadId, parts })
-    assert.equal(completed.status, 200)
+    return {
+      complete: () => post(uploadAction, uploadPath, { action: "complete", ...artifact, stagingId, uploadId, parts }),
+      metadata: { size: bytes.length, sha512, stagingId },
+    }
   }
   const update = (name, query = "") => getUpdate(new Request(`${origin}/api/orlon/code-update/${name}${query}`), {
     params: Promise.resolve({ filename: name }),
@@ -227,8 +228,9 @@ test("chunked upload publishes verified bytes and preserves the feed on checksum
 
   const bad = Buffer.from(installer)
   bad[2] = 1
-  await stage(bad)
-  const rejected = await post(publish, releasePath, { windowsUploaded: upload })
+  const finishBad = await stage(bad)
+  assert.equal((await finishBad.complete()).status, 200)
+  const rejected = await post(publish, releasePath, { windowsUploaded: finishBad.metadata })
   assert.equal(rejected.status, 400)
   assert.match((await rejected.json()).error, /checksum mismatch/)
   assert.equal((await readCodeRelease()).version, "2.6.10")
@@ -237,8 +239,10 @@ test("chunked upload publishes verified bytes and preserves the feed on checksum
   assert.equal(download.status, 200)
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), prior)
 
-  await stage(installer)
-  const accepted = await post(publish, releasePath, { windowsUploaded: upload })
+  const finishLater = await stage(bad)
+  const finishGood = await stage(installer)
+  assert.equal((await finishGood.complete()).status, 200)
+  const accepted = await post(publish, releasePath, { windowsUploaded: finishGood.metadata })
   assert.equal(accepted.status, 200)
   const { release } = await accepted.json()
   assert.equal(release.version, version)
@@ -246,6 +250,15 @@ test("chunked upload publishes verified bytes and preserves the feed on checksum
   const nextManifest = await (await update("latest.yml")).text()
   assert.match(nextManifest, /^version: 2\.6\.11$/m)
   assert.ok(nextManifest.includes(`sha512: ${sha512}`))
+  assert.equal((await finishLater.complete()).status, 200)
+  const latePublish = await post(publish, releasePath, { windowsUploaded: finishLater.metadata })
+  assert.equal(latePublish.status, 400)
+  assert.match((await latePublish.json()).error, /checksum mismatch/)
+  assert.equal(await (await update("latest.yml")).text(), nextManifest)
+  const nextDownload = await update(filename, `?sha512=${encodeURIComponent(sha512)}`)
+  assert.equal(nextDownload.status, 200)
+  assert.deepEqual(Buffer.from(await nextDownload.arrayBuffer()), installer)
+  assert.notEqual(finishGood.metadata.stagingId, finishLater.metadata.stagingId)
 })
 
 test("a version-only publish still yields a valid electron manifest", async (t) => {

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { appendFile, mkdir, rename, unlink, writeFile } from "node:fs/promises"
+import { constants } from "node:fs"
+import { copyFile, link, mkdir, open, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { canUseAdminApi } from "@/lib/admin/access"
 import { authJson, gateFailure } from "@/lib/admin/auth-response"
@@ -11,7 +12,7 @@ import {
 import { getAdminGate } from "@/lib/admin/identity"
 import { sameOrigin } from "@/lib/admin/request"
 import { isRecentAdminAuth } from "@/lib/admin/session-store"
-import { codeArtifactKey } from "@/lib/orlon/code-build"
+import { stagedCodeArtifactKey } from "@/lib/orlon/code-build"
 import { NextRequest } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -60,12 +61,20 @@ export async function POST(request: NextRequest) {
     filename?: string
     sha512?: string
     uploadId?: string
+    stagingId?: string
     parts?: R2UploadedPartLike[]
   } | null
 
   const filename = String(body?.filename || "").trim()
   const contentType = ALLOWED_FILES[filename]
-  const key = codeArtifactKey(filename, String(body?.sha512 ?? ""))
+  // Multipart completion writes the object before publish can verify it.
+  // Each attempt gets its own key, even if two uploads claim the same digest.
+  const stagingId = body?.action === "start" ? randomUUID() : body?.stagingId
+  const key = stagedCodeArtifactKey(
+    filename,
+    String(body?.sha512 ?? ""),
+    stagingId
+  )
   if (!contentType || !key) {
     return authJson(
       { error: "Choose a supported installer and its build manifest." },
@@ -80,13 +89,13 @@ export async function POST(request: NextRequest) {
       const upload = await bucket.createMultipartUpload(key, {
         httpMetadata: { contentType },
       })
-      return authJson({ uploadId: upload.uploadId, filename }, 200)
+      return authJson({ uploadId: upload.uploadId, stagingId, filename }, 200)
     }
     const uploadId = randomUUID()
     const temp = localTempPath(key, uploadId)
     await mkdir(path.dirname(temp), { recursive: true })
     await writeFile(temp, Buffer.alloc(0))
-    return authJson({ uploadId, filename }, 200)
+    return authJson({ uploadId, stagingId, filename }, 200)
   }
 
   const uploadId = String(body?.uploadId || "").trim()
@@ -105,7 +114,16 @@ export async function POST(request: NextRequest) {
       return authJson({ ok: true }, 200)
     }
     const target = path.join(/*turbopackIgnore: true*/ releaseStorageDir(), key)
-    await rename(localTempPath(key, uploadId), target)
+    const temp = localTempPath(key, uploadId)
+    // Publish a snapshot; an in-flight PUT may still hold the part file open.
+    const snapshot = `${temp}.${randomUUID()}`
+    try {
+      await copyFile(temp, snapshot, constants.COPYFILE_EXCL)
+      await link(snapshot, target)
+      await unlink(temp)
+    } finally {
+      await unlink(snapshot).catch(() => undefined)
+    }
     return authJson({ ok: true }, 200)
   }
 
@@ -133,7 +151,11 @@ export async function PUT(request: NextRequest) {
   const uploadId = String(url.searchParams.get("uploadId") || "").trim()
   const partNumber = Number(url.searchParams.get("partNumber") || "0")
 
-  const key = codeArtifactKey(filename, url.searchParams.get("sha512") ?? "")
+  const key = stagedCodeArtifactKey(
+    filename,
+    url.searchParams.get("sha512") ?? "",
+    url.searchParams.get("stagingId")
+  )
   if (!ALLOWED_FILES[filename] || !key) {
     return authJson(
       { error: "Choose a supported installer and its build manifest." },
@@ -156,6 +178,14 @@ export async function PUT(request: NextRequest) {
     return authJson({ partNumber: part.partNumber, etag: part.etag }, 200)
   }
 
-  await appendFile(localTempPath(key, uploadId), Buffer.from(chunk))
+  const temp = await open(
+    localTempPath(key, uploadId),
+    constants.O_WRONLY | constants.O_APPEND
+  )
+  try {
+    await temp.appendFile(Buffer.from(chunk))
+  } finally {
+    await temp.close()
+  }
   return authJson({ partNumber, etag: `local-${partNumber}` }, 200)
 }

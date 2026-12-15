@@ -37,3 +37,17 @@ export function codeArtifactKey(filename: string, sha512: string) {
   const digest = sha512.slice(0, -2).replace(/\+/g, "-").replace(/\//g, "_")
   return `builds/${digest}/${filename}`
 }
+
+const STAGING_ID_RE = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+
+export function stagedCodeArtifactKey(
+  filename: string,
+  sha512: string,
+  stagingId: unknown
+) {
+  const key = codeArtifactKey(filename, sha512)
+  if (!key || typeof stagingId !== "string" || !STAGING_ID_RE.test(stagingId)) {
+    return null
+  }
+  return `${key.slice(0, -filename.length)}${stagingId}/${filename}`
+}
