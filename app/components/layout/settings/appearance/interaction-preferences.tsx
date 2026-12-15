@@ -1,8 +1,15 @@
 "use client"
 
 import { useSidebarToggle } from "@/app/components/layout/sidebar/use-sidebar-toggle"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { SquishSwitch } from "@/components/ui/squish-switch"
-import { CHAT_LANGUAGES } from "@/lib/chat-language"
+import { CHAT_LANGUAGES, type ChatLanguage } from "@/lib/chat-language"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
 import { useChatLanguage } from "@/lib/user-preference-store/device-values"
@@ -10,6 +17,9 @@ import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import { useId } from "react"
 import { Group } from "../account/shared"
+import { LanguageFlag } from "./language-flag"
+
+const languages = Object.keys(CHAT_LANGUAGES) as ChatLanguage[]
 
 export function ToggleRow({
   title,
@@ -75,14 +85,23 @@ export function InteractionPreferences() {
             <label htmlFor={languageId} className="block text-sm font-medium">{copy.language}</label>
             <p id={`${languageId}-help`} className="text-muted-foreground mt-1 text-[13px]">{copy.languageHelp}</p>
           </div>
-          <select id={languageId} aria-describedby={`${languageId}-help`} value={language}
-            onChange={(event) => setLanguage(event.currentTarget.value)}
-            className="bg-background border-border focus-visible:ring-ring h-10 max-w-full rounded-xl border px-3 text-sm focus-visible:ring-2 pointer-coarse:h-11"
-          >
-            {Object.entries(CHAT_LANGUAGES).map(([code, name]) => (
-              <option key={code} value={code} lang={code}>{name}</option>
-            ))}
-          </select>
+          <Select value={language} onValueChange={setLanguage}>
+            <SelectTrigger
+              id={languageId}
+              aria-describedby={`${languageId}-help`}
+              className="min-h-10 min-w-36 max-w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent lang={language} align="end">
+              {languages.map((code) => (
+                <SelectItem key={code} value={code} textValue={CHAT_LANGUAGES[code]}>
+                  <LanguageFlag language={code} />
+                  <span lang={code}>{CHAT_LANGUAGES[code]}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <ToggleRow
           title={controls.enter[0]}
