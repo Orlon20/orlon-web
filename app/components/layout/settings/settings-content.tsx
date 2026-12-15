@@ -33,6 +33,7 @@ import { InteractionPreferences } from "./appearance/interaction-preferences"
 import { PersonalizationSettings } from "./appearance/personalization-settings"
 import { ThemeSelection } from "./appearance/theme-selection"
 import { useSettingsAuth } from "./settings-auth-context"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { ModelsSettings } from "./models/models-settings"
 
 export type SettingsTab =
@@ -167,7 +168,10 @@ const ACCOUNT_ONLY_TABS: ReadonlySet<SettingsTab> = new Set([
 /** Sections available right now: account-backed tabs require signing in. */
 function useSections() {
   const signedIn = useOrlonAccount().account.state === "signedIn"
-  return SECTIONS.filter((s) => signedIn || !ACCOUNT_ONLY_TABS.has(s.id))
+  const { controls } = useChatLanguage()
+  return SECTIONS.filter((s) => signedIn || !ACCOUNT_ONLY_TABS.has(s.id)).map((s) =>
+    s.id === "general" ? { ...s, label: controls.general, description: controls.generalDescription } : s
+  )
 }
 
 /** The person at the top of Settings: avatar, name, plan or sign-in hint. */
@@ -261,6 +265,7 @@ export function SettingsDesktop({
   onClose: () => void
 }) {
   const sections = useSections()
+  const { controls, language } = useChatLanguage()
   const [chosen, setChosen] = useState<SettingsTab>(initialTab ?? "general")
   const content = useRef<HTMLDivElement>(null)
   // A section can disappear while open (signing out); fall back.
@@ -285,7 +290,7 @@ export function SettingsDesktop({
           >
             <ChevronLeft className="size-4.5" strokeWidth={1.8} />
           </button>
-          <p className="text-base font-semibold tracking-tight">Settings</p>
+          <p lang={language} className="text-base font-semibold tracking-tight">{controls.settings}</p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-6">
           <AccountCard onOpen={() => select("account")} className="mb-4" />
@@ -370,6 +375,7 @@ export function SettingsMobile({
   onClose: () => void
 }) {
   const sections = useSections()
+  const { controls, language } = useChatLanguage()
   const reduce = useReducedMotion()
   // Opened for a specific section (e.g. "Usage" from the menu): start there.
   // Direction is stored with the route so a fast second tap cannot make the
@@ -405,7 +411,7 @@ export function SettingsMobile({
           className="text-foreground/85 hover:bg-accent active:bg-selected focus-visible:ring-ring ease-standard flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
         >
           <ChevronLeft className="size-5" strokeWidth={1.8} />
-          Settings
+          <span lang={language}>{controls.settings}</span>
         </button>
       ) : (
         <span className="w-2" />
@@ -450,7 +456,7 @@ export function SettingsMobile({
               className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
               <p className="mb-4 px-1 text-[24px] leading-8 font-medium tracking-tight">
-                Settings
+                <span lang={language}>{controls.settings}</span>
               </p>
               <div className="border-(--edge) bg-foreground/[0.03] mb-5 rounded-xl border p-1">
                 <AccountCard onOpen={() => push("account")} />

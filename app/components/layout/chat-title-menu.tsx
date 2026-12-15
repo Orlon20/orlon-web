@@ -35,7 +35,7 @@ import { useState } from "react"
  * project show the project pill there instead.
  */
 export function ChatTitleMenu({ className }: { className?: string }) {
-  const { copy, language } = useChatLanguage()
+  const { copy, controls, language } = useChatLanguage()
   const router = useRouter()
   const { chatId } = useChatSession()
   const { getChatById, updateTitle, togglePinned, deleteChat } = useChats()
@@ -76,7 +76,7 @@ export function ChatTitleMenu({ className }: { className?: string }) {
                   <ChevronDown className="text-muted-foreground size-3.5 shrink-0" strokeWidth={2} />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="center" sideOffset={6} className="w-48">
+              <DropdownMenuContent lang={language} align="center" sideOffset={6} className="w-52">
                 <DropdownMenuItem
                   lang={language}
                   onSelect={() => window.dispatchEvent(new Event(OPEN_CONVERSATION_FIND))}
@@ -91,7 +91,7 @@ export function ChatTitleMenu({ className }: { className?: string }) {
                   }}
                 >
                   <Pencil className="size-4" strokeWidth={1.8} />
-                  Rename
+                  {controls.rename}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void togglePinned(chat.id, !chat.pinned)}>
                   {chat.pinned ? (
@@ -99,12 +99,12 @@ export function ChatTitleMenu({ className }: { className?: string }) {
                   ) : (
                     <Pin className="size-4" strokeWidth={1.8} />
                   )}
-                  {chat.pinned ? "Unpin" : "Pin"}
+                  {chat.pinned ? controls.unpin : controls.pin}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
                   <Trash2 className="size-4" strokeWidth={1.8} />
-                  Delete
+                  {controls.delete}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -113,9 +113,9 @@ export function ChatTitleMenu({ className }: { className?: string }) {
       </AnimatePresence>
 
       <Dialog open={renaming} onOpenChange={setRenaming}>
-        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
+        <DialogContent lang={language} closeLabel={copy.close} aria-describedby={undefined} className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Rename chat</DialogTitle>
+            <DialogTitle>{controls.renameChat}</DialogTitle>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -129,14 +129,14 @@ export function ChatTitleMenu({ className }: { className?: string }) {
               value={draft}
               maxLength={120}
               onChange={(e) => setDraft(e.target.value)}
-              aria-label="Chat title"
+              aria-label={controls.chatTitle}
             />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>
-                Cancel
+                {controls.cancel}
               </Button>
               <Button type="submit" disabled={!draft.trim()}>
-                Save
+                {controls.save}
               </Button>
             </DialogFooter>
           </form>

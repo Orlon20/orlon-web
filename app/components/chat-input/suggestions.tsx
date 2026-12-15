@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { rememberGreetingMode } from "@/lib/greetings"
 import { TRANSITION_EXIT, TRANSITION_SUGGESTIONS } from "@/lib/motion"
 import { pickSuggestions } from "@/lib/suggestions"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
 import { Cube } from "@phosphor-icons/react"
 import { AnimatePresence, motion } from "motion/react"
@@ -62,6 +63,11 @@ export const Suggestions = memo(function Suggestions({
   showCreate3D = false,
   pillClassName,
 }: SuggestionsProps) {
+  const { controls, language } = useChatLanguage()
+  const categoryLabels = new Map([
+    ["Writing", controls.writing], ["Code", controls.code],
+    ["Research", controls.research], ["Create image", controls.image],
+  ])
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
   // Picked once per opening and kept stable while the user types or moves
   // through them with the keyboard.
@@ -153,7 +159,7 @@ export const Suggestions = memo(function Suggestions({
               )}
               strokeWidth={1.8}
             />
-            {suggestion.label}
+            <span lang={language}>{categoryLabels.get(suggestion.label) ?? suggestion.label}</span>
           </MotionPromptSuggestion>
         ))}
         {showCreate3D && (
