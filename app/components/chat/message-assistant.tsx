@@ -348,6 +348,8 @@ export function MessageAssistant({
 
   return (
     <Message
+      data-chat-message={messageId}
+      tabIndex={-1}
       className={cn(
         "group flex w-full items-start gap-4 px-4 pb-4 md:px-6",
         COMPOSER_MAX_WIDTH,

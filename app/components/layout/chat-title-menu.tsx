@@ -22,7 +22,8 @@ import { useMessages } from "@/lib/chat-store/messages/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
 import { deleteOrlonCopy } from "@/lib/orlon/delete-conversation"
 import { cn } from "@/lib/utils"
-import { ChevronDown, Pencil, Pin, PinOff, Trash2 } from "lucide-react"
+import { OPEN_CONVERSATION_FIND } from "@/lib/conversation-find"
+import { ChevronDown, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -74,6 +75,12 @@ export function ChatTitleMenu({ className }: { className?: string }) {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="center" sideOffset={6} className="w-48">
+                <DropdownMenuItem
+                  onSelect={() => window.dispatchEvent(new Event(OPEN_CONVERSATION_FIND))}
+                >
+                  <Search className="size-4" />
+                  Find in chat
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
                     setDraft(chat.title ?? "")

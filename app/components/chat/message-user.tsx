@@ -98,6 +98,7 @@ export function MessageUser({
     <MessageContainer
       tabIndex={-1}
       data-sent-message=""
+      data-chat-message={id}
       className={cn(
         "group flex w-full flex-col items-end gap-0 px-4 pb-4 outline-none md:px-6",
         COMPOSER_MAX_WIDTH,

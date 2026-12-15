@@ -17,6 +17,7 @@ import { Message as MessageType } from "@ai-sdk/react"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useStickToBottomContext } from "use-stick-to-bottom"
 import { Message } from "./message"
+import { ConversationFind } from "./conversation-find"
 import { ModelStatus } from "./search-activity"
 import { SelectionQuote } from "./selection-quote"
 import { TurnStage } from "./turn-stage"
@@ -163,6 +164,7 @@ export function Conversation({
         )}
       >
         <KeyboardViewportPin />
+        <ConversationFind messages={shown} />
         {onScrollStateChange && (
           <ScrollStateReporter onChange={reportScroll} />
         )}
