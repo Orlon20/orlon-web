@@ -1,6 +1,7 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
+import { chatCopy, chatLanguage } from "../chat-language"
 import { useDevicePrefsInitial } from "./device-context"
 import { isCookieMirroredPref, syncDevicePrefsCookie } from "./device-cookie"
 
@@ -10,6 +11,7 @@ import { isCookieMirroredPref, syncDevicePrefsCookie } from "./device-cookie"
  * change event as `device.ts`, so every open tab stays in step.
  */
 export type DeviceValue =
+  | "chat-language"
   | "text-size"
   | "reduce-motion"
   | "instructions-enabled"
@@ -42,6 +44,12 @@ export function readDeviceValue(name: DeviceValue, fallback = ""): string {
   } catch {
     return memory.get(name) ?? fallback
   }
+}
+
+export function useChatLanguage() {
+  const [value, setLanguage] = useDeviceValue("chat-language", "en")
+  const language = chatLanguage(value)
+  return { language, copy: chatCopy[language], setLanguage }
 }
 
 export function writeDeviceValue(name: DeviceValue, value: string) {

@@ -55,6 +55,7 @@ import { useCompactComposer } from "./use-compact-composer"
 import { useSmoothHeight } from "./use-smooth-height"
 import { useDictation } from "./use-dictation"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { VoiceWave } from "./voice-wave"
 import { type MascotMood } from "@/components/icons/orlon-mascot"
 import { OruCompanion } from "./oru-companion"
@@ -115,6 +116,7 @@ export function ChatInput({
   onComposerActivity,
   hideSuggestion,
 }: ChatInputProps) {
+  const { copy, language } = useChatLanguage()
   // The live catalog first (Orlon's models aren't in the static list).
   const { models: catalogModels } = useModel()
   const selectModelConfig =
@@ -641,8 +643,9 @@ export function ChatInput({
         <FileList files={files} onFileRemove={onFileRemove} />
         <PromptInputTextarea
           ref={textareaRef}
-          aria-label="Message Orlon"
-          placeholder="Ask anything"
+          lang={language}
+          aria-label={copy.composer}
+          placeholder={copy.ask}
           data-chat-composer=""
           onKeyDown={handleKeyDown}
           onFocus={(event) => { setFocused(true); updateCaret(event.currentTarget) }}
@@ -802,8 +805,8 @@ export function ChatInput({
               <ComposerSendButton
                 canSend={canSend && !isSubmitting}
                 generating={isGenerating}
-                sendLabel="Send message"
-                stopLabel="Stop generating"
+                sendLabel={copy.send}
+                stopLabel={copy.stop}
                 onSend={handleSend}
                 onStop={stop}
               />

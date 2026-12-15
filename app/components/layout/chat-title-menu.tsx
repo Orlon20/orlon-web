@@ -23,6 +23,7 @@ import { useChatSession } from "@/lib/chat-store/session/provider"
 import { deleteOrlonCopy } from "@/lib/orlon/delete-conversation"
 import { cn } from "@/lib/utils"
 import { OPEN_CONVERSATION_FIND } from "@/lib/conversation-find"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { ChevronDown, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useRouter } from "next/navigation"
@@ -34,6 +35,7 @@ import { useState } from "react"
  * project show the project pill there instead.
  */
 export function ChatTitleMenu({ className }: { className?: string }) {
+  const { copy, language } = useChatLanguage()
   const router = useRouter()
   const { chatId } = useChatSession()
   const { getChatById, updateTitle, togglePinned, deleteChat } = useChats()
@@ -43,7 +45,7 @@ export function ChatTitleMenu({ className }: { className?: string }) {
   const [draft, setDraft] = useState("")
   const [deleting, setDeleting] = useState(false)
 
-  const title = chat?.title?.trim() || "New chat"
+  const title = chat?.title?.trim() || copy.newChat
 
   const saveTitle = async () => {
     const next = draft.trim()
@@ -76,10 +78,11 @@ export function ChatTitleMenu({ className }: { className?: string }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="center" sideOffset={6} className="w-48">
                 <DropdownMenuItem
+                  lang={language}
                   onSelect={() => window.dispatchEvent(new Event(OPEN_CONVERSATION_FIND))}
                 >
                   <Search className="size-4" />
-                  Find in chat
+                  {copy.find}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {

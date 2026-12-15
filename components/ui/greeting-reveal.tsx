@@ -16,17 +16,20 @@ export function GreetingReveal({
   text,
   as: Tag = "h1",
   className,
+  lang,
   delay = 40,
 }: {
   text: string
   as?: "h1" | "h2" | "p" | "div"
   className?: string
+  lang?: string
   /** Milliseconds between one word and the next. */
   delay?: number
 }) {
   const words = text.split(" ")
   return (
     <Tag
+      lang={lang}
       className={cn(
         "relative flex flex-wrap justify-center text-balance",
         className

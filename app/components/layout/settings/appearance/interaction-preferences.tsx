@@ -2,8 +2,10 @@
 
 import { useSidebarToggle } from "@/app/components/layout/sidebar/use-sidebar-toggle"
 import { SquishSwitch } from "@/components/ui/squish-switch"
+import { CHAT_LANGUAGES } from "@/lib/chat-language"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import { useId } from "react"
@@ -51,6 +53,8 @@ export function ToggleRow({
 }
 
 export function InteractionPreferences() {
+  const { copy, language, setLanguage } = useChatLanguage()
+  const languageId = useId()
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const [enterToSend, setEnterToSend] = useDevicePreference("enter-to-send")
   const [attachPastes, setAttachPastes] = useDevicePreference("attach-long-pastes")
@@ -66,6 +70,20 @@ export function InteractionPreferences() {
   return (
     <div className="flex flex-col gap-6 pb-8">
       <Group label="Chat">
+        <div lang={language} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+          <div className="min-w-0 flex-1 basis-48">
+            <label htmlFor={languageId} className="block text-sm font-medium">{copy.language}</label>
+            <p id={`${languageId}-help`} className="text-muted-foreground mt-1 text-[13px]">{copy.languageHelp}</p>
+          </div>
+          <select id={languageId} aria-describedby={`${languageId}-help`} value={language}
+            onChange={(event) => setLanguage(event.currentTarget.value)}
+            className="bg-background border-border focus-visible:ring-ring h-10 max-w-full rounded-xl border px-3 text-sm focus-visible:ring-2 pointer-coarse:h-11"
+          >
+            {Object.entries(CHAT_LANGUAGES).map(([code, name]) => (
+              <option key={code} value={code} lang={code}>{name}</option>
+            ))}
+          </select>
+        </div>
         <ToggleRow
           title="Enter to send"
           description="Use Ctrl or Command + Enter to send when this is off."

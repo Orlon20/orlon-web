@@ -50,6 +50,7 @@ import { CanvasProvider } from "@/lib/orlon-ui/canvas"
 import { useProjects } from "@/lib/projects/provider"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { useUser } from "@/lib/user-store/provider"
 import { cn } from "@/lib/utils"
 import { MessageSquareDashed, SquarePen } from "lucide-react"
@@ -103,6 +104,8 @@ export function Chat({
   // Latch the server-rendered greeting for this mount so background RSC
   // refreshes never swap the words or replay the reveal mid-load.
   const [stableGreeting] = useState(greeting)
+  const { language, copy } = useChatLanguage()
+  const greetingText = language === "en" ? stableGreeting : copy.welcome
   const { chatId } = useChatSession()
   const {
     createNewChat,
@@ -826,16 +829,17 @@ export function Chat({
               key="onboarding"
               className={cn(
                 COMPOSER_WELCOME_LAYOUT,
-                "flex-col max-md:px-5 max-md:in-data-[keyboard=open]:invisible"
+                "flex-col max-md:px-6 max-md:in-data-[keyboard=open]:invisible"
               )}
               initial={false}
               animate={{ opacity: 1 }}
             >
               <GreetingMascotStage mood={mascotMood}>
                 <GreetingReveal
-                  key={stableGreeting}
+                  key={greetingText}
+                  lang={language}
                   as="h1"
-                  text={stableGreeting}
+                  text={greetingText}
                   delay={32}
                   className={cn(
                     COMPOSER_WELCOME_HEADING,

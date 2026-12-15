@@ -1,11 +1,13 @@
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { findMessages, OPEN_CONVERSATION_FIND } from "@/lib/conversation-find"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import type { Message } from "@ai-sdk/react"
 import { useEffect, useRef, useState } from "react"
 import { useStickToBottomContext } from "use-stick-to-bottom"
 
 export function ConversationFind({ messages }: { messages: Message[] }) {
+  const { copy, language } = useChatLanguage()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const destination = useRef<string | null>(null)
@@ -48,15 +50,15 @@ export function ConversationFind({ messages }: { messages: Message[] }) {
   const hits = open ? findMessages(messages, query) : []
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="gap-0 overflow-hidden p-0" onCloseAutoFocus={jump} aria-describedby={undefined}>
-        <DialogTitle className="px-5 pt-5 pb-3">Find in chat</DialogTitle>
-        <Command shouldFilter={false} label="Find in chat" loop>
-          <CommandInput value={query} onValueChange={setQuery} placeholder="Search your prompts and Orlon’s replies" />
-          <p className="text-muted-foreground px-4 pt-3 text-xs" role="status">
-            {query.trim() ? `${hits.length} matching ${hits.length === 1 ? "message" : "messages"}` : "Your prompts"}
+      <DialogContent lang={language} closeLabel={copy.close} className="gap-0 overflow-hidden p-0" onCloseAutoFocus={jump} aria-describedby={undefined}>
+        <DialogTitle className="min-h-14 px-5 pt-5 pr-16 pb-3">{copy.find}</DialogTitle>
+        <Command shouldFilter={false} label={copy.find} loop>
+          <CommandInput value={query} onValueChange={setQuery} placeholder={copy.findPlaceholder} />
+          <p className="text-muted-foreground px-4 pt-3 text-xs tabular-nums" role="status">
+            {query.trim() ? `${copy.matches}: ${hits.length.toLocaleString(language)}` : copy.outline}
           </p>
           <CommandList className="max-h-[min(45dvh,24rem)] p-2">
-            {!hits.length && <p className="py-6 text-center text-sm">No matches in this chat.</p>}
+            {!hits.length && <p className="py-6 text-center text-sm">{copy.emptyFind}</p>}
             {hits.map(({ id, role, before, match, after }) => (
               <CommandItem key={id} value={id} className="flex-col items-start gap-1 px-3 py-2"
                 onSelect={() => {
@@ -64,13 +66,13 @@ export function ConversationFind({ messages }: { messages: Message[] }) {
                   setOpen(false)
                 }}
               >
-                <span className="text-muted-foreground text-xs">{role === "user" ? "You" : "Orlon"}</span>
-                <span className="line-clamp-2 break-all">{before}{match && <mark className="rounded bg-amber-300/40 text-inherit">{match}</mark>}{after}</span>
+                <span className="text-muted-foreground text-xs">{role === "user" ? copy.you : "Orlon"}</span>
+                <span dir="auto" className="line-clamp-2 w-full [overflow-wrap:anywhere]">{before}{match && <mark className="rounded bg-amber-300/40 text-inherit">{match}</mark>}{after}</span>
               </CommandItem>
             ))}
           </CommandList>
           <p className="text-muted-foreground hidden border-t px-4 py-3 text-xs md:block">
-            ↑ ↓ Navigate · Enter to jump · Esc to close · Ctrl/⌘ Alt F to open
+            {copy.shortcuts} <kbd className="ml-2 rounded border px-1">Ctrl/⌘ Alt F</kbd>
           </p>
         </Command>
       </DialogContent>
