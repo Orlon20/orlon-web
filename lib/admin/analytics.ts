@@ -421,7 +421,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   upstage: "Upstage",
   "gpu-router": "GPU Router",
   martllm: "MartLLM",
-  "cloudflare/@cf": "Cloudflare",
+  cloudflare: "Cloudflare",
   orlon: "Orlon",
   perception: "Perception",
   perplexity: "Perplexity",

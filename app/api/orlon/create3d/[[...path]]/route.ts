@@ -1,3 +1,4 @@
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { webFetch } from "@/lib/orlon/legacy-web"
 import { errorReference } from "@/lib/errors"
 import { fail, readBoundedText } from "@/lib/orlon/route-utils"
@@ -109,7 +110,26 @@ async function forward(request: Request, parts: string[]) {
     return new Response(reply.body, { status: 200, headers })
   }
   if (streaming) logFailure(reply.status)
-  return new Response(await reply.text(), { status: reply.status, headers })
+  const text = await reply.text()
+  if (!reply.ok) {
+    let parsed: Record<string, unknown> | null = null
+    try {
+      parsed = JSON.parse(text) as Record<string, unknown>
+    } catch {
+      parsed = null
+    }
+    const rawMsg = parsed?.error ?? parsed?.message ?? ""
+    const code = typeof parsed?.code === "string" ? parsed.code : undefined
+    headers.set("Content-Type", "application/json")
+    return new Response(
+      JSON.stringify({
+        ...(parsed && typeof parsed === "object" ? parsed : {}),
+        error: safeUpstreamMessage(rawMsg, { status: reply.status, code }),
+      }),
+      { status: reply.status, headers }
+    )
+  }
+  return new Response(text, { status: reply.status, headers })
 }
 
 type Ctx = { params: Promise<{ path?: string[] }> }

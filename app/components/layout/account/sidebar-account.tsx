@@ -72,12 +72,14 @@ function initials(name: string) {
   return (letters || "?").toUpperCase()
 }
 
-function AccountMenu({
+export function AccountMenu({
   variant,
-  surfaces,
+  openSettings,
+  onNavigate,
 }: {
-  variant: Variant
-  surfaces: AccountSurfaces
+  variant: Variant | "header"
+  openSettings: AccountSurfaces["openSettings"]
+  onNavigate?: AccountSurfaces["onNavigate"]
 }) {
   const { account, profile, signOut } = useOrlonAccount()
   const { resetChats } = useChats()
@@ -156,6 +158,16 @@ function AccountMenu({
               />
             </button>
           </DropdownMenuTrigger>
+        ) : variant === "header" ? (
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Account menu for ${name}`}
+              className="hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px]"
+            >
+              {avatar("size-[30px]")}
+            </button>
+          </DropdownMenuTrigger>
         ) : (
           <RailTip label={name}>
             <DropdownMenuTrigger asChild>
@@ -176,9 +188,9 @@ function AccountMenu({
             "rounded-2xl p-1.5 [&_[role=menuitem]]:gap-2.5 [&_[role=menuitem]]:rounded-[10px] [&_[role=menuitem]]:px-2.5 [&_[role=menuitem]]:py-2 [&_[role=menuitem]]:text-[13.5px] [&_[role=menuitem]>svg]:text-muted-foreground",
             variant === "sidebar"
               ? "w-(--radix-dropdown-menu-trigger-width) min-w-56 max-md:[&_[role=menuitem]]:h-11 max-md:[&_[role=menuitem]]:rounded-xl max-md:[&_[role=menuitem]]:text-[15px]"
-              : "w-60"
+              : "w-60 max-md:[&_[role=menuitem]]:min-h-11"
           )}
-          side={variant === "sidebar" ? "top" : "right"}
+          side={variant === "header" ? "bottom" : variant === "rail" ? "right" : "top"}
           align={variant === "sidebar" ? "start" : "end"}
           sideOffset={10}
           collisionPadding={8}
@@ -205,14 +217,14 @@ function AccountMenu({
           </DropdownMenuLabel>
           <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem
-            onSelect={() => surfaces.openSettings("account")}
+            onSelect={() => openSettings("account")}
             data-icon-motion="circle-user"
           >
             <UserCircleIcon className="size-4" />
             <span>My account</span>
           </DropdownMenuItem>
           <DropdownMenuItem
-            onSelect={() => surfaces.openSettings()}
+            onSelect={() => openSettings()}
             data-icon-motion="gear-ph"
           >
             <GearSixIcon className="size-4" />
@@ -222,7 +234,7 @@ function AccountMenu({
             <DropdownMenuItem asChild>
               <Link
                 href="/upgrade"
-                onNavigate={surfaces.onNavigate}
+                onNavigate={onNavigate}
                 data-icon-motion={isPaid ? "credit-card" : "upgrade"}
               >
                 {isPaid ? (
@@ -298,7 +310,7 @@ export function SidebarAccount({
   }
 
   if (account.state === "signedIn")
-    return <AccountMenu variant={variant} surfaces={surfaces} />
+    return <AccountMenu variant={variant} openSettings={openSettings} onNavigate={surfaces.onNavigate} />
 
   if (account.state === "pending") {
     return (

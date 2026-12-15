@@ -42,14 +42,14 @@ function CheckLine({ result }: { result: CheckResult }) {
   const a = result.account
   const facts = a
     ? [
-        a.balance !== null && `Balance ${usd(a.balance)}`,
-        a.keyLimit !== null
-          ? `This key may spend ${usd(a.keyLimit)}${a.keyRemaining !== null ? `, ${usd(a.keyRemaining)} left` : ""}`
+        typeof a.balance === "number" && `Balance ${usd(a.balance)}`,
+        typeof a.keyLimit === "number"
+          ? `This key may spend ${usd(a.keyLimit)}${typeof a.keyRemaining === "number" ? `, ${usd(a.keyRemaining)} left` : ""}`
           : "No spending limit on this key",
         a.freeTier && "Free tier account",
       ].filter(Boolean)
     : []
-  const low = a?.keyRemaining !== null && a?.keyRemaining !== undefined && a.keyRemaining < 1
+  const low = typeof a?.keyRemaining === "number" && a.keyRemaining < 1
   return (
     <div
       role="status"
@@ -88,7 +88,11 @@ function KeyRow({ item }: { item: PlatformKey }) {
   const [result, setResult] = useState<CheckResult | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const done = () => void queryClient.invalidateQueries({ queryKey: KEYS_QUERY })
+  const done = () => {
+    void queryClient.invalidateQueries({ queryKey: KEYS_QUERY })
+    void queryClient.invalidateQueries({ queryKey: ["admin", "image-model"] })
+    void queryClient.invalidateQueries({ queryKey: ["admin", "models-new"] })
+  }
   const check = useMutation({
     mutationFn: (candidate?: string) =>
       adminFetch<CheckResult>("/platform-keys/check", {
@@ -169,17 +173,26 @@ function KeyRow({ item }: { item: PlatformKey }) {
             )}
             {item.source === "dashboard" && (
               <AdminConfirm
-                title={`Use the Cloudflare ${item.label} key again?`}
-                description="The key saved here is deleted. If no Cloudflare secret is set, this service stops working until a key is added."
-                confirmLabel="Use Cloudflare key"
+                title={`Revert the ${item.label} key to the server environment?`}
+                description="The key saved in the dashboard is deleted. If no environment secret is configured on the server, this service stops working until a key is added."
+                confirmLabel="Revert key"
                 destructive
                 onConfirm={() =>
                   adminFetch(`/platform-keys?name=${encodeURIComponent(item.name)}`, {
                     method: "DELETE",
-                  }).then(done)
+                  }).then(() => {
+                    setResult(null)
+                    setError(null)
+                    done()
+                  })
                 }
               >
-                <Button variant="ghost" size="sm" className="h-8 rounded-full px-3 pointer-coarse:min-h-11">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  className="h-8 rounded-full px-3 pointer-coarse:min-h-11"
+                >
                   Revert
                 </Button>
               </AdminConfirm>
@@ -187,6 +200,7 @@ function KeyRow({ item }: { item: PlatformKey }) {
             <Button
               variant="secondary"
               size="sm"
+              disabled={busy}
               className="h-8 rounded-full px-3.5 pointer-coarse:min-h-11"
               onClick={() => {
                 setEditing(true)

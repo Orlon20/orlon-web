@@ -5,6 +5,7 @@ import {
   readUploadedArtifactBytes,
   saveCodeRelease,
   sha512Base64,
+  uploadedCodeArtifactSha512,
   uploadedCodeArtifactSize,
   writeReleaseArtifact,
   type CodeArtifactInfo,
@@ -24,6 +25,17 @@ import { readInstallerVersion } from "@/lib/orlon/installer-version"
 import { NextRequest } from "next/server"
 
 export const dynamic = "force-dynamic"
+
+/** A plain https URL with no whitespace or control characters (it is written into the update YAML feed). */
+function isSafeHttpsUrl(value: string) {
+  // eslint-disable-next-line no-control-regex
+  if (/[\s\u0000-\u001f\u007f"'`]/.test(value)) return false
+  try {
+    return new URL(value).protocol === "https:"
+  } catch {
+    return false
+  }
+}
 
 export async function GET(request: NextRequest) {
   const gate = await getAdminGate(request)
@@ -78,6 +90,10 @@ export async function POST(request: NextRequest) {
   )
     .trim()
     .slice(0, 2000)
+  // Notes only change when the request sends them; publishing a build alone keeps the existing notes.
+  const notesProvided = form
+    ? form.has("releaseNotes")
+    : Boolean(body && typeof body === "object" && "releaseNotes" in body)
   if (requestedVersion && !RELEASE_VERSION_RE.test(requestedVersion)) {
     return authJson(
       {
@@ -111,6 +127,20 @@ export async function POST(request: NextRequest) {
         ? Buffer.from(await file.arrayBuffer())
         : undefined
     if (!upload && !buffer && !url) continue
+    if (url && (upload || buffer)) {
+      return authJson(
+        {
+          error: `Choose either an uploaded ${platform} installer or a hosted URL, not both.`,
+        },
+        400
+      )
+    }
+    if (url && !isSafeHttpsUrl(url)) {
+      return authJson(
+        { error: `The ${platform} installer URL must be a valid https:// address.` },
+        400
+      )
+    }
 
     // The manifest is optional for a stored file: its version is read from the
     // installer itself below. Only a build hosted elsewhere relies on one.
@@ -125,10 +155,13 @@ export async function POST(request: NextRequest) {
       /^[A-Za-z0-9+/]{86}==$/.test(upload.sha512)
         ? { size: upload.size, sha512: upload.sha512 }
         : null
-    const build = manifestBuild ?? uploadBuild
+    const bufferBuild =
+      buffer && !manifestBuild && !uploadBuild
+        ? { size: buffer.length, sha512: await sha512Base64(buffer) }
+        : null
+    const build = manifestBuild ?? uploadBuild ?? bufferBuild
     if (
       !build ||
-      (url && !/^https:\/\//i.test(url)) ||
       (buffer &&
         (buffer.length !== build.size ||
           (await sha512Base64(buffer)) !== build.sha512)) ||
@@ -147,6 +180,14 @@ export async function POST(request: NextRequest) {
       return authJson(
         {
           error: `Finish uploading the ${platform} installer before publishing.`,
+        },
+        400
+      )
+    }
+    if (upload && (await uploadedCodeArtifactSha512(storageKey)) !== build.sha512) {
+      return authJson(
+        {
+          error: `The uploaded ${platform} installer is corrupted (checksum mismatch). Upload it again.`,
         },
         400
       )
@@ -227,7 +268,13 @@ export async function POST(request: NextRequest) {
 
   const nextState: CodeReleaseState = {
     version: buildVersion ?? existing?.version ?? null,
-    ...(releaseNotes ? { releaseNotes } : {}),
+    ...(notesProvided
+      ? releaseNotes
+        ? { releaseNotes }
+        : {}
+      : existing?.releaseNotes
+        ? { releaseNotes: existing.releaseNotes }
+        : {}),
     publishedAt,
     windows: builds.windows ?? existing?.windows,
     linux: builds.linux ?? existing?.linux,

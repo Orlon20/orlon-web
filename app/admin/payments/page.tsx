@@ -67,7 +67,7 @@ export default function PaymentsPage() {
     const recent = log.filter((e) => (toMs(e.t) ?? 0) >= monthAgo && e.plan)
     return {
       month: recent.length,
-      applied: recent.filter((e) => outcome(e).tone === "success").length,
+      applied: recent.filter((e) => e.result === "applied" && !e.claimed).length,
       waiting: kofi.data?.waiting.reduce((n, w) => n + w.payments.length, 0) ?? 0,
       last: log[0]?.t ?? null,
     }
@@ -239,7 +239,7 @@ export default function PaymentsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-border/40 divide-y">
-                    {kofi.data.log.slice(0, 60).map((entry, i) => {
+                    {kofi.data.log.slice(0, 200).map((entry, i) => {
                       const o = outcome(entry)
                       return (
                         <tr key={`${entry.tx ?? ""}-${entry.t}-${i}`}>
@@ -260,7 +260,7 @@ export default function PaymentsPage() {
                           <td className="px-3 py-2.5">{entry.plan ? PLAN[entry.plan] : "–"}</td>
                           <td className="px-3 py-2.5">
                             {entry.user ? (
-                              <Link href={`/admin/users/${entry.user}`} className="underline-offset-4 hover:underline">
+                              <Link href={`/admin/users/${encodeURIComponent(entry.user)}`} className="underline-offset-4 hover:underline">
                                 @{entry.user}
                               </Link>
                             ) : (
@@ -287,7 +287,9 @@ export default function PaymentsPage() {
               className="flex flex-wrap items-center gap-2"
               onSubmit={(event) => {
                 event.preventDefault()
-                void run("/kofi/test", { username: test.username, plan: test.plan }, "")
+                const cleaned = test.username.trim().replace(/^@+/, "")
+                if (!cleaned || action.isPending) return
+                void run("/kofi/test", { username: cleaned, plan: test.plan }, "")
               }}
             >
               <Input
@@ -301,13 +303,14 @@ export default function PaymentsPage() {
                 aria-label="Plan"
                 value={test.plan}
                 onValueChange={(plan) => setTest((t) => ({ ...t, plan }))}
+                className="w-auto rounded-full px-3 text-xs"
                 options={[
                   { value: "go", label: "Go" },
                   { value: "plus", label: "Plus" },
                   { value: "pro", label: "Pro" },
                 ]}
               />
-              <Button type="submit" size="sm" variant="outline" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" disabled={!test.username.trim() || action.isPending}>
+              <Button type="submit" size="sm" variant="outline" className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs" disabled={!test.username.trim().replace(/^@+/, "") || action.isPending}>
                 Run test
               </Button>
             </form>

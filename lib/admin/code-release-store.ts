@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { createReadStream } from "node:fs"
 import {
   mkdir,
@@ -34,8 +34,15 @@ export type CodeReleaseState = {
 
 const KEY = "orlon_code_release"
 
-export const DEFAULT_LOCAL_DIST_DIR =
-  "/home/john/orlon code/orlon-code/packages/desktop/dist"
+let releaseWriteTail: Promise<unknown> = Promise.resolve()
+function exclusiveReleaseWrite<T>(work: () => Promise<T>): Promise<T> {
+  const run = releaseWriteTail.then(work, work)
+  releaseWriteTail = run.then(
+    () => undefined,
+    () => undefined
+  )
+  return run
+}
 
 export function releaseStorageDir(): string {
   return (
@@ -84,7 +91,11 @@ type R2BucketLike = {
   head: (
     key: string
   ) => Promise<{ size: number; httpEtag?: string; uploaded?: Date } | null>
-  put: (key: string, value: Uint8Array | ArrayBuffer) => Promise<unknown>
+  put: (
+    key: string,
+    value: Uint8Array | ArrayBuffer,
+    options?: { httpMetadata?: { contentType?: string } }
+  ) => Promise<unknown>
   createMultipartUpload?: (
     key: string,
     options?: { httpMetadata?: { contentType?: string } }
@@ -171,8 +182,15 @@ export async function serveCodeArtifact(
     headOnly?: boolean
   }
 ): Promise<Response> {
-  if (options.remoteUrl && /^https:\/\//i.test(options.remoteUrl)) {
-    return NextResponse.redirect(options.remoteUrl, 302)
+  if (options.remoteUrl) {
+    try {
+      const parsedUrl = new URL(options.remoteUrl)
+      if (parsedUrl.protocol === "https:") {
+        return NextResponse.redirect(parsedUrl.toString(), 302)
+      }
+    } catch {
+      /* ignore malformed remoteUrl */
+    }
   }
 
   const publicBase = process.env.ORLON_CODE_PUBLIC_BASE_URL?.trim().replace(
@@ -329,7 +347,8 @@ async function readLocalBuild(
 }
 
 async function seedFromLocalDist(): Promise<CodeReleaseState | null> {
-  const distDir = process.env.ORLON_CODE_DIST_DIR || DEFAULT_LOCAL_DIST_DIR
+  const distDir = process.env.ORLON_CODE_DIST_DIR?.trim()
+  if (!distDir) return null
   const [win, linux] = await Promise.all([
     readLocalBuild(distDir, "orlon-code-win-x64.exe", "latest.yml"),
     readLocalBuild(
@@ -414,62 +433,65 @@ export async function readCodeRelease(): Promise<CodeReleaseState | null> {
 export async function saveCodeRelease(
   next: CodeReleaseState
 ): Promise<CodeReleaseState> {
-  try {
-    if (await d1Ready()) {
-      return await d1Mutate<CodeReleaseState, CodeReleaseState>(
-        KEY,
-        next,
-        () => ({ value: next, result: next })
-      )
-    }
-  } catch {
-    /* fall back to local file */
+  const db = await d1Ready()
+  if (db) {
+    return await d1Mutate<CodeReleaseState, CodeReleaseState>(
+      KEY,
+      next,
+      () => ({ value: next, result: next })
+    )
   }
-  const file = stateFilePath()
-  await mkdir(path.dirname(file), { recursive: true })
-  const tmp = `${file}.${process.pid}.tmp`
-  await writeFile(tmp, JSON.stringify(next, null, 2), "utf8")
-  await rename(tmp, file)
-  return next
+  return exclusiveReleaseWrite(async () => {
+    const file = stateFilePath()
+    await mkdir(path.dirname(file), { recursive: true })
+    const tmp = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`
+    await writeFile(tmp, JSON.stringify(next, null, 2), "utf8")
+    await rename(tmp, file)
+    return next
+  })
 }
 
 export async function writeReleaseArtifact(
   filename: string,
   data: Buffer
 ): Promise<{ size: number; sha512: string }> {
+  const contentType = filename.endsWith(".exe")
+    ? "application/vnd.microsoft.portable-executable"
+    : "application/x-executable"
   const bucket = await getDownloadsBucket()
   if (bucket) {
-    await bucket.put(filename, data)
+    await bucket.put(filename, data, { httpMetadata: { contentType } })
     return {
       size: data.length,
       sha512: await sha512Base64(data),
     }
   }
-  const dir = releaseStorageDir()
-  const target = path.join(/*turbopackIgnore: true*/ dir, filename)
-  await mkdir(path.dirname(target), { recursive: true })
-  const tmp = `${target}.${process.pid}.tmp`
-  await writeFile(tmp, data)
-  await rename(tmp, target)
-  return {
-    size: data.length,
-    sha512: await sha512Base64(data),
-  }
+  return exclusiveReleaseWrite(async () => {
+    const dir = releaseStorageDir()
+    const target = path.join(/*turbopackIgnore: true*/ dir, filename)
+    await mkdir(path.dirname(target), { recursive: true })
+    const tmp = `${target}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`
+    await writeFile(tmp, data)
+    await rename(tmp, target)
+    return {
+      size: data.length,
+      sha512: await sha512Base64(data),
+    }
+  })
 }
 
 export async function resolveArtifactFile(
   filename: string,
   storageKey?: string
 ): Promise<string | null> {
+  const envDist = process.env.ORLON_CODE_DIST_DIR?.trim()
   const candidates = storageKey
     ? [path.join(/*turbopackIgnore: true*/ releaseStorageDir(), storageKey)]
     : [
         path.join(/*turbopackIgnore: true*/ releaseStorageDir(), filename),
-        path.join(
-          /*turbopackIgnore: true*/ process.env.ORLON_CODE_DIST_DIR ||
-            DEFAULT_LOCAL_DIST_DIR,
-          filename
-        ),
+        ...(envDist
+          ? [path.join(/*turbopackIgnore: true*/ envDist, filename)]
+          : []),
       ]
   for (const candidate of candidates) {
     try {
@@ -515,6 +537,27 @@ export async function uploadedCodeArtifactSize(key: string) {
   return (await stat(location).catch(() => undefined))?.size
 }
 
+/** Hash the stored bytes using a stream; installers can exceed the worker's memory limit. */
+export async function uploadedCodeArtifactSha512(key: string) {
+  const hash = createHash("sha512")
+  const bucket = await getDownloadsBucket()
+  if (bucket) {
+    const object = await bucket.get(key)
+    if (!object) return undefined
+    await object.body.pipeTo(
+      new WritableStream<Uint8Array>({
+        write(chunk) {
+          hash.update(chunk)
+        },
+      })
+    )
+  } else {
+    const location = path.join(/*turbopackIgnore: true*/ releaseStorageDir(), key)
+    for await (const chunk of createReadStream(location)) hash.update(chunk)
+  }
+  return hash.digest("base64")
+}
+
 export function buildElectronManifestYaml(
   release: CodeReleaseState,
   artifact: CodeArtifactInfo,
@@ -522,19 +565,28 @@ export function buildElectronManifestYaml(
 ): string | null {
   if (!artifact.version || !artifact.sha512) return null
 
+  let safeRemote: string | null = null
+  if (artifact.url) {
+    try {
+      const parsed = new URL(artifact.url)
+      if (parsed.protocol === "https:") safeRemote = parsed.toString()
+    } catch {
+      safeRemote = null
+    }
+  }
   const fileUrl =
-    artifact.url && /^https:\/\//i.test(artifact.url)
-      ? artifact.url
-      : `${baseUrl}/api/orlon/code-update/${artifact.filename}${artifact.storageKey ? `?sha512=${encodeURIComponent(artifact.sha512)}` : ""}`
+    safeRemote ??
+    `${baseUrl}/api/orlon/code-update/${artifact.filename}${artifact.storageKey ? `?sha512=${encodeURIComponent(artifact.sha512)}` : ""}`
+  const yamlUrl = JSON.stringify(fileUrl)
 
   return [
     `version: ${artifact.version}`,
     `orlonArtifactVersion: ${artifact.version}`,
     `files:`,
-    `  - url: ${fileUrl}`,
+    `  - url: ${yamlUrl}`,
     ...(artifact.sha512 ? [`    sha512: ${artifact.sha512}`] : []),
     `    size: ${artifact.size}`,
-    `path: ${fileUrl}`,
+    `path: ${yamlUrl}`,
     ...(artifact.sha512 ? [`sha512: ${artifact.sha512}`] : []),
     `releaseDate: '${release.publishedAt}'`,
     ...(release.releaseNotes

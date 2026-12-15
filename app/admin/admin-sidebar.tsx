@@ -64,6 +64,10 @@ export function AdminSidebar({
   const displayName = admin.name || `@${admin.username}`
   const [avatarFailed, setAvatarFailed] = useState(false)
 
+  useEffect(() => {
+    setAvatarFailed(false)
+  }, [admin.image])
+
   const groups = visibleGroups(admin.isOwner, permissions)
 
   const signOut = async () => {

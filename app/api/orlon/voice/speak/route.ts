@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/orlon/api-client"
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { fail, readBody } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
@@ -50,19 +51,25 @@ export async function POST(request: Request) {
 
   if (!reply.ok || !reply.body) {
     const raw = await reply.text().catch(() => "")
-    let message = "Voice isn't available right now."
+    let rawMsg: unknown = ""
+    let code: string | undefined
     try {
       const data = JSON.parse(raw)
-      message =
+      rawMsg =
         typeof data?.error === "string"
           ? data.error
           : typeof data?.error?.message === "string"
             ? data.error.message
-            : message
+            : ""
+      if (typeof data?.code === "string") code = data.code
     } catch {
-      // keep the general message
+      // keep empty
     }
-    return fail(reply.status || 502, message)
+    const status = reply.status || 502
+    const message = rawMsg
+      ? safeUpstreamMessage(rawMsg, { status, code })
+      : "Voice isn't available right now."
+    return fail(status, message)
   }
 
   return new Response(reply.body, {

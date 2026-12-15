@@ -70,44 +70,101 @@ function hasImageAttachment(msg: ContextMessage & {
   return false
 }
 
+const PRIOR_UI_FENCE_RE =
+  /```(?:orlon-ui|orlon-images|adaptive-ui|intelligent-ui|smart-ui|interactive-ui|adaptive)\b[\s\S]*?```/g
+
+const COMPLEXITY_HISTORY_CAP: Record<"low" | "medium" | "high", number> = {
+  low: 12_000,
+  medium: 24_000,
+  high: 40_000,
+}
+
 /**
  * Normalizes conversation messages to fit the target model's context window
- * and multimodal capabilities without throwing provider errors.
+ * and multimodal capabilities without throwing provider errors, while keeping
+ * multi-turn token usage lean (stripping historical base64 attachments and
+ * verbose prior widget markup).
  */
 export function prepareModelMessages<
   T extends ContextMessage & {
     experimental_attachments?: Array<{ contentType?: string; name?: string }>
   },
->(messages: T[], capabilities: NormalizedCapabilities): T[] {
+>(
+  messages: T[],
+  capabilities: NormalizedCapabilities,
+  complexity?: "low" | "medium" | "high"
+): T[] {
   // Reserve ~28% of the window for system instructions + generated output,
-  // and cap general chat history at 48k tokens so 1M-context routes stay lean.
+  // and scale general chat history by turn complexity so simple follow-ups
+  // don't drag 48k tokens of ancient history.
+  const complexityCap = complexity ? COMPLEXITY_HISTORY_CAP[complexity] : 40_000
   const historyBudget = Math.min(
-    48_000,
+    complexityCap,
     Math.max(2048, Math.floor(capabilities.contextWindow * 0.72))
   )
   const budgeted = budgetMessages(messages, historyBudget)
 
-  if (capabilities.vision) return budgeted
+  const lastUserIdx = budgeted.reduce(
+    (last, msg, idx) => (msg.role === "user" ? idx : last),
+    -1
+  )
 
-  // Strip unsupported image inputs cleanly and tell the model honestly.
   return budgeted.map((msg, idx) => {
-    if (msg.role !== "user" || !hasImageAttachment(msg)) return msg
-    const isLatest = idx === budgeted.length - 1
-    const baseText = extractMessageText(msg)
-    const notice = isLatest
-      ? "\n\n[Note: An image was attached, but the selected model does not support visual input. State clearly that you cannot view images and suggest switching to a vision-capable model.]"
-      : "\n\n[Earlier image attachment omitted: selected model has no vision support.]"
-
-    const cleanedContent = Array.isArray(msg.content)
-      ? `${baseText}${notice}`.trim()
-      : `${baseText}${notice}`.trim()
-
-    return {
-      ...msg,
-      content: cleanedContent,
-      experimental_attachments: msg.experimental_attachments?.filter(
-        (a) => !a?.contentType?.startsWith("image/")
-      ),
+    // Strip verbose prior generated widget/gallery markup from older assistant turns.
+    if (msg.role === "assistant" && idx < budgeted.length - 1 && typeof msg.content === "string") {
+      if (PRIOR_UI_FENCE_RE.test(msg.content)) {
+        PRIOR_UI_FENCE_RE.lastIndex = 0
+        const stripped = msg.content
+          .replace(PRIOR_UI_FENCE_RE, "")
+          .replace(/\n{3,}/g, "\n\n")
+          .trim()
+        return {
+          ...msg,
+          content: stripped || "[rendered interactive view]",
+        }
+      }
+      return msg
     }
+
+    if (msg.role !== "user") return msg
+
+    const isLatestUser = idx === lastUserIdx
+    const hasAtts =
+      Array.isArray(msg.experimental_attachments) &&
+      msg.experimental_attachments.length > 0
+    const hasImg = hasImageAttachment(msg)
+
+    // Strip historical attachments/images from older user turns so multi-MB
+    // base64 payloads are not re-billed on every subsequent turn.
+    if (!isLatestUser && (hasAtts || hasImg)) {
+      const names = (msg.experimental_attachments ?? [])
+        .map((a) => a?.name)
+        .filter((n): n is string => typeof n === "string" && Boolean(n.trim()))
+      const label = names.length
+        ? `[Earlier attachment${names.length > 1 ? "s" : ""}: ${names.slice(0, 4).join(", ")}]`
+        : "[Earlier attachment]"
+      const baseText = extractMessageText(msg)
+      return {
+        ...msg,
+        content: baseText ? `${baseText}\n\n${label}` : label,
+        experimental_attachments: undefined,
+      }
+    }
+
+    // For non-vision models on the latest turn, strip unsupported images cleanly.
+    if (!capabilities.vision && hasImg) {
+      const baseText = extractMessageText(msg)
+      const notice =
+        "\n\n[Note: An image was attached, but the selected model does not support visual input. State clearly that you cannot view images and suggest switching to a vision-capable model.]"
+      return {
+        ...msg,
+        content: `${baseText}${notice}`.trim(),
+        experimental_attachments: msg.experimental_attachments?.filter(
+          (a) => !a?.contentType?.startsWith("image/")
+        ),
+      }
+    }
+
+    return msg
   })
 }

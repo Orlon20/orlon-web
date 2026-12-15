@@ -1,18 +1,17 @@
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { speechChunks, speechText } from "../shared/speech"
-import type { AppSettings, SpeakResult, TranscribeResult } from "../shared/types"
+import {
+  ORLON_API_ORIGIN,
+  ORLON_WEB_ORIGIN,
+  type SpeakResult,
+  type TranscribeResult,
+} from "../shared/types"
 
 const execFileAsync = promisify(execFile)
 
-/**
- * Synthesizes Oru's spoken response via Orlon's `/v1/speak` endpoint (Bearer auth),
- * returning base64 audio so the Electron renderer can play it smoothly with
- * interruption support. Falls back gracefully to local `espeak-ng` or browser TTS.
- */
 export async function synthesizeOruVoice(opts: {
   text: string
-  settings: AppSettings
   token: string
   deviceId: string
   signal?: AbortSignal
@@ -22,9 +21,8 @@ export async function synthesizeOruVoice(opts: {
   if (!chunk) return { ok: false, error: "Nothing to speak." }
 
   if (opts.token) {
-    const apiOrigin = opts.settings.orlonApiOrigin.replace(/\/$/, "")
     try {
-      const res = await fetch(`${apiOrigin}/v1/speak`, {
+      const res = await fetch(`${ORLON_API_ORIGIN}/v1/speak`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${opts.token}`,
@@ -53,7 +51,6 @@ export async function synthesizeOruVoice(opts: {
     }
   }
 
-  // On Linux, generate quick WAV via espeak-ng if installed so voice still works offline.
   if (process.platform === "linux") {
     try {
       const { stdout } = await execFileAsync(
@@ -70,27 +67,22 @@ export async function synthesizeOruVoice(opts: {
         }
       }
     } catch {
-      // Renderer will fall back to Web Speech synthesis
+      // Renderer falls back to Web Speech synthesis
     }
   }
 
   return { ok: true, usedLocal: true }
 }
 
-/**
- * Transcribes a recorded 16kHz mono PCM WAV via Orlon's `/api/orlon/voice/transcribe`
- * endpoint using the signed-in Orlon session.
- */
 export async function transcribeWithOrlon(opts: {
   wavBase64: string
-  settings: AppSettings
   token: string
   deviceId: string
 }): Promise<TranscribeResult> {
   if (!opts.token) {
     return {
       ok: false,
-      error: "Sign in to Orlon to use Orlon voice transcription (or use browser speech).",
+      error: "Sign in to Orlon to use voice input.",
     }
   }
 
@@ -99,14 +91,13 @@ export async function transcribeWithOrlon(opts: {
     return { ok: false, error: "Recording was too short." }
   }
 
-  const origin = opts.settings.orlonOrigin.replace(/\/$/, "")
   try {
-    const res = await fetch(`${origin}/api/orlon/voice/transcribe`, {
+    const res = await fetch(`${ORLON_WEB_ORIGIN}/api/orlon/voice/transcribe`, {
       method: "POST",
       headers: {
         "Content-Type": "audio/wav",
         Accept: "application/json",
-        Origin: origin,
+        Origin: ORLON_WEB_ORIGIN,
         Cookie: `orlon_device=${opts.deviceId}; orlon_session=${opts.token}`,
         "X-Orlon-Client": "oru-skydive",
         "User-Agent": "Oru-Skydive",
@@ -124,22 +115,16 @@ export async function transcribeWithOrlon(opts: {
     if (!res.ok) {
       return {
         ok: false,
-        error: data.error || `Orlon transcription failed (${res.status}).`,
+        error: data.error || "Voice transcription couldn't finish.",
       }
     }
 
     const transcript = (data.text ?? data.transcript ?? "").trim()
     if (!transcript) {
-      return { ok: false, error: "No speech detected in recording." }
+      return { ok: false, error: "Didn't catch that. Try again." }
     }
     return { ok: true, text: transcript }
-  } catch (err) {
-    return {
-      ok: false,
-      error:
-        err instanceof Error
-          ? `Voice transcription unavailable: ${err.message}`
-          : "Voice transcription unavailable.",
-    }
+  } catch {
+    return { ok: false, error: "Voice input is temporarily unavailable." }
   }
 }

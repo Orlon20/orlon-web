@@ -10,8 +10,29 @@
     "build:renderer": "vite build",
     "build": "npm run build:main && npm run build:renderer",
     "start": "npm run build && electron .",
+    "package:appimage": "npm run build && electron-builder --linux AppImage",
     "type-check": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.json --noEmit",
     "test": "node --test tests/*.test.mjs"
+  },
+  "build": {
+    "appId": "org.orlon.oru-skydive",
+    "productName": "Oru Skydive",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "executableName": "oru-skydive"
+    }
   },
   "dependencies": {
     "lucide-react": "^0.503.0",
@@ -25,6 +46,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "electron": "^35.1.5",
+    "electron-builder": "^26.0.12",
     "typescript": "^5.8.2",
     "vite": "^6.2.5",
     "wait-on": "^8.0.3"

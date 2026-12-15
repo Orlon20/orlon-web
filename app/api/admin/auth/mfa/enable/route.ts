@@ -20,6 +20,7 @@ import {
   finishAccountMfaEnrollment,
   pendingAccountMfaSecret,
 } from "@/lib/orlon/account-security"
+import { isSecureRequest } from "@/lib/orlon/session"
 
 export const dynamic = "force-dynamic"
 
@@ -126,8 +127,9 @@ export async function POST(request: Request) {
     return authJson(
       {
         error:
-          "The console session couldn’t be saved. Try again, or use another browser.",
+          "Your authenticator was saved, but the console session couldn’t be created. Save these recovery codes and sign in again.",
         code: "admin_session_failed",
+        recoveryCodes,
       },
       503
     )
@@ -139,5 +141,9 @@ export async function POST(request: Request) {
     detail: { recoveryCodes: recoveryCodes.length },
   }).catch(() => undefined)
 
-  return setAdminSession(authJson({ ok: true, recoveryCodes }), token)
+  return setAdminSession(
+    authJson({ ok: true, recoveryCodes }),
+    token,
+    isSecureRequest(request)
+  )
 }

@@ -297,8 +297,9 @@ export function AppSidebar() {
   // update the moment someone signs in or out.
   const { account } = useOrlonAccount()
   const signedIn = account.state === "signedIn"
+  const { chatId: sessionChatId } = useChatSession()
   const params = useParams<{ chatId?: string }>()
-  const currentChatId = params?.chatId || ""
+  const currentChatId = sessionChatId || params?.chatId || ""
   const pathname = usePathname() || "/"
   const plan = signedIn ? account.user.plan : null
   const isPro = signedIn && plan === "pro"
@@ -358,6 +359,8 @@ export function AppSidebar() {
         setSettingsTab("appearance")
       } else if (detail?.tab && detail.tab !== "subscription" && detail.tab !== "apps") {
         setSettingsTab(detail.tab as SettingsTab)
+      } else {
+        setSettingsTab(undefined)
       }
       setSettingsOpen(true)
     }

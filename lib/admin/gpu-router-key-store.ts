@@ -70,7 +70,7 @@ export async function gpuRouterKeyView(
         : envKey
           ? ("cloudflare" as const)
           : ("missing" as const),
-    lastFour: record?.lastFour ?? lastFourOf(envKey),
+    lastFour: record !== null ? record.lastFour || null : lastFourOf(envKey),
     changedAt: record?.changedAt ?? null,
     unreadable: record !== null && !readable,
   }
@@ -141,27 +141,39 @@ function validRecord(value: unknown): value is GpuRouterKeyRecord {
   )
 }
 
-async function readRecordUncached(): Promise<GpuRouterKeyRecord | null> {
-  try {
-    if (await d1()) {
+async function readRecordUncached(): Promise<{
+  record: GpuRouterKeyRecord | null
+  cacheable: boolean
+}> {
+  const db = await d1()
+  if (db) {
+    try {
       const row = await d1Read<GpuRouterKeyRecord>(D1_KEY)
-      return row && validRecord(row.value) ? row.value : null
+      return {
+        record: row && validRecord(row.value) ? row.value : null,
+        cacheable: true,
+      }
+    } catch {
+      // Do not poison the cache with null on transient D1 read errors.
+      return { record: cached?.record ?? null, cacheable: false }
     }
-  } catch {
-    /* fall back to the local file */
   }
   try {
     const parsed = JSON.parse(await readFile(recordPath(), "utf8"))
-    return validRecord(parsed) ? parsed : null
+    return { record: validRecord(parsed) ? parsed : null, cacheable: true }
   } catch {
-    return null
+    return { record: null, cacheable: true }
   }
 }
 
-export async function readGpuRouterKeyRecord(): Promise<GpuRouterKeyRecord | null> {
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.record
-  const record = await readRecordUncached()
-  cached = { record, at: Date.now() }
+export async function readGpuRouterKeyRecord(options?: {
+  fresh?: boolean
+}): Promise<GpuRouterKeyRecord | null> {
+  if (!options?.fresh && cached && Date.now() - cached.at < CACHE_MS) {
+    return cached.record
+  }
+  const { record, cacheable } = await readRecordUncached()
+  if (cacheable) cached = { record, at: Date.now() }
   return record
 }
 
@@ -171,7 +183,7 @@ export async function saveGpuRouterKey(value: string): Promise<GpuRouterKeyRecor
   if (trimmed.length > 2048) throw new Error("That key looks too long to save.")
   const record: GpuRouterKeyRecord = {
     encrypted: await encrypt(trimmed),
-    lastFour: trimmed.slice(-4),
+    lastFour: lastFourOf(trimmed) ?? "",
     changedAt: Date.now(),
   }
   await writeRecord(record)
@@ -180,7 +192,7 @@ export async function saveGpuRouterKey(value: string): Promise<GpuRouterKeyRecor
 }
 
 export async function deleteGpuRouterKey(): Promise<boolean> {
-  const existed = (await readGpuRouterKeyRecord()) !== null
+  const existed = (await readGpuRouterKeyRecord({ fresh: true })) !== null
   await writeRecord(null)
   cached = { record: null, at: Date.now() }
   return existed
@@ -198,16 +210,13 @@ export async function dashboardGpuRouterKey(): Promise<string | null> {
 }
 
 async function writeRecord(record: GpuRouterKeyRecord | null) {
-  try {
-    if (await d1()) {
-      await d1Mutate<GpuRouterKeyRecord | null, void>(D1_KEY, null, () => ({
-        value: record,
-        result: undefined,
-      }))
-      return
-    }
-  } catch {
-    /* fall through to the local file */
+  const db = await d1()
+  if (db) {
+    await d1Mutate<GpuRouterKeyRecord | null, void>(D1_KEY, null, () => ({
+      value: record,
+      result: undefined,
+    }))
+    return
   }
   await exclusive(async () => {
     await ensureDir()

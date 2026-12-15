@@ -14,16 +14,16 @@ export function requiredPermissions(
   const read = method === "GET" || method === "HEAD"
 
   if (path === "/stats") {
-    return ["overview.view", "analytics.view"]
+    return read ? ["overview.view", "analytics.view"] : null
   }
   if (path === "/audit") {
-    return ["audit.view"]
+    return read ? ["audit.view"] : null
   }
   if (path === "/config") {
     return read ? ["models.view", "analytics.view"] : ["models.manage"]
   }
   if (path === "/models/new") {
-    return ["models.view", "analytics.view"]
+    return read ? ["models.view", "analytics.view"] : null
   }
   if (path === "/code/models" || path.startsWith("/code/models/")) {
     return read ? ["models.view"] : ["models.manage"]
@@ -34,10 +34,14 @@ export function requiredPermissions(
   if (path === "/controls") {
     return read ? ["controls.view"] : ["controls.manage"]
   }
-  if (path.startsWith("/users") || path.startsWith("/user/")) {
+  if (
+    path === "/users" ||
+    path.startsWith("/users/") ||
+    path.startsWith("/user/")
+  ) {
     return read ? ["accounts.view", "accounts.manage"] : ["accounts.manage"]
   }
-  if (path.startsWith("/usage")) {
+  if (path === "/usage" || path.startsWith("/usage/")) {
     return ["accounts.manage"]
   }
   // The provider keys Orlon runs on: the owner only, whatever else is granted.

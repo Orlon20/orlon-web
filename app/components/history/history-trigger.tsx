@@ -7,9 +7,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useChats } from "@/lib/chat-store/chats/provider"
-import { useMessages } from "@/lib/chat-store/messages/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
-import { deleteOrlonCopy } from "@/lib/orlon/delete-conversation"
 import { cn } from "@/lib/utils"
 import { ListMagnifyingGlass } from "@phosphor-icons/react"
 import { useRouter } from "next/navigation"
@@ -52,7 +50,6 @@ export function HistoryTrigger({
   const isMobile = useBreakpoint(768)
   const router = useRouter()
   const { chats, updateTitle, deleteChat } = useChats()
-  const { deleteMessages } = useMessages()
   const [ownOpen, setOwnOpen] = useState(false)
   const isOpen = open ?? ownOpen
   const setIsOpen = onOpenChange ?? setOwnOpen
@@ -66,8 +63,6 @@ export function HistoryTrigger({
     if (id === chatId) {
       setIsOpen(false)
     }
-    await deleteOrlonCopy(id)
-    await deleteMessages(id)
     await deleteChat(id, chatId!, () => router.push("/"))
   }
 

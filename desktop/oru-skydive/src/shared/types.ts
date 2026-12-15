@@ -29,8 +29,6 @@ export type OruAccessory =
   | "santa"
 export type OruTint = "auto" | "sky" | "emerald" | "amber" | "violet" | "rose"
 
-export type BackendMode = "orlon" | "gpurouter" | "martllm" | "custom"
-
 export interface OrlonAccount {
   username: string
   email?: string
@@ -38,85 +36,34 @@ export interface OrlonAccount {
   avatarUrl?: string
 }
 
+/**
+ * Public user preferences only. The AI model and backend are managed
+ * automatically by Orlon (always using Orlon Code's DeepSeek route).
+ */
 export interface AppSettings {
-  backendMode: BackendMode
-  orlonOrigin: string
-  orlonApiOrigin: string
-  model: string
-  fallbackApiKey: string
-  customBaseUrl: string
-  attachScreenshots: boolean
-  visionHelperModel: string
   voiceReplies: boolean
-  autoListen: boolean
-  maxSteps: number
   oruAccessory: OruAccessory
   oruTint: OruTint
   hotkey: string
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  backendMode: "orlon",
-  orlonOrigin: "https://orlon.org",
-  orlonApiOrigin: "https://api.orlon.org",
-  model: "gpurouter:deepseek/deepseek-v4-flash",
-  fallbackApiKey: "",
-  customBaseUrl: "https://gpurouter.io/v1",
-  attachScreenshots: false,
-  visionHelperModel: "",
   voiceReplies: true,
-  autoListen: false,
-  maxSteps: 16,
-  oruAccessory: "headphones",
-  oruTint: "sky",
+  oruAccessory: "none",
+  oruTint: "auto",
   hotkey: "CommandOrControl+Shift+O",
 }
 
-export interface DeepSeekModelPreset {
-  id: string
-  label: string
-  modes: BackendMode[]
-  description: string
-}
+export const ORLON_WEB_ORIGIN = (
+  process.env.ORLON_ORIGIN?.trim() || "https://orlon.org"
+).replace(/\/$/, "")
 
-export const DEEPSEEK_MODEL_PRESETS: DeepSeekModelPreset[] = [
-  {
-    id: "gpurouter:deepseek/deepseek-v4-flash",
-    label: "DeepSeek V4 Flash (Orlon)",
-    modes: ["orlon"],
-    description: "Fast reasoning & tool calling on Orlon (1M context).",
-  },
-  {
-    id: "gpurouter:deepseek/deepseek-r1-0528",
-    label: "DeepSeek R1 (Orlon)",
-    modes: ["orlon"],
-    description: "Flagship DeepSeek reasoning routed through Orlon.",
-  },
-  {
-    id: "martllm:deepseek/deepseek-v4-flash",
-    label: "DeepSeek V4 Flash (Orlon MartLLM)",
-    modes: ["orlon"],
-    description: "DeepSeek V4 Flash via Orlon's MartLLM gateway.",
-  },
-  {
-    id: "deepseek/deepseek-v4-flash",
-    label: "DeepSeek V4 Flash (Direct Gateway)",
-    modes: ["gpurouter", "martllm", "custom"],
-    description: "Direct GPU Router / MartLLM DeepSeek V4 Flash route.",
-  },
-  {
-    id: "deepseek/deepseek-r1-0528",
-    label: "DeepSeek R1 (Direct Gateway)",
-    modes: ["gpurouter", "martllm", "custom"],
-    description: "Direct GPU Router / MartLLM DeepSeek R1 route.",
-  },
-  {
-    id: "deepseek-v3",
-    label: "DeepSeek V3 (Direct Gateway)",
-    modes: ["gpurouter", "martllm", "custom"],
-    description: "Lightweight DeepSeek V3 route.",
-  },
-]
+export const ORLON_API_ORIGIN = (
+  process.env.ORLON_API_ORIGIN?.trim() || "https://api.orlon.org"
+).replace(/\/$/, "")
+
+/** Default fallback DeepSeek model matching Orlon Code's catalog. */
+export const DEFAULT_ORLON_DEEPSEEK_MODEL = "gpurouter:deepseek/deepseek-v4-flash"
 
 export interface UiElementBox {
   id: number
@@ -199,8 +146,7 @@ export interface OverlayState {
 export interface TimelineItem {
   id: string
   timestamp: number
-  kind: "user" | "assistant" | "reasoning" | "tool" | "error" | "system"
-  title?: string
+  kind: "user" | "assistant" | "action" | "error"
   text: string
   status?: "running" | "done" | "error"
 }
@@ -209,22 +155,10 @@ export interface AgentSnapshot {
   running: boolean
   statusText: string
   pose: OruPose
-  step: number
-  maxSteps: number
   account: OrlonAccount | null
   authenticated: boolean
   settings: AppSettings
   timeline: TimelineItem[]
-  lastThumbnail?: string
-  capabilities: {
-    platform: string
-    sessionType: string
-    pointerTool: string
-    keyboardTool: string
-    ocrAvailable: boolean
-    atspiAvailable: boolean
-    notes: string[]
-  }
 }
 
 export interface AuthResult {
@@ -253,18 +187,19 @@ export interface OruBridge {
   interrupt: () => Promise<void>
   clearConversation: () => Promise<void>
   clearAnnotations: () => Promise<void>
-  capturePreview: () => Promise<{ thumbnailDataUrl?: string; activeWindow: string; elementCount: number }>
   updateSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>
   signInWithOrlon: () => Promise<AuthResult>
   signOutOrlon: () => Promise<void>
   transcribeWav: (wavBase64: string) => Promise<TranscribeResult>
   speakText: (text: string) => Promise<SpeakResult>
-  setHudExpanded: (expanded: boolean) => Promise<void>
+  setHudMode: (mode: "signin" | "compact" | "expanded") => Promise<void>
   hideHud: () => Promise<void>
   quitApp: () => Promise<void>
   onSnapshot: (cb: (snapshot: AgentSnapshot) => void) => () => void
   onOverlayState: (cb: (state: OverlayState) => void) => () => void
-  onSpeakAudio: (cb: (payload: { text: string; audioBase64?: string; mimeType?: string }) => void) => () => void
+  onSpeakAudio: (
+    cb: (payload: { text: string; audioBase64?: string; mimeType?: string }) => void
+  ) => () => void
   onFocusInput: (cb: () => void) => () => void
 }
 

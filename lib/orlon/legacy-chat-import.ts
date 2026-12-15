@@ -26,7 +26,7 @@ const string = (value: unknown) => (typeof value === "string" ? value : "")
 const timeOf = (value: unknown): number => {
   if (typeof value === "number" && Number.isFinite(value)) {
     if (value <= 0) return Number.NaN
-    return value < 1e12 ? value * 1000 : value
+    return new Date(value < 1e12 ? value * 1000 : value).getTime()
   }
   const text = string(value)
   // A numeric string is an epoch value, not a date: Date.parse("1765...")
@@ -34,7 +34,7 @@ const timeOf = (value: unknown): number => {
   if (/^\d+(?:\.\d+)?$/.test(text)) {
     const n = Number(text)
     if (!Number.isFinite(n) || n <= 0) return Number.NaN
-    return n < 1e12 ? n * 1000 : n
+    return timeOf(n)
   }
   return Date.parse(text)
 }

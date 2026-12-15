@@ -176,3 +176,8 @@ test("tokens per request uses complete token and request counts", () => {
   assert.equal(tokensPerRequest([{ ...days[0], req: undefined }]), null)
   assert.equal(tokensPerRequest([]), null)
 })
+test("CSV dates accept epoch seconds and milliseconds and leave invalid dates blank", async () => {
+  const { csvDate } = await import("../lib/admin/format.ts")
+  for (const value of [1700000000, 1700000000000]) assert.equal(csvDate(value), "2023-11-14")
+  for (const value of [null, undefined, 1e20, NaN]) assert.equal(csvDate(value), "")
+})

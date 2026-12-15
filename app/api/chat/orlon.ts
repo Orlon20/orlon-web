@@ -124,6 +124,9 @@ function textFromDataUrl(url: string): string | null {
 const MAX_ATTACHMENT_CHARS = 48_000
 const MAX_TOTAL_ATTACHMENT_CHARS = 72_000
 
+const TEXT_LIKE_MIME_RE =
+  /^(?:text\/|application\/(?:json|ld\+json|javascript|x-javascript|ecmascript|typescript|xml|xhtml\+xml|x-yaml|yaml|toml|sql|x-sh|x-httpd-php|csv|graphql))/i
+
 function attachmentText(attachments: IncomingAttachment[] | undefined): string {
   let text = ""
   let remaining = MAX_TOTAL_ATTACHMENT_CHARS
@@ -133,7 +136,7 @@ function attachmentText(attachments: IncomingAttachment[] | undefined): string {
     if (
       typeof attachment.url !== "string" ||
       !attachment.url.startsWith("data:") ||
-      (attachment.contentType && !attachment.contentType.startsWith("text/"))
+      (attachment.contentType && !TEXT_LIKE_MIME_RE.test(attachment.contentType))
     ) {
       continue
     }
@@ -212,21 +215,32 @@ function toOrlonMessages(
     complexity: options.complexity,
   })
   // Keep prompt selection on the original history (including UI references),
-  // but only send the budgeted conversational messages to the public API.
-  const history = budgetMessages(messages.filter(
-    (message): message is IncomingMessage & { role: "user" | "assistant" } =>
-      message.role === "user" || message.role === "assistant"
-  ))
+  // and scale the history token budget by complexity so quick follow-ups stay lean.
+  const budgetCap =
+    options.complexity === "low"
+      ? 12_000
+      : options.complexity === "high"
+        ? 36_000
+        : 24_000
+  const history = budgetMessages(
+    messages.filter(
+      (message): message is IncomingMessage & { role: "user" | "assistant" } =>
+        message.role === "user" || message.role === "assistant"
+    ),
+    budgetCap
+  )
   const lastUserIndex = history.reduce(
     (last, message, index) => (message.role === "user" ? index : last),
     -1
   )
 
+  // Keep the leading system prompt strictly immutable across turns so
+  // prefix caching hits on [standing + prior history]; place per-turn
+  // ephemeral guidance right before the latest user message instead.
   if (options.rawSystem) {
     result.push({ role: "system", content: options.rawSystem })
   } else if (prompt) {
     result.push({ role: "system", content: prompt.standing })
-    if (prompt.turn) result.push({ role: "system", content: prompt.turn })
   }
 
   for (const [index, message] of history.entries()) {
@@ -235,6 +249,10 @@ function toOrlonMessages(
     let text = messageText(message)
     const isCurrentTurn = index === lastUserIndex
     let images: string[] = []
+
+    if (isCurrentTurn && !options.rawSystem && prompt?.turn) {
+      result.push({ role: "system", content: prompt.turn })
+    }
 
     if (isCurrentTurn) {
       text = `${text}${attachmentText(message.experimental_attachments)}`

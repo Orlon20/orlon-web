@@ -35,6 +35,12 @@ export async function POST(request: Request) {
     )
   }
   const codes = await replaceRecoveryCodes(String(gate.user.created))
+  if (!codes) {
+    return authJson(
+      { error: "Console two-factor authentication is not enrolled." },
+      409
+    )
+  }
   await appendAudit({
     actorId: String(gate.user.created),
     actorUsername: gate.user.username,

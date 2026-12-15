@@ -44,10 +44,10 @@ export function AdminConfirm({
     if (!allowed || busy) return
     setBusy(true)
     setError(null)
-    setOpen(false)
     try {
       await onConfirm()
       setText("")
+      setOpen(false)
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -64,6 +64,7 @@ export function AdminConfirm({
     <AlertDialog open={open} onOpenChange={(next) => {
       if (busy) return
       setError(null)
+      if (!next) setText("")
       setOpen(next)
     }}>
       <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>

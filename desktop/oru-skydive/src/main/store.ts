@@ -14,7 +14,6 @@ export interface PersistedState {
   account: OrlonAccount | null
   encryptedToken?: string
   plainToken?: string
-  encryptedFallbackKey?: string
 }
 
 function getSafeStorage(): {
@@ -35,7 +34,7 @@ function getSafeStorage(): {
       return electron.safeStorage
     }
   } catch {
-    // Running in unit tests or headless Node without Electron safeStorage
+    // Running in unit tests or headless Node
   }
   return null
 }
@@ -108,20 +107,21 @@ export class LocalStore {
         typeof parsed.deviceId === "string" && /^[a-f0-9]{32}$/.test(parsed.deviceId)
           ? parsed.deviceId
           : randomBytes(16).toString("hex")
-      const fallbackKey =
-        openSecret(parsed.encryptedFallbackKey, parsed.settings?.fallbackApiKey) || ""
       this.token = openSecret(parsed.encryptedToken, parsed.plainToken)
       return {
         deviceId,
         settings: {
-          ...DEFAULT_SETTINGS,
-          ...(parsed.settings ?? {}),
-          fallbackApiKey: fallbackKey,
+          voiceReplies:
+            typeof parsed.settings?.voiceReplies === "boolean"
+              ? parsed.settings.voiceReplies
+              : DEFAULT_SETTINGS.voiceReplies,
+          oruAccessory: parsed.settings?.oruAccessory ?? DEFAULT_SETTINGS.oruAccessory,
+          oruTint: parsed.settings?.oruTint ?? DEFAULT_SETTINGS.oruTint,
+          hotkey: parsed.settings?.hotkey ?? DEFAULT_SETTINGS.hotkey,
         },
         account: parsed.account ?? null,
         encryptedToken: parsed.encryptedToken,
         plainToken: parsed.plainToken,
-        encryptedFallbackKey: parsed.encryptedFallbackKey,
       }
     } catch {
       return fallback
@@ -130,23 +130,15 @@ export class LocalStore {
 
   private saveRaw(next: PersistedState): void {
     const sealedToken = sealSecret(this.token)
-    const sealedKey = sealSecret(next.settings.fallbackApiKey)
     const toDisk: PersistedState = {
       deviceId: next.deviceId,
       account: next.account,
-      settings: {
-        ...next.settings,
-        // Keep raw key out of plaintext JSON when OS keychain encryption is active
-        fallbackApiKey: sealedKey.encrypted ? "" : next.settings.fallbackApiKey,
-      },
+      settings: next.settings,
       ...(sealedToken.encrypted
         ? { encryptedToken: sealedToken.encrypted }
         : sealedToken.plain
           ? { plainToken: sealedToken.plain }
           : {}),
-      ...(sealedKey.encrypted
-        ? { encryptedFallbackKey: sealedKey.encrypted }
-        : {}),
     }
     writeFileSync(this.filePath, JSON.stringify(toDisk, null, 2), {
       mode: 0o600,

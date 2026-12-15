@@ -41,8 +41,18 @@ export function checkAttempt(key: string) {
   entry.times = entry.times.filter((time) => now - time < WINDOW)
   if (attempts.size > MAX_ENTRIES) {
     for (const [name, value] of attempts) {
-      if (value.blockedUntil <= now && value.times.length === 0) {
+      if (name === key) continue
+      const latest = value.times[value.times.length - 1] ?? 0
+      if (value.blockedUntil <= now && now - latest >= WINDOW) {
         attempts.delete(name)
+      }
+    }
+    // Hard cap in case an active spray fills the map within one window.
+    if (attempts.size > MAX_ENTRIES) {
+      for (const name of attempts.keys()) {
+        if (name === key) continue
+        attempts.delete(name)
+        if (attempts.size <= MAX_ENTRIES) break
       }
     }
   }

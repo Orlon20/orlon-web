@@ -2,12 +2,12 @@ import { memo, useId, type CSSProperties, type ReactNode } from "react"
 import type { OruAccessory, OruFacing, OruPose, OruTint } from "../../shared/types"
 
 export const ORU_TINT_SWATCHES: Record<OruTint, string> = {
-  auto: "#e4e4e7",
-  sky: "#38bdf8",
-  emerald: "#10b981",
-  amber: "#f59e0b",
-  violet: "#a78bfa",
-  rose: "#fb7185",
+  auto: "#f4f4f5",
+  sky: "#8db7e2",
+  emerald: "#7fc497",
+  amber: "#e2bb74",
+  violet: "#b6a4e8",
+  rose: "#e2919f",
 }
 
 type EyeVariant = "center" | "left" | "right" | "up" | "down" | "blink" | "error"

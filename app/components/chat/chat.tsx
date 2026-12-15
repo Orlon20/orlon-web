@@ -47,6 +47,7 @@ import {
   listenForSubmissions,
 } from "@/lib/orlon-ui/actions"
 import { CanvasProvider } from "@/lib/orlon-ui/canvas"
+import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useProjects } from "@/lib/projects/provider"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
@@ -192,7 +193,14 @@ export function Chat({
   const [scrollState, setScrollState] = useState<ScrollToBottomState | null>(
     null
   )
-  const isAuthenticated = useMemo(() => !!user?.id, [user?.id])
+  const { account: orlonAccount } = useOrlonAccount()
+  const isAuthenticated = useMemo(
+    () =>
+      Boolean(
+        (user?.id && !user?.anonymous) || orlonAccount.state === "signedIn"
+      ),
+    [user?.id, user?.anonymous, orlonAccount.state]
+  )
   const systemPrompt = useMemo(
     () => user?.system_prompt || SYSTEM_PROMPT_DEFAULT,
     [user?.system_prompt]
@@ -212,6 +220,15 @@ export function Chat({
     [chatId, isAuthenticated]
   )
 
+  const liveSetMessagesRef = useRef<typeof setStoredMessages>(setStoredMessages)
+  const updateAllMessages = useCallback<typeof setStoredMessages>(
+    (updater) => {
+      liveSetMessagesRef.current(updater)
+      setStoredMessages(updater)
+    },
+    [setStoredMessages]
+  )
+
   const { checkLimitsAndNotify, ensureChatExists, handleDelete } =
     useChatOperations({
       isAuthenticated,
@@ -221,7 +238,7 @@ export function Chat({
       systemPrompt,
       createNewChat,
       setHasDialogAuth,
-      setMessages: () => {},
+      setMessages: updateAllMessages,
       setInput: () => {},
       projectId: project?.id ?? null,
     })
@@ -242,6 +259,7 @@ export function Chat({
     handleReload,
     handleInputChange,
     submitEdit,
+    setMessages: setLiveMessages,
     chatError,
     clearChatError,
   } = useChatCore({
@@ -263,9 +281,11 @@ export function Chat({
     project: projectBody,
     onReplyFinished: finishFirstReply,
   })
+  liveSetMessagesRef.current = setLiveMessages
 
   const remix = searchParams.get("remix")
   const reference = searchParams.get("reference")
+  const imageToolRequested = searchParams.get("tool") === "image"
   const remixId = remix && IMAGE_ID.test(remix) ? remix : undefined
   const referenceId = reference && IMAGE_ID.test(reference) ? reference : undefined
   const imageReference = useMemo(() => {
@@ -312,7 +332,13 @@ export function Chat({
     const editReference = intent.kind === "edit" && !files.length && !remixId
       ? lastGeneratedImage?.id ?? undefined
       : undefined
-    const hasImageContext = Boolean(remixId || referenceId || editReference || intent.kind !== "none")
+    const hasImageContext = Boolean(
+      imageToolRequested ||
+        remixId ||
+        referenceId ||
+        editReference ||
+        intent.kind !== "none"
+    )
     setPendingImage(hasImageContext)
     const sent = await submit(hasImageContext ? {
       imageMode: true,
@@ -320,9 +346,9 @@ export function Chat({
       referenceId: referenceId ?? editReference,
     } : undefined)
     if (!sent) setPendingImage(false)
-    if (sent && (remixId || referenceId)) clearImageReference()
+    if (sent && (imageToolRequested || remixId || referenceId)) clearImageReference()
     return sent
-  }, [clearImageReference, files, input, lastGeneratedImage, lastUserText, remixId, referenceId, submit])
+  }, [clearImageReference, files, imageToolRequested, input, lastGeneratedImage, lastUserText, remixId, referenceId, submit])
 
   // Keep the persistent message store one frame behind the live stream. If
   // the address moves after the first reply, the chat page opens with the

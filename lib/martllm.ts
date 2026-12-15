@@ -1,4 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
+import { gatewayCachedFetch } from "@/lib/orlon/prompt-cache"
 
 /**
  * MartLLM (https://martllm.com) — an OpenAI-compatible marketplace. One key
@@ -38,6 +39,7 @@ export function createMartLLM(apiKey?: string) {
     name: "martllm",
     baseURL: MARTLLM_BASE_URL,
     apiKey: martllmApiKey(apiKey),
+    fetch: gatewayCachedFetch,
   })
 }
 
@@ -173,6 +175,125 @@ export async function fetchMartLLMCatalog(
   if (!opts?.force) {
     catalogInflight = load.finally(() => {
       if (catalogInflight === load) catalogInflight = null
+    })
+  }
+  return load
+}
+
+export type MartLLMImageCatalogEntry = {
+  catalogId: string
+  name: string
+  ownedBy?: string
+  endpoints: string[]
+  supportsGenerate: boolean
+  supportsEdit: boolean
+  /** USD per generated image (list price / live offer). */
+  listUsd?: number
+  offerUsd?: number
+  nsfw?: boolean
+}
+
+/**
+ * Parses GET /v1/models?type=image into image generation / edit entries.
+ */
+export function parseMartLLMImageCatalog(
+  payload: unknown
+): MartLLMImageCatalogEntry[] {
+  const list = Array.isArray(payload)
+    ? payload
+    : Array.isArray((payload as { data?: unknown })?.data)
+      ? ((payload as { data: unknown[] }).data as unknown[])
+      : []
+  const out: MartLLMImageCatalogEntry[] = []
+  const seen = new Set<string>()
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue
+    const m = raw as Record<string, unknown>
+    const catalogId = typeof m.id === "string" ? m.id.trim() : ""
+    if (!catalogId || seen.has(catalogId)) continue
+    if (m.available === false) continue
+    if (typeof m.type === "string" && m.type !== "image") continue
+    const endpoints = Array.isArray(m.endpoints)
+      ? m.endpoints.filter((x): x is string => typeof x === "string")
+      : []
+    const supportsGenerate =
+      endpoints.length === 0 ||
+      endpoints.some((e) => e.includes("images/generations"))
+    const supportsEdit = endpoints.some((e) => e.includes("images/edits"))
+    if (!supportsGenerate && !supportsEdit) continue
+
+    const pricing =
+      m.pricing && typeof m.pricing === "object"
+        ? (m.pricing as Record<string, unknown>)
+        : {}
+    seen.add(catalogId)
+    out.push({
+      catalogId,
+      name:
+        typeof m.display_name === "string" && m.display_name.trim()
+          ? m.display_name.trim().slice(0, 120)
+          : catalogId.split("/").pop() || catalogId,
+      ownedBy:
+        typeof m.owned_by === "string" && m.owned_by.trim()
+          ? m.owned_by.trim().slice(0, 80)
+          : undefined,
+      endpoints,
+      supportsGenerate,
+      supportsEdit,
+      listUsd: catalogNumber(pricing.list_usd),
+      offerUsd: catalogNumber(pricing.usd),
+      nsfw: m.nsfw === true,
+    })
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+let imageCatalogCache: {
+  at: number
+  entries: MartLLMImageCatalogEntry[]
+} | null = null
+let imageCatalogInflight: Promise<MartLLMImageCatalogEntry[]> | null = null
+
+export async function fetchMartLLMImageCatalog(
+  apiKey?: string,
+  opts?: { force?: boolean }
+): Promise<MartLLMImageCatalogEntry[]> {
+  if (
+    !opts?.force &&
+    imageCatalogCache &&
+    Date.now() - imageCatalogCache.at < CATALOG_CACHE_MS
+  ) {
+    return imageCatalogCache.entries
+  }
+  if (!opts?.force && imageCatalogInflight) {
+    return imageCatalogInflight
+  }
+  const load = (async () => {
+    const key = martllmApiKey(apiKey)
+    const requestCatalog = (bearer?: string) =>
+      fetch(`${MARTLLM_BASE_URL}/models?type=image`, {
+        headers: {
+          Accept: "application/json",
+          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      })
+    let res = await requestCatalog(key)
+    if (key && (res.status === 401 || res.status === 403)) {
+      await res.body?.cancel().catch(() => undefined)
+      res = await requestCatalog(undefined)
+    }
+    if (!res.ok) {
+      throw new Error(`MartLLM image catalog request failed (${res.status})`)
+    }
+    const entries = parseMartLLMImageCatalog(await res.json())
+    imageCatalogCache = { at: Date.now(), entries }
+    return entries
+  })()
+  if (!opts?.force) {
+    imageCatalogInflight = load.finally(() => {
+      if (imageCatalogInflight === load) imageCatalogInflight = null
     })
   }
   return load

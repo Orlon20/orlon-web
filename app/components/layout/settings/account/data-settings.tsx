@@ -16,10 +16,8 @@ import { getCachedChats } from "@/lib/chat-store/chats/api"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { getCachedMessages } from "@/lib/chat-store/messages/api"
 import { useMessages } from "@/lib/chat-store/messages/provider"
-import { clearChatStores } from "@/lib/chat-store/persist"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { orlonTurnOf } from "@/lib/orlon/chat-annotations"
-import { deleteOrlonCopies } from "@/lib/orlon/delete-conversation"
 import { shownText } from "@/lib/orlon/reply-repair"
 import { readProjects } from "@/lib/projects/store"
 import { cn } from "@/lib/utils"
@@ -29,11 +27,11 @@ import { Group, SETTINGS_ACTION } from "./shared"
 
 /** Every chat on this device as one readable file: final text and sources. */
 async function exportFile() {
-  const chats = await getCachedChats()
-  const projects = await readProjects().catch(() => [])
+  const chats = await getCachedChats(true)
+  const projects = await readProjects(true)
   const conversations = await Promise.all(
     chats.map(async (chat) => {
-      const messages = await getCachedMessages(chat.id)
+      const messages = await getCachedMessages(chat.id, true)
       return {
         id: chat.id,
         title: chat.title,
@@ -115,7 +113,7 @@ function ActionRow({
 
 export function DataSettings({ onNavigate }: { onNavigate: () => void }) {
   const router = useRouter()
-  const { resetChats } = useChats()
+  const { deleteAllChats, isLoading } = useChats()
   const { resetMessages } = useMessages()
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const [exporting, setExporting] = useState(false)
@@ -142,17 +140,12 @@ export function DataSettings({ onNavigate }: { onNavigate: () => void }) {
   const handleDeleteAll = async () => {
     setDeleting(true)
     try {
-      const chats = await getCachedChats()
-      // Orlon's copies first: once the local list is gone, there is no record
-      // of which conversations to remove.
-      await deleteOrlonCopies(chats.map((chat) => chat.id))
-      await clearChatStores()
-      await Promise.allSettled([resetChats(), resetMessages()])
-      window.dispatchEvent(new Event("orlon:chats-reset"))
+      const count = await deleteAllChats()
+      await resetMessages()
       setConfirmOpen(false)
       toast({
-        title: chats.length
-          ? `Deleted ${chats.length} ${chats.length === 1 ? "chat" : "chats"}`
+        title: count
+          ? `Deleted ${count} ${count === 1 ? "chat" : "chats"}`
           : "There were no chats to delete",
         status: "success",
       })
@@ -184,7 +177,7 @@ export function DataSettings({ onNavigate }: { onNavigate: () => void }) {
             size="sm"
             className={SETTINGS_ACTION}
             onClick={handleExport}
-            disabled={exporting}
+            disabled={exporting || deleting || isLoading}
           >
             {exporting ? "Exporting…" : "Export"}
           </Button>
@@ -193,8 +186,8 @@ export function DataSettings({ onNavigate }: { onNavigate: () => void }) {
           title="Delete all chats"
           description={
             signedIn
-              ? "Removes them here, from Orlon's servers and from your other devices."
-              : "Removes them from this device and from Orlon's servers."
+              ? "Deletes chats stored on this device and their synced copies. Projects are kept."
+              : "Deletes chats stored on this device and their copies on Orlon’s servers."
           }
         >
           <Button
@@ -206,7 +199,7 @@ export function DataSettings({ onNavigate }: { onNavigate: () => void }) {
               "text-destructive hover:text-destructive"
             )}
             onClick={() => setConfirmOpen(true)}
-            disabled={deleting}
+            disabled={deleting || exporting || isLoading}
           >
             Delete all
           </Button>

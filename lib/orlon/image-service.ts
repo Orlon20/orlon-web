@@ -1,12 +1,165 @@
+import { readImageModelConfig } from "@/lib/admin/image-model-store"
+import { adminApi, ownerApiKey } from "@/lib/admin/server"
 import { apiFetch } from "./api-client"
+import { safeUpstreamMessage } from "./error-text"
 import { generateDirectImage } from "./image-direct"
 import { generateFallbackImage } from "./image-fallback"
+import { generateMartLLMImage } from "./image-martllm"
 import { webFetch } from "./legacy-web"
 import { fail } from "./route-utils"
-import { assertSameOrigin, deviceCookie, deviceId, SESSION_COOKIE, sessionToken } from "./session"
+import {
+  assertSameOrigin,
+  deviceCookie,
+  deviceId,
+  getSession,
+  orlonHeaders,
+  SESSION_COOKIE,
+  sessionToken,
+  throttled,
+} from "./session"
 
 const ID = /^[0-9a-f]{32}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const DAY_MS = 24 * 60 * 60 * 1000
+const WEEK_MS = 7 * DAY_MS
+
+let cachedImagesOpen: { value: boolean; until: number } | null = null
+const overrideUsageByUser = new Map<string, number[]>()
+
+async function isImagesOpen(): Promise<boolean> {
+  if (cachedImagesOpen && Date.now() < cachedImagesOpen.until) {
+    return cachedImagesOpen.value
+  }
+  let key: string
+  try {
+    key = ownerApiKey()
+  } catch {
+    return true
+  }
+  try {
+    const data = await adminApi<{ config?: { imagesOpen?: unknown } }>(
+      key,
+      "/config"
+    )
+    const open = data?.config?.imagesOpen !== false
+    cachedImagesOpen = { value: open, until: Date.now() + 15_000 }
+    return open
+  } catch {
+    return cachedImagesOpen?.value ?? true
+  }
+}
+
+function localOverrideCounts(username: string): { day: number; week: number } {
+  const now = Date.now()
+  const key = username.toLowerCase()
+  const list = (overrideUsageByUser.get(key) ?? []).filter(
+    (t) => now - t < WEEK_MS
+  )
+  if (list.length > 0) overrideUsageByUser.set(key, list)
+  else overrideUsageByUser.delete(key)
+  const day = list.filter((t) => now - t < DAY_MS).length
+  return { day, week: list.length }
+}
+
+export function recordLocalOverrideImage(username: string): void {
+  const key = username.toLowerCase()
+  const now = Date.now()
+  const list = (overrideUsageByUser.get(key) ?? []).filter(
+    (t) => now - t < WEEK_MS
+  )
+  list.push(now)
+  overrideUsageByUser.set(key, list)
+  if (overrideUsageByUser.size > 2000) {
+    const oldest = overrideUsageByUser.keys().next().value
+    if (oldest) overrideUsageByUser.delete(oldest)
+  }
+}
+
+export type ImageOverridePolicyResult =
+  | { ok: true }
+  | { ok: false; status: number; code: string; error: string }
+
+/**
+ * Enforces kill-switch, account status, rate limits, and daily/weekly image
+ * allowances before invoking a server-side image provider override (MartLLM or
+ * Workers AI), so overriding the default worker never bypasses access controls.
+ */
+export async function enforceImageOverridePolicy(
+  request: Request,
+  input: { token: string; device: string; username: string }
+): Promise<ImageOverridePolicyResult> {
+  if (throttled(request, "image-override")) {
+    return {
+      ok: false,
+      status: 429,
+      code: "rate_limited",
+      error: "Too many image requests right now. Try again in a moment.",
+    }
+  }
+  const open = await isImagesOpen()
+  if (!open) {
+    return {
+      ok: false,
+      status: 503,
+      code: "images_paused",
+      error: "Image creation is currently paused.",
+    }
+  }
+  try {
+    const reply = await apiFetch("/v1/usage", {
+      headers: orlonHeaders(input.device, input.token),
+      cache: "no-store",
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(5_000)]),
+    })
+    if (reply.status === 401) {
+      return {
+        ok: false,
+        status: 401,
+        code: "unauthorized",
+        error: "Sign in to create images.",
+      }
+    }
+    if (reply.status === 403) {
+      return {
+        ok: false,
+        status: 403,
+        code: "forbidden",
+        error: "Your account cannot create images right now.",
+      }
+    }
+    if (reply.ok) {
+      const data = (await reply.json().catch(() => null)) as {
+        images?: {
+          day?: { spent?: unknown; limit?: unknown }
+          week?: { spent?: unknown; limit?: unknown }
+        }
+      } | null
+      const local = localOverrideCounts(input.username)
+      const dayLimit =
+        typeof data?.images?.day?.limit === "number" ? data.images.day.limit : null
+      const daySpent =
+        typeof data?.images?.day?.spent === "number" ? data.images.day.spent : 0
+      const weekLimit =
+        typeof data?.images?.week?.limit === "number" ? data.images.week.limit : null
+      const weekSpent =
+        typeof data?.images?.week?.spent === "number" ? data.images.week.spent : 0
+      if (
+        (dayLimit !== null && (dayLimit === 0 || daySpent + local.day >= dayLimit)) ||
+        (weekLimit !== null && (weekLimit === 0 || weekSpent + local.week >= weekLimit))
+      ) {
+        return {
+          ok: false,
+          status: 429,
+          code: "USAGE_LIMIT_REACHED",
+          error: "You have reached your image limit for now.",
+        }
+      }
+    }
+  } catch {
+    // Allow through if the usage telemetry call briefly times out; auth was already verified.
+  }
+  return { ok: true }
+}
 
 export function cookieFor(
   request: Request,
@@ -76,6 +229,25 @@ export function relay(
       body = JSON.stringify({ ...JSON.parse(text), ...extra })
     } catch {
       /* not JSON: pass through */
+    }
+  } else if (!reply.ok) {
+    try {
+      const parsed = JSON.parse(text) as Record<string, unknown>
+      const rawError =
+        typeof parsed.error === "string"
+          ? parsed.error
+          : typeof parsed.message === "string"
+            ? parsed.message
+            : ""
+      const code = typeof parsed.code === "string" ? parsed.code : undefined
+      body = JSON.stringify({
+        ...parsed,
+        error: safeUpstreamMessage(rawError, { status: reply.status, code }),
+      })
+    } catch {
+      body = JSON.stringify({
+        error: safeUpstreamMessage("", { status: reply.status }),
+      })
     }
   }
   return new Response(body, { status: reply.status, headers })
@@ -173,6 +345,101 @@ async function renderImage(
   identity: ReturnType<typeof cookieFor>
 ) {
   const { setCookie } = identity
+  const promptText = typeof body.prompt === "string" ? body.prompt.trim() : ""
+  const editing = Boolean(body.image || body.image_512 || body.reference_id)
+  const small =
+    typeof body.image_512 === "string"
+      ? body.image_512
+      : typeof body.image === "string"
+        ? body.image
+        : null
+
+  // Check admin-configured underlying image model (MartLLM or Workers AI override).
+  const configured = await readImageModelConfig().catch(() => null)
+  if (
+    configured &&
+    configured.provider !== "default" &&
+    promptText &&
+    !request.signal.aborted &&
+    (!editing || small)
+  ) {
+    const session = await getSession(request)
+    if (session.state !== "signedIn") {
+      const res = fail(401, "Sign in to create images.")
+      if (setCookie) res.headers.append("Set-Cookie", setCookie)
+      return res
+    }
+    const { device } = deviceId(request)
+    const policy = await enforceImageOverridePolicy(request, {
+      token: session.token,
+      device,
+      username: session.user.username,
+    })
+    if (!policy.ok) {
+      const headers = new Headers({
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      })
+      if (setCookie) headers.append("Set-Cookie", setCookie)
+      return new Response(
+        JSON.stringify({ error: policy.error, code: policy.code }),
+        { status: policy.status, headers }
+      )
+    }
+
+    const targetModel =
+      configured.provider === "martllm"
+        ? editing
+          ? configured.editModel
+          : configured.generateModel
+        : undefined
+    if (configured.provider === "martllm" && targetModel) {
+      const martImage = await generateMartLLMImage({
+        model: targetModel,
+        prompt: promptText,
+        image: editing ? small : null,
+        signal: request.signal,
+      }).catch(() => null)
+      if (martImage) {
+        recordLocalOverrideImage(session.user.username)
+        const headers = new Headers({
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        })
+        if (setCookie) headers.append("Set-Cookie", setCookie)
+        return new Response(
+          JSON.stringify({ ...martImage, conversation_id: conversation }),
+          { status: 200, headers }
+        )
+      }
+      if (!configured.fallbackToDefault) {
+        return fail(
+          503,
+          "The configured image model couldn't finish that request. Try again."
+        )
+      }
+    } else if (configured.provider === "workers-ai") {
+      const cfImage = await generateFallbackImage({
+        prompt: editing
+          ? `Edit the reference image: ${promptText}`
+          : promptText,
+        image: editing ? small : null,
+      }).catch(() => null)
+      if (cfImage) {
+        recordLocalOverrideImage(session.user.username)
+        const headers = new Headers({
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        })
+        if (setCookie) headers.append("Set-Cookie", setCookie)
+        return new Response(
+          JSON.stringify({ ...cfImage, conversation_id: conversation }),
+          { status: 200, headers }
+        )
+      }
+    }
+  }
+
   const reply = await worker(request, "/api/images", {
     method: "POST",
     long: true,

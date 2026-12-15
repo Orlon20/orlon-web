@@ -407,20 +407,28 @@ function SingleToolCard({
               (
                 item: { url: string; title: string; snippet?: string },
                 index: number
-              ) => (
+              ) => {
+                const safeHref = /^https?:\/\//i.test(String(item.url ?? "").trim())
+                  ? String(item.url).trim()
+                  : null
+                return (
                 <div
                   key={index}
                   className="border-border/50 border-b pb-3 last:border-0 last:pb-0"
                 >
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary group flex min-w-0 items-center gap-1 font-medium hover:underline"
-                  >
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{item.title}</span>
-                    <Link className="h-3 w-3 shrink-0 opacity-70 transition-opacity group-hover:opacity-100" />
-                  </a>
+                  {safeHref ? (
+                    <a
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary group flex min-w-0 items-center gap-1 font-medium hover:underline"
+                    >
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{item.title}</span>
+                      <Link className="h-3 w-3 shrink-0 opacity-70 transition-opacity group-hover:opacity-100" />
+                    </a>
+                  ) : (
+                    <div className="min-w-0 font-medium [overflow-wrap:anywhere]">{item.title}</div>
+                  )}
                   <div className="text-muted-foreground mt-1 font-mono text-xs break-all [overflow-wrap:anywhere]">
                     {item.url}
                   </div>
@@ -430,7 +438,8 @@ function SingleToolCard({
                     </div>
                   )}
                 </div>
-              )
+                )
+              }
             )}
           </div>
         )
@@ -450,8 +459,9 @@ function SingleToolCard({
     if (typeof parsedResult === "object" && parsedResult !== null) {
       const resultObj = parsedResult as Record<string, unknown>
       const title = typeof resultObj.title === "string" ? resultObj.title : null
-      const htmlUrl =
-        typeof resultObj.html_url === "string" ? resultObj.html_url : null
+      const rawHtmlUrl =
+        typeof resultObj.html_url === "string" ? resultObj.html_url.trim() : null
+      const htmlUrl = rawHtmlUrl && /^https?:\/\//i.test(rawHtmlUrl) ? rawHtmlUrl : null
 
       return (
         <div>

@@ -82,7 +82,7 @@ export default function ReportsPage() {
                     {report.model && <Chip>{report.model}</Chip>}
                     {report.user ? (
                       <Link
-                        href={`/admin/users/${report.user}`}
+                        href={`/admin/users/${encodeURIComponent(report.user)}`}
                         className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
                       >
                         @{report.user}
@@ -128,15 +128,11 @@ export default function ReportsPage() {
               </article>
             ))}
           </div>
-          {saved && (
-            <p className="text-muted-foreground text-xs">{saved}</p>
-          )}
-          {action.isError && (
-            <p className="text-destructive text-xs">
-              {action.error.message}
-            </p>
-          )}
         </>
+      )}
+      {saved && <p className="text-muted-foreground text-xs">{saved}</p>}
+      {action.isError && (
+        <p className="text-destructive text-xs">{action.error.message}</p>
       )}
     </div>
   )

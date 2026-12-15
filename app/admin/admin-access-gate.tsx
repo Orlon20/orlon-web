@@ -557,9 +557,11 @@ function MfaSetup({ home }: { username: string; home: string }) {
     window.setTimeout(() => setCopied(null), 1500)
   }
 
+  const enableInFlight = useRef(false)
   const enable = async (event?: React.FormEvent, value = code) => {
     event?.preventDefault()
-    if (busy || value.length !== 6) return
+    if (enableInFlight.current || value.length !== 6) return
+    enableInFlight.current = true
     setBusy(true)
     setError(null)
     try {
@@ -591,6 +593,7 @@ function MfaSetup({ home }: { username: string; home: string }) {
     } catch {
       setError("The authenticator couldn’t be saved. Try again.")
     } finally {
+      enableInFlight.current = false
       setBusy(false)
     }
   }

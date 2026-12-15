@@ -64,8 +64,10 @@ export function useAdminUsers(query: string, enabled = true) {
   })
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = result
   useEffect(() => {
-    if (hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
-  }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
+    if (enabled && hasNextPage && !isFetching && !isFetchNextPageError) {
+      void fetchNextPage()
+    }
+  }, [enabled, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
   return result
 }
 
@@ -85,7 +87,7 @@ export function useAdminNewestUsers(enabled = true) {
 export function useAdminUser(username: string, enabled = true) {
   return useQuery({
     queryKey: ["admin", "user", username],
-    queryFn: () => adminFetch<AdminUser>(`/user/${username}`),
+    queryFn: () => adminFetch<AdminUser>(`/user/${encodeURIComponent(username)}`),
     staleTime: STALE,
     retry: false,
     refetchOnWindowFocus: false,

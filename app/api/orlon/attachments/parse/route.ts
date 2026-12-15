@@ -1,6 +1,12 @@
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { webFetch } from "@/lib/orlon/legacy-web"
 import { readBoundedText } from "@/lib/orlon/route-utils"
-import { deviceId, SESSION_COOKIE, sessionToken } from "@/lib/orlon/session"
+import {
+  assertSameOrigin,
+  deviceId,
+  SESSION_COOKIE,
+  sessionToken,
+} from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
 
@@ -8,6 +14,10 @@ import { NextResponse } from "next/server"
 const MAX_BODY_CHARS = 13_000_000
 
 export async function POST(request: Request) {
+  const blocked = assertSameOrigin(request)
+  if (blocked) {
+    return NextResponse.json({ error: blocked }, { status: 403 })
+  }
   const rl = await checkRateLimit(
     "RATE_API",
     `attachments:${clientNetworkKey(request)}`
@@ -85,10 +95,18 @@ export async function POST(request: Request) {
 
     const data = await upstream.json().catch(() => null)
     if (!upstream.ok) {
-      const message =
-        data && typeof data === "object" && typeof data.error === "string"
-          ? data.error
-          : "That document couldn't be read."
+      const rawError =
+        data && typeof data === "object"
+          ? (data as { error?: unknown; message?: unknown }).error ??
+            (data as { message?: unknown }).message
+          : ""
+      const code =
+        data && typeof data === "object" && typeof (data as { code?: unknown }).code === "string"
+          ? (data as { code: string }).code
+          : undefined
+      const message = rawError
+        ? safeUpstreamMessage(rawError, { status: upstream.status, code })
+        : "That document couldn't be read."
       return NextResponse.json({ error: message }, { status: upstream.status })
     }
     return NextResponse.json(data)
