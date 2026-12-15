@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { ArrowUpRight, Check, Ellipsis } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -35,12 +36,14 @@ export function NavMore({
   onNavigate?: () => void
 }) {
   const router = useRouter()
+  const { controls, shared, language } = useChatLanguage()
   const current = MORE_NAV.find((item) => item.href === pathname)
-  const label = current ? `More, ${current.label} open` : "More"
+  const label = current ? `${shared.more}: ${current.label}` : shared.more
   const trigger = (
     <DropdownMenuTrigger asChild>
       <button
         type="button"
+        lang={language}
         aria-label={label}
         className={cn(
           className,
@@ -49,7 +52,7 @@ export function NavMore({
         )}
       >
         <Ellipsis {...NAV_ICON} className={cn(NAV_ICON.className, "orlon-more-dots")} />
-        {!iconOnly && <span className="truncate">More</span>}
+        {!iconOnly && <span className="truncate">{shared.more}</span>}
       </button>
     </DropdownMenuTrigger>
   )
@@ -85,7 +88,7 @@ export function NavMore({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`${label} (opens in a new tab)`}
+                aria-label={`${label} (${controls.newTab})`}
                 onClick={onNavigate}
               >
                 <Icon {...NAV_ICON} />

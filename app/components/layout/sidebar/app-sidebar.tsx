@@ -225,7 +225,7 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
   onSignIn: () => void
 }) {
   const { chats, pinnedChats } = useChats()
-  const { copy, language } = useChatLanguage()
+  const { copy, shared, language } = useChatLanguage()
   const { projects } = useProjects()
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const groups = useMemo(() => groupChatsByDate(chats, "") ?? [], [chats])
@@ -257,7 +257,7 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
   }
 
   const sections = [
-    ...(pinnedChats.length > 0 ? [{ name: "Pinned", chats: pinnedChats }] : []),
+    ...(pinnedChats.length > 0 ? [{ name: shared.pinned, chats: pinnedChats }] : []),
     ...groups,
   ]
 
@@ -287,7 +287,7 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
 const SHEET_EXIT_MS = 300
 
 export function AppSidebar() {
-  const { copy } = useChatLanguage()
+  const { copy, shared } = useChatLanguage()
   const { open, isMobile, setOpenMobile, setSidebarOpen } =
     useSidebarToggle()
   // Swipe right anywhere on a phone and the drawer follows the finger.
@@ -451,7 +451,7 @@ export function AppSidebar() {
                 type="button"
                 onClick={handleClose}
                 className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
-                aria-label="Close sidebar"
+                aria-label={shared.closeSidebar}
               >
                 <X className="size-[18px]" strokeWidth={1.8} />
               </button>
@@ -490,7 +490,7 @@ export function AppSidebar() {
                       type="button"
                       onClick={handleClose}
                       className={cn("group/toggle", HEADER_ICON_BUTTON)}
-                      aria-label="Close sidebar"
+                      aria-label={shared.closeSidebar}
                     >
                       {isMobile ? (
                         <X className="size-[18px]" strokeWidth={1.8} />
@@ -505,7 +505,7 @@ export function AppSidebar() {
                   </TooltipTrigger>
                   {!isMobile && (
                     <TooltipContent>
-                      Close sidebar {shortcutLabel(["mod", "B"])}
+                      {shared.closeSidebar} {shortcutLabel(["mod", "B"])}
                     </TooltipContent>
                   )}
                 </Tooltip>

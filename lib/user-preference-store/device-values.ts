@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react"
 import { chatCopy, chatLanguage } from "../chat-language"
 import { chatControls } from "../chat-controls-copy"
+import { chatSharedCopy } from "../chat-shared-copy"
 import { useDevicePrefsInitial } from "./device-context"
 import { isCookieMirroredPref, syncDevicePrefsCookie } from "./device-cookie"
 
@@ -50,7 +51,7 @@ export function readDeviceValue(name: DeviceValue, fallback = ""): string {
 export function useChatLanguage() {
   const [value, setLanguage] = useDeviceValue("chat-language", "en")
   const language = chatLanguage(value)
-  return { language, copy: chatCopy[language], controls: chatControls[language], setLanguage }
+  return { language, copy: chatCopy[language], controls: chatControls[language], shared: chatSharedCopy[language], setLanguage }
 }
 
 export function writeDeviceValue(name: DeviceValue, value: string) {

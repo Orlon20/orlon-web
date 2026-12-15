@@ -294,7 +294,7 @@ export function ChatInput({
         !isGenerating && !isSubmitting
       ) {
         const edits = document.querySelectorAll<HTMLButtonElement>(
-          'button[aria-label="Edit message"]:not(:disabled)'
+          'button[data-edit-message]:not(:disabled)'
         )
         const last = edits[edits.length - 1]
         if (last) {

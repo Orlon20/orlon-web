@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { CHAT_LANGUAGES, chatCopy, chatLanguage } from "../lib/chat-language.ts"
 import { chatControls } from "../lib/chat-controls-copy.ts"
+import { chatSharedCopy } from "../lib/chat-shared-copy.ts"
+import { readFileSync } from "node:fs"
 
 test("each selectable language has a complete set of chat labels", () => {
   assert.deepEqual(Object.keys(chatCopy), Object.keys(CHAT_LANGUAGES))
@@ -34,4 +36,21 @@ test("each locale ships localized composer, chat menu and settings copy", () => 
       assert.notEqual(controls[key][1], chatControls.en[key][1], `${locale}: ${key} description`)
     }
   }
+})
+
+test("shared navigation and message actions are available in each locale", () => {
+  assert.deepEqual(Object.keys(chatSharedCopy), Object.keys(CHAT_LANGUAGES))
+  for (const [locale, labels] of Object.entries(chatSharedCopy)) {
+    assert.deepEqual(Object.keys(labels), Object.keys(chatSharedCopy.en))
+    assert.ok(Object.values(labels).every((label) => label.trim()))
+    if (locale !== "en") assert.notEqual(labels.edit, chatSharedCopy.en.edit)
+  }
+  assert.equal(chatSharedCopy.es.more, "Más")
+  assert.equal(chatSharedCopy.fr.read, "Lire à voix haute")
+})
+
+test("the edit-last-message shortcut does not depend on a translated label", () => {
+  const read = (name) => readFileSync(new URL(`../app/components/${name}`, import.meta.url), "utf8")
+  assert.match(read("chat-input/chat-input.tsx"), /button\[data-edit-message\]:not\(:disabled\)/)
+  assert.match(read("chat/message-user.tsx"), /data-edit-message=\{isEditing \? undefined : ""\}/)
 })
