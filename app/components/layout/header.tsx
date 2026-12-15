@@ -31,7 +31,7 @@ export function Header() {
 
   // On desktop the expanded sidebar owns the account and chat controls.
   const duplicateControls = cn(
-    "ease-standard flex items-center gap-2 transition-[opacity,visibility] duration-(--duration-hover)",
+    "ease-standard hidden items-center transition-[opacity,visibility] duration-(--duration-hover) md:flex",
     isSidebarOpen && "md:invisible md:opacity-0"
   )
 
@@ -68,19 +68,19 @@ export function Header() {
         {/* Balances the left group so the project pill stays centred. */}
         <div className="hidden flex-1 md:block" aria-hidden />
       </div>
-      {/* Account controls sit in the corner of the window, not at the edge of
+      {/* Header actions sit in the corner of the window, not at the edge of
           the centred composer column, which left them floating mid-screen. */}
       <div className="orlon-header-account pointer-events-none absolute top-[env(safe-area-inset-top)] right-3 bottom-0 flex items-center sm:right-4 md:right-3">
         {isLoggedIn ? (
           <div className="pointer-events-auto flex items-center gap-2">
             {user && !user.anonymous && <DialogPublish />}
+            {/* On mobile, account and settings stay in the sidebar drawer. */}
+            {showNewChat && (
+              <div className="flex md:hidden">
+                <ButtonNewChat />
+              </div>
+            )}
             <div className={duplicateControls}>
-              {/* Desktop starts new chats from the sidebar or its rail. */}
-              {showNewChat && (
-                <div className="flex md:hidden">
-                  <ButtonNewChat />
-                </div>
-              )}
               <UserMenu />
             </div>
           </div>

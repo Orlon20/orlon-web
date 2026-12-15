@@ -24,6 +24,7 @@ import { GUEST_OWNER, switchLocalOwner } from "@/lib/chat-store/account-vault"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useMessages } from "@/lib/chat-store/messages/provider"
 import { clearGuestChatId } from "@/lib/chat-store/new-chat"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
 import { hasActiveKoFiMembership } from "@/lib/orlon/billing"
 import { PRIVACY_URL, TERMS_URL } from "@/lib/orlon/terms"
@@ -364,6 +365,7 @@ function GuestMenu({
   onSignIn: () => void
   onSettings: () => void
 }) {
+  const { controls, shared, language } = useChatLanguage()
   const avatar = (
     <Avatar className="size-[30px] shrink-0">
       <AvatarFallback className="bg-muted/70 text-muted-foreground ring-border/60 ring-1 ring-inset">
@@ -382,15 +384,16 @@ function GuestMenu({
               ACCOUNT_ROW,
               "group/account"
             )}
-            aria-label="Guest account menu"
+            lang={language}
+            aria-label={shared.guestMenu}
           >
             {avatar}
             <span className="min-w-0 flex-1">
               <span className="text-foreground block truncate text-[0.9375rem] leading-5">
-                Guest
+                {shared.guest}
               </span>
               <span className="text-muted-foreground block truncate text-[0.75rem] leading-4">
-                Not signed in
+                {shared.signedOut}
               </span>
             </span>
             <CaretUpDownIcon
@@ -400,7 +403,7 @@ function GuestMenu({
           </button>
         </DropdownMenuTrigger>
       ) : (
-        <RailTip label="Guest">
+        <RailTip label={shared.guest}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
@@ -408,7 +411,8 @@ function GuestMenu({
                 RAIL_BUTTON,
                 "group/account data-[state=open]:bg-accent justify-center pl-0"
               )}
-              aria-label="Guest account menu"
+              lang={language}
+              aria-label={shared.guestMenu}
             >
               {avatar}
             </button>
@@ -422,6 +426,7 @@ function GuestMenu({
             ? "w-(--radix-dropdown-menu-trigger-width) min-w-56"
             : "w-56"
         )}
+        lang={language}
         side={variant === "sidebar" ? "top" : "right"}
         align={variant === "sidebar" ? "start" : "end"}
         sideOffset={10}
@@ -429,26 +434,26 @@ function GuestMenu({
       >
         <DropdownMenuItem onSelect={onSettings} data-icon-motion="gear-ph">
           <GearSixIcon className="size-4" />
-          <span>Settings</span>
+          <span>{controls.settings}</span>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="group/item">
           <a href="/landing" target="_blank" rel="noopener noreferrer">
             <DownloadSimpleIcon className="size-4" />
-            <span className="flex-1">Download apps</span>
+            <span className="flex-1">{shared.download}</span>
             <ArrowUpRight className="size-3.5 opacity-35 transition-opacity group-hover/item:opacity-70" aria-hidden="true" />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="group/item">
           <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">
             <FileText className="size-4" />
-            <span className="flex-1">Terms</span>
+            <span className="flex-1">{controls.terms}</span>
             <ArrowUpRight className="size-3.5 opacity-35 transition-opacity group-hover/item:opacity-70" aria-hidden="true" />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="group/item">
           <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
             <ShieldCheck className="size-4" />
-            <span className="flex-1">Privacy Policy</span>
+            <span className="flex-1">{controls.privacy}</span>
             <ArrowUpRight className="size-3.5 opacity-35 transition-opacity group-hover/item:opacity-70" aria-hidden="true" />
           </a>
         </DropdownMenuItem>
@@ -459,7 +464,7 @@ function GuestMenu({
           className="text-foreground bg-foreground/[0.045] focus:bg-foreground/[0.09] font-medium"
         >
           <SignInIcon className="text-foreground/85 size-4" />
-          <span>Sign in</span>
+          <span>{shared.signIn}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

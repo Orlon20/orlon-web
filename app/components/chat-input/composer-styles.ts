@@ -14,13 +14,13 @@ export const COMPOSER_WELCOME_HEADING =
  * The composer surface — soft Material tonal elevation with subtle focus lift.
  */
 export const COMPOSER_SURFACE =
-  "bg-composer ease-standard relative z-10 rounded-[28px] border border-black/[0.05] p-0 pt-2 transition-[border-color,box-shadow,background-color] duration-(--duration-select) shadow-[0_2px_14px_-4px_rgb(0_0_0/0.06)] focus-within:border-black/[0.12] focus-within:shadow-[0_12px_32px_-12px_rgb(0_0_0/0.14)] dark:border-white/[0.07] dark:shadow-[0_6px_28px_-10px_rgb(0_0_0/0.55)] dark:focus-within:border-white/[0.16] dark:focus-within:shadow-[0_16px_42px_-14px_rgb(0_0_0/0.78)]"
+  "bg-composer ease-standard relative z-10 rounded-[28px] border border-border p-0 pt-2 shadow-sm transition-[border-color,box-shadow] duration-(--duration-select) focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/20 motion-reduce:transition-none dark:shadow-none"
 
 export const COMPOSER_TEXTAREA =
   "min-h-11 px-4 pt-2 text-base leading-6 placeholder:text-muted-foreground sm:ps-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 
 export const COMPOSER_ACTIONS =
-  "w-full items-end justify-between gap-2 px-2 pt-1 pb-2"
+  "w-full items-end justify-between gap-2 px-3 pt-1 pb-2"
 
 export const COMPOSER_LEFT_CONTROLS =
   "flex min-w-0 flex-wrap items-center gap-1"

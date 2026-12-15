@@ -2,6 +2,8 @@
 
 import { OPEN_SHORTCUTS_EVENT } from "@/app/components/layout/shortcuts-dialog"
 import { shortcutLabel } from "@/lib/shortcuts"
+import { settingsCopy } from "@/lib/settings-copy"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import {
   ArrowUpRight,
   FileText,
@@ -42,9 +44,11 @@ function RowContent({
 
 /** Help, legal and contact: the things a public app owes its people. */
 export function AboutSettings({ onNavigate }: { onNavigate: () => void }) {
+  const { controls, language } = useChatLanguage()
+  const copy = settingsCopy[language]
   return (
     <div className="flex flex-col gap-6 pb-8">
-      <Group label="Help">
+      <Group label={copy.groups.Help}>
         <button
           type="button"
           className={ROW}
@@ -59,7 +63,7 @@ export function AboutSettings({ onNavigate }: { onNavigate: () => void }) {
         >
           <RowContent
             Icon={Keyboard}
-            label="Keyboard shortcuts"
+            label={copy.shortcuts}
             trailing={
               <kbd className="border-border/70 bg-muted/60 text-muted-foreground rounded-md border px-1.5 py-0.5 font-sans text-[11px]">
                 {shortcutLabel(["mod", "/"])}
@@ -68,20 +72,20 @@ export function AboutSettings({ onNavigate }: { onNavigate: () => void }) {
           />
         </button>
         <a className={ROW} href="mailto:support@orlon.org">
-          <RowContent Icon={LifeBuoy} label="Contact support" />
+          <RowContent Icon={LifeBuoy} label={copy.support} />
         </a>
       </Group>
 
       <Group
-        label="Legal"
+        label={copy.legal}
         index={1}
-        footer="Orlon can make mistakes. Check important information."
+        footer={controls.verify}
       >
         <Link className={ROW} href="/terms" target="_blank" rel="noopener">
-          <RowContent Icon={FileText} label="Terms of use" />
+          <RowContent Icon={FileText} label={controls.terms} />
         </Link>
         <Link className={ROW} href="/privacy" target="_blank" rel="noopener">
-          <RowContent Icon={ShieldCheck} label="Privacy policy" />
+          <RowContent Icon={ShieldCheck} label={controls.privacy} />
         </Link>
       </Group>
     </div>

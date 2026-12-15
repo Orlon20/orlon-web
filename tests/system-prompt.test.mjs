@@ -6,7 +6,7 @@ import { register } from "node:module"
 import { test } from "node:test"
 
 register("./ts-resolve-hook.mjs", import.meta.url)
-const { buildSystemPrompt, estimateTokens, STANDING } = await import(
+const { buildOrlonInstructions, buildSystemPrompt, estimateTokens, STANDING } = await import(
   "../lib/prompt/build.ts"
 )
 const { UI_SPECS } = await import("../lib/prompt/modules.ts")
@@ -70,6 +70,59 @@ test("a follow-up keeps the UI type the last answer used", () => {
   assert.ok(build(messages).modules.includes("ui:chart"))
 })
 
+test("explicit output formats suppress optional extras on both chat paths", () => {
+  const previousAnswer = '```orlon-ui\n{"v":1,"type":"chart"}\n```'
+  const messages = [user("Chart my sales"), { role: "assistant", content: previousAnswer }]
+  for (const latest of [
+    "Compare these laptop prices and return only valid JSON.",
+    "Show me the best places to visit in Lisbon. Plain text only.",
+    "Update that interactive sales chart. Output CSV only.",
+    "Write a script to chart these values. Code only, no Markdown.",
+    "Compare these plans. No Markdown.",
+    "Build me a mini-app to size a loan. Raw JSON.",
+    "Compare these models and respond in JSON.",
+    "Compare these options. Return valid CSV.",
+    `${"a long project description\n".repeat(200)}Use that to plan the launch. Raw JSON only.`,
+  ]) {
+    const direct = build([...messages, user(latest)])
+    const worker = buildOrlonInstructions({ latest, previousAnswer, adaptive: true })
+    assert.ok(direct.modules.includes("output-format"), latest.slice(-80))
+    assert.ok(!direct.modules.some((module) => module.startsWith("ui:") || module === "adaptive-ui"))
+    for (const prompt of [direct.turn, worker]) {
+      assert.match(prompt, /Return only the requested format/)
+      assert.doesNotMatch(prompt, /Structured pieces:|Photos:|Interactive widget available/)
+    }
+  }
+})
+
+test("format constraints preserve research, attachments, and saved instructions", () => {
+  const latest = "Compare the latest prices with this file. Respond with JSON only."
+  const instructions = "Use metric units."
+  const direct = build([user(latest, { experimental_attachments: [{}] })], { search: true, instructions })
+  const worker = buildOrlonInstructions({ latest, search: true, instructions })
+  assert.deepEqual(direct.modules, ["instructions", "research", "attachments", "output-format"])
+  assert.match(direct.turn, /Use metric units/)
+  assert.match(worker, /Prefer primary sources/)
+  assert.match(worker, /Use metric units/)
+  assert.match(worker, /Return only the requested format/)
+})
+
+test("discussing a format or asking for a comparison keeps the normal reply options", () => {
+  for (const latest of [
+    "Compare JSON and YAML for configuration.",
+    "Compare when JSON only supports strings with when it supports arrays.",
+    "Explain what 'JSON only' means and compare it to CSV.",
+    "Compare JSON output with a chart.",
+    "Compare the wording of two labels: Code only runs on Linux.",
+  ]) {
+    const direct = build([user(latest)])
+    const worker = buildOrlonInstructions({ latest })
+    assert.ok(direct.modules.includes("ui:compare"), latest)
+    assert.ok(!direct.modules.includes("output-format"), latest)
+    assert.match(worker, /Structured pieces:/)
+  }
+})
+
 test("custom instructions go in the turn part, never the standing part", () => {
   const p = build([user("hi")], { instructions: "Answer in French." })
   assert.ok(p.turn.includes("Answer in French."))
@@ -121,8 +174,7 @@ test("a chat in a project carries the project and its instructions in the turn p
   assert.ok(!build([user("hi")], { project: { name: "  ", instructions: "x" } }).modules.includes("project"))
 })
 
-test("web worker instructions are compact and keep formatting, sources and custom context", async () => {
-  const { buildOrlonInstructions } = await import("../lib/prompt/build.ts")
+test("web worker instructions are compact and keep formatting, sources and custom context", () => {
   const project = { name: "Thesis", instructions: "Write in British English." }
   const brief = buildOrlonInstructions({ search: false })
   const research = buildOrlonInstructions({ search: true })

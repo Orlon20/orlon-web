@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/toast"
 import { textFromAttachmentUrl } from "@/lib/orlon/attachments"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
 import { cn } from "@/lib/utils"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { Message as MessageType } from "@ai-sdk/react"
 import { Copy, Pencil, PencilOff } from "lucide-react"
 import React, { useEffect, useRef, useState } from "react"
@@ -47,6 +48,7 @@ export function MessageUser({
   messageGroupId,
   animateIn = true,
 }: MessageUserProps) {
+  const { shared, language } = useChatLanguage()
   const [editInput, setEditInput] = useState(children)
   const [isEditing, setIsEditing] = useState(false)
   // Phones: a tap on the message opens its actions; they take no room before.
@@ -98,6 +100,7 @@ export function MessageUser({
     <MessageContainer
       tabIndex={-1}
       data-sent-message=""
+      data-chat-message={id}
       className={cn(
         "group flex w-full flex-col items-end gap-0 px-4 pb-4 outline-none md:px-6",
         COMPOSER_MAX_WIDTH,
@@ -160,7 +163,8 @@ export function MessageUser({
         >
           <textarea
             ref={textareaRef}
-            aria-label="Edit message"
+            lang={language}
+            aria-label={shared.edit}
             className="focus-visible:ring-ring w-full resize-none rounded-md bg-transparent text-base outline-none focus-visible:ring-[3px] md:text-sm"
             value={editInput}
             onChange={(e) => setEditInput(e.target.value)}
@@ -226,10 +230,11 @@ export function MessageUser({
         )}
       >
       <MessageActions className="flex min-h-0 gap-0.5 overflow-hidden [@media(hover:hover)_and_(pointer:fine)]:overflow-visible">
-        <MessageAction tooltip={copied ? "Copied" : "Copy text"} side="bottom">
+        <MessageAction tooltip={copied ? shared.copied : shared.copy} side="bottom">
           <button
             className={MESSAGE_ACTION_BUTTON}
-            aria-label="Copy text"
+            lang={language}
+            aria-label={copied ? shared.copied : shared.copy}
             data-icon-motion="ph-copy"
             onClick={copyToClipboard}
             type="button"
@@ -239,13 +244,15 @@ export function MessageUser({
         </MessageAction>
         {messageGroupId === null && (
           <MessageAction
-            tooltip={isEditing ? "Cancel edit" : "Edit message"}
+            tooltip={isEditing ? shared.cancelEdit : shared.edit}
             side="bottom"
             delayDuration={0}
           >
             <button
               className={MESSAGE_ACTION_BUTTON}
-              aria-label={isEditing ? "Cancel edit" : "Edit message"}
+              lang={language}
+              aria-label={isEditing ? shared.cancelEdit : shared.edit}
+              data-edit-message={isEditing ? undefined : ""}
               data-icon-motion="pencil"
               onClick={isEditing ? handleEditCancel : handleEditStart}
               type="button"

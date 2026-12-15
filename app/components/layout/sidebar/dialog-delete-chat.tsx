@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 
 type DialogDeleteChatProps = {
   isOpen: boolean
@@ -24,24 +25,25 @@ export function DialogDeleteChat({
   chatTitle,
   onConfirmDelete,
 }: DialogDeleteChatProps) {
+  const { controls, language } = useChatLanguage()
   return (
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-      <AlertDialogContent>
+      <AlertDialogContent lang={language}>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete chat?</AlertDialogTitle>
+          <AlertDialogTitle>{controls.deleteChat}</AlertDialogTitle>
           <AlertDialogDescription>
-            This will delete &quot;{chatTitle}&quot;
+            {controls.deleteLead} “<bdi>{chatTitle}</bdi>”.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{controls.cancel}</AlertDialogCancel>
           <AlertDialogAction
             onClick={async () => {
               setIsOpen(false)
               await onConfirmDelete()
             }}
           >
-            Delete
+            {controls.delete}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

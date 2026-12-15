@@ -2,6 +2,9 @@
 
 import type { AuthMode } from "@/app/components/layout/account/orlon-auth-dialog"
 import { useBreakpoint } from "@/app/hooks/use-breakpoint"
+import type { ChatLanguage } from "@/lib/chat-language"
+import { settingsCopy } from "@/lib/settings-copy"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
 import { dismissKeyboard } from "@/lib/viewport"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
@@ -40,6 +43,7 @@ export function SettingsDialog({
   onRequestAuth,
 }: SettingsDialogProps) {
   const isMobile = useBreakpoint(768)
+  const { controls, language } = useChatLanguage()
   const close = () => onOpenChange(false)
 
   const requestAuth = onRequestAuth
@@ -53,7 +57,7 @@ export function SettingsDialog({
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-(--z-overlay) duration-(--duration-dialog)" />
-        <SettingsSurface isMobile={isMobile}>
+        <SettingsSurface isMobile={isMobile} language={language}>
           <SettingsAuthContext.Provider value={requestAuth}>
             {isMobile ? (
               <SettingsMobile initialTab={initialTab} onClose={close} />
@@ -63,10 +67,10 @@ export function SettingsDialog({
           </SettingsAuthContext.Provider>
           {/* One accessible name for every page of Settings. */}
           <DialogPrimitive.Title className="sr-only">
-            Settings
+            {controls.settings}
           </DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">
-            Preferences, appearance, account, subscription and usage.
+            {settingsCopy[language].summary}
           </DialogPrimitive.Description>
         </SettingsSurface>
       </DialogPrimitive.Portal>
@@ -76,9 +80,11 @@ export function SettingsDialog({
 
 function SettingsSurface({
   isMobile,
+  language,
   children,
 }: {
   isMobile: boolean
+  language: ChatLanguage
   children: React.ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -89,6 +95,7 @@ function SettingsSurface({
   return (
     <DialogPrimitive.Content
       ref={ref}
+      lang={language}
       // Nothing is focused automatically (no keyboard on phones); focus
       // stays on the surface for keys and screen readers.
       onOpenAutoFocus={(e) => {
