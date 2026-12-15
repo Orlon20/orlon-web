@@ -9,13 +9,16 @@ import {
 import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { shortcutLabel } from "@/lib/shortcuts"
-import { SquarePen } from "lucide-react"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
+import { Pencil } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { headerIconAction } from "./header-icon-action"
 
 export function ButtonNewChat() {
   const router = useRouter()
   const signedIn = useOrlonAccount().account.state === "signedIn"
+  const { copy, language } = useChatLanguage()
 
   useKeyShortcut(
     (e) =>
@@ -33,15 +36,16 @@ export function ButtonNewChat() {
         <Link
           href="/"
           onClick={() => triggerNewChat({ signedIn })}
-          className="bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90 active:bg-sidebar-primary/80 focus-visible:ring-ring grid size-11 place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-[3px]"
+          className={headerIconAction}
           prefetch
-          aria-label="New Chat"
+          lang={language}
+          aria-label={copy.newChat}
         >
-          <SquarePen className="size-5" strokeWidth={1.8} />
+          <Pencil aria-hidden="true" className="size-5" strokeWidth={1.8} />
         </Link>
       </TooltipTrigger>
-      <TooltipContent>
-        New chat {shortcutLabel(["mod", "shift", "U"])}
+      <TooltipContent lang={language}>
+        {copy.newChat} {shortcutLabel(["mod", "shift", "U"])}
       </TooltipContent>
     </Tooltip>
   )
