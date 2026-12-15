@@ -267,6 +267,7 @@ export function ChatInput({
 
   const canQueue =
     isGenerating &&
+    !isSubmitting &&
     Boolean(onQueueMessage) &&
     !isOnlyWhitespace(value) &&
     files.length === 0
@@ -311,7 +312,11 @@ export function ChatInput({
         onQueueMessage()
         return
       }
-      if (!canSend || isGenerating || isSubmitting) return
+      if (isSubmitting) {
+        e.preventDefault()
+        return
+      }
+      if (!canSend || isGenerating) return
       e.preventDefault()
       handleSend()
     },

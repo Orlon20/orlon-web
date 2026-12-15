@@ -1,5 +1,4 @@
 import { syncRecentMessages } from "@/app/components/chat/syncRecentMessages"
-import { useChatDraft } from "@/app/hooks/use-chat-draft"
 import { toast } from "@/components/ui/toast"
 import { getOrCreateGuestUserId } from "@/lib/api"
 import {
@@ -36,7 +35,6 @@ import type { UserProfile } from "@/lib/user/types"
 import { generateUUID } from "@/lib/utils"
 import type { Message } from "@ai-sdk/react"
 import { useChat } from "@ai-sdk/react"
-import { useSearchParams } from "next/navigation"
 import {
   useCallback,
   useEffect,
@@ -56,6 +54,8 @@ const CLIENT_TIME_ZONE =
 type UseChatCoreProps = {
   initialMessages: Message[]
   draftValue: string
+  setDraftValue: (value: string) => void
+  clearSentDraft: (value: string) => void
   cacheAndAddMessage: (message: Message) => void
   chatId: string | null
   user: UserProfile | null
@@ -72,7 +72,6 @@ type UseChatCoreProps = {
     chatId: string
   ) => Promise<Attachment[] | null>
   selectedModel: string
-  clearDraft: () => void
   bumpChat: (chatId: string) => void
   /** The chat's project; its instructions go with every message. */
   project?: { name: string; instructions: string } | null
@@ -93,7 +92,9 @@ const SETTLE_FLUSH_MS = 250
 
 export function useChatCore({
   initialMessages,
-  draftValue,
+  draftValue: input,
+  setDraftValue: handleInputChange,
+  clearSentDraft,
   cacheAndAddMessage,
   chatId,
   user,
@@ -105,7 +106,6 @@ export function useChatCore({
   ensureChatExists,
   handleFileUploads,
   selectedModel,
-  clearDraft,
   bumpChat,
   project,
   onReplyFinished,
@@ -189,10 +189,6 @@ export function useChatCore({
       customInstructions || user?.system_prompt || SYSTEM_PROMPT_DEFAULT,
     [customInstructions, user?.system_prompt]
   )
-
-  // Search params handling
-  const searchParams = useSearchParams()
-  const prompt = searchParams.get("prompt")
 
   // Chats operations
   const { updateTitle } = useChats()
@@ -371,14 +367,11 @@ export function useChatCore({
   // Initialize useChat
   const {
     messages,
-    input,
-    handleSubmit,
     status,
     error,
     reload,
     stop,
     setMessages,
-    setInput,
     append,
   } = useChat({
     api: API_ROUTE_CHAT,
@@ -400,7 +393,6 @@ export function useChatCore({
     // React commit per provider chunk while keeping streaming smooth.
     experimental_throttle: 16,
     initialMessages,
-    initialInput: draftValue,
     onFinish: async (m) => {
       // The complete reply. The rendered list can still be one throttled
       // update behind when the status settles, so the save uses this copy.
@@ -496,16 +488,6 @@ export function useChatCore({
     },
     [setMessages, stop]
   )
-
-  // Handle search params on mount
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (prompt) {
-        setInput(prompt)
-      }
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [prompt, setInput])
 
   // Saves the whole conversation once a reply settles (finished, stopped or
   // failed), under the chat it belongs to. One complete write, so a new
@@ -639,7 +621,6 @@ export function useChatCore({
 
     const submittedFiles = [...files]
     setPendingMessage(optimisticMessage)
-    setInput("")
     setFiles([])
     hasSentFirstMessageRef.current = true
 
@@ -651,14 +632,12 @@ export function useChatCore({
       const uid = await getOrCreateGuestUserId(user)
       if (abortSubmitRef.current) {
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
-        setInput(input)
         if (submittedFiles.length) setFiles(submittedFiles)
         return false
       }
 
       if (!uid) {
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
-        setInput(input)
         if (submittedFiles.length) setFiles(submittedFiles)
         setChatError(
           describeChatError({
@@ -683,7 +662,6 @@ export function useChatCore({
       if (!allowed || abortSubmitRef.current) {
         void chatIdPromise.catch(() => null)
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
-        setInput(input)
         if (submittedFiles.length) setFiles(submittedFiles)
         return false
       }
@@ -692,7 +670,6 @@ export function useChatCore({
       if (!currentChatId || abortSubmitRef.current) {
         cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
         if (!currentChatId) {
-          setInput(input)
           if (submittedFiles.length) setFiles(submittedFiles)
           setChatError(
             describeChatError({
@@ -720,7 +697,6 @@ export function useChatCore({
             optimisticMessage.experimental_attachments
           )
           if (!abortSubmitRef.current) {
-            setInput(input)
             setFiles(submittedFiles)
             setChatError(
               describeChatError({
@@ -771,7 +747,7 @@ export function useChatCore({
       })
       cleanupOptimisticAttachments(optimisticMessage.experimental_attachments)
       void cacheAndAddMessage(message)
-      clearDraft()
+      clearSentDraft(input)
 
       if (messages.length > 0) {
         bumpChat(currentChatId)
@@ -833,9 +809,8 @@ export function useChatCore({
       })
 
       if (!reachedSend) {
-        // Nothing left the device: put the prompt (and files) back so the
-        // card's retry is a real retry, not a fresh empty send.
-        setInput(input)
+        // Nothing left the device: the draft is still there. Put the files
+        // back as well so the card's retry can send the complete prompt.
         if (submittedFiles.length) setFiles(submittedFiles)
         applyError(described)
       } else {
@@ -853,7 +828,6 @@ export function useChatCore({
     files,
     createOptimisticAttachments,
     input,
-    setInput,
     setFiles,
     checkLimitsAndNotify,
     cleanupOptimisticAttachments,
@@ -868,7 +842,7 @@ export function useChatCore({
     append,
     handleError,
     cacheAndAddMessage,
-    clearDraft,
+    clearSentDraft,
     messages.length,
     bumpChat,
     isSubmitting,
@@ -1294,21 +1268,6 @@ export function useChatCore({
 
   useEffect(() => clearAutoRetry, [clearAutoRetry])
 
-  // Restore a stored draft once it has been read after mount (see useChatDraft).
-  useEffect(() => {
-    if (draftValue) setInput(draftValue)
-  }, [draftValue, setInput])
-
-  // Handle input change - now with access to the real setInput function!
-  const { setDraftValue } = useChatDraft(chatId)
-  const handleInputChange = useCallback(
-    (value: string) => {
-      setInput(value)
-      setDraftValue(value)
-    },
-    [setInput, setDraftValue]
-  )
-
   // The SDK creates the network message asynchronously. Keep its preview
   // visible under the same ID until the SDK takes over that bubble.
   //
@@ -1334,7 +1293,6 @@ export function useChatCore({
     // Chat state
     messages: visibleMessages,
     input,
-    handleSubmit,
     status,
     error,
     chatError,
@@ -1342,7 +1300,6 @@ export function useChatCore({
     reload,
     stop: stopGeneration,
     setMessages,
-    setInput,
     append,
     isAuthenticated,
     systemPrompt,
