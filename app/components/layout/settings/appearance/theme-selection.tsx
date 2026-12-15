@@ -218,11 +218,11 @@ function ThemeCard({
     >
       <span
         className={cn(
-          "border-border/70 ease-standard relative block w-full aspect-[80/116] overflow-hidden rounded-xl border transition-[translate,border-color] duration-(--duration-hover) group-hover/theme:-translate-y-px motion-reduce:transition-none motion-reduce:group-hover/theme:translate-y-0 md:aspect-[120/76] md:rounded-lg",
+          "border-border/70 ease-standard relative block aspect-[80/116] w-full overflow-hidden rounded-xl border transition-colors duration-(--duration-hover) group-hover/theme:border-foreground/25 motion-reduce:transition-none min-[480px]:aspect-[120/76]",
           active && "border-transparent"
         )}
       >
-        <span className="relative block size-full md:hidden">
+        <span className="relative block size-full min-[480px]:hidden">
           {theme.kind === "system" ? (
             <>
               <MiniMobile p={PORCELAIN} />
@@ -234,7 +234,7 @@ function ThemeCard({
             <MiniMobile p={theme.palette} holiday={theme.id === "christmas"} />
           )}
         </span>
-        <span className="relative hidden size-full md:block">
+        <span className="relative hidden size-full min-[480px]:block">
           {theme.kind === "system" ? (
             <>
               <Mini p={PORCELAIN} />
@@ -250,7 +250,7 @@ function ThemeCard({
           <motion.span
             layoutId={reduceMotion ? undefined : "theme-ring"}
             aria-hidden
-            className="ring-accent-brand pointer-events-none absolute inset-0 rounded-xl ring-2 ring-inset md:rounded-lg"
+            className="ring-accent-brand pointer-events-none absolute inset-0 rounded-xl ring-2 ring-inset"
             transition={{ type: "spring", stiffness: 520, damping: 40 }}
           />
         )}
@@ -278,7 +278,7 @@ function ThemeCard({
         >
           {theme.name}
         </span>
-        <span className="text-muted-foreground mt-0.5 block text-[11px] leading-tight md:text-xs md:leading-snug">
+        <span className="text-muted-foreground mt-0.5 block text-[11px] leading-snug min-[480px]:text-xs">
           {theme.hint}
         </span>
       </span>
@@ -305,7 +305,7 @@ function ThemeGroup({
       index={index}
       className="overflow-visible rounded-none border-0 bg-transparent shadow-none dark:shadow-none"
     >
-      <div className="grid grid-cols-3 gap-x-2.5 gap-y-4 md:gap-x-3">
+      <div className="grid grid-cols-3 gap-x-2 gap-y-4 min-[480px]:gap-x-3">
         {themes.map((theme) => (
           <ThemeCard
             key={theme.id}

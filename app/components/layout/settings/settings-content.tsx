@@ -305,7 +305,7 @@ export function SettingsDesktop({
                           onClick={() => select(s.id)}
                           aria-current={on ? "page" : undefined}
                           className={cn(
-                            "focus-visible:ring-ring ease-standard relative isolate flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11",
+                            "focus-visible:ring-ring ease-standard relative isolate flex min-h-9 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] leading-4 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11",
                             on
                               ? "bg-selected text-foreground font-medium"
                               : "text-foreground/75 hover:text-foreground hover:bg-accent"
@@ -315,7 +315,7 @@ export function SettingsDesktop({
                             className="size-4 shrink-0"
                             strokeWidth={1.8}
                           />
-                          <span className="truncate">{s.label}</span>
+                          <span className="min-w-0">{s.label}</span>
                         </button>
                       </li>
                     )
@@ -397,18 +397,18 @@ export function SettingsMobile({
       }
 
   const header = (
-    <div className="flex h-14 shrink-0 items-center justify-between gap-1 px-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]">
+    <div className="border-(--edge) flex h-14 shrink-0 items-center justify-between gap-2 border-b pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]">
       {page ? (
         <button
           type="button"
           onClick={pop}
-          className="text-foreground/85 hover:bg-accent active:bg-selected focus-visible:ring-ring ease-standard flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+          className="text-foreground/85 hover:bg-accent active:bg-selected focus-visible:ring-ring ease-standard -ml-2 flex min-h-11 items-center gap-1 rounded-full pr-3 pl-1.5 text-sm font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
         >
           <ChevronLeft className="size-5" strokeWidth={1.8} />
           <span lang={language}>{controls.settings}</span>
         </button>
       ) : (
-        <span className="w-2" />
+        <h2 className="text-lg font-semibold">{controls.settings}</h2>
       )}
       <button
         type="button"
@@ -434,7 +434,7 @@ export function SettingsMobile({
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
               className="absolute inset-0 z-20 touch-pan-y overflow-y-auto overscroll-contain bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <h2 className="px-1 pt-1 text-[22px] leading-7 font-medium tracking-tight">
+              <h2 className="px-1 pt-4 text-[22px] leading-7 font-medium tracking-tight">
                 {page.label}
               </h2>
               <p className="text-muted-foreground mt-1 mb-5 px-1 text-[13.5px] leading-5">
@@ -449,11 +449,8 @@ export function SettingsMobile({
               key="list"
               {...slide}
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
-              className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
+              className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pt-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <p className="mb-4 px-1 text-[24px] leading-8 font-medium tracking-tight">
-                <span lang={language}>{controls.settings}</span>
-              </p>
               <div className="border-(--edge) bg-foreground/[0.03] mb-5 rounded-xl border p-1">
                 <AccountCard onOpen={() => push("account")} />
               </div>
