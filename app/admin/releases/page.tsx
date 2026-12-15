@@ -44,8 +44,8 @@ async function uploadArtifactChunked(
   filename: string,
   sha512: string,
   onProgress: (pct: number) => void
-): Promise<void> {
-  const { uploadId } = await adminFetch<{ uploadId: string }>(
+): Promise<string> {
+  const { uploadId, stagingId } = await adminFetch<{ uploadId: string; stagingId: string }>(
     "/code-release/upload",
     {
       method: "POST",
@@ -62,8 +62,15 @@ async function uploadArtifactChunked(
       const end = Math.min(file.size, start + CHUNK_SIZE)
       const slice = file.slice(start, end)
       const partNumber = i + 1
+      const query = new URLSearchParams({
+        filename,
+        sha512,
+        stagingId,
+        uploadId,
+        partNumber: String(partNumber),
+      })
       const part = await adminFetch<{ partNumber: number; etag: string }>(
-        `/code-release/upload?filename=${encodeURIComponent(filename)}&sha512=${encodeURIComponent(sha512)}&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`,
+        `/code-release/upload?${query}`,
         {
           method: "PUT",
           body: slice,
@@ -75,12 +82,13 @@ async function uploadArtifactChunked(
 
     await adminFetch("/code-release/upload", {
       method: "POST",
-      body: { action: "complete", filename, sha512, uploadId, parts },
+      body: { action: "complete", filename, sha512, stagingId, uploadId, parts },
     })
+    return stagingId
   } catch (err) {
     await adminFetch("/code-release/upload", {
       method: "POST",
-      body: { action: "abort", filename, sha512, uploadId },
+      body: { action: "abort", filename, sha512, stagingId, uploadId },
     }).catch(() => undefined)
     throw err
   }
@@ -154,7 +162,7 @@ export default function DesktopBuildsPage() {
     setProgress({ label: "Checking builds", percent: 0 })
     try {
       const uploaded: Partial<
-        Record<Platform, { size: number; sha512: string }>
+        Record<Platform, { size: number; sha512: string; stagingId?: string }>
       > = {}
       for (const platform of chosen) {
         const file = files[platform]
@@ -184,7 +192,7 @@ export default function DesktopBuildsPage() {
         const file = files[platform]
         const metadata = uploaded[platform]
         if (!file || !metadata) continue
-        await uploadArtifactChunked(
+        metadata.stagingId = await uploadArtifactChunked(
           file,
           PLATFORMS[platform].filename,
           metadata.sha512,

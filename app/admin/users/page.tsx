@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
   countryOf,
+  csvDate,
   displayName,
   formatAgo,
   formatDate,
@@ -73,8 +74,8 @@ function exportCsv(users: AdminUser[]) {
       displayName(user),
       user.email ?? "",
       PLAN_LABEL[planOf(user)],
-      user.created ? new Date(user.created).toISOString().slice(0, 10) : "",
-      user.lastSeen ? new Date(user.lastSeen).toISOString().slice(0, 10) : "",
+      csvDate(user.created),
+      csvDate(user.lastSeen),
       String(user.requests ?? 0),
       String(user.chats ?? 0),
       isSuspended(user) ? "suspended" : "active",
@@ -94,14 +95,12 @@ const selectClass =
   "border-input bg-background text-foreground focus-visible:ring-ring h-8 pointer-coarse:min-h-11 rounded-full border px-2.5 text-xs outline-none focus-visible:ring-[3px]"
 
 function BulkPlanDialog({
-  open,
-  onOpenChange,
+  onClose,
   accounts,
   initialSelected,
   onClearSelection,
 }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  onClose: () => void
   accounts: AdminUser[]
   initialSelected: string[]
   onClearSelection: () => void
@@ -114,14 +113,6 @@ function BulkPlanDialog({
   const [plan, setPlan] = useState<AdminPlan>("plus")
   const [days, setDays] = useState("30")
   const [result, setResult] = useState<string | null>(null)
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (nextOpen) {
-      setPicked(new Set(initialSelected))
-      setResult(null)
-    }
-    onOpenChange(nextOpen)
-  }
 
   const visibleAccounts = accounts.filter((acc) => {
     const q = filterText.trim().toLowerCase()
@@ -154,22 +145,35 @@ function BulkPlanDialog({
   const targetUsers = allTargets.slice(0, 200)
 
   const apply = async () => {
-    if (!targetUsers.length) return
+    if (!targetUsers.length || action.isPending) return
     setResult(null)
-    const data = await action.mutateAsync({
-      path: "/users/manual-access",
-      body: { users: targetUsers, plan, days: Number(days) },
-    })
-    const count = Number((data as { updated?: number })?.updated ?? targetUsers.length)
-    setResult(`Updated manual access for ${count} account${count === 1 ? "" : "s"}.`)
-    const rest = allTargets.slice(200)
-    setPicked(new Set(rest))
-    setNames("")
-    if (!rest.length) onClearSelection()
+    try {
+      const data = await action.mutateAsync({
+        path: "/users/manual-access",
+        body: {
+          users: targetUsers,
+          plan,
+          days: plan === "free" ? 0 : Number(days),
+        },
+      })
+      const count = Number((data as { updated?: number })?.updated ?? targetUsers.length)
+      setResult(`Updated manual access for ${count} account${count === 1 ? "" : "s"}.`)
+      const rest = allTargets.slice(200)
+      setPicked(new Set(rest))
+      setNames("")
+      if (!rest.length) onClearSelection()
+    } catch {
+      // Action error is rendered in the dialog.
+    }
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !action.isPending) onClose()
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Bulk manual access</DialogTitle>
@@ -323,7 +327,7 @@ function BulkPlanDialog({
               size="sm"
               variant="ghost"
               className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
-              onClick={() => onOpenChange(false)}
+              onClick={onClose}
               disabled={action.isPending}
             >
               Close
@@ -383,8 +387,9 @@ export default function AccountsPage() {
   ]
   const total = users.data?.pages.at(-1)?.total ?? 0
   const loading = users.hasNextPage && !users.isFetchNextPageError
-  const stalled = users.isFetchNextPageError
-  const loadRest = users.fetchNextPage
+  const incomplete = loaded.length < total
+  const stalled = users.isFetchNextPageError || (!users.hasNextPage && incomplete)
+  const exportReady = !users.isFetching && !users.isError && !users.hasNextPage && !incomplete && query === search && (!adminsOnly || admins.isSuccess)
   const filtered = loaded.filter((user) => {
     if (plan !== "all" && planOf(user) !== plan) return false
     const suspended = isSuspended(user)
@@ -491,8 +496,8 @@ export default function AccountsPage() {
             variant="outline"
             className="h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
             onClick={() => exportCsv(filtered)}
-            disabled={loading}
-            title={loading ? "Available once every account has loaded" : undefined}
+            disabled={!exportReady}
+            title={!exportReady ? "Available once every matching account has loaded" : undefined}
           >
             <Download className="size-3.5" strokeWidth={1.8} />
             Export CSV
@@ -509,6 +514,8 @@ export default function AccountsPage() {
               <Loader2 className="size-3 animate-spin" strokeWidth={1.8} />
               Loading {formatNumber(loaded.length)} of {formatNumber(total)}
             </>
+          ) : stalled ? (
+            `Loaded ${formatNumber(loaded.length)} of ${formatNumber(total)} accounts`
           ) : (
             `${formatNumber(filtered.length)} of ${formatNumber(loaded.length)} accounts`
           )}
@@ -517,9 +524,9 @@ export default function AccountsPage() {
 
       {users.isPending ? (
         <AdminSkeleton rows={5} />
-      ) : users.isError ? (
+      ) : users.isError && !users.isFetchNextPageError ? (
         <AdminQueryError error={users.error} onRetry={() => users.refetch()} />
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && !stalled ? (
         <AdminEmpty
           icon={Users}
           title="No accounts match"
@@ -768,7 +775,7 @@ export default function AccountsPage() {
                 variant="outline"
                 size="sm"
                 className="h-7 min-h-11 rounded-full px-3 text-xs md:min-h-7"
-                onClick={() => void loadRest()}
+                onClick={() => void (users.hasNextPage ? users.fetchNextPage() : users.refetch())}
               >
                 Try again
               </Button>
@@ -776,13 +783,14 @@ export default function AccountsPage() {
           )}
         </>
       )}
-      <BulkPlanDialog
-        open={bulkOpen}
-        onOpenChange={setBulkOpen}
-        accounts={filtered}
-        initialSelected={[...selectedUsers]}
-        onClearSelection={() => setSelectedUsers(new Set())}
-      />
+      {bulkOpen && (
+        <BulkPlanDialog
+          onClose={() => setBulkOpen(false)}
+          accounts={filtered}
+          initialSelected={[...selectedUsers]}
+          onClearSelection={() => setSelectedUsers(new Set())}
+        />
+      )}
     </div>
   )
 }
