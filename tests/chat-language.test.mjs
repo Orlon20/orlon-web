@@ -3,7 +3,45 @@ import test from "node:test"
 import { CHAT_LANGUAGES, chatCopy, chatLanguage } from "../lib/chat-language.ts"
 import { chatControls } from "../lib/chat-controls-copy.ts"
 import { chatSharedCopy } from "../lib/chat-shared-copy.ts"
+import { settingsCopy } from "../lib/settings-copy.ts"
+import { settingsAppearanceCopy } from "../lib/settings-appearance-copy.ts"
+import { ACCENTS, THEMES } from "../lib/theme.ts"
 import { readFileSync } from "node:fs"
+
+test("each Settings locale covers the navigation and guest panels", () => {
+  function shape(value) {
+    if (typeof value === "function") return shape(value("Orlon Plus"))
+    if (typeof value === "string") {
+      assert.ok(value.trim())
+      return "text"
+    }
+    if (Array.isArray(value)) return value.map(shape)
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, shape(entry)]))
+  }
+
+  assert.deepEqual(Object.keys(settingsCopy), Object.keys(CHAT_LANGUAGES))
+  for (const [language, copy] of Object.entries(settingsCopy)) {
+    assert.deepEqual(shape(copy), shape(settingsCopy.en))
+    if (language !== "en") {
+      assert.notEqual(copy.close, settingsCopy.en.close)
+      assert.notEqual(copy.textSize[0], settingsCopy.en.textSize[0])
+    }
+  }
+  assert.equal(settingsCopy.es.sections.appearance[0], "Apariencia")
+})
+
+test("localized theme and accent labels cover every saved option ID", () => {
+  assert.deepEqual(Object.keys(settingsAppearanceCopy), Object.keys(CHAT_LANGUAGES).filter((language) => language !== "en"))
+  for (const { themes, accents } of Object.values(settingsAppearanceCopy)) {
+    assert.deepEqual(Object.keys(themes).sort(), THEMES.map(({ id }) => id).sort())
+    assert.deepEqual(Object.keys(accents).sort(), ACCENTS.map(({ id }) => id).sort())
+    for (const { id, hint } of THEMES) {
+      assert.ok(themes[id][0].trim() && themes[id][1].trim())
+      assert.notEqual(themes[id][1], hint)
+    }
+    assert.ok(Object.values(accents).every((label) => label.trim()))
+  }
+})
 
 test("each selectable language has a complete set of chat labels", () => {
   assert.deepEqual(Object.keys(chatCopy), Object.keys(CHAT_LANGUAGES))

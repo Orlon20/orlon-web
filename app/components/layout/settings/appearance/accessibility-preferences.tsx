@@ -2,18 +2,17 @@
 
 import RubberSegment from "@/components/ui/rubber-segment"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
-import { useDeviceValue } from "@/lib/user-preference-store/device-values"
+import { settingsCopy } from "@/lib/settings-copy"
+import { useChatLanguage, useDeviceValue } from "@/lib/user-preference-store/device-values"
 import { Group } from "../account/shared"
 import { ToggleRow } from "./interaction-preferences"
 
-const TEXT_SIZES = [
-  { value: "default", label: "Default" },
-  { value: "large", label: "Large" },
-  { value: "larger", label: "Larger" },
-]
+const TEXT_SIZES = ["default", "large", "larger"] as const
 
 /** Text size and motion for this device. Applied by MotionProvider. */
 export function AccessibilityPreferences({ index = 4 }: { index?: number }) {
+  const { language } = useChatLanguage()
+  const copy = settingsCopy[language]
   const [size, setSize] = useDeviceValue("text-size", "default")
   const [motion, setMotion] = useDeviceValue("reduce-motion", "off")
   const [themeMotion, setThemeMotion] = useDevicePreference("theme-motion")
@@ -21,41 +20,41 @@ export function AccessibilityPreferences({ index = 4 }: { index?: number }) {
 
   return (
     <Group
-      label="Accessibility"
+      label={copy.accessibility}
       index={index}
-      footer="Reduce motion also follows your device's own setting."
+      footer={copy.motionFooter}
     >
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-2.5">
         <span className="min-w-0">
-          <span className="block text-[13.5px] font-medium">Text size</span>
+          <span className="block text-[13.5px] font-medium">{copy.textSize[0]}</span>
           <span className="text-muted-foreground mt-0.5 block text-[13px] leading-[1.45]">
-            Scales text and controls across Orlon.
+            {copy.textSize[1]}
           </span>
         </span>
         <RubberSegment
-          aria-label="Text size"
+          aria-label={copy.textSize[0]}
           size="sm"
           trackColor="var(--muted)"
-          items={TEXT_SIZES}
-          value={TEXT_SIZES.some((s) => s.value === size) ? size : "default"}
+          items={TEXT_SIZES.map((value, i) => ({ value, label: copy.sizes[i] }))}
+          value={TEXT_SIZES.some((value) => value === size) ? size : "default"}
           onChange={(value) => setSize(value === "default" ? "" : value)}
         />
       </div>
       <ToggleRow
-        title="Reduce motion"
-        description="Turn off animations and moving backgrounds."
+        title={copy.motion[0]}
+        description={copy.motion[1]}
         checked={motion === "on"}
         onChange={(value) => setMotion(value ? "on" : "")}
       />
       <ToggleRow
-        title="Animated backgrounds"
-        description="Animate Aurora, Nebula, and Tide when reduced motion is off."
+        title={copy.animation[0]}
+        description={copy.animation[1]}
         checked={themeMotion}
         onChange={setThemeMotion}
       />
       <ToggleRow
-        title="Home grid backdrop"
-        description="Show a subtle architectural grid behind the start screen."
+        title={copy.grid[0]}
+        description={copy.grid[1]}
         checked={stageGrid}
         onChange={setStageGrid}
       />

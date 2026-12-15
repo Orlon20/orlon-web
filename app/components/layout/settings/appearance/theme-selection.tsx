@@ -2,6 +2,8 @@
 
 import { fetchClient } from "@/lib/fetch"
 import { EASE_STANDARD } from "@/lib/motion"
+import { settingsAppearanceCopy } from "@/lib/settings-appearance-copy"
+import { settingsCopy } from "@/lib/settings-copy"
 import {
   ACCENTS,
   applyAccent,
@@ -21,6 +23,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useTheme } from "next-themes"
 import { startTransition, useState, useSyncExternalStore } from "react"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { Group } from "../account/shared"
 import { AccessibilityPreferences } from "./accessibility-preferences"
 import { ToggleRow } from "./interaction-preferences"
@@ -317,6 +320,9 @@ function ThemeGroup({
 }
 
 export function ThemeSelection() {
+  const { language } = useChatLanguage()
+  const copy = settingsCopy[language]
+  const appearance = language === "en" ? null : settingsAppearanceCopy[language]
   const { account } = useOrlonAccount()
   const signedIn = account.state === "signedIn"
   const { theme, setTheme } = useTheme()
@@ -356,21 +362,25 @@ export function ThemeSelection() {
   const [oruEnabled, setOruEnabled] = useDevicePreference("oru-companion")
   const [customizeOru, setCustomizeOru] = useState(false)
   const currentAccent = accent ?? savedAccent
-  const systemAndLight = THEMES.filter((item) => item.kind !== "dark")
-  const darkThemes = THEMES.filter((item) => item.kind === "dark" && !item.animated)
-  const animatedThemes = THEMES.filter((item) => item.animated)
+  const localizedThemes = appearance ? THEMES.map((theme) => {
+    const [name, hint] = appearance.themes[theme.id]
+    return { ...theme, name, hint }
+  }) : THEMES
+  const systemAndLight = localizedThemes.filter((item) => item.kind !== "dark")
+  const darkThemes = localizedThemes.filter((item) => item.kind === "dark" && !item.animated)
+  const animatedThemes = localizedThemes.filter((item) => item.animated)
 
   return (
     <div className="flex flex-col gap-6 pb-4">
       <ThemeGroup
-        label="System and light"
+        label={copy.themeGroups[0]}
         themes={systemAndLight}
         current={current}
         onChoose={chooseTheme}
         index={0}
       />
       <ThemeGroup
-        label="Dark"
+        label={copy.themeGroups[1]}
         themes={darkThemes}
         current={current}
         onChoose={chooseTheme}
@@ -378,13 +388,13 @@ export function ThemeSelection() {
       />
 
       <ThemeGroup
-        label="Animated"
+        label={copy.themeGroups[2]}
         themes={animatedThemes}
         current={current}
         onChoose={chooseTheme}
         index={2}
       />
-      <Group label="Accent" index={3}>
+      <Group label={copy.accent[0]} index={3}>
         <div className="flex flex-col gap-3 px-4 py-3.5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {ACCENTS.map((item) => {
@@ -407,7 +417,7 @@ export function ThemeSelection() {
                     style={{ background: item.color }}
                     aria-hidden
                   />
-                  <span className="truncate">{item.name}</span>
+                  <span className="truncate">{appearance?.accents[item.id] ?? item.name}</span>
                   {on && (
                     <Check
                       className="ml-auto size-3.5 shrink-0"
@@ -420,7 +430,7 @@ export function ThemeSelection() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-muted-foreground max-w-md text-xs leading-5">
-              Colors selected items and focus rings.
+              {copy.accent[1]}
             </p>
             {currentAccent !== "neutral" && (
               <button
@@ -428,7 +438,7 @@ export function ThemeSelection() {
                 onClick={() => chooseAccent("neutral")}
                 className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ease-standard inline-flex min-h-8 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
               >
-                Reset accent
+                {copy.resetAccent}
               </button>
             )}
           </div>
@@ -437,10 +447,10 @@ export function ThemeSelection() {
 
       <AccessibilityPreferences />
 
-      <Group label="Oru companion" index={5}>
+      <Group label={copy.oru} index={5}>
         <ToggleRow
-          title="Show Oru companion"
-          description="Show Oru on the start screen and composer edge."
+          title={copy.showOru[0]}
+          description={copy.showOru[1]}
           checked={oruEnabled}
           onChange={setOruEnabled}
         />
@@ -453,10 +463,10 @@ export function ThemeSelection() {
           >
             <span className="min-w-0">
               <span className="block text-[13.5px] font-medium">
-                Customize Oru
+                {copy.customizeOru[0]}
               </span>
               <span className="text-muted-foreground mt-0.5 block text-[12.5px]">
-                Placement, liveliness, size, accessories, and color.
+                {copy.customizeOru[1]}
               </span>
             </span>
             <ChevronDown
@@ -471,7 +481,7 @@ export function ThemeSelection() {
       </Group>
 
       {oruEnabled && customizeOru && (
-        <div className="pt-1">
+        <div lang="en" className="pt-1">
           <MascotSettings />
         </div>
       )}
