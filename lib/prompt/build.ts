@@ -20,6 +20,7 @@ import {
   FORMAT,
   IMAGES,
   NO_SEARCH,
+  OUTPUT_FORMAT,
   RESEARCH,
   UI_BASE,
   UI_SPECS,
@@ -120,6 +121,17 @@ const IMAGE_WORD =
   /\b(images?|pictures?|photos?|photographs?|illustrations?|drawings?|logos?|icons?|wallpapers?|posters?|artwork|svg|midjourney|dall-?e|stable diffusion|image generator)\b/i
 
 const UI_BLOCK = /```orlon[-_]?ui\s*\n([\s\S]*?)```/gi
+
+// Match explicit format directives, not a discussion of a file format or a
+// phrase like "code only runs on Linux". Keep matching separate from UI cues.
+const OUTPUT_TYPES = "(?:JSONL?|NDJSON|CSV|YAML|XML|plain text|code)"
+const OUTPUT_VERB = "(?:return|output|give me|reply (?:in|with)|respond (?:in|with))"
+const OUTPUT_WITH_QUALITY = String.raw`(?:(?:raw|valid)\s+)?${OUTPUT_TYPES}`
+const OUTPUT_DIRECTIVE = new RegExp([
+  String.raw`(?:^|[.!?;\n]|\band)\s*(?:(?:please|(?:can|could|would) you)\s+)?`,
+  String.raw`(?:${OUTPUT_VERB}\s+${OUTPUT_WITH_QUALITY}|(?:${OUTPUT_VERB}\s+)?(?:only\s+${OUTPUT_WITH_QUALITY}|${OUTPUT_WITH_QUALITY}\s+only|raw\s+${OUTPUT_TYPES})|no\s+(?:markdown(?: formatting)?|code fences))`,
+  String.raw`(?:,?\s+please)?[ \t]*(?=$|[.!?;\r\n]|,\s*(?:no\s+|without\s+))`,
+].join(""), "i")
 
 // A repair, a build instruction or a lookup has an obvious next step already:
 // adding suggestion chips there is noise, and the instruction block that
@@ -250,7 +262,9 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
       .reverse()
       .find((m) => m.role === "assistant")
   )
-  const latest = textOf(lastUser).slice(0, 4000)
+  const latestText = textOf(lastUser)
+  const latest = latestText.slice(0, 4000)
+  const constrainedFormat = OUTPUT_DIRECTIVE.test(latestText)
 
   const parts: string[] = []
   const modules: string[] = []
@@ -324,24 +338,27 @@ export function buildSystemPrompt(options: PromptOptions): BuiltPrompt {
     modules.push("images")
   }
 
-  const kinds = selectUiKinds(latest, previousAnswer)
-  // Follow-ups help after an answer that opens further questions, not after
-  // "thanks", a quick fact, or a task the person is already in the middle of.
-  if (wantsFollowups(latest) && !kinds.includes("followups"))
-    kinds.push("followups")
-  if (kinds.length) {
-    parts.push(
-      [UI_BASE, ...kinds.map((k) => `- ${UI_SPECS[k]}`)].join("\n")
-    )
-    modules.push(...kinds.map((k) => `ui:${k}`))
-  }
+  if (constrainedFormat) {
+    parts.push(OUTPUT_FORMAT)
+    modules.push("output-format")
+  } else {
+    const kinds = selectUiKinds(latest, previousAnswer)
+    // Follow-ups help after an answer that opens further questions, not after
+    // "thanks", a quick fact, or a task the person is already in the middle of.
+    if (wantsFollowups(latest) && !kinds.includes("followups"))
+      kinds.push("followups")
+    if (kinds.length) {
+      parts.push(
+        [UI_BASE, ...kinds.map((k) => `- ${UI_SPECS[k]}`)].join("\n")
+      )
+      modules.push(...kinds.map((k) => `ui:${k}`))
+    }
 
-  // Adaptive UI is offered after the native pieces, so the model reads the
-  // lighter options first and only reaches for a generated interface when none
-  // of them fits. Off unless the deployment enables it.
-  if (adaptiveDecision(latest, process.env, kinds).offered) {
-    parts.push(ADAPTIVE_UI)
-    modules.push("adaptive-ui")
+    // Offer adaptive UI after native pieces, and only when none of them fits.
+    if (adaptiveDecision(latest, process.env, kinds).offered) {
+      parts.push(ADAPTIVE_UI)
+      modules.push("adaptive-ui")
+    }
   }
 
   return { standing: STANDING, turn: parts.join("\n\n"), modules }
@@ -363,14 +380,16 @@ export function buildOrlonInstructions({
   previousAnswer?: string
   complexity?: "low" | "medium" | "high"
 }) {
-  const uiKinds = latest ? selectUiKinds(latest, previousAnswer ?? "") : []
+  const constrainedFormat = Boolean(latest && OUTPUT_DIRECTIVE.test(latest))
+  const uiKinds = latest && !constrainedFormat ? selectUiKinds(latest, previousAnswer ?? "") : []
   const uiGuide = uiKinds.length
     ? [UI_BASE, ...uiKinds.map((k) => `- ${UI_SPECS[k]}`)].join("\n")
     : ""
-  const photos = latest && wantsPhotos(latest) ? IMAGES_HINT : ""
+  const photos = latest && !constrainedFormat && wantsPhotos(latest) ? IMAGES_HINT : ""
   // The same conflict rule as the direct path: never offer an interface for an
   // answer a native piece already presents.
   const offerAdaptive =
+    !constrainedFormat &&
     Boolean(adaptive) &&
     Boolean(latest) &&
     adaptiveDecision(latest!, process.env, uiKinds).offered
@@ -378,6 +397,7 @@ export function buildOrlonInstructions({
   if (
     complexity === "low" &&
     !search &&
+    !constrainedFormat &&
     !contextBrief?.trim() &&
     !instructions?.trim() &&
     !project &&
@@ -399,6 +419,7 @@ export function buildOrlonInstructions({
       `Project "${project.name}".${project.instructions
         ? ` Follow its shared instructions, with the current request taking priority:\n${project.instructions}`
         : ""}`,
+    constrainedFormat && OUTPUT_FORMAT,
     uiGuide,
     photos,
     offerAdaptive && ADAPTIVE_UI,
