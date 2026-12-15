@@ -5,6 +5,7 @@ import { EASE_STANDARD } from "@/lib/motion"
 import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
 import { hasActiveKoFiMembership } from "@/lib/orlon/billing"
 import { isSupabaseEnabled } from "@/lib/supabase/config"
+import { settingsCopy } from "@/lib/settings-copy"
 import { cn } from "@/lib/utils"
 import {
   Boxes,
@@ -33,6 +34,7 @@ import { InteractionPreferences } from "./appearance/interaction-preferences"
 import { PersonalizationSettings } from "./appearance/personalization-settings"
 import { ThemeSelection } from "./appearance/theme-selection"
 import { useSettingsAuth } from "./settings-auth-context"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { ModelsSettings } from "./models/models-settings"
 
 export type SettingsTab =
@@ -59,35 +61,29 @@ type Section = {
 }
 
 // One definition drives the desktop navigation and the mobile list.
-const SECTIONS: Section[] = [
+type SectionDefinition = Omit<Section, "label" | "description">
+
+const SECTIONS: SectionDefinition[] = [
   {
     id: "general",
-    label: "General",
-    description: "How Orlon behaves while you chat.",
     Icon: Settings2,
     Panel: InteractionPreferences,
     group: "Preferences",
   },
   {
     id: "personalization",
-    label: "Personalization",
-    description: "Tell Orlon about you and how you like answers.",
     Icon: UserPen,
     Panel: PersonalizationSettings,
     group: "Preferences",
   },
   {
     id: "appearance",
-    label: "Appearance",
-    description: "Theme, accent, grid backdrop, Oru companion and accessibility.",
     Icon: Palette,
     Panel: ThemeSelection,
     group: "Preferences",
   },
   {
     id: "memory",
-    label: "Memory",
-    description: "Manage what Orlon remembers across chats.",
     Icon: Brain,
     Panel: MemorySettings,
     group: "Preferences",
@@ -98,42 +94,32 @@ const SECTIONS: Section[] = [
     ? [
         {
           id: "models",
-          label: "Models",
-          description: "Manage and reorder your favorite models.",
           Icon: Boxes,
           Panel: ModelsSettings,
           group: "Preferences",
-        } satisfies Section,
+        } satisfies SectionDefinition,
       ]
     : []),
   {
     id: "account",
-    label: "Account",
-    description: "Profile, plan summary, security and this device's session.",
     Icon: CircleUserRound,
     Panel: AccountSettings,
     group: "Account",
   },
   {
     id: "usage",
-    label: "Usage",
-    description: "Chat and image allowances, reset times, and banked resets.",
     Icon: ChartNoAxesColumn,
     Panel: UsageSettings,
     group: "Account",
   },
   {
     id: "data",
-    label: "Data controls",
-    description: "Export your chats or delete them.",
     Icon: Database,
     Panel: DataSettings,
     group: "Account",
   },
   {
     id: "about",
-    label: "Help and legal",
-    description: "Shortcuts, support, terms and privacy.",
     Icon: CircleHelp,
     Panel: AboutSettings,
     group: "Help",
@@ -167,7 +153,14 @@ const ACCOUNT_ONLY_TABS: ReadonlySet<SettingsTab> = new Set([
 /** Sections available right now: account-backed tabs require signing in. */
 function useSections() {
   const signedIn = useOrlonAccount().account.state === "signedIn"
-  return SECTIONS.filter((s) => signedIn || !ACCOUNT_ONLY_TABS.has(s.id))
+  const { controls, language } = useChatLanguage()
+  const { sections } = settingsCopy[language]
+  return SECTIONS.filter((s) => signedIn || !ACCOUNT_ONLY_TABS.has(s.id)).map((s): Section => {
+    const [label, description] = s.id === "general"
+      ? [controls.general, controls.generalDescription]
+      : sections[s.id]
+    return { ...s, label, description }
+  })
 }
 
 /** The person at the top of Settings: avatar, name, plan or sign-in hint. */
@@ -179,15 +172,17 @@ function AccountCard({
   className?: string
 }) {
   const { account, profile } = useOrlonAccount()
+  const { language, shared } = useChatLanguage()
+  const copy = settingsCopy[language]
   const requestAuth = useSettingsAuth()
   const signedIn = account.state === "signedIn"
   const user = signedIn ? account.user : null
-  const name = profile?.name?.trim() || user?.username || "Guest"
+  const name = profile?.name?.trim() || user?.username || shared.guest
   const detail = user
     ? user.plan
-      ? `${PLAN_LABELS[user.plan]} plan`
+      ? copy.plan(PLAN_LABELS[user.plan])
       : `@${user.username}`
-    : "Sign in to sync"
+    : copy.signInToSync
   return (
     <button
       type="button"
@@ -242,6 +237,7 @@ function SectionPage({
   return (
     <motion.div
       key={section.id}
+      lang={ACCOUNT_ONLY_TABS.has(section.id) ? "en" : undefined}
       initial={reduce ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: EASE_STANDARD }}
@@ -261,6 +257,8 @@ export function SettingsDesktop({
   onClose: () => void
 }) {
   const sections = useSections()
+  const { controls, language } = useChatLanguage()
+  const copy = settingsCopy[language]
   const [chosen, setChosen] = useState<SettingsTab>(initialTab ?? "general")
   const content = useRef<HTMLDivElement>(null)
   // A section can disappear while open (signing out); fall back.
@@ -273,19 +271,19 @@ export function SettingsDesktop({
   return (
     <div className="bg-sidebar flex h-full min-h-0">
       <nav
-        aria-label="Settings sections"
+        aria-label={copy.navigation}
         className="flex w-56 shrink-0 flex-col overflow-hidden lg:w-64"
       >
         <div className="flex h-14 shrink-0 items-center gap-2 px-3.5">
           <button
             type="button"
             onClick={onClose}
-            aria-label="Back to Orlon"
+            aria-label={copy.back}
             className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard -ml-1 grid size-8 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:size-11"
           >
             <ChevronLeft className="size-4.5" strokeWidth={1.8} />
           </button>
-          <p className="text-base font-semibold tracking-tight">Settings</p>
+          <p lang={language} className="text-base font-semibold tracking-tight">{controls.settings}</p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-6">
           <AccountCard onOpen={() => select("account")} className="mb-4" />
@@ -295,7 +293,7 @@ export function SettingsDesktop({
             return (
               <div key={group} className="mb-4">
                 <p className="text-muted-foreground px-3 pb-1.5 text-xs font-medium">
-                  {group}
+                  {copy.groups[group]}
                 </p>
                 <ul className="flex flex-col gap-0.5">
                   {items.map((s) => {
@@ -307,7 +305,7 @@ export function SettingsDesktop({
                           onClick={() => select(s.id)}
                           aria-current={on ? "page" : undefined}
                           className={cn(
-                            "focus-visible:ring-ring ease-standard relative isolate flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11",
+                            "focus-visible:ring-ring ease-standard relative isolate flex min-h-9 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] leading-4 transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11",
                             on
                               ? "bg-selected text-foreground font-medium"
                               : "text-foreground/75 hover:text-foreground hover:bg-accent"
@@ -317,7 +315,7 @@ export function SettingsDesktop({
                             className="size-4 shrink-0"
                             strokeWidth={1.8}
                           />
-                          <span className="truncate">{s.label}</span>
+                          <span className="min-w-0">{s.label}</span>
                         </button>
                       </li>
                     )
@@ -333,7 +331,7 @@ export function SettingsDesktop({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close settings"
+          aria-label={copy.close}
           className="bg-background/80 text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard absolute end-4 top-4 z-10 hidden size-9 place-items-center rounded-full backdrop-blur-sm transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:size-11 md:grid"
         >
           <X className="size-4" strokeWidth={1.8} />
@@ -370,6 +368,8 @@ export function SettingsMobile({
   onClose: () => void
 }) {
   const sections = useSections()
+  const { controls, language } = useChatLanguage()
+  const copy = settingsCopy[language]
   const reduce = useReducedMotion()
   // Opened for a specific section (e.g. "Usage" from the menu): start there.
   // Direction is stored with the route so a fast second tap cannot make the
@@ -397,23 +397,23 @@ export function SettingsMobile({
       }
 
   const header = (
-    <div className="flex h-14 shrink-0 items-center justify-between gap-1 px-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]">
+    <div className="border-(--edge) flex h-14 shrink-0 items-center justify-between gap-2 border-b pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]">
       {page ? (
         <button
           type="button"
           onClick={pop}
-          className="text-foreground/85 hover:bg-accent active:bg-selected focus-visible:ring-ring ease-standard flex h-11 items-center gap-0.5 rounded-full pr-3 pl-1.5 text-[15px] transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
+          className="text-foreground/85 hover:bg-accent active:bg-selected focus-visible:ring-ring ease-standard -ml-2 flex min-h-11 items-center gap-1 rounded-full pr-3 pl-1.5 text-sm font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
         >
           <ChevronLeft className="size-5" strokeWidth={1.8} />
-          Settings
+          <span lang={language}>{controls.settings}</span>
         </button>
       ) : (
-        <span className="w-2" />
+        <h2 className="text-lg font-semibold">{controls.settings}</h2>
       )}
       <button
         type="button"
         onClick={onClose}
-        aria-label="Close settings"
+        aria-label={copy.close}
         className="hover:bg-accent active:bg-selected focus-visible:ring-ring text-foreground/80 ease-standard grid size-11 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px]"
       >
         <X className="size-[18px]" strokeWidth={2} />
@@ -434,24 +434,23 @@ export function SettingsMobile({
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
               className="absolute inset-0 z-20 touch-pan-y overflow-y-auto overscroll-contain bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <h2 className="px-1 pt-1 text-[22px] leading-7 font-medium tracking-tight">
+              <h2 className="px-1 pt-4 text-[22px] leading-7 font-medium tracking-tight">
                 {page.label}
               </h2>
               <p className="text-muted-foreground mt-1 mb-5 px-1 text-[13.5px] leading-5">
                 {page.description}
               </p>
-              <page.Panel onNavigate={onClose} onSelectTab={push} />
+              <div lang={ACCOUNT_ONLY_TABS.has(page.id) ? "en" : undefined}>
+                <page.Panel onNavigate={onClose} onSelectTab={push} />
+              </div>
             </motion.div>
           ) : (
             <motion.div
               key="list"
               {...slide}
               transition={{ duration: 0.24, ease: EASE_STANDARD }}
-              className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
+              className="absolute inset-0 z-20 overflow-y-auto overscroll-contain bg-background px-4 pt-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(2rem+env(safe-area-inset-bottom))]"
             >
-              <p className="mb-4 px-1 text-[24px] leading-8 font-medium tracking-tight">
-                Settings
-              </p>
               <div className="border-(--edge) bg-foreground/[0.03] mb-5 rounded-xl border p-1">
                 <AccountCard onOpen={() => push("account")} />
               </div>
@@ -461,9 +460,9 @@ export function SettingsMobile({
                 )
                 if (!items.length) return null
                 return (
-                  <section key={group} className="mb-5" aria-label={group}>
+                  <section key={group} className="mb-5" aria-label={copy.groups[group]}>
                     <p className="text-muted-foreground px-1 pb-2 text-[13px] font-medium">
-                      {group}
+                      {copy.groups[group]}
                     </p>
                     <ul className="border-(--edge) bg-foreground/[0.03] divide-(--edge) divide-y overflow-hidden rounded-xl border">
                       {items.map((s) => (

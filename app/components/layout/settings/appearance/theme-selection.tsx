@@ -2,6 +2,8 @@
 
 import { fetchClient } from "@/lib/fetch"
 import { EASE_STANDARD } from "@/lib/motion"
+import { settingsAppearanceCopy } from "@/lib/settings-appearance-copy"
+import { settingsCopy } from "@/lib/settings-copy"
 import {
   ACCENTS,
   applyAccent,
@@ -21,6 +23,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useTheme } from "next-themes"
 import { startTransition, useState, useSyncExternalStore } from "react"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { Group } from "../account/shared"
 import { AccessibilityPreferences } from "./accessibility-preferences"
 import { ToggleRow } from "./interaction-preferences"
@@ -215,11 +218,11 @@ function ThemeCard({
     >
       <span
         className={cn(
-          "border-border/70 ease-standard relative block w-full aspect-[80/116] overflow-hidden rounded-xl border transition-[translate,border-color] duration-(--duration-hover) group-hover/theme:-translate-y-px motion-reduce:transition-none motion-reduce:group-hover/theme:translate-y-0 md:aspect-[120/76] md:rounded-lg",
+          "border-border/70 ease-standard relative block aspect-[80/116] w-full overflow-hidden rounded-xl border transition-colors duration-(--duration-hover) group-hover/theme:border-foreground/25 motion-reduce:transition-none min-[480px]:aspect-[120/76]",
           active && "border-transparent"
         )}
       >
-        <span className="relative block size-full md:hidden">
+        <span className="relative block size-full min-[480px]:hidden">
           {theme.kind === "system" ? (
             <>
               <MiniMobile p={PORCELAIN} />
@@ -231,7 +234,7 @@ function ThemeCard({
             <MiniMobile p={theme.palette} holiday={theme.id === "christmas"} />
           )}
         </span>
-        <span className="relative hidden size-full md:block">
+        <span className="relative hidden size-full min-[480px]:block">
           {theme.kind === "system" ? (
             <>
               <Mini p={PORCELAIN} />
@@ -247,7 +250,7 @@ function ThemeCard({
           <motion.span
             layoutId={reduceMotion ? undefined : "theme-ring"}
             aria-hidden
-            className="ring-accent-brand pointer-events-none absolute inset-0 rounded-xl ring-2 ring-inset md:rounded-lg"
+            className="ring-accent-brand pointer-events-none absolute inset-0 rounded-xl ring-2 ring-inset"
             transition={{ type: "spring", stiffness: 520, damping: 40 }}
           />
         )}
@@ -275,7 +278,7 @@ function ThemeCard({
         >
           {theme.name}
         </span>
-        <span className="text-muted-foreground mt-0.5 block text-[11px] leading-tight md:text-xs md:leading-snug">
+        <span className="text-muted-foreground mt-0.5 block text-[11px] leading-snug min-[480px]:text-xs">
           {theme.hint}
         </span>
       </span>
@@ -302,7 +305,7 @@ function ThemeGroup({
       index={index}
       className="overflow-visible rounded-none border-0 bg-transparent shadow-none dark:shadow-none"
     >
-      <div className="grid grid-cols-3 gap-x-2.5 gap-y-4 md:gap-x-3">
+      <div className="grid grid-cols-3 gap-x-2 gap-y-4 min-[480px]:gap-x-3">
         {themes.map((theme) => (
           <ThemeCard
             key={theme.id}
@@ -317,6 +320,9 @@ function ThemeGroup({
 }
 
 export function ThemeSelection() {
+  const { language } = useChatLanguage()
+  const copy = settingsCopy[language]
+  const appearance = language === "en" ? null : settingsAppearanceCopy[language]
   const { account } = useOrlonAccount()
   const signedIn = account.state === "signedIn"
   const { theme, setTheme } = useTheme()
@@ -356,21 +362,25 @@ export function ThemeSelection() {
   const [oruEnabled, setOruEnabled] = useDevicePreference("oru-companion")
   const [customizeOru, setCustomizeOru] = useState(false)
   const currentAccent = accent ?? savedAccent
-  const systemAndLight = THEMES.filter((item) => item.kind !== "dark")
-  const darkThemes = THEMES.filter((item) => item.kind === "dark" && !item.animated)
-  const animatedThemes = THEMES.filter((item) => item.animated)
+  const localizedThemes = appearance ? THEMES.map((theme) => {
+    const [name, hint] = appearance.themes[theme.id]
+    return { ...theme, name, hint }
+  }) : THEMES
+  const systemAndLight = localizedThemes.filter((item) => item.kind !== "dark")
+  const darkThemes = localizedThemes.filter((item) => item.kind === "dark" && !item.animated)
+  const animatedThemes = localizedThemes.filter((item) => item.animated)
 
   return (
     <div className="flex flex-col gap-6 pb-4">
       <ThemeGroup
-        label="System and light"
+        label={copy.themeGroups[0]}
         themes={systemAndLight}
         current={current}
         onChoose={chooseTheme}
         index={0}
       />
       <ThemeGroup
-        label="Dark"
+        label={copy.themeGroups[1]}
         themes={darkThemes}
         current={current}
         onChoose={chooseTheme}
@@ -378,13 +388,13 @@ export function ThemeSelection() {
       />
 
       <ThemeGroup
-        label="Animated"
+        label={copy.themeGroups[2]}
         themes={animatedThemes}
         current={current}
         onChoose={chooseTheme}
         index={2}
       />
-      <Group label="Accent" index={3}>
+      <Group label={copy.accent[0]} index={3}>
         <div className="flex flex-col gap-3 px-4 py-3.5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {ACCENTS.map((item) => {
@@ -407,7 +417,7 @@ export function ThemeSelection() {
                     style={{ background: item.color }}
                     aria-hidden
                   />
-                  <span className="truncate">{item.name}</span>
+                  <span className="truncate">{appearance?.accents[item.id] ?? item.name}</span>
                   {on && (
                     <Check
                       className="ml-auto size-3.5 shrink-0"
@@ -420,7 +430,7 @@ export function ThemeSelection() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-muted-foreground max-w-md text-xs leading-5">
-              Colors selected items and focus rings.
+              {copy.accent[1]}
             </p>
             {currentAccent !== "neutral" && (
               <button
@@ -428,7 +438,7 @@ export function ThemeSelection() {
                 onClick={() => chooseAccent("neutral")}
                 className="text-muted-foreground hover:text-foreground focus-visible:ring-ring ease-standard inline-flex min-h-8 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
               >
-                Reset accent
+                {copy.resetAccent}
               </button>
             )}
           </div>
@@ -437,10 +447,10 @@ export function ThemeSelection() {
 
       <AccessibilityPreferences />
 
-      <Group label="Oru companion" index={5}>
+      <Group label={copy.oru} index={5}>
         <ToggleRow
-          title="Show Oru companion"
-          description="Show Oru on the start screen and composer edge."
+          title={copy.showOru[0]}
+          description={copy.showOru[1]}
           checked={oruEnabled}
           onChange={setOruEnabled}
         />
@@ -453,10 +463,10 @@ export function ThemeSelection() {
           >
             <span className="min-w-0">
               <span className="block text-[13.5px] font-medium">
-                Customize Oru
+                {copy.customizeOru[0]}
               </span>
               <span className="text-muted-foreground mt-0.5 block text-[12.5px]">
-                Placement, liveliness, size, accessories, and color.
+                {copy.customizeOru[1]}
               </span>
             </span>
             <ChevronDown

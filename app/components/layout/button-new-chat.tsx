@@ -1,7 +1,5 @@
 "use client"
 
-import { PenIcon } from "@/app/components/layout/sidebar/nav-icons"
-import { NAV_ICON, NEW_CHAT_ACCENT, RAIL_BUTTON } from "@/app/components/layout/sidebar/nav-styles"
 import { useKeyShortcut } from "@/app/hooks/use-key-shortcut"
 import {
   Tooltip,
@@ -11,13 +9,16 @@ import {
 import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { shortcutLabel } from "@/lib/shortcuts"
-import { cn } from "@/lib/utils"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
+import { Pencil } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { headerIconAction } from "./header-icon-action"
 
 export function ButtonNewChat() {
   const router = useRouter()
   const signedIn = useOrlonAccount().account.state === "signedIn"
+  const { copy, language } = useChatLanguage()
 
   useKeyShortcut(
     (e) =>
@@ -37,15 +38,16 @@ export function ButtonNewChat() {
           onNavigate={(event) => {
             if (!triggerNewChat({ signedIn })) event.preventDefault()
           }}
-          className={cn(RAIL_BUTTON, NEW_CHAT_ACCENT, "h-11 w-11")}
+          className={headerIconAction}
           prefetch
-          aria-label="New chat"
+          lang={language}
+          aria-label={copy.newChat}
         >
-          <PenIcon {...NAV_ICON} />
+          <Pencil aria-hidden="true" className="size-5" strokeWidth={1.8} />
         </Link>
       </TooltipTrigger>
-      <TooltipContent>
-        New chat {shortcutLabel(["mod", "shift", "U"])}
+      <TooltipContent lang={language}>
+        {copy.newChat} {shortcutLabel(["mod", "shift", "U"])}
       </TooltipContent>
     </Tooltip>
   )

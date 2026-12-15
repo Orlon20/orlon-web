@@ -1,13 +1,25 @@
 "use client"
 
 import { useSidebarToggle } from "@/app/components/layout/sidebar/use-sidebar-toggle"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { SquishSwitch } from "@/components/ui/squish-switch"
+import { CHAT_LANGUAGES, type ChatLanguage } from "@/lib/chat-language"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
 import { useId } from "react"
 import { Group } from "../account/shared"
+import { LanguageFlag } from "./language-flag"
+
+const languages = Object.keys(CHAT_LANGUAGES) as ChatLanguage[]
 
 export function ToggleRow({
   title,
@@ -51,6 +63,8 @@ export function ToggleRow({
 }
 
 export function InteractionPreferences() {
+  const { copy, controls, language, setLanguage } = useChatLanguage()
+  const languageId = useId()
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const [enterToSend, setEnterToSend] = useDevicePreference("enter-to-send")
   const [attachPastes, setAttachPastes] = useDevicePreference("attach-long-pastes")
@@ -64,50 +78,73 @@ export function InteractionPreferences() {
   } = useUserPreferences()
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      <Group label="Chat">
+    <div lang={language} className="flex flex-col gap-6 pb-8">
+      <Group label={copy.chats}>
+        <div lang={language} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+          <div className="min-w-0 flex-1 basis-48">
+            <label htmlFor={languageId} className="block text-sm font-medium">{copy.language}</label>
+            <p id={`${languageId}-help`} className="text-muted-foreground mt-1 text-[13px]">{copy.languageHelp}</p>
+          </div>
+          <Select value={language} onValueChange={setLanguage}>
+            <SelectTrigger
+              id={languageId}
+              aria-describedby={`${languageId}-help`}
+              className="min-h-10 min-w-36 max-w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent lang={language} align="end">
+              {languages.map((code) => (
+                <SelectItem key={code} value={code} textValue={CHAT_LANGUAGES[code]}>
+                  <LanguageFlag language={code} />
+                  <span lang={code}>{CHAT_LANGUAGES[code]}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <ToggleRow
-          title="Enter to send"
-          description="Use Ctrl or Command + Enter to send when this is off."
+          title={controls.enter[0]}
+          description={controls.enter[1]}
           checked={enterToSend}
           onChange={setEnterToSend}
         />
         <ToggleRow
-          title="Attach long pastes"
-          description="Turn long pasted text or code into an attachment."
+          title={controls.paste[0]}
+          description={controls.paste[1]}
           checked={attachPastes}
           onChange={setAttachPastes}
         />
         <ToggleRow
-          title="Prompt suggestions"
-          description="Show starter prompts and optional suggestions as you type."
+          title={controls.suggestions[0]}
+          description={controls.suggestions[1]}
           checked={preferences.promptSuggestions}
           onChange={setPromptSuggestions}
         />
         <ToggleRow
-          title="Tool details"
-          description="Show activity details below a reply."
+          title={controls.tools[0]}
+          description={controls.tools[1]}
           checked={preferences.showToolInvocations}
           onChange={setShowToolInvocations}
         />
         <ToggleRow
-          title="Dismiss keyboard after sending"
-          description="Close the on-screen keyboard when a message is sent."
+          title={controls.keyboard[0]}
+          description={controls.keyboard[1]}
           checked={preferences.dismissKeyboardAfterSend}
           onChange={setDismissKeyboardAfterSend}
         />
       </Group>
-      <Group label="Sidebar" index={1}>
+      <Group label={controls.sidebar} index={1}>
         <ToggleRow
-          title="Open desktop sidebar"
-          description="Keep navigation and recent chats visible on larger screens."
+          title={controls.openSidebar[0]}
+          description={controls.openSidebar[1]}
           checked={open}
           onChange={setSidebarOpen}
         />
         {signedIn && (
           <ToggleRow
-            title="Conversation previews"
-            description="Show message previews in chat search."
+            title={controls.previews[0]}
+            description={controls.previews[1]}
             checked={preferences.showConversationPreviews}
             onChange={setShowConversationPreviews}
           />

@@ -18,36 +18,17 @@ import {
   type OruPlacement,
   type OruSize,
 } from "@/lib/orlon/oru-preferences"
-import { useDeviceValue } from "@/lib/user-preference-store/device-values"
+import { ORU_PREVIEW_POSES, settingsOruCopy } from "@/lib/settings-oru-copy"
+import { useChatLanguage, useDeviceValue } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
 import { RotateCcw } from "lucide-react"
 import { useReducedMotion } from "motion/react"
 import { useEffect, useState } from "react"
 import { Group } from "../account/shared"
 
-const PREVIEW_POSES: ReadonlyArray<{ pose: OruPose; label: string }> = [
-  { pose: "idle", label: "Idle" },
-  { pose: "walk", label: "Walk" },
-  { pose: "sit", label: "Sit" },
-  { pose: "wave", label: "Wave" },
-  { pose: "jump", label: "Jump" },
-  { pose: "dance", label: "Dance" },
-  { pose: "jam", label: "Jam" },
-  { pose: "think", label: "Think" },
-  { pose: "build", label: "Build" },
-  { pose: "search", label: "Search" },
-  { pose: "research", label: "Research" },
-  { pose: "paint", label: "Paint" },
-  { pose: "sleep", label: "Sleep" },
-]
-
-const PLACEMENT_SEGMENTS: Array<{ value: OruPlacement; label: string }> = [
-  { value: "both", label: "Both" },
-  { value: "composer", label: "Composer" },
-  { value: "greeting", label: "Greeting" },
-]
-
 export function MascotSettings() {
+  const { language, copy: chat } = useChatLanguage()
+  const copy = settingsOruCopy[language]
   const oru = useOruCustomization()
   const [reduceSetting] = useDeviceValue("reduce-motion", "off")
   const systemReduced = useReducedMotion()
@@ -79,13 +60,6 @@ export function MascotSettings() {
     oru.accessory !== DEFAULT_ORU_CUSTOMIZATION.accessory ||
     oru.tint !== DEFAULT_ORU_CUSTOMIZATION.tint
 
-  const activePlacementMeta = ORU_PLACEMENT_OPTIONS.find(
-    (o) => o.value === oru.placement
-  )
-  const activeMotionMeta = ORU_MOTION_OPTIONS.find(
-    (o) => o.value === oru.motion
-  )
-
   const handlePreviewTap = () => {
     const reactions: OruPose[] = animatePreview
       ? ["wave", "jump", "dance", "jam", "stretch"]
@@ -102,14 +76,14 @@ export function MascotSettings() {
         <div className="relative flex min-h-[126px] flex-col items-center justify-end px-4 pt-6 pb-0">
           {!oru.enabled && (
             <span className="text-muted-foreground bg-background/85 border-(--edge) absolute top-3 right-3 rounded-full border px-2.5 py-0.5 text-[11px] font-medium">
-              Hidden
+              {copy.hidden}
             </span>
           )}
           <button
             type="button"
             onClick={handlePreviewTap}
-            title="Click Oru to react"
-            aria-label="Preview Oru companion (click to react)"
+            title={copy.preview}
+            aria-label={copy.preview}
             style={{
               width: `${stageWidth}px`,
               height: `${stageHeight}px`,
@@ -130,22 +104,22 @@ export function MascotSettings() {
           </button>
           <div className="border-(--edge) bg-background/75 w-full max-w-[280px] rounded-t-xl border border-b-0 px-3.5 py-2">
             <p className="text-muted-foreground/70 truncate text-[12px]">
-              Ask Orlon anything...
+              {chat.ask}
             </p>
           </div>
         </div>
 
         <div className="border-(--edge) bg-background/50 border-t px-3 py-2.5">
           <div className="flex flex-wrap items-center gap-1">
-            {PREVIEW_POSES.map((item) => {
-              const selected = !tapPose && previewPose === item.pose
+            {ORU_PREVIEW_POSES.map((pose) => {
+              const selected = !tapPose && previewPose === pose
               return (
                 <button
-                  key={item.pose}
+                  key={pose}
                   type="button"
                   onClick={() => {
                     setTapPose(null)
-                    setPreviewPose(item.pose)
+                    setPreviewPose(pose)
                   }}
                   aria-pressed={selected}
                   className={cn(
@@ -155,7 +129,7 @@ export function MascotSettings() {
                       : "text-muted-foreground hover:text-foreground hover:bg-accent"
                   )}
                 >
-                  {item.label}
+                  {copy.poses[pose]}
                 </button>
               )
             })}
@@ -164,7 +138,7 @@ export function MascotSettings() {
       </div>
 
       {/* Placement */}
-      <Group label="Placement" index={0}>
+      <Group label={copy.placement} index={0}>
         <div
           className={cn(
             "flex flex-col gap-2.5 px-4 py-3 transition-opacity",
@@ -172,33 +146,27 @@ export function MascotSettings() {
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[13.5px] font-medium">Placement</span>
+            <span className="text-[13.5px] font-medium">{copy.placement}</span>
             <RubberSegment
-              items={PLACEMENT_SEGMENTS}
+              items={ORU_PLACEMENT_OPTIONS.map(({ value }) => ({ value, label: copy.placements[value][0] }))}
               value={oru.placement}
               onChange={(value) => oru.setPlacement(value as OruPlacement)}
-              aria-label="Mascot placement"
+              aria-label={copy.placement}
               size="sm"
               trackColor="var(--muted)"
             />
           </div>
-          {activePlacementMeta && (
-            <p className="text-muted-foreground text-[12.5px] leading-[1.45]">
-              {activePlacementMeta.description}
-            </p>
-          )}
+          <p className="text-muted-foreground text-[12.5px] leading-[1.45]">
+            {copy.placements[oru.placement][1]}
+          </p>
         </div>
       </Group>
 
       {/* Motion & Size */}
       <Group
-        label="Behavior & size"
+        label={copy.behavior}
         index={1}
-        footer={
-          systemReduce
-            ? "Reduce motion is currently enabled in Appearance/system settings, keeping Oru still."
-            : undefined
-        }
+        footer={systemReduce ? copy.reduced : undefined}
       >
         <div
           className={cn(
@@ -207,24 +175,19 @@ export function MascotSettings() {
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[13.5px] font-medium">Liveliness</span>
+            <span className="text-[13.5px] font-medium">{copy.motion}</span>
             <RubberSegment
-              items={ORU_MOTION_OPTIONS.map((o) => ({
-                value: o.value,
-                label: o.label,
-              }))}
+              items={ORU_MOTION_OPTIONS.map(({ value }) => ({ value, label: copy.motions[value][0] }))}
               value={oru.motion}
               onChange={(value) => oru.setMotion(value as OruMotion)}
-              aria-label="Mascot liveliness"
+              aria-label={copy.motion}
               size="sm"
               trackColor="var(--muted)"
             />
           </div>
-          {activeMotionMeta && (
-            <p className="text-muted-foreground text-[12.5px] leading-[1.45]">
-              {activeMotionMeta.description}
-            </p>
-          )}
+          <p className="text-muted-foreground text-[12.5px] leading-[1.45]">
+            {copy.motions[oru.motion][1]}
+          </p>
         </div>
         <div
           className={cn(
@@ -233,16 +196,16 @@ export function MascotSettings() {
           )}
         >
           <div>
-            <span className="block text-[13.5px] font-medium">Size</span>
+            <span className="block text-[13.5px] font-medium">{copy.size}</span>
             <span className="text-muted-foreground mt-0.5 block text-[12.5px]">
-              Adjusts Oru on both greeting and composer.
+              {copy.sizeHelp}
             </span>
           </div>
           <RubberSegment
-            items={[...ORU_SIZE_OPTIONS]}
+            items={ORU_SIZE_OPTIONS.map(({ value }) => ({ value, label: copy.sizes[value] }))}
             value={oru.size}
             onChange={(value) => oru.setSize(value as OruSize)}
-            aria-label="Mascot size"
+            aria-label={copy.size}
             size="sm"
             trackColor="var(--muted)"
           />
@@ -250,14 +213,14 @@ export function MascotSettings() {
       </Group>
 
       {/* Style */}
-      <Group label="Style" index={2}>
+      <Group label={copy.style} index={2}>
         <div
           className={cn(
             "flex flex-col gap-2.5 px-4 py-3 transition-opacity",
             !oru.enabled && "pointer-events-none opacity-45"
           )}
         >
-          <span className="text-[13.5px] font-medium">Accessory</span>
+          <span className="text-[13.5px] font-medium">{copy.accessory}</span>
           <div className="flex flex-wrap gap-1.5">
             {ORU_ACCESSORY_OPTIONS.map((option) => {
               const selected = oru.accessory === option.value
@@ -285,7 +248,7 @@ export function MascotSettings() {
                       className="size-full"
                     />
                   </span>
-                  <span>{option.label}</span>
+                  <span>{copy.accessories[option.value]}</span>
                 </button>
               )
             })}
@@ -299,12 +262,12 @@ export function MascotSettings() {
           )}
         >
           <div>
-            <span className="block text-[13.5px] font-medium">Color</span>
+            <span className="block text-[13.5px] font-medium">{copy.color}</span>
             <span className="text-muted-foreground mt-0.5 block text-[12.5px]">
-              {ORU_TINT_OPTIONS.find((t) => t.value === oru.tint)?.label}
+              {copy.colors[oru.tint]}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Mascot color">
+          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={copy.color}>
             {ORU_TINT_OPTIONS.map((option) => {
               const selected = oru.tint === option.value
               return (
@@ -313,8 +276,8 @@ export function MascotSettings() {
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  aria-label={option.label}
-                  title={option.label}
+                  aria-label={copy.colors[option.value]}
+                  title={copy.colors[option.value]}
                   onClick={() => oru.setTint(option.value)}
                   className={cn(
                     "focus-visible:ring-ring relative grid size-7 cursor-pointer touch-manipulation place-items-center rounded-full border transition-transform outline-none focus-visible:ring-[3px] active:scale-95 max-sm:size-11",
@@ -350,7 +313,7 @@ export function MascotSettings() {
             className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring ease-standard flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
           >
             <RotateCcw className="size-3.5" strokeWidth={1.8} />
-            Reset to defaults
+            {copy.reset}
           </button>
         </div>
       )}

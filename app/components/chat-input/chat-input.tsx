@@ -55,6 +55,7 @@ import { useCompactComposer } from "./use-compact-composer"
 import { useSmoothHeight } from "./use-smooth-height"
 import { useDictation } from "./use-dictation"
 import { useDevicePreference } from "@/lib/user-preference-store/device"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { VoiceWave } from "./voice-wave"
 import { type MascotMood } from "@/components/icons/orlon-mascot"
 import { OruCompanion } from "./oru-companion"
@@ -115,6 +116,7 @@ export function ChatInput({
   onComposerActivity,
   hideSuggestion,
 }: ChatInputProps) {
+  const { copy, controls, language } = useChatLanguage()
   // The live catalog first (Orlon's models aren't in the static list).
   const { models: catalogModels } = useModel()
   const selectModelConfig =
@@ -292,7 +294,7 @@ export function ChatInput({
         !isGenerating && !isSubmitting
       ) {
         const edits = document.querySelectorAll<HTMLButtonElement>(
-          'button[aria-label="Edit message"]:not(:disabled)'
+          'button[data-edit-message]:not(:disabled)'
         )
         const last = edits[edits.length - 1]
         if (last) {
@@ -554,7 +556,7 @@ export function ChatInput({
         // reads as part of the composer rather than a separate floating card.
         <div
           role="list"
-          aria-label="Queued messages"
+          aria-label={controls.queued}
           className="animate-in fade-in-0 slide-in-from-bottom-1 relative z-0 mx-4 -mb-3 overflow-hidden rounded-t-[18px] border border-b-0 border-(--edge) bg-(--chip) pb-3 duration-(--duration-dialog) motion-reduce:animate-none md:mx-5"
         >
           {queuedMessages.map((item, index) => (
@@ -577,7 +579,7 @@ export function ChatInput({
               <button
                 type="button"
                 onClick={() => onEditQueued?.(item.id)}
-                title="Edit queued message"
+                title={controls.editQueued}
                 className="text-foreground/90 hover:text-foreground focus-visible:ring-ring min-w-0 flex-1 truncate rounded-md text-left transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2"
               >
                 {item.text}
@@ -585,7 +587,7 @@ export function ChatInput({
               <button
                 type="button"
                 onClick={() => onRemoveQueued?.(item.id)}
-                aria-label="Cancel queued message"
+                aria-label={controls.cancelQueued}
                 className="text-muted-icon hover:text-foreground focus-visible:ring-ring grid size-7 shrink-0 place-items-center rounded-full transition-colors duration-(--duration-hover) outline-none hover:bg-(--chip-hover) focus-visible:ring-2 max-md:size-11 pointer-coarse:size-11"
               >
                 <X className="size-3.5" strokeWidth={1.8} />
@@ -630,7 +632,7 @@ export function ChatInput({
                 variant="ghost"
                 size="icon"
                 className="bg-background/85 text-muted-foreground hover:text-foreground border-border/70 absolute top-1 right-1 z-10 grid size-6 place-items-center rounded-full border shadow-sm backdrop-blur-sm max-md:size-11 pointer-coarse:size-9"
-                aria-label="Remove reference image"
+                aria-label={controls.removeReference}
                 onClick={onRemoveImageReference}
               >
                 <X className="size-2.5" strokeWidth={2.5} />
@@ -641,8 +643,9 @@ export function ChatInput({
         <FileList files={files} onFileRemove={onFileRemove} />
         <PromptInputTextarea
           ref={textareaRef}
-          aria-label="Message Orlon"
-          placeholder="Ask anything"
+          lang={language}
+          aria-label={copy.composer}
+          placeholder={copy.ask}
           data-chat-composer=""
           onKeyDown={handleKeyDown}
           onFocus={(event) => { setFocused(true); updateCaret(event.currentTarget) }}
@@ -742,18 +745,18 @@ export function ChatInput({
               <span
                 aria-live="polite"
                 className="text-muted-foreground/75 px-1 text-[11px] font-medium tabular-nums select-none"
-                title={`${value.length.toLocaleString()} characters`}
+                title={`${value.length.toLocaleString(language)} ${controls.characters}`}
               >
-                {value.length.toLocaleString()}
+                {value.length.toLocaleString(language)}
               </span>
             )}
             <PromptInputAction
               tooltip={
                 isListening
-                  ? "Done"
+                  ? controls.done
                   : isTranscribing
-                    ? "Transcribing"
-                    : "Voice typing"
+                    ? controls.transcribing
+                    : controls.voice
               }
             >
               <Button
@@ -762,7 +765,7 @@ export function ChatInput({
                 className={COMPOSER_VOICE_BUTTON}
                 type="button"
                 aria-label={
-                  isListening ? "Finish voice typing" : "Voice typing"
+                  isListening ? controls.finishVoice : isTranscribing ? controls.transcribing : controls.voice
                 }
                 aria-pressed={isListening}
                 disabled={isTranscribing}
@@ -784,13 +787,13 @@ export function ChatInput({
             </PromptInputAction>
             {/* Before Stop, so Stop stays the last, primary control. */}
             {canQueue && onQueueMessage && (
-              <PromptInputAction tooltip="Queue next message (Enter)">
+              <PromptInputAction tooltip={`${controls.queue} (↵)`}>
                 <Button
                   size="sm"
                   variant="ghost"
                   className={COMPOSER_VOICE_BUTTON}
                   type="button"
-                  aria-label="Queue next message"
+                  aria-label={controls.queue}
                   onPointerDown={(event) => event.preventDefault()}
                   onClick={() => onQueueMessage()}
                 >
@@ -802,8 +805,8 @@ export function ChatInput({
               <ComposerSendButton
                 canSend={canSend && !isSubmitting}
                 generating={isGenerating}
-                sendLabel="Send message"
-                stopLabel="Stop generating"
+                sendLabel={copy.send}
+                stopLabel={copy.stop}
                 onSend={handleSend}
                 onStop={stop}
               />

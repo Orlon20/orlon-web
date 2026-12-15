@@ -19,11 +19,13 @@ import {
 import { Input } from "@/components/ui/input"
 import { useChats } from "@/lib/chat-store/chats/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
+import { OPEN_CONVERSATION_FIND } from "@/lib/conversation-find"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
-import { ChevronDown, Pencil, Pin, PinOff, Trash2 } from "lucide-react"
+import { ChevronDown, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 /**
  * The open conversation's title, centred in the header, with the actions a
@@ -31,6 +33,7 @@ import { useState } from "react"
  * project show the project pill there instead.
  */
 export function ChatTitleMenu({ className }: { className?: string }) {
+  const { copy, controls, language } = useChatLanguage()
   const router = useRouter()
   const { chatId } = useChatSession()
   const { getChatById, updateTitle, togglePinned, deleteChat } = useChats()
@@ -38,8 +41,10 @@ export function ChatTitleMenu({ className }: { className?: string }) {
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState("")
   const [deleting, setDeleting] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const openingFind = useRef(false)
 
-  const title = chat?.title?.trim() || "New chat"
+  const title = chat?.title?.trim() || copy.newChat
 
   const saveTitle = async () => {
     const next = draft.trim()
@@ -62,8 +67,10 @@ export function ChatTitleMenu({ className }: { className?: string }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
+                  ref={triggerRef}
                   type="button"
-                  aria-label={`Chat options for ${title}`}
+                  lang={language}
+                  aria-label={`${copy.chatOptions}: ${title}`}
                   title={title}
                   className="text-foreground/90 hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring flex h-11 max-w-full min-w-0 items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] md:h-9 md:px-3 pointer-coarse:min-h-11"
                 >
@@ -71,7 +78,26 @@ export function ChatTitleMenu({ className }: { className?: string }) {
                   <ChevronDown className="text-muted-foreground size-3.5 shrink-0" strokeWidth={2} />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="center" sideOffset={6} className="w-48">
+              <DropdownMenuContent
+                lang={language}
+                align="center"
+                sideOffset={6}
+                className="w-60"
+                onCloseAutoFocus={(event) => {
+                  if (!openingFind.current) return
+                  openingFind.current = false
+                  event.preventDefault()
+                  triggerRef.current?.focus({ preventScroll: true })
+                  window.dispatchEvent(new Event(OPEN_CONVERSATION_FIND))
+                }}
+              >
+                <DropdownMenuItem
+                  lang={language}
+                  onSelect={() => { openingFind.current = true }}
+                >
+                  <Search className="size-4" />
+                  {copy.find}
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
                     setDraft(chat.title ?? "")
@@ -79,7 +105,7 @@ export function ChatTitleMenu({ className }: { className?: string }) {
                   }}
                 >
                   <Pencil className="size-4" strokeWidth={1.8} />
-                  Rename
+                  {controls.rename}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void togglePinned(chat.id, !chat.pinned)}>
                   {chat.pinned ? (
@@ -87,12 +113,12 @@ export function ChatTitleMenu({ className }: { className?: string }) {
                   ) : (
                     <Pin className="size-4" strokeWidth={1.8} />
                   )}
-                  {chat.pinned ? "Unpin" : "Pin"}
+                  {chat.pinned ? controls.unpin : controls.pin}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
                   <Trash2 className="size-4" strokeWidth={1.8} />
-                  Delete
+                  {controls.delete}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -101,9 +127,9 @@ export function ChatTitleMenu({ className }: { className?: string }) {
       </AnimatePresence>
 
       <Dialog open={renaming} onOpenChange={setRenaming}>
-        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
+        <DialogContent lang={language} closeLabel={copy.close} aria-describedby={undefined} className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Rename chat</DialogTitle>
+            <DialogTitle>{controls.renameChat}</DialogTitle>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -117,14 +143,14 @@ export function ChatTitleMenu({ className }: { className?: string }) {
               value={draft}
               maxLength={120}
               onChange={(e) => setDraft(e.target.value)}
-              aria-label="Chat title"
+              aria-label={controls.chatTitle}
             />
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>
-                Cancel
+                {controls.cancel}
               </Button>
               <Button type="submit" disabled={!draft.trim()}>
-                Save
+                {controls.save}
               </Button>
             </DialogFooter>
           </form>

@@ -20,6 +20,7 @@ import { AnswerRating, taskKindOf } from "./answer-rating"
 import { browserSpeechAvailable, speechChunks, speechText } from "@/lib/speech"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import type { Message as MessageAISDK } from "@ai-sdk/react"
 import type { ToolInvocationUIPart } from "@ai-sdk/ui-utils"
 import {
@@ -80,6 +81,7 @@ export function MessageAssistant({
   className,
   messageId,
 }: MessageAssistantProps) {
+  const { shared, language } = useChatLanguage()
   const { preferences } = useUserPreferences()
   const reduceMotion = useReducedMotion()
   const image = useMemo(() => chatImageOf(annotations), [annotations])
@@ -348,6 +350,8 @@ export function MessageAssistant({
 
   return (
     <Message
+      data-chat-message={messageId}
+      tabIndex={-1}
       className={cn(
         "group flex w-full items-start gap-4 px-4 pb-4 md:px-6",
         COMPOSER_MAX_WIDTH,
@@ -387,7 +391,7 @@ export function MessageAssistant({
               role="status"
               className="text-muted-foreground flex items-center gap-2.5 py-0.5 text-[13.5px]"
             >
-              <span>You stopped this response.</span>
+              <span lang={language}>{shared.stopped}</span>
               {isLast && onReload && (
                 <button
                   type="button"
@@ -395,7 +399,7 @@ export function MessageAssistant({
                   className="text-foreground/85 hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 rounded-full px-3 py-2 text-xs font-medium underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
                 >
                   <RotateCcw className="size-3" strokeWidth={1.8} />
-                  <span>Try again</span>
+                  <span lang={language}>{shared.retry}</span>
                 </button>
               )}
             </div>
@@ -470,7 +474,8 @@ export function MessageAssistant({
         {!image && contentNullOrEmpty ? null : (
           <MessageActions
             role="group"
-            aria-label="Response actions"
+            lang={language}
+            aria-label={shared.actions}
             // Hidden while the reply is still being written, but kept in the
             // layout: showing the row mid-stream made it ride down the screen
             // with every line, and adding it at the end made the reply jump.
@@ -487,10 +492,10 @@ export function MessageAssistant({
             )}
           >
             {!image && (
-              <MessageAction tooltip={copied ? "Copied" : "Copy"} side="bottom">
+              <MessageAction tooltip={copied ? shared.copied : shared.copy} side="bottom">
                 <button
                   className={ACTION_BUTTON}
-                  aria-label={copied ? "Copied" : "Copy text"}
+                  aria-label={copied ? shared.copied : shared.copy}
                   onClick={copyToClipboard}
                   type="button"
                 >
@@ -530,12 +535,12 @@ export function MessageAssistant({
 
             {!image && (
               <MessageAction
-                tooltip={isReading ? "Stop reading" : "Read aloud"}
+                tooltip={isReading ? shared.stopReading : shared.read}
                 side="bottom"
               >
                 <button
                   className={ACTION_BUTTON}
-                  aria-label={isReading ? "Stop reading" : "Read aloud"}
+                  aria-label={isReading ? shared.stopReading : shared.read}
                   aria-pressed={isReading}
                   onClick={handleReadAloud}
                   type="button"
@@ -554,10 +559,10 @@ export function MessageAssistant({
             )}
 
             {isLast && !image ? (
-              <MessageAction tooltip="Regenerate" side="bottom">
+              <MessageAction tooltip={shared.regenerate} side="bottom">
                 <button
                   className={ACTION_BUTTON}
-                  aria-label="Regenerate"
+                  aria-label={shared.regenerate}
                   onClick={onReload}
                   disabled={status === "streaming" || status === "submitted"}
                   type="button"

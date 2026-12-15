@@ -4,10 +4,8 @@ import {
   OrlonAuthDialog,
   type AuthMode,
 } from "@/app/components/layout/account/orlon-auth-dialog"
-import { AccountMenu } from "@/app/components/layout/account/sidebar-account"
 import { ButtonNewChat } from "@/app/components/layout/button-new-chat"
 import { HeaderSidebarTrigger } from "@/app/components/layout/header-sidebar-trigger"
-import { UserMenu } from "@/app/components/layout/user-menu"
 import { ProjectPill } from "@/app/components/projects/project-pill"
 import { useSidebar } from "@/components/ui/sidebar"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
@@ -75,23 +73,12 @@ export function Header() {
           {isLoggedIn ? (
             <div className="pointer-events-auto flex items-center gap-1">
               {user && !user.anonymous && <DialogPublish />}
-              <div className="flex items-center gap-1 md:hidden">
-                {showNewChat && <ButtonNewChat />}
-                {account.state === "signedIn" ? (
-                  <AccountMenu
-                    variant="header"
-                    openSettings={(tab) =>
-                      window.dispatchEvent(
-                        new CustomEvent("orlon:open-settings", {
-                          detail: { tab },
-                        })
-                      )
-                    }
-                  />
-                ) : (
-                  <UserMenu />
-                )}
-              </div>
+              {/* Account and settings remain in the sidebar drawer. */}
+              {showNewChat && (
+                <div className="flex md:hidden">
+                  <ButtonNewChat />
+                </div>
+              )}
             </div>
           ) : showGuestActions ? (
             <div className="pointer-events-auto flex items-center gap-2">

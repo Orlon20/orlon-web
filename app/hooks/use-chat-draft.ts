@@ -1,4 +1,5 @@
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
+import { restoreChatDraft } from "@/lib/chat-draft"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 export function useChatDraft(chatId: string | null) {
@@ -14,23 +15,29 @@ export function useChatDraft(chatId: string | null) {
   // Start empty so server and client first renders match; the stored draft
   // is read after mount to avoid hydration mismatches.
   const [draftValue, setDraftValueState] = useState<string>("")
-  const dirtyRef = useRef(false)
+  const dirtyStorageKeyRef = useRef<string | null>(null)
 
   // Load the persisted draft only while the field is still pristine. If the
   // person already typed (or cleared) before this effect ran — a slow mount,
   // a key switch mid-type — the stored copy must not overwrite their text.
   useEffect(() => {
-    if (dirtyRef.current) return
+    let restored: { value: string | null; dirtyStorageKey: string | null }
     try {
-      setDraftValueState(localStorage.getItem(storageKey) || "")
+      restored = restoreChatDraft(
+        localStorage,
+        storageKey,
+        dirtyStorageKeyRef.current
+      )
     } catch {
-      // Storage unavailable (private mode): start empty.
+      restored = { value: "", dirtyStorageKey: null }
     }
+    dirtyStorageKeyRef.current = restored.dirtyStorageKey
+    if (restored.value !== null) setDraftValueState(restored.value)
   }, [storageKey])
 
   const setDraftValue = useCallback(
     (value: string) => {
-      dirtyRef.current = true
+      dirtyStorageKeyRef.current = storageKey
       setDraftValueState(value)
 
       try {
@@ -47,7 +54,7 @@ export function useChatDraft(chatId: string | null) {
   )
 
   const clearDraft = useCallback(() => {
-    dirtyRef.current = true
+    dirtyStorageKeyRef.current = storageKey
     setDraftValueState("")
     try {
       localStorage.removeItem(storageKey)

@@ -33,6 +33,7 @@ import { useChatSession } from "@/lib/chat-store/session/provider"
 import { APP_NAME } from "@/lib/config"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { useProjects } from "@/lib/projects/provider"
+import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { ArrowCircleUpIcon } from "@phosphor-icons/react"
@@ -124,13 +125,14 @@ function PrimaryNav({
   onNavigate: () => void
 }) {
   const inProjects = pathname === "/projects" || pathname.startsWith("/p/")
+  const { copy } = useChatLanguage()
   return (
     <div className="flex flex-col gap-0.5">
       <NavLink
         href="/"
         icon={<PenIcon {...ICON} />}
-        label="New chat"
-        className="bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-1.5 font-medium [&>svg]:text-foreground"
+        label={copy.newChat}
+        className="bg-sidebar-accent text-sidebar-accent-foreground hover:bg-selected mb-2 font-medium ring-1 ring-border/70 ring-inset [&>svg]:text-foreground"
         active={false}
         onNavigate={() => {
           triggerNewChat({ signedIn })
@@ -141,7 +143,7 @@ function PrimaryNav({
         <NavLink
           href="/projects"
           icon={<FolderNavIcon {...ICON} />}
-          label="Projects"
+          label={copy.projects}
           active={inProjects}
           onNavigate={onNavigate}
         />
@@ -171,6 +173,7 @@ function PrimaryNav({
 const SIDEBAR_PROJECTS = 5
 
 function ProjectsSection() {
+  const { copy, language } = useChatLanguage()
   const { projects } = useProjects()
   const { getChatById } = useChats()
   // From the address itself, so a chat that was just created (its address
@@ -183,8 +186,8 @@ function ProjectsSection() {
     : null
   const shown = projects.slice(0, SIDEBAR_PROJECTS)
   return (
-    <section aria-label="Projects">
-      <h3 className={SIDEBAR_LABEL}>Projects</h3>
+    <section aria-label={copy.projects}>
+      <h3 lang={language} className={SIDEBAR_LABEL}>{copy.projects}</h3>
       <div className="flex flex-col gap-0.5">
         {shown.map((p) => {
           const active = pathname === `/p/${p.id}` || currentProject === p.id
@@ -222,17 +225,18 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
   onSignIn: () => void
 }) {
   const { chats, pinnedChats } = useChats()
+  const { copy, shared, language } = useChatLanguage()
   const { projects } = useProjects()
   const signedIn = useOrlonAccount().account.state === "signedIn"
   const groups = useMemo(() => groupChatsByDate(chats, "") ?? [], [chats])
   if (pinnedChats.length === 0 && groups.length === 0) {
     if (projects.length) return <ProjectsSection />
     return (
-      <section aria-label="Chats">
-        <h3 className={SIDEBAR_LABEL}>Chats</h3>
+      <section lang={language} aria-label={copy.chats}>
+        <h3 className={SIDEBAR_LABEL}>{copy.chats}</h3>
         {signedIn ? (
           <p className="text-muted-foreground px-3 py-2 text-sm leading-5">
-            No conversations yet
+            {copy.emptyChats}
           </p>
         ) : (
           <button
@@ -241,7 +245,7 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
             className={SIDEBAR_ROW}
           >
             <LogIn className="text-muted-icon size-[18px] shrink-0" strokeWidth={1.8} />
-            <span className="flex-1 truncate">Sign in to sync chats</span>
+            <span className="min-w-0 flex-1 py-2 leading-snug">{copy.signIn}</span>
             <ChevronRight
               className="text-muted-icon hidden size-3.5 shrink-0 max-md:block"
               strokeWidth={1.8}
@@ -253,7 +257,7 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
   }
 
   const sections = [
-    ...(pinnedChats.length > 0 ? [{ name: "Pinned", chats: pinnedChats }] : []),
+    ...(pinnedChats.length > 0 ? [{ name: shared.pinned, chats: pinnedChats }] : []),
     ...groups,
   ]
 
@@ -283,6 +287,7 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
 const SHEET_EXIT_MS = 300
 
 export function AppSidebar() {
+  const { copy, shared } = useChatLanguage()
   const { open, isMobile, setOpenMobile, setSidebarOpen } =
     useSidebarToggle()
   // Swipe right anywhere on a phone and the drawer follows the finger.
@@ -441,7 +446,7 @@ export function AppSidebar() {
                 type="button"
                 onClick={openSearch}
                 className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
-                aria-label="Search chats"
+                aria-label={copy.search}
               >
                 <Search className="size-[18px]" strokeWidth={1.8} />
               </button>
@@ -449,7 +454,7 @@ export function AppSidebar() {
                 type="button"
                 onClick={handleClose}
                 className="text-muted-icon hover:text-foreground hover:bg-accent focus-visible:ring-ring grid size-11 place-items-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
-                aria-label="Close sidebar"
+                aria-label={shared.closeSidebar}
               >
                 <X className="size-[18px]" strokeWidth={1.8} />
               </button>
@@ -473,13 +478,13 @@ export function AppSidebar() {
                       type="button"
                       onClick={openSearch}
                       className={HEADER_ICON_BUTTON}
-                      aria-label="Search chats"
+                      aria-label={copy.search}
                     >
                       <Search className="size-[18px]" strokeWidth={1.8} />
                     </button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    Search chats {shortcutLabel(["mod", "K"])}
+                    {copy.search} {shortcutLabel(["mod", "K"])}
                   </TooltipContent>
                 </Tooltip>
                 <Tooltip>
@@ -488,7 +493,7 @@ export function AppSidebar() {
                       type="button"
                       onClick={handleClose}
                       className={cn("group/toggle", HEADER_ICON_BUTTON)}
-                      aria-label="Close sidebar"
+                      aria-label={shared.closeSidebar}
                     >
                       {isMobile ? (
                         <X className="size-[18px]" strokeWidth={1.8} />
@@ -503,7 +508,7 @@ export function AppSidebar() {
                   </TooltipTrigger>
                   {!isMobile && (
                     <TooltipContent>
-                      Close sidebar {shortcutLabel(["mod", "B"])}
+                      {shared.closeSidebar} {shortcutLabel(["mod", "B"])}
                     </TooltipContent>
                   )}
                 </Tooltip>
