@@ -6,6 +6,7 @@ import { test } from "node:test"
 import { deflateSync } from "node:zlib"
 import { NextRequest } from "next/server"
 import { POST as publish } from "../app/api/admin/code-release/route.ts"
+import { POST as uploadAction, PUT as uploadPart } from "../app/api/admin/code-release/upload/route.ts"
 import { GET } from "../app/api/orlon/code-release/route.ts"
 import { GET as getUpdate } from "../app/api/orlon/code-update/[filename]/route.ts"
 import {
@@ -150,7 +151,7 @@ test("the checksum is calculated from the streamed R2 bytes", async (t) => {
   assert.equal(await uploadedCodeArtifactSha512("missing"), undefined)
 })
 
-test("publish rejects a staged installer with the right size but wrong bytes", async (t) => {
+test("chunked upload publishes verified bytes and preserves the feed on checksum failure", async (t) => {
   const folder = await mkdtemp(join(tmpdir(), "orlon-code-publish-"))
   t.after(() => rm(folder, { force: true, recursive: true }))
   t.mock.method(globalThis, "fetch", async (url) => {
@@ -168,39 +169,83 @@ test("publish rejects a staged installer with the right size but wrong bytes", a
 
   const agent = "release test"
   const { token } = await createAdminSession("1700000000000", "fixture", agent)
-  const publishStaged = (upload) => publish(new NextRequest("https://orlon.org/api/admin/code-release", {
+  const origin = "https://orlon.org"
+  const releasePath = "/api/admin/code-release"
+  const headers = {
+    "sec-fetch-site": "same-origin",
+    "user-agent": agent,
+    cookie: `${sessionCookie("fixture-release-account-session").split(";")[0]}; ${adminSessionCookieName(true)}=${token}`,
+  }
+  const post = (route, path, data) => route(new NextRequest(`${origin}${path}`, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "sec-fetch-site": "same-origin",
-      "user-agent": agent,
-      cookie: `${sessionCookie("fixture-release-account-session").split(";")[0]}; ${adminSessionCookieName(true)}=${token}`,
-    },
-    body: JSON.stringify({ windowsUploaded: upload }),
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify(data),
   }))
 
   const filename = "orlon-code-win-x64.exe"
   const version = "2.6.11"
-  const installer = Buffer.concat([Buffer.from("MZ\0\0"), Buffer.from(`ProductVersion\0\x00${version}\0`, "utf16le")])
+  const makeInstaller = (version) => Buffer.concat([
+    Buffer.from("MZ\0\0"),
+    Buffer.from(`ProductVersion\0\x00${version}\0`, "utf16le"),
+  ])
+  const installer = makeInstaller(version)
   const sha512 = await sha512Base64(installer)
-  const storageKey = codeArtifactKey(filename, sha512)
   const upload = { size: installer.length, sha512 }
-  await saveCodeRelease({ version: "2.6.10", publishedAt: new Date(0).toISOString() })
+  const prior = makeInstaller("2.6.10")
+  const priorDigest = await sha512Base64(prior)
+  const storageKey = codeArtifactKey(filename, priorDigest)
+  await writeReleaseArtifact(storageKey, prior)
+  await saveCodeRelease({
+    version: "2.6.10",
+    publishedAt: new Date(0).toISOString(),
+    windows: { filename, storageKey, version: "2.6.10", size: prior.length, sha512: priorDigest, updatedAt: 0 },
+  })
+
+  const uploadPath = `${releasePath}/upload`
+  const stage = async (bytes) => {
+    const artifact = { filename, sha512 }
+    const started = await post(uploadAction, uploadPath, { action: "start", ...artifact })
+    assert.equal(started.status, 200)
+    const { uploadId } = await started.json()
+    const parts = []
+    for (const [index, body] of [bytes.subarray(0, 12), bytes.subarray(12)].entries()) {
+      const query = new URLSearchParams({ ...artifact, uploadId, partNumber: String(index + 1) })
+      const response = await uploadPart(new NextRequest(`${origin}${uploadPath}?${query}`, {
+        method: "PUT", headers, body,
+      }))
+      assert.equal(response.status, 200)
+      parts.push(await response.json())
+    }
+    const completed = await post(uploadAction, uploadPath, { action: "complete", ...artifact, uploadId, parts })
+    assert.equal(completed.status, 200)
+  }
+  const update = (name, query = "") => getUpdate(new Request(`${origin}/api/orlon/code-update/${name}${query}`), {
+    params: Promise.resolve({ filename: name }),
+  })
+  const manifest = await (await update("latest.yml")).text()
+  assert.match(manifest, /^version: 2\.6\.10$/m)
 
   const bad = Buffer.from(installer)
   bad[2] = 1
-  await writeReleaseArtifact(storageKey, bad)
-  const rejected = await publishStaged(upload)
+  await stage(bad)
+  const rejected = await post(publish, releasePath, { windowsUploaded: upload })
   assert.equal(rejected.status, 400)
   assert.match((await rejected.json()).error, /checksum mismatch/)
   assert.equal((await readCodeRelease()).version, "2.6.10")
+  assert.equal(await (await update("latest.yml")).text(), manifest)
+  const download = await update(filename, `?sha512=${encodeURIComponent(priorDigest)}`)
+  assert.equal(download.status, 200)
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()), prior)
 
-  await writeReleaseArtifact(storageKey, installer)
-  const accepted = await publishStaged(upload)
+  await stage(installer)
+  const accepted = await post(publish, releasePath, { windowsUploaded: upload })
   assert.equal(accepted.status, 200)
   const { release } = await accepted.json()
   assert.equal(release.version, version)
   assert.equal(release.windows.sha512, sha512)
+  const nextManifest = await (await update("latest.yml")).text()
+  assert.match(nextManifest, /^version: 2\.6\.11$/m)
+  assert.ok(nextManifest.includes(`sha512: ${sha512}`))
 })
 
 test("a version-only publish still yields a valid electron manifest", async (t) => {
