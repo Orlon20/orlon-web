@@ -674,7 +674,7 @@ export function Chat({
 
   const errorView = chatError ? toNormalizedError(chatError) : null
   const errorActionClass =
-    "bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex h-8 items-center rounded-full px-3.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px]"
+    "bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex min-h-8 items-center rounded-full px-3.5 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
   const errorAction =
     chatError?.action === "plans" ? (
       <Link href="/upgrade" className={errorActionClass}>
@@ -691,6 +691,10 @@ export function Chat({
     ) : chatError?.action === "new_chat" ? (
       <Link href="/" className={errorActionClass}>
         New chat
+      </Link>
+    ) : chatError?.action === "manage_apps" ? (
+      <Link href="/apps" className={errorActionClass}>
+        Manage apps
       </Link>
     ) : chatError?.action === "edit" ? (
       <button

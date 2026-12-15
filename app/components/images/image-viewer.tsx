@@ -67,6 +67,7 @@ export function ImageViewer({
               document.body.style.pointerEvents = ""
             }}
           >
+            <DialogPrimitive.Title className="sr-only">Image viewer</DialogPrimitive.Title>
             <ViewerBody
               images={shown.images}
               image={shownImage}

@@ -367,7 +367,7 @@ export async function listDashboardToolkitSlugs(options?: {
 
 export async function listIntegrationDirectory(
   username: string,
-  options?: { search?: string; limit?: number; cursor?: string }
+  options?: { search?: string; limit?: number; cursor?: string; refreshConnections?: boolean }
 ): Promise<{
   apps: IntegrationApp[]
   connected: ConnectedAppSummary[]
@@ -395,7 +395,7 @@ export async function listIntegrationDirectory(
       `/tool_router/session/${encodeURIComponent(sessionId)}/toolkits?${params.toString()}`
     ),
     !search
-      ? listConnectedApps(username)
+      ? listConnectedApps(username, { bypassCache: options?.refreshConnections })
       : Promise.resolve([] as ConnectedAppSummary[]),
   ])
 

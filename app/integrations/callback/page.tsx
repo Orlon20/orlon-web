@@ -36,46 +36,41 @@ function formatToolkitName(slug: string) {
 
 function CallbackContent() {
   const params = useSearchParams()
-  const toolkit = params.get("toolkit") || "app"
-  const status = params.get("status") || "connected"
+  const toolkit = params.get("toolkit")?.trim().toLowerCase() || ""
+  const status = params.get("status")?.toLowerCase() || "unknown"
   const isError =
-    status.toLowerCase() === "error" ||
-    status.toLowerCase() === "failed" ||
-    status.toLowerCase() === "cancelled"
-  const [closed, setClosed] = useState(false)
+    params.has("error") || ["error", "failed", "cancelled", "canceled"].includes(status)
+  const [verification, setVerification] = useState<"checking" | "connected" | "unconfirmed">("checking")
 
   useEffect(() => {
-    const payload = { type: "orlon:integration-connected", toolkit, status }
-    try {
-      if (window.opener && !window.opener.closed) {
-        window.opener.postMessage(payload, window.location.origin)
-      }
-    } catch {
-      // Ignore cross-window access issues.
-    }
-    try {
-      const channel = new BroadcastChannel("orlon-integrations")
-      channel.postMessage(payload)
-      channel.close()
-    } catch {
-      // Ignore BroadcastChannel unavailability.
-    }
-
-    if (isError) return
-    const timer = window.setTimeout(() => {
+    if (isError || !toolkit) return
+    const controller = new AbortController()
+    async function verifyConnection() {
       try {
-        if (window.opener && !window.opener.closed) {
-          window.close()
-          setClosed(true)
-        }
+        const response = await fetch("/api/integrations?refresh=1", { signal: controller.signal, cache: "no-store" })
+        const data = response.ok ? await response.json() : null
+        if (controller.signal.aborted) return
+        const connected = Array.isArray(data?.connected) && data.connected.some(
+          (app: { toolkitSlug?: string }) => app.toolkitSlug === toolkit
+        )
+        setVerification(connected ? "connected" : "unconfirmed")
+        if (!connected) return
+        const payload = { type: "orlon:integration-connected", toolkit, status }
+        window.opener?.postMessage(payload, window.location.origin)
+        const channel = new BroadcastChannel("orlon-integrations")
+        channel.postMessage(payload)
+        channel.close()
       } catch {
-        // Browsers may block closing non-script-opened tabs.
+        if (!controller.signal.aborted) setVerification((current) => current === "connected" ? current : "unconfirmed")
       }
-    }, 900)
-    return () => window.clearTimeout(timer)
+    }
+    void verifyConnection()
+    return () => controller.abort()
   }, [toolkit, status, isError])
 
-  const appName = formatToolkitName(toolkit)
+  const appName = formatToolkitName(toolkit || "app")
+  const connected = !isError && verification === "connected"
+  const checking = Boolean(toolkit) && verification === "checking"
 
   return (
     <main className="bg-background text-foreground flex min-h-dvh w-full flex-1 flex-col items-center justify-center px-4 py-8 sm:p-6">
@@ -87,7 +82,9 @@ function CallbackContent() {
               className={
                 isError
                   ? "bg-destructive text-white border-card absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2"
-                  : "bg-emerald-500 text-white border-card absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2"
+                  : connected
+                    ? "bg-success text-white border-card absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2"
+                    : "hidden"
               }
             >
               {isError ? (
@@ -100,14 +97,16 @@ function CallbackContent() {
         </div>
 
         <h1 className="text-lg font-semibold tracking-tight">
-          {isError ? `${appName} couldn't connect` : `${appName} connected`}
+          {isError ? `${appName} couldn't connect` : connected ? `${appName} connected` : checking ? `Checking ${appName} connection…` : "Connection not yet confirmed"}
         </h1>
-        <p className="text-muted-foreground mt-1.5 text-[13.5px] leading-5">
+        <p role="status" className="text-muted-foreground mt-1.5 text-[13.5px] leading-5">
           {isError
             ? "Authorization wasn't completed. Return to Orlon Apps to try again."
-            : closed
-              ? `You can close this window and continue using ${appName} in chat.`
-              : `Your ${appName} account is authorized and ready to use inside Orlon chat.`}
+            : connected
+              ? `You can close this window or manage ${appName} in Orlon Apps.`
+              : checking
+                ? "Orlon is checking whether authorization finished."
+                : "Open Apps to check the connection before using it in chat."}
         </p>
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">

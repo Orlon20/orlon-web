@@ -30,6 +30,7 @@ import { SquishSwitch } from "@/components/ui/squish-switch"
 import { toast } from "@/components/ui/toast"
 import {
   openConnectWindow,
+  reserveConnectWindow,
   useIntegrationDirectory,
   useIntegrations,
 } from "@/lib/integrations/use-integrations"
@@ -48,7 +49,8 @@ import {
 import Link from "next/link"
 import { useEffect, useState } from "react"
 
-const APP_CARD = "bg-card border-border/65 flex min-w-0 flex-col justify-between gap-4 rounded-2xl border p-4"
+const APP_CARD = "flex min-w-0 flex-col gap-3 px-4 py-3 sm:px-5"
+const APP_LIST = "divide-border/60 border-border/70 bg-card divide-y rounded-2xl border"
 
 export function AppsView() {
   const { isInitializing } = useOrlonAccount()
@@ -120,13 +122,13 @@ export function AppsView() {
     )
   }
 
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return (
       <div className={EMPTY_PAGE}>
         <EmptyState
           icon={<Blocks strokeWidth={1.8} />}
           title="Couldn't load apps"
-          description={query.error.message}
+          description="The app directory is temporarily unavailable. Try again or return to chat."
         >
           <button
             type="button"
@@ -160,30 +162,35 @@ export function AppsView() {
   }
 
   const connected = data.connected
-  const available = results.data?.apps.filter((app) => !app.connected) ?? []
+  const connectedSlugs = new Set(connected.map((app) => app.toolkitSlug))
+  const available = results.data?.apps.filter((app) => !app.connected && !connectedSlugs.has(app.slug)) ?? []
   const searching = searchInput.trim() !== debouncedSearch || results.isPending
   const activeCount = connected.filter((item) => item.enabled).length
 
   const handleConnect = async (slug: string, name: string) => {
+    const popup = reserveConnectWindow()
     setConnectingSlug(slug)
     try {
       const { redirectUrl } = await connect.mutateAsync(slug)
-      toast({
-        title: `Finish connecting ${name}`,
-        description: "Complete authorization in the pop-up window.",
-        status: "info",
-      })
       openConnectWindow(redirectUrl, () => {
-        setConnectingSlug((cur) => (cur === slug ? null : cur))
         void refresh()
-      })
-    } catch (error) {
-      setConnectingSlug((cur) => (cur === slug ? null : cur))
+      }, popup)
+      if (popup && !popup.closed) {
+        toast({
+          title: `Finish connecting ${name}`,
+          description: "Complete authorization in the new window, then return to Apps.",
+          status: "info",
+        })
+      }
+    } catch {
+      popup?.close()
       toast({
         title: `Couldn't connect ${name}`,
-        description: error instanceof Error ? error.message : "Try again.",
+        description: "Authorization couldn't start. Try again.",
         status: "error",
       })
+    } finally {
+      setConnectingSlug(null)
     }
   }
 
@@ -204,19 +211,14 @@ export function AppsView() {
   }
 
   return (
-    <WorkspacePage>
+    <WorkspacePage narrow>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-2.5 sm:justify-start">
             <div className="flex items-center gap-2.5">
-              <h1 className="text-[1.375rem] leading-7 font-medium tracking-tight">
+              <h1 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
                 Apps
               </h1>
-              {connected.length > 0 && (
-                <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums">
-                  {activeCount} active
-                </span>
-              )}
             </div>
             <div className="flex items-center gap-1.5 sm:hidden">
               <Button
@@ -234,12 +236,12 @@ export function AppsView() {
               </Button>
               <Link href="/" className={cn(EMPTY_PRIMARY, "min-h-9 px-3.5 text-xs pointer-coarse:min-h-11")}>
                 <SquarePen className="size-3.5 shrink-0" strokeWidth={1.8} />
-                Use in chat
+                {activeCount ? "Open chat" : "Back to chat"}
               </Link>
             </div>
           </div>
           <p className="text-muted-foreground mt-1 text-[0.875rem] leading-5">
-            Choose which apps Orlon can use in chat.
+            Connect your tools and choose which ones Orlon can use in chat.
           </p>
         </div>
 
@@ -259,26 +261,38 @@ export function AppsView() {
           </Button>
           <Link href="/" className={cn(EMPTY_PRIMARY, "min-h-9 px-3.5 text-xs pointer-coarse:min-h-11")}>
             <SquarePen className="size-3.5 shrink-0" strokeWidth={1.8} />
-            Use in chat
+            {activeCount ? "Open chat" : "Back to chat"}
           </Link>
         </div>
       </div>
 
-      {connected.length > 0 && (
-        <section aria-label="Installed apps" className="mt-6 sm:mt-7">
-          <div className="mb-2.5 flex items-baseline justify-between gap-2 sm:mb-3">
-            <h2 className="text-sm font-medium">Installed</h2>
-            <span className="text-muted-foreground hidden text-xs sm:inline">
-              Toggle any app on or off anytime
-            </span>
+      {query.isRefetchError && !query.isFetchNextPageError && (
+        <p role="status" className="border-border/70 text-muted-foreground mt-5 rounded-xl border px-4 py-3 text-sm">
+          Couldn’t refresh apps. Showing the last loaded connections.
+        </p>
+      )}
+
+      <section aria-labelledby="connected-apps-heading" className="mt-8 sm:mt-10">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="connected-apps-heading" className="text-lg font-semibold tracking-tight">Your connections</h2>
+          {connected.length > 0 && <span className="text-muted-foreground text-xs tabular-nums">{activeCount} of {connected.length} available in chat</span>}
+        </div>
+        {connected.length === 0 ? (
+          <div className="border-border/70 flex items-center gap-3 rounded-2xl border px-4 py-4 sm:px-5">
+            <span className="bg-muted text-muted-foreground grid size-10 shrink-0 place-items-center rounded-xl"><Blocks aria-hidden="true" className="size-5" strokeWidth={1.6} /></span>
+            <div>
+              <p className="text-sm font-medium">No apps connected</p>
+              <p className="text-muted-foreground mt-0.5 text-sm">Choose an app below to get started.</p>
+            </div>
           </div>
-          <ul className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+        ) : (
+          <ul className={APP_LIST}>
             {connected.map((item) => (
               <li
                 key={item.id}
-                className={APP_CARD}
+                className={cn(APP_CARD, "sm:flex-row sm:items-center sm:justify-between")}
               >
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <AppLogo name={item.name} logo={item.logo} size="lg" />
                     <div className="min-w-0">
@@ -312,7 +326,7 @@ export function AppsView() {
                   />
                 </div>
 
-                <div className="border-border/50 flex items-center justify-end border-t pt-2">
+                <div className="flex items-center justify-end">
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button
@@ -354,39 +368,34 @@ export function AppsView() {
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
 
-      <section aria-label="Discover apps" className="mt-7 sm:mt-8">
+      <section aria-labelledby="discover-apps-heading" className="mt-9 sm:mt-11">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-medium">
-              {connected.length > 0 ? "Add more apps" : "Connect an app"}
-            </h2>
-            <p className="text-muted-foreground text-xs">
-              Connect your workspace tools so Orlon can use them in chat.
-            </p>
+            <h2 id="discover-apps-heading" className="text-lg font-semibold tracking-tight">Browse apps</h2>
           </div>
           <SearchField label="Search apps" value={searchInput} onChange={setSearchInput} className="w-full sm:w-72" />
         </div>
 
         {searching ? (
           <p role="status" className="text-muted-foreground py-8 text-center text-sm">Searching apps…</p>
-        ) : results.isError ? (
+        ) : results.isError && !results.data ? (
           <div className="border-border/60 rounded-xl border p-6 text-center">
             <p role="status" className="text-muted-foreground text-sm">Couldn’t load search results.</p>
             <button className={cn(EMPTY_SECONDARY, "mt-3")} onClick={() => void results.refetch()}>Try again</button>
           </div>
-        ) : available.length === 0 ? (
+        ) : available.length === 0 && !results.hasNextPage ? (
           <div className="bg-card border-border/60 rounded-xl border px-4 py-10 text-center">
             <p role="status" className="text-muted-foreground text-sm wrap-anywhere">
               {debouncedSearch
                 ? `No matching apps found for “${debouncedSearch}”.`
-                : "Every listed app is already installed."}
+                 : "There are no other apps available to connect."}
             </p>
           </div>
         ) : (
-          <ul className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+          <ul className={APP_LIST}>
             {available.map((app) => {
               const connecting = connectingSlug === app.slug
               return (
@@ -398,21 +407,24 @@ export function AppsView() {
                     <div className="flex min-w-0 items-center gap-3">
                       <AppLogo name={app.name} logo={app.logo} size="lg" />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-medium">{app.name}</p>
+                        <div className="flex flex-wrap items-center gap-x-2">
+                          <p className="text-sm font-medium wrap-anywhere">{app.name}</p>
                           {app.status === "INITIATED" && (
                             <span className="bg-info/12 text-info rounded-full px-2 py-0.5 text-[11px] font-medium">
-                              Pending
+                              Awaiting authorization
                             </span>
                           )}
                         </div>
+                        <p className="text-muted-foreground mt-0.5 line-clamp-2 text-[13px] leading-5">
+                          {app.description || `Use ${app.name} in Orlon Chat.`}
+                        </p>
                       </div>
                     </div>
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
-                      disabled={connecting}
+                      disabled={connectingSlug !== null}
                       aria-label={`${connecting ? "Connecting" : "Connect"} ${app.name}`}
                       className="min-h-8 shrink-0 rounded-full px-3 text-xs font-medium pointer-coarse:min-h-11"
                       onClick={() => void handleConnect(app.slug, app.name)}
@@ -430,13 +442,20 @@ export function AppsView() {
                       )}
                     </Button>
                   </div>
-                  <p className="text-muted-foreground line-clamp-2 text-[13px] leading-5">
-                    {app.description || `Connect ${app.name} to use in Orlon Chat.`}
-                  </p>
                 </li>
               )
             })}
           </ul>
+        )}
+        {!searching && results.hasNextPage && (
+          <div className="mt-4 flex flex-col items-center gap-2">
+            {results.isFetchNextPageError && (
+              <p role="status" className="text-muted-foreground text-sm">Couldn’t load more apps. The apps above are still available.</p>
+            )}
+            <Button type="button" variant="secondary" disabled={results.isFetching} onClick={() => void results.fetchNextPage()}>
+              {results.isFetchingNextPage ? "Loading more apps…" : results.isFetchNextPageError ? "Retry loading more apps" : "Load more apps"}
+            </Button>
+          </div>
         )}
       </section>
     </WorkspacePage>

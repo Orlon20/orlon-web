@@ -123,7 +123,7 @@ export function extractConnectLinks(
     try {
       const parsed = new URL(candidateUrl)
       if (
-        (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+        parsed.protocol === "https:" &&
         !seen.has(parsed.href)
       ) {
         seen.add(parsed.href)

@@ -12,8 +12,47 @@ import {
   buildInstalledAppsSummary,
   extractComposioCall,
   isDeferredActionNarration,
+  orlonComposioStream,
   wantsComposioTools,
 } from "../app/api/chat/composio-stream.ts"
+import { canAutoRetry, describeChatError } from "../lib/chat-error.ts"
+
+test("an app session failure gives chat a recovery action and never auto-retries", async (t) => {
+  t.mock.method(console, "error", () => {})
+  t.mock.method(globalThis, "fetch", async (input) => {
+    const url = new URL(input)
+    if (url.pathname === "/v1/auth/me") {
+      return Response.json({ user: { username: "app-error-fixture", plan: "free" } })
+    }
+    assert.equal(url.pathname, "/api/v3/tool_router/session")
+    return Response.json({ message: "Private upstream detail" }, { status: 502 })
+  })
+  const previousKey = Reflect.get(process.env, "COMPOSIO_API_KEY")
+  process.env["COMPOSIO_API_KEY"] = "fixture"
+  t.after(() => {
+    if (previousKey === undefined) delete process.env["COMPOSIO_API_KEY"]
+    else Reflect.set(process.env, "COMPOSIO_API_KEY", previousKey)
+  })
+  const response = await orlonComposioStream({
+    request: new Request("https://orlon.org/api/chat", {
+      headers: { cookie: `orlon_session=${"c".repeat(40)}` },
+    }),
+    username: "app-error-fixture",
+    model: "orlon/auto",
+    messages: [{ role: "user", content: "List my GitHub repositories" }],
+    connectedApps: [{ id: "fixture", toolkitSlug: "github", name: "GitHub", logo: null, status: "ACTIVE", enabled: true }],
+    explicitAppsChoice: null,
+  })
+  assert.equal(response.status, 503)
+  const payload = await response.json()
+  assert.equal(payload.code, "APPS_UNAVAILABLE")
+  assert.doesNotMatch(payload.error, /Private upstream/)
+  const error = describeChatError({ phase: "reply", code: payload.code, status: response.status })
+  assert.equal(error.category, "apps")
+  assert.equal(error.action, "manage_apps")
+  assert.equal(error.retry, "reply")
+  assert.equal(canAutoRetry(error), false)
+})
 
 test("composioUserIdFor generates deterministic normalized external user ids", () => {
   assert.equal(composioUserIdFor("Alice_Dev"), "orlon_alice_dev")

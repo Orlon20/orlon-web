@@ -6,12 +6,15 @@ import { useMenuFocusReturn } from "@/app/hooks/use-menu-focus-return"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { SquishSwitch } from "@/components/ui/squish-switch"
+import { toast } from "@/components/ui/toast"
 import {
   Tooltip,
   TooltipContent,
@@ -197,58 +200,33 @@ export function ButtonPlusMenu({
             {onApps && (
               <>
                 <DropdownMenuSeparator className="my-1" />
-                {installedApps.length > 0 ? (
-                  <div
-                    className="px-1 py-1"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <div className="mb-1 flex items-center justify-between px-1.5">
-                      <span className="text-muted-foreground text-[11px] font-medium">
-                        Installed apps
-                      </span>
-                      <Link
-                        href="/apps"
-                        onClick={() => onApps()}
-                        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-full px-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-[3px]"
-                      >
-                        Manage
-                      </Link>
-                    </div>
-                    <div className="flex flex-col gap-0.5">
+                {installedApps.length > 0 && (
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-muted-foreground px-2.5 text-xs font-normal">Available in chat</DropdownMenuLabel>
                       {installedApps.map((app) => (
-                        <div
+                        <DropdownMenuCheckboxItem
                           key={app.id}
-                          className="hover:bg-accent/60 flex min-h-11 items-center justify-between gap-2 rounded-xl px-1.5 py-1.5"
+                          checked={app.enabled}
+                          disabled={integrations.toggle.isPending}
+                          onSelect={(event) => event.preventDefault()}
+                          onCheckedChange={(enabled) => integrations.toggle.mutate(
+                            { slug: app.toolkitSlug, enabled },
+                            { onError: () => toast({ title: `Couldn’t update ${app.name}`, description: "Try again in a moment.", status: "error" }) }
+                          )}
+                          className="min-h-9 gap-2 rounded-xl text-[13.5px] pointer-coarse:min-h-11"
                         >
-                          <div className="flex min-w-0 flex-1 items-center gap-2">
-                            <AppLogo name={app.name} logo={app.logo} size="sm" />
-                            <span className="truncate text-[13px] font-medium">
-                              {app.name}
-                            </span>
-                          </div>
-                          <SquishSwitch
-                            checked={app.enabled}
-                            disabled={integrations.toggle.isPending}
-                            ariaLabel={`Enable ${app.name}`}
-                            onChange={(enabled) =>
-                              integrations.toggle.mutate({
-                                slug: app.toolkitSlug,
-                                enabled,
-                              })
-                            }
-                          />
-                        </div>
+                          <AppLogo name={app.name} logo={app.logo} size="sm" />
+                          <span className="truncate">{app.name}</span>
+                        </DropdownMenuCheckboxItem>
                       ))}
-                    </div>
-                  </div>
-                ) : (
-                  <DropdownMenuItem asChild className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] max-md:min-h-11 pointer-coarse:min-h-11">
-                    <Link href="/apps" onClick={onApps}>
-                      <Blocks className="size-4" strokeWidth={1.8} />
-                      <span>Apps</span>
-                    </Link>
-                  </DropdownMenuItem>
+                  </DropdownMenuGroup>
                 )}
+                <DropdownMenuItem asChild className="gap-2.5 rounded-xl px-2.5 py-2 text-[13.5px] max-md:min-h-11 pointer-coarse:min-h-11">
+                  <Link href="/apps">
+                    <Blocks className="size-4" strokeWidth={1.8} />
+                    <span>{installedApps.length > 0 ? "Manage apps" : "Apps"}</span>
+                  </Link>
+                </DropdownMenuItem>
               </>
             )}
             {(canImprove || isImproving) && (

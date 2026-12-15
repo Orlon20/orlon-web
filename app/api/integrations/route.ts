@@ -28,12 +28,13 @@ export async function GET(request: Request) {
   const url = new URL(request.url)
   const search = url.searchParams.get("q")?.slice(0, 80) ?? ""
   const cursor = url.searchParams.get("cursor")?.slice(0, 200) ?? undefined
+  const refreshConnections = !search && !cursor && url.searchParams.get("refresh") === "1"
   const rawLimit = Number(url.searchParams.get("limit") ?? "24")
   const limit = Number.isFinite(rawLimit) ? Math.min(40, Math.max(6, Math.round(rawLimit))) : 24
 
   try {
     const [directory, prefs] = await Promise.all([
-      listIntegrationDirectory(session.user.username, { search, limit, cursor }),
+      listIntegrationDirectory(session.user.username, { search, limit, cursor, refreshConnections }),
       getUserIntegrationPrefs(session.user.username),
     ])
     return json({

@@ -13,6 +13,7 @@ import { deviceCookie, deviceId, getSession } from "@/lib/orlon/session"
 import { buildSystemPrompt } from "@/lib/prompt/build"
 import { orlonThinkingFields, type ThinkingEffort } from "@/lib/thinking-effort/config"
 import { createDataStreamResponse, formatDataStreamPart, jsonSchema, tool, type FinishReason, type ToolSet } from "ai"
+import { createErrorResponse } from "./utils"
 
 const MAX_TOOL_STEPS = 10
 const MAX_RESULT_CHARS = 14_000
@@ -437,9 +438,15 @@ export async function orlonComposioStream(options: {
     })
   }
   const composioUserId = composioUserIdFor(options.username)
-  const sessionId = await ensureToolRouterSession(composioUserId, {
-    enableToolkits: activeSlugs,
-  })
+  let sessionId: string
+  try {
+    sessionId = await ensureToolRouterSession(composioUserId, {
+      enableToolkits: activeSlugs,
+    })
+  } catch (error) {
+    console.error("Connected app session setup failed", error instanceof Error ? error.name : "UnknownError")
+    return createErrorResponse({ code: "APPS_UNAVAILABLE", statusCode: 503 })
+  }
 
   const prompt = buildSystemPrompt({
     messages: options.messages,
@@ -498,14 +505,25 @@ export async function orlonComposioStream(options: {
     activeSlugs
   )
 
+  const turnGuidance = [prompt.turn, composioInstructions, preDiscoveredTools]
+    .filter(Boolean)
+    .join("\n\n")
+  const lastUserIdx = history.reduce(
+    (last, m, idx) => (m.role === "user" ? idx : last),
+    -1
+  )
   const conversationMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
     { role: "system", content: prompt.standing },
-    {
-      role: "system",
-      content: [prompt.turn, composioInstructions, preDiscoveredTools].filter(Boolean).join("\n\n"),
-    },
-    ...history,
   ]
+  for (let i = 0; i < history.length; i++) {
+    if (i === lastUserIdx && turnGuidance) {
+      conversationMessages.push({ role: "system", content: turnGuidance })
+    }
+    conversationMessages.push(history[i])
+  }
+  if (lastUserIdx < 0 && turnGuidance) {
+    conversationMessages.push({ role: "system", content: turnGuidance })
+  }
 
   return createDataStreamResponse({
     headers: {

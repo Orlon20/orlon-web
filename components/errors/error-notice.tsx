@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import type { NormalizedError } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 import {
+  Blocks,
   CircleAlert,
   Cpu,
   FileWarning,
@@ -22,6 +23,7 @@ import { motion } from "motion/react"
 import { useEffect, useState, type ReactNode } from "react"
 
 const ICONS = {
+  apps: Blocks,
   rate_limit: Timer,
   provider: ServerCrash,
   model: Cpu,

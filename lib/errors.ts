@@ -8,6 +8,7 @@ export type ErrorCategory =
   | "provider"
   | "model"
   | "connection"
+  | "apps"
   | "usage"
   | "empty"
   | "image"
@@ -17,7 +18,7 @@ export type ErrorCategory =
   | "too_long"
   | "unknown"
 
-export type ErrorAction = "plans" | "signin" | "new_chat" | "edit"
+export type ErrorAction = "plans" | "signin" | "new_chat" | "edit" | "manage_apps"
 
 export type NormalizedError = {
   /** Stable request id. The same request always maps to this id. */
@@ -203,6 +204,18 @@ export function normalizeError({
       retry,
       retryAfterMs: retryAfterFrom(raw),
     })
+
+  if (surface === "chat" && normalizedCode === "apps_unavailable") {
+    return {
+      ...base,
+      category: "apps",
+      title: "Couldn't reach connected apps",
+      message: "Orlon couldn't start the app session. Try again or check your connections in Apps.",
+      retry,
+      retryAfterMs: 0,
+      action: "manage_apps",
+    }
+  }
 
   if (
     AUTH.has(normalizedCode) ||
