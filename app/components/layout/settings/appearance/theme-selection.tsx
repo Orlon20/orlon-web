@@ -481,7 +481,7 @@ export function ThemeSelection() {
       </Group>
 
       {oruEnabled && customizeOru && (
-        <div lang="en" className="pt-1">
+        <div className="pt-1">
           <MascotSettings />
         </div>
       )}

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { CHAT_LANGUAGES } from "../lib/chat-language.ts"
+import { ORU_PREVIEW_POSES, settingsOruCopy } from "../lib/settings-oru-copy.ts"
 import {
   DEVICE_PREFS_COOKIE,
   devicePrefsSeedScript,
@@ -8,6 +10,11 @@ import {
 } from "../lib/user-preference-store/device-cookie.ts"
 import {
   DEFAULT_ORU_CUSTOMIZATION,
+  ORU_ACCESSORY_OPTIONS,
+  ORU_MOTION_OPTIONS,
+  ORU_PLACEMENT_OPTIONS,
+  ORU_SIZE_OPTIONS,
+  ORU_TINT_OPTIONS,
   getOruComposerDimensions,
   getOruGreetingSizeClasses,
   resolveEffectiveOruMotion,
@@ -19,6 +26,28 @@ import {
   sanitizeOruTint,
   shouldShowOruOnSurface,
 } from "../lib/orlon/oru-preferences-config.ts"
+
+test("every language labels all Oru preview poses and persisted options", () => {
+  const groups = {
+    poses: ORU_PREVIEW_POSES,
+    placements: ORU_PLACEMENT_OPTIONS.map(({ value }) => value),
+    motions: ORU_MOTION_OPTIONS.map(({ value }) => value),
+    sizes: ORU_SIZE_OPTIONS.map(({ value }) => value),
+    accessories: ORU_ACCESSORY_OPTIONS.map(({ value }) => value),
+    colors: ORU_TINT_OPTIONS.map(({ value }) => value),
+  }
+  assert.deepEqual(Object.keys(settingsOruCopy), Object.keys(CHAT_LANGUAGES))
+  for (const [language, copy] of Object.entries(settingsOruCopy)) {
+    for (const [group, ids] of Object.entries(groups)) {
+      assert.deepEqual(Object.keys(copy[group]).sort(), [...ids].sort(), `${language}: ${group}`)
+      for (const label of Object.values(copy[group]).flat()) assert.ok(label.trim())
+    }
+    for (const value of Object.values(copy)) {
+      if (typeof value === "string") assert.ok(value.trim())
+    }
+    if (language !== "en") assert.notEqual(copy.preview, settingsOruCopy.en.preview)
+  }
+})
 
 test("Oru preference sanitizers keep valid values and fall back on invalid input", () => {
   assert.equal(sanitizeOruPlacement("both"), "both")
