@@ -6,7 +6,9 @@ import {
   getMany,
   keys,
   setMany,
+  update,
 } from "idb-keyval"
+import type { Chats } from "./types"
 
 let dbInitPromise: Promise<void> | null = null
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -289,6 +291,24 @@ export async function writeToIndexedDBStrict<T extends { id: string | number }>(
     ? data.map((item) => [item.id, item])
     : [[data.id, data]]
   await setMany(entries, store)
+}
+
+/** Change one existing chat without writing an old snapshot over other edits. */
+export async function patchCachedChat(
+  id: string,
+  patch: Partial<Pick<Chats, "model" | "pinned" | "pinned_at">>
+) {
+  await ensureDbReady()
+  const store = stores.chats
+  if (!store) throw new Error("Browser storage is not ready.")
+  await update<Chats>(
+    id,
+    (chat) => {
+      if (!chat) throw new Error("This chat is no longer on this device.")
+      return { ...chat, ...patch }
+    },
+    store
+  )
 }
 
 /** Clear the live chat copy, keeping account vaults and the active-owner key. */
