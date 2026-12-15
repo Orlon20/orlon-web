@@ -515,6 +515,27 @@ export async function uploadedCodeArtifactSize(key: string) {
   return (await stat(location).catch(() => undefined))?.size
 }
 
+/** Hash the stored bytes using a stream; installers can exceed the worker's memory limit. */
+export async function uploadedCodeArtifactSha512(key: string) {
+  const hash = createHash("sha512")
+  const bucket = await getDownloadsBucket()
+  if (bucket) {
+    const object = await bucket.get(key)
+    if (!object) return undefined
+    await object.body.pipeTo(
+      new WritableStream<Uint8Array>({
+        write(chunk) {
+          hash.update(chunk)
+        },
+      })
+    )
+  } else {
+    const location = path.join(/*turbopackIgnore: true*/ releaseStorageDir(), key)
+    for await (const chunk of createReadStream(location)) hash.update(chunk)
+  }
+  return hash.digest("base64")
+}
+
 export function buildElectronManifestYaml(
   release: CodeReleaseState,
   artifact: CodeArtifactInfo,
