@@ -27,7 +27,7 @@ import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { ChevronDown, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 /**
  * The open conversation's title, centred in the header, with the actions a
@@ -44,6 +44,8 @@ export function ChatTitleMenu({ className }: { className?: string }) {
   const [renaming, setRenaming] = useState(false)
   const [draft, setDraft] = useState("")
   const [deleting, setDeleting] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const openingFind = useRef(false)
 
   const title = chat?.title?.trim() || copy.newChat
 
@@ -68,18 +70,32 @@ export function ChatTitleMenu({ className }: { className?: string }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
+                  ref={triggerRef}
                   type="button"
-                  aria-label={`Chat options for ${title}`}
+                  lang={language}
+                  aria-label={`${copy.chatOptions}: ${title}`}
                   className="text-foreground/90 hover:bg-accent data-[state=open]:bg-accent focus-visible:ring-ring flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-2.5 pl-3.5 text-[14px] font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:h-11"
                 >
                   <span className="truncate">{title}</span>
                   <ChevronDown className="text-muted-foreground size-3.5 shrink-0" strokeWidth={2} />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent lang={language} align="center" sideOffset={6} className="w-52">
+              <DropdownMenuContent
+                lang={language}
+                align="center"
+                sideOffset={6}
+                className="w-60"
+                onCloseAutoFocus={(event) => {
+                  if (!openingFind.current) return
+                  openingFind.current = false
+                  event.preventDefault()
+                  triggerRef.current?.focus({ preventScroll: true })
+                  window.dispatchEvent(new Event(OPEN_CONVERSATION_FIND))
+                }}
+              >
                 <DropdownMenuItem
                   lang={language}
-                  onSelect={() => window.dispatchEvent(new Event(OPEN_CONVERSATION_FIND))}
+                  onSelect={() => { openingFind.current = true }}
                 >
                   <Search className="size-4" />
                   {copy.find}

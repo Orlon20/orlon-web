@@ -25,6 +25,29 @@ test('literal matches include original case and nearby context deep in answers',
   assert.deepEqual(findMessages(messages, 'missing'), [])
 })
 
+test('attachment names are searchable even when the message has a prompt', () => {
+  const chat = [
+    { id: 'a', role: 'user', content: 'Compare these notes', experimental_attachments: [{ name: 'Q4 [Draft].pdf' }] },
+    { id: 'b', role: 'assistant', content: 'The Q4 draft has three sections' },
+  ]
+  const hits = findMessages(chat, 'q4 [draft]')
+  assert.equal(hits.length, 1)
+  assert.equal(hits[0].id, 'a')
+  assert.equal(hits[0].source, 'attachment')
+  assert.equal(hits[0].match, 'Q4 [Draft]')
+  assert.equal(hits[0].after, '.pdf')
+  assert.equal(findMessages(chat, 'compare')[0].source, 'message')
+  assert.equal(findMessages(chat, '')[0].after, 'Compare these notes')
+})
+
+test('a matching message takes precedence over its attachment and appears only once', () => {
+  const chat = [{ id: 'a', role: 'user', content: 'See the report', experimental_attachments: [{ name: 'report.pdf' }] }]
+  const hits = findMessages(chat, 'report')
+  assert.equal(hits.length, 1)
+  assert.equal(hits[0].source, 'message')
+  assert.equal(hits[0].before, 'See the ')
+})
+
 test('draft restoration follows the active chat key after editing another chat', () => {
   const storage = { getItem: (key) => ({ 'chat-draft-a': 'new A', 'chat-draft-b': 'saved B' }[key] ?? null) }
   const first = restoreChatDraft(storage, 'chat-draft-a', null)

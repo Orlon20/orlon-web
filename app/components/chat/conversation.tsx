@@ -158,7 +158,7 @@ export function Conversation({
           dismissKeyboard()
         }}
         className={cn(
-          "orlon-conversation-fade relative min-h-0 w-full flex-1 overscroll-y-contain max-md:mt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))]",
+          "orlon-conversation-fade relative min-h-0 w-full flex-1 overscroll-y-contain max-md:mt-[calc(var(--spacing-app-header)+env(safe-area-inset-top))] [&_[data-chat-message]]:scroll-mt-2 md:[&_[data-chat-message]]:scroll-mt-14 [&_[data-chat-message]:focus]:rounded-xl [&_[data-chat-message]:focus]:ring-2 [&_[data-chat-message]:focus]:ring-ring/55 [&_[data-chat-message]:focus]:ring-inset",
           animateOnMount &&
             "animate-in fade-in-0 duration-200 motion-reduce:animate-none"
         )}
