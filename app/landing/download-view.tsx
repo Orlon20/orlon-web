@@ -370,7 +370,10 @@ export function DownloadView() {
                       onKeyDown={onPlatformKeyDown}
                       onClick={() => setPickedPlatform(tab.id)}
                       className={cn(
-                        "ease-standard flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-inset pointer-coarse:h-11",
+                        "ease-standard flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-inset pointer-coarse:h-11",
+                        // Detecting the visitor's device swaps the server's default tab on load; that swap is instant
+                        // so two tabs never look half-selected. Only a visitor's own pick animates.
+                        pickedPlatform !== null && "transition-[background-color,color,box-shadow] duration-150",
                         active
                           ? "bg-[#f4f4f5] text-[#09090b] shadow-sm"
                           : "text-white/65 hover:bg-white/[0.06] hover:text-white"

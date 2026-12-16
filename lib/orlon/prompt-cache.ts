@@ -1,3 +1,4 @@
+import { isMartLLMChatRequest, withMartLLMBackups } from "@/lib/martllm-backups"
 /**
  * Prefix-caching breakpoints for OpenAI-compatible gateways (MartLLM / GPU Router).
  *
@@ -157,11 +158,11 @@ export const gatewayCachedFetch: typeof fetch = async (input, init) => {
     try {
       const parsed = JSON.parse(init.body) as Record<string, unknown>
       const modelId = typeof parsed?.model === "string" ? parsed.model : ""
-      if (modelId && supportsGatewayCacheControl(modelId)) {
-        const updated = injectGatewayCacheControl(parsed, modelId)
-        if (updated !== parsed) {
-          return fetch(input, { ...init, body: JSON.stringify(updated) })
-        }
+      const cached = modelId && supportsGatewayCacheControl(modelId) ? injectGatewayCacheControl(parsed, modelId) : parsed
+      // MartLLM chat requests carry backup models so a model nobody sells cheaply enough right now still answers.
+      const updated = isMartLLMChatRequest(input) ? withMartLLMBackups(cached) : cached
+      if (updated !== parsed) {
+        return fetch(input, { ...init, body: JSON.stringify(updated) })
       }
     } catch {
       // Fall through to unmodified fetch on non-JSON bodies.

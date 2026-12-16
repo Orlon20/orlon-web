@@ -1,3 +1,4 @@
+import { withMartLLMBackups } from "@/lib/martllm-backups"
 import { readGpuRouterModelState } from "@/lib/admin/gpurouter-model-store"
 import { readMartLLMModelState } from "@/lib/admin/martllm-model-store"
 import { GPU_ROUTER_BASE_URL } from "@/lib/gpurouter"
@@ -272,7 +273,8 @@ export async function POST(
   // upstream errors surface as a clean OpenAI-shaped JSON error.
   const wantsStream = payload.stream === true
   const prepared = prepareGatewayPayload(payload, catalogId)
-  const body = JSON.stringify(prepared)
+  // MartLLM requests carry backup models so a model nobody sells cheaply enough right now still answers.
+  const body = JSON.stringify(gateway.prefix === "martllm:" ? withMartLLMBackups(prepared) : prepared)
 
   let upstream: Response
   try {
