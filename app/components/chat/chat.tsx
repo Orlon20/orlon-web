@@ -151,7 +151,11 @@ export function Chat({
   const { user } = useUser()
   const { preferences } = useUserPreferences()
   const [stageGrid] = useDevicePreference("stage-grid")
-  const { draftValue, clearDraft } = useChatDraft(chatId)
+  const { draftValue, setDraftValue, clearSentDraft } = useChatDraft(
+    chatId,
+    Boolean(currentChat),
+    searchParams.get("prompt")
+  )
 
   // File upload functionality
   const {
@@ -246,6 +250,8 @@ export function Chat({
   } = useChatCore({
     initialMessages,
     draftValue,
+    setDraftValue,
+    clearSentDraft,
     cacheAndAddMessage,
     chatId,
     user,
@@ -257,7 +263,6 @@ export function Chat({
     ensureChatExists,
     handleFileUploads,
     selectedModel,
-    clearDraft,
     bumpChat,
     project: projectBody,
     onReplyFinished: finishFirstReply,

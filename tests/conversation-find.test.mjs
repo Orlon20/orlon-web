@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { findMessages } from '../lib/conversation-find.ts'
-import { restoreChatDraft } from '../lib/chat-draft.ts'
+import { ORLON_ANNOTATION } from '../lib/orlon/chat-annotations.ts'
 
 const messages = [
   {id:'a', role:'system', content:'hidden [x]'},
@@ -48,13 +48,11 @@ test('a matching message takes precedence over its attachment and appears only o
   assert.equal(hits[0].before, 'See the ')
 })
 
-test('draft restoration follows the active chat key after editing another chat', () => {
-  const storage = { getItem: (key) => ({ 'chat-draft-a': 'new A', 'chat-draft-b': 'saved B' }[key] ?? null) }
-  const first = restoreChatDraft(storage, 'chat-draft-a', null)
-  assert.equal(first.value, 'new A')
-  const edited = { value: null, dirtyStorageKey: 'chat-draft-a' }
-  const switched = restoreChatDraft(storage, 'chat-draft-b', edited.dirtyStorageKey)
-  assert.equal(switched.value, 'saved B')
-  const sameKey = restoreChatDraft(storage, 'chat-draft-b', 'chat-draft-b')
-  assert.equal(sameKey.value, null)
+test('search indexes the displayed reply instead of the discarded draft', () => {
+  const chat = [{
+    id: 'answer', role: 'assistant', content: 'Discarded reply',
+    annotations: [{ type: ORLON_ANNOTATION.done, content: 'The revised\n\nanswer.' }],
+  }]
+  assert.deepEqual(findMessages(chat, 'discarded'), [])
+  assert.equal(findMessages(chat, 'revised answer')[0]?.match, 'revised answer')
 })
