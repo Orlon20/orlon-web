@@ -68,6 +68,7 @@ import { runMonidForTurn } from "@/lib/integrations/monid"
 import { abandonedTurnOf, closeLookups, FIRST_WORDS_HEDGE_MS, firstResponding, hedgeBackupModel, hedgeFirstText, isLookupProgress, SEARCHED_HEDGE_MS, SEARCHED_WRITING_HEDGE_MS, startsWriting } from "@/lib/orlon/hedge"
 import { sourcesIn, workersAiBackup } from "@/lib/orlon/workers-ai-backup"
 import { orlonPipelineStream, trimAbandonedTurn, type ResearchDepth } from "./orlon-pipeline"
+import { DEEPSEEK_1214_CHAT } from "@/lib/orlon/deepseek-1214"
 import { createErrorResponse, extractErrorMessage } from "./utils"
 import {
   composioUserIdFor,
@@ -619,7 +620,10 @@ export async function POST(req: Request) {
     // Route all hosted models through the Orlon API pipeline (sources, research, Smart UI, unified billing);
     // only explicit local Ollama models and GPU Router / MartLLM models
     // (direct SDK, never pipeline-hosted) use a direct local SDK adapter.
+    // DeepSeek 1214 is metered by the private Orlon pipeline despite its gateway-prefixed ID.
+    const exactDeepSeek = model === DEEPSEEK_1214_CHAT
     const isDirectLocalModel =
+      !exactDeepSeek &&
       modelConfig?.apiSdk &&
       (modelConfig.providerId === "ollama" ||
         modelConfig.providerId === "gpu-router" ||
@@ -693,7 +697,7 @@ export async function POST(req: Request) {
       // search gets its lookup time first, and the backup is handed what it
       // found. Research and files are real work before the first word, so they
       // are left alone.
-      const mayHedge = !deepConfirmed && !hasFileAttachment && !searchDepth
+      const mayHedge = !exactDeepSeek && !deepConfirmed && !hasFileAttachment && !searchDepth
       const hedgeEligible = mayHedge && !allowWeb && !monidTurn
       const pipelineAbort = new AbortController()
       const pipelineRequest = mayHedge
@@ -706,6 +710,7 @@ export async function POST(req: Request) {
       const result = await orlonPipelineStream({
         request: pipelineRequest,
         model,
+        allowModelFallback: exactDeepSeek ? false : undefined,
         messages,
         customInstructions: Boolean(instructions || project?.instructions),
         instructions: pureOpeningGreeting
@@ -750,7 +755,7 @@ export async function POST(req: Request) {
         // reached, answer through the public chat API instead of leaving the
         // composer broken. Plan, limit and permission failures are not
         // connectivity problems and are never bypassed this way.
-        if (shouldUseDirectChat(result)) {
+        if (!exactDeepSeek && shouldUseDirectChat(result)) {
           logChatFailure("orlon-pipeline-fallback", result.code, result.status)
           const memories = await directMemories()
           const askDirect = (request: Request, backup = false) =>

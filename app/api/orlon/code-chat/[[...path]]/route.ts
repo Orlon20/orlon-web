@@ -5,6 +5,7 @@ import { resolveGpuRouterApiKey } from "@/lib/gpurouter-server"
 import { MARTLLM_BASE_URL } from "@/lib/martllm"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { safeUpstreamMessage } from "@/lib/orlon/error-text"
+import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
 import { sanitizePublicDescription } from "@/lib/orlon/provider-label"
 import { getSession, isValidToken, SESSION_COOKIE } from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
@@ -359,9 +360,14 @@ export async function POST(
     "X-Content-Type-Options": "nosniff",
   })
   const contentType = upstream.headers.get("content-type")
+  if (wantsStream && (!upstream.body || !contentType?.toLowerCase().includes("text/event-stream"))) {
+    await upstream.body?.cancel().catch(() => {})
+    return openAIError("The model did not return a response stream. Try again.", 502, "invalid_upstream_stream")
+  }
   if (contentType) headers.set("Content-Type", contentType)
   const retryAfter = upstream.headers.get("retry-after")
   if (retryAfter) headers.set("Retry-After", retryAfter)
 
-  return new NextResponse(upstream.body, { status: upstream.status, headers })
+  const stream = wantsStream && upstream.body ? normalizeGatewayStream(upstream.body) : upstream.body
+  return new NextResponse(stream, { status: upstream.status, headers })
 }

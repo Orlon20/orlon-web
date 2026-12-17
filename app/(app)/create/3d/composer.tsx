@@ -25,6 +25,7 @@ import type { MascotMood } from "@/components/icons/orlon-mascot"
 import type { OruAccessory } from "@/lib/orlon/oru-preferences"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { ModelSelector } from "@/components/common/model-selector/base"
+import { DEEPSEEK_1214_CHAT } from "@/lib/orlon/deepseek-1214"
 import {
   canFocusUnprompted,
   PromptInput,
@@ -406,6 +407,7 @@ export function Create3DComposer({
                 <ModelSelector
                   selectedModelId={modelId}
                   setSelectedModelId={onModelChange}
+                  excludeModelId={DEEPSEEK_1214_CHAT}
                   menuAlign={compact && isDesktop ? "end" : "start"}
                   extraControl={
                     showQuality ? (

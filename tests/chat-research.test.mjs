@@ -1,6 +1,27 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { orlonPipelineStream, recapOf } from "../app/api/chat/orlon-pipeline.ts"
+import { DEEPSEEK_1214_CHAT } from "../lib/orlon/deepseek-1214.ts"
+
+test("the saved chat pipeline forwards the exact model and disables upstream substitution when requested", async (t) => {
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    assert.equal(new URL(input).pathname, "/api/chat/stream")
+    const body = JSON.parse(init.body)
+    assert.equal(body.model, DEEPSEEK_1214_CHAT)
+    assert.equal(body.allow_model_fallback, false)
+    return new Response('event: delta\ndata: {"text":"OK"}\n\nevent: done\ndata: {"finish":"stop"}\n\n', {
+      headers: { "content-type": "text/event-stream" },
+    })
+  })
+  const result = await orlonPipelineStream({
+    request: new Request("http://localhost:3100/api/chat"),
+    model: DEEPSEEK_1214_CHAT,
+    allowModelFallback: false,
+    messages: [{ role: "user", content: "Reply with OK." }],
+  })
+  assert.equal(result.type, "response")
+  assert.match(await result.response.text(), /0:"OK"/)
+})
 
 test("restoring history keeps the first goal and newest details within budget", () => {
   const original = { role: "user", content: "Plan a museum exhibit." }

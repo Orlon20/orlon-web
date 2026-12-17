@@ -44,6 +44,7 @@ export type ResearchDepth = "quick" | "standard" | "research" | "deep"
 export type PipelineOptions = {
   request: Request
   model: string
+  allowModelFallback?: false
   messages: IncomingMessage[]
   /** The person's own instructions and the project's, already combined. */
   instructions?: string
@@ -373,6 +374,7 @@ export async function orlonPipelineStream(
     ...(options.skipResearch ? { research_depth: "quick" } : {}),
     ...(clientId ? { client_id: clientId } : {}),
     ...(options.model ? { model: options.model } : {}),
+    ...(options.allowModelFallback === false ? { allow_model_fallback: false } : {}),
     ...(instructions ? { instructions } : {}),
     ...(options.customInstructions !== undefined ? { custom_instructions: options.customInstructions } : {}),
     ...(options.timeZone ? { timezone: options.timeZone } : {}),

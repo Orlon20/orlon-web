@@ -59,6 +59,7 @@ import { ProModelDialog } from "./pro-dialog"
 type ModelSelectorProps = {
   selectedModelId: string
   setSelectedModelId: (modelId: string) => void
+  excludeModelId?: string
   className?: string
   /** Which edge of the button the menu lines up with. "end" when the button
       sits at the right of the composer, so the menu stays on screen. */
@@ -170,6 +171,7 @@ function readRememberedModel() {
 export function ModelSelector({
   selectedModelId,
   setSelectedModelId,
+  excludeModelId,
   className,
   menuAlign = "start",
   extraControl,
@@ -309,12 +311,12 @@ export function ModelSelector({
   const filteredModels = useMemo(
     () =>
       filterAndSortModels(
-        models,
+        excludeModelId ? models.filter((model) => model.id !== excludeModelId) : models,
         favoriteModels || [],
         searchQuery,
         isModelHidden
       ),
-    [models, favoriteModels, searchQuery, isModelHidden]
+    [models, favoriteModels, searchQuery, isModelHidden, excludeModelId]
   )
   const groupedModels = useMemo(
     () => groupModelsByProvider(filteredModels),
