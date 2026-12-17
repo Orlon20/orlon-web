@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
+import { POST } from "../app/api/orlon/create3d/[[...path]]/route.ts"
+import { generateCsrfToken } from "../lib/csrf.ts"
+import { MODEL_DEFAULT } from "../lib/config.ts"
+import { DEEPSEEK_1214_CHAT } from "../lib/orlon/deepseek-1214.ts"
+import { SESSION_COOKIE } from "../lib/orlon/session.ts"
 import { CHAT_MODEL3D, chatModel3dOf, extractChatModel3d } from "../lib/create3d/chat.ts"
 import {
   analyzePrintReadiness,
@@ -11,6 +16,36 @@ import {
   summarizeDimensions,
 } from "../lib/create3d/inspect.ts"
 import { normalizeInlineUiFences } from "../lib/message-format.ts"
+
+test("3D builds from stale tabs retry on Auto, leaving other selections unchanged", async (t) => {
+  const originalSecret = process.env.CSRF_SECRET
+  process.env.CSRF_SECRET = "local-3d-test-csrf-secret"
+  t.after(() => {
+    if (originalSecret === undefined) delete process.env.CSRF_SECRET
+    else process.env.CSRF_SECRET = originalSecret
+  })
+  const csrf = generateCsrfToken()
+  const forwarded = t.mock.method(globalThis, "fetch", async () => new Response("event: done\ndata: {}\n\n", {
+    headers: { "Content-Type": "text/event-stream" },
+  }))
+  const base = { prompt: "mouse", quality: "draft" }
+  for (const model of [DEEPSEEK_1214_CHAT, "supported-model", undefined]) {
+    const response = await POST(new Request("https://orlon.test/api/orlon/create3d/stream", {
+      method: "POST",
+      headers: {
+        origin: "https://orlon.test",
+        cookie: `${SESSION_COOKIE}=${"1".repeat(40)}; csrf_token=${csrf}`,
+        "x-csrf-token": csrf,
+      },
+      body: JSON.stringify({ ...base, model }),
+    }), { params: Promise.resolve({ path: ["stream"] }) })
+    assert.equal(response.status, 200)
+    await response.text()
+  }
+  assert.deepEqual(forwarded.mock.calls.map(({ arguments: [, init] }) => JSON.parse(init.body)), [
+    { ...base, model: MODEL_DEFAULT }, { ...base, model: "supported-model" }, base,
+  ])
+})
 
 const makePart = (overrides = {}) => ({
   type: "box",

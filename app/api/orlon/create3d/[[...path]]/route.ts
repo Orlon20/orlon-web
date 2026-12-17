@@ -1,5 +1,7 @@
 import { webFetch } from "@/lib/orlon/legacy-web"
 import { errorReference } from "@/lib/errors"
+import { MODEL_DEFAULT } from "@/lib/config"
+import { DEEPSEEK_1214_CHAT } from "@/lib/orlon/deepseek-1214"
 import { fail, readBoundedText } from "@/lib/orlon/route-utils"
 import {
   assertSameOrigin,
@@ -54,6 +56,13 @@ async function forward(request: Request, parts: string[]) {
     const text = await readBoundedText(request, limit)
     if (text === null) return fail(413, "That request is too large.")
     body = text
+    if (parts[0] === "stream") {
+      // Already-open tabs can still submit or retry with the old picker selection.
+      const build = parseBuildBody(text)
+      if (build?.model === DEEPSEEK_1214_CHAT) {
+        body = JSON.stringify({ ...build, model: MODEL_DEFAULT })
+      }
+    }
   }
 
   const { device, fresh } = deviceId(request)
@@ -113,6 +122,15 @@ async function forward(request: Request, parts: string[]) {
 }
 
 type Ctx = { params: Promise<{ path?: string[] }> }
+function parseBuildBody(text: string): { model?: unknown } | null {
+  try {
+    return JSON.parse(text)
+  } catch {
+    // Let the build service handle invalid JSON as before.
+    return null
+  }
+}
+
 const handle = async (request: Request, { params }: Ctx) =>
   forward(request, (await params).path ?? [])
 
