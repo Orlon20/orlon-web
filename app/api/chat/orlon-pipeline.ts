@@ -690,7 +690,7 @@ export async function orlonPipelineStream(
         return { ...turn, elapsedMs: Date.now() - startedAt }
       }
 
-      let result = await pump(first, false, options.extraSources ?? [])
+      let result = await pump(first, true, options.extraSources ?? [])
 
       // A turn can come back with nothing at all: some routes spend the whole
       // output budget on hidden reasoning and report `finish: length` with no
@@ -735,13 +735,11 @@ export async function orlonPipelineStream(
               effort: "low",
             }).catch(() => null)
           : null
-        const previous = result
         if (again?.ok && again.body) {
           annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "completed" } })
-          result = await pump(again.body, false, options.extraSources ?? [])
+          result = await pump(again.body, true, options.extraSources ?? [])
         } else {
           annotate({ type: ORLON_ANNOTATION.activity, step: { id: "retry", phase: "retry", state: "failed" } })
-          annotate({ ...previous.done, content: previous.text })
         }
       }
 
@@ -751,12 +749,23 @@ export async function orlonPipelineStream(
           /!\[[^\]]*\]\([^)]+\)|```(?:orlon-images|orlon_images|orlon-ui)\b/i.test(
             result.text
           )
+        let appendedGallery = ""
         if (imageQuery && !hasRenderedImage) {
-          const fallbackBlock = `\n\n\`\`\`orlon-images\n${JSON.stringify({
+          appendedGallery = `\n\n\`\`\`orlon-images\n${JSON.stringify({
             query: imageQuery,
             count: 4,
           })}\n\`\`\`\n`
-          writer.write(formatDataStreamPart("text", fallbackBlock))
+          writer.write(formatDataStreamPart("text", appendedGallery))
+        }
+        if (result.done) {
+          const finalContent =
+            typeof result.done.content === "string" && appendedGallery
+              ? `${result.done.content}${appendedGallery}`.slice(0, 200_000)
+              : result.done.content
+          annotate({
+            ...result.done,
+            ...(finalContent !== undefined ? { content: finalContent } : {}),
+          })
         }
         writer.write(
           formatDataStreamPart("finish_message", {

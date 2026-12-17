@@ -149,12 +149,17 @@ function AnalyticsContent() {
     const previousSuccess = before.requests
       ? (before.requests - before.errors) / before.requests
       : null
+    const previousOffset = current.length - previous.length
     const trend = (value: (day: (typeof current)[number]) => number) =>
-      current.map((day, index) => ({
-        label: day.day.slice(5),
-        current: value(day),
-        previous: previous[index] ? value(previous[index]) : undefined,
-      }))
+      current.map((day, index) => {
+        const earlier =
+          index >= previousOffset ? previous[index - previousOffset] : undefined
+        return {
+          label: day.day.slice(5),
+          current: value(day),
+          previous: earlier ? value(earlier) : undefined,
+        }
+      })
 
     return {
       data,
@@ -231,7 +236,7 @@ function AnalyticsContent() {
 
   const planRows = Object.entries(now.byPlan)
     .map(([plan, count]) => ({
-      label: plan[0].toUpperCase() + plan.slice(1),
+      label: plan ? plan[0].toUpperCase() + plan.slice(1) : "Unknown",
       value: count,
     }))
     .sort((a, b) => b.value - a.value)
@@ -337,7 +342,11 @@ function AnalyticsContent() {
           }
           hint={`${formatNumber(now.errors)} failed requests`}
           icon={Gauge}
-          delta={percentChange(success ?? 0, previousSuccess ?? 0)}
+          delta={
+            success !== null && previousSuccess !== null
+              ? percentChange(success, previousSuccess)
+              : null
+          }
           compareLabel={compareLabel}
         />
         <StatTile
@@ -520,7 +529,7 @@ function AnalyticsContent() {
                       >
                         <td className="px-3.5 py-1.5">
                           <Link
-                            href={`/admin/users/${person.username}`}
+                            href={`/admin/users/${encodeURIComponent(person.username)}`}
                             className="hover:text-foreground text-muted-foreground inline-flex items-center gap-1 font-medium"
                           >
                             @{person.username}

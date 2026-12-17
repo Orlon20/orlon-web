@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { appendFile, mkdir, rename, unlink, writeFile } from "node:fs/promises"
+import { createWriteStream } from "node:fs"
+import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { canUseAdminApi } from "@/lib/admin/access"
 import { authJson, gateFailure } from "@/lib/admin/auth-response"
@@ -46,9 +47,46 @@ async function authorize(request: NextRequest) {
   return null
 }
 
-function localTempPath(filename: string, uploadId: string): string {
-  const safeId = uploadId.replace(/[^a-zA-Z0-9_-]/g, "")
-  return path.join(releaseStorageDir(), `${filename}.${safeId}.part`)
+const UPLOAD_ID_RE = /^[a-zA-Z0-9_-]{8,128}$/
+
+function localPartsDir(key: string, uploadId: string): string {
+  return path.join(releaseStorageDir(), `${key}.${uploadId}.parts`)
+}
+
+function localPartPath(key: string, uploadId: string, partNumber: number): string {
+  return path.join(localPartsDir(key, uploadId), `${String(partNumber).padStart(6, "0")}.part`)
+}
+
+async function assembleLocalParts(key: string, uploadId: string, target: string) {
+  const dir = localPartsDir(key, uploadId)
+  const names = (await readdir(dir))
+    .filter((name) => /^\d+\.part$/.test(name))
+    .sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10))
+  if (names.length === 0) throw new Error("No uploaded parts found.")
+  await mkdir(path.dirname(target), { recursive: true })
+  const tmp = `${target}.${uploadId}.tmp`
+  const writer = createWriteStream(tmp)
+  try {
+    for (const name of names) {
+      const buf = await readFile(path.join(dir, name))
+      if (!writer.write(buf)) {
+        await new Promise<void>((resolve, reject) => {
+          writer.once("drain", resolve)
+          writer.once("error", reject)
+        })
+      }
+    }
+    await new Promise<void>((resolve, reject) => {
+      writer.end((err?: Error | null) => (err ? reject(err) : resolve()))
+    })
+    await rename(tmp, target)
+  } catch (err) {
+    writer.destroy()
+    await unlink(tmp).catch(() => undefined)
+    throw err
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -75,50 +113,60 @@ export async function POST(request: NextRequest) {
 
   const bucket = await getDownloadsBucket()
 
-  if (body?.action === "start") {
-    if (bucket?.createMultipartUpload) {
-      const upload = await bucket.createMultipartUpload(key, {
-        httpMetadata: { contentType },
-      })
-      return authJson({ uploadId: upload.uploadId, filename }, 200)
-    }
-    const uploadId = randomUUID()
-    const temp = localTempPath(key, uploadId)
-    await mkdir(path.dirname(temp), { recursive: true })
-    await writeFile(temp, Buffer.alloc(0))
-    return authJson({ uploadId, filename }, 200)
-  }
-
-  const uploadId = String(body?.uploadId || "").trim()
-  if (!uploadId) {
-    return authJson({ error: "Missing uploadId." }, 400)
-  }
-
-  if (body?.action === "complete") {
-    if (bucket?.resumeMultipartUpload) {
-      const parts = Array.isArray(body.parts) ? body.parts : []
-      if (parts.length === 0) {
-        return authJson({ error: "No uploaded parts provided." }, 400)
+  try {
+    if (body?.action === "start") {
+      if (bucket?.createMultipartUpload) {
+        const upload = await bucket.createMultipartUpload(key, {
+          httpMetadata: { contentType },
+        })
+        return authJson({ uploadId: upload.uploadId, filename }, 200)
       }
-      const upload = bucket.resumeMultipartUpload(key, uploadId)
-      await upload.complete(parts)
+      const uploadId = randomUUID()
+      await mkdir(localPartsDir(key, uploadId), { recursive: true })
+      return authJson({ uploadId, filename }, 200)
+    }
+
+    const uploadId = String(body?.uploadId || "").trim()
+    if (!uploadId || (!bucket?.resumeMultipartUpload && !UPLOAD_ID_RE.test(uploadId))) {
+      return authJson({ error: "Invalid uploadId." }, 400)
+    }
+
+    if (body?.action === "complete") {
+      if (bucket?.resumeMultipartUpload) {
+        const parts = Array.isArray(body.parts) ? body.parts : []
+        if (parts.length === 0) {
+          return authJson({ error: "No uploaded parts provided." }, 400)
+        }
+        const upload = bucket.resumeMultipartUpload(key, uploadId)
+        await upload.complete(parts)
+        return authJson({ ok: true }, 200)
+      }
+      const target = path.join(/*turbopackIgnore: true*/ releaseStorageDir(), key)
+      await assembleLocalParts(key, uploadId, target)
       return authJson({ ok: true }, 200)
     }
-    const target = path.join(/*turbopackIgnore: true*/ releaseStorageDir(), key)
-    await rename(localTempPath(key, uploadId), target)
-    return authJson({ ok: true }, 200)
-  }
 
-  if (body?.action === "abort") {
-    if (bucket?.resumeMultipartUpload) {
-      await bucket
-        .resumeMultipartUpload(key, uploadId)
-        .abort()
-        .catch(() => undefined)
-    } else {
-      await unlink(localTempPath(key, uploadId)).catch(() => undefined)
+    if (body?.action === "abort") {
+      if (bucket?.resumeMultipartUpload) {
+        await bucket
+          .resumeMultipartUpload(key, uploadId)
+          .abort()
+          .catch(() => undefined)
+      } else {
+        await rm(localPartsDir(key, uploadId), { recursive: true, force: true }).catch(() => undefined)
+      }
+      return authJson({ ok: true }, 200)
     }
-    return authJson({ ok: true }, 200)
+  } catch (error) {
+    return authJson(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "The upload couldn't be completed.",
+      },
+      500
+    )
   }
 
   return authJson({ error: "Invalid upload action." }, 400)
@@ -140,7 +188,13 @@ export async function PUT(request: NextRequest) {
       400
     )
   }
-  if (!uploadId || !Number.isInteger(partNumber) || partNumber < 1) {
+  const bucket = await getDownloadsBucket()
+  if (
+    !uploadId ||
+    (!bucket?.resumeMultipartUpload && !UPLOAD_ID_RE.test(uploadId)) ||
+    !Number.isInteger(partNumber) ||
+    partNumber < 1
+  ) {
     return authJson({ error: "Invalid upload part parameters." }, 400)
   }
 
@@ -149,13 +203,26 @@ export async function PUT(request: NextRequest) {
     return authJson({ error: "Empty upload chunk." }, 400)
   }
 
-  const bucket = await getDownloadsBucket()
-  if (bucket?.resumeMultipartUpload) {
-    const upload = bucket.resumeMultipartUpload(key, uploadId)
-    const part = await upload.uploadPart(partNumber, chunk)
-    return authJson({ partNumber: part.partNumber, etag: part.etag }, 200)
-  }
+  try {
+    if (bucket?.resumeMultipartUpload) {
+      const upload = bucket.resumeMultipartUpload(key, uploadId)
+      const part = await upload.uploadPart(partNumber, chunk)
+      return authJson({ partNumber: part.partNumber, etag: part.etag }, 200)
+    }
 
-  await appendFile(localTempPath(key, uploadId), Buffer.from(chunk))
-  return authJson({ partNumber, etag: `local-${partNumber}` }, 200)
+    const partPath = localPartPath(key, uploadId, partNumber)
+    await mkdir(path.dirname(partPath), { recursive: true })
+    await writeFile(partPath, Buffer.from(chunk))
+    return authJson({ partNumber, etag: `local-${partNumber}` }, 200)
+  } catch (error) {
+    return authJson(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Could not store upload chunk.",
+      },
+      500
+    )
+  }
 }

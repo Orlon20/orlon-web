@@ -1,5 +1,6 @@
 import { toast } from "@/components/ui/toast"
 import { copyText } from "@/lib/clipboard"
+import { displayAssistantText } from "@/lib/orlon/chat-annotations"
 import { Message as MessageType } from "@ai-sdk/react"
 import dynamic from "next/dynamic"
 import { useState } from "react"
@@ -52,7 +53,11 @@ export function Message({
   const [copied, setCopied] = useState(false)
 
   const copyToClipboard = async () => {
-    if (await copyText(children)) {
+    const textToCopy =
+      variant === "assistant"
+        ? displayAssistantText(children, annotations)
+        : children
+    if (await copyText(textToCopy)) {
       setCopied(true)
       setTimeout(() => setCopied(false), 1600)
     } else {

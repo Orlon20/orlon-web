@@ -47,10 +47,12 @@ export function OrlonAuthDialog({
   open,
   onOpenChange,
   initialMode,
+  onCloseAutoFocus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialMode: AuthMode
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   const { signIn, verify } = useOrlonAccount()
   const [mode, setMode] = useState<AuthMode>(initialMode)
@@ -167,7 +169,7 @@ export function OrlonAuthDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(var(--app-height,100dvh)-1rem)] [scrollbar-width:thin] gap-0 overflow-y-auto p-6 max-sm:top-[calc(var(--app-top,0px)+var(--app-height,100dvh)/2)] sm:max-w-[380px]">
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="max-h-[calc(var(--app-height,100dvh)-1rem)] [scrollbar-width:thin] gap-0 overflow-y-auto p-6 max-sm:top-[calc(var(--app-top,0px)+var(--app-height,100dvh)/2)] sm:max-w-[380px]">
         <DialogHeader className="mb-5 text-left">
           <DialogTitle className="text-lg font-medium tracking-tight">
             {copy.title}

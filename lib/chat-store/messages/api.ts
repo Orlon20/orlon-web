@@ -3,6 +3,7 @@ import { isSupabaseEnabled } from "@/lib/supabase/config"
 import type { Message as MessageAISDK } from "ai"
 import {
   readFromIndexedDB,
+  readFromIndexedDBStrict,
   writeToIndexedDBStrict,
 } from "../persist"
 import { onePerId } from "./dedupe"
@@ -165,9 +166,11 @@ type ChatMessageEntry = {
 }
 
 export async function getCachedMessages(
-  chatId: string
+  chatId: string,
+  strict = false
 ): Promise<MessageAISDK[]> {
-  const entry = await readFromIndexedDB<ChatMessageEntry>("messages", chatId)
+  const read = strict ? readFromIndexedDBStrict : readFromIndexedDB
+  const entry = await read<ChatMessageEntry>("messages", chatId)
 
   if (!entry || Array.isArray(entry)) return []
 

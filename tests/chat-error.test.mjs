@@ -109,7 +109,7 @@ test("unknown failures are generic and carry a copyable reference", () => {
     raw: "Invalid chat request: internal row 42, account name",
   })
   assert.equal(error.category, "unknown")
-  assert.equal(error.message, "Something went wrong. Try again.")
+  assert.equal(error.message, "Try again. If it keeps happening, pick another model.")
   assert.match(error.reference, /^ORL-[A-Z0-9]{8}$/)
   assert.ok(!error.message.includes("internal row"))
 })

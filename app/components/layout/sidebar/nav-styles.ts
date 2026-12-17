@@ -21,3 +21,7 @@ export const NAV_TRANSITION =
 export const RAIL_BUTTON = `text-foreground/85 hover:bg-accent hover:text-foreground active:bg-selected focus-visible:bg-accent focus-visible:ring-ring ${NAV_ICON_COLOR} flex h-10 w-10 items-center justify-center rounded-[10px] p-0 outline-none focus-visible:ring-[3px] focus-visible:ring-inset pointer-coarse:h-11 pointer-coarse:w-11 ${NAV_TRANSITION}`
 
 export const RAIL_BUTTON_ACTIVE = `bg-selected hover:bg-selected focus-visible:bg-selected text-foreground ring-1 ring-foreground/12 ring-inset ${NAV_ICON_ACTIVE}`
+
+// The icon-only New chat action appears in the rail and the mobile header.
+export const NEW_CHAT_ACCENT =
+  "bg-sidebar-accent hover:bg-selected ring-foreground/10 ring-1 ring-inset [&>svg]:text-sidebar-accent-foreground"

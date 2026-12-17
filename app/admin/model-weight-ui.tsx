@@ -137,7 +137,9 @@ export function UsageWeightControl({
   onCommit: (nextWeight: number) => void
 }) {
   const activeWeight = clampWeight(weight)
-  const draftNum = draftValue !== undefined ? Number(draftValue) : NaN
+  const trimmedDraft = draftValue?.trim() ?? ""
+  const draftNum =
+    draftValue !== undefined && trimmedDraft !== "" ? Number(trimmedDraft) : NaN
   const displayWeight = Number.isFinite(draftNum)
     ? clampWeight(draftNum)
     : activeWeight
@@ -170,9 +172,25 @@ export function UsageWeightControl({
         onChange={(e) => {
           onDraftChange(String(sliderToWeight(Number(e.target.value))))
         }}
-        onMouseUp={(e) => commitSliderValue((e.target as HTMLInputElement).value)}
-        onTouchEnd={(e) => commitSliderValue((e.target as HTMLInputElement).value)}
-        onKeyUp={(e) => commitSliderValue((e.target as HTMLInputElement).value)}
+        onPointerDown={(e) => {
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId)
+          } catch {
+            // Pointer capture not available on synthetic events.
+          }
+        }}
+        onPointerUp={(e) => {
+          try {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId)
+            }
+          } catch {
+            // ignore
+          }
+          commitSliderValue(e.currentTarget.value)
+        }}
+        onPointerCancel={(e) => commitSliderValue(e.currentTarget.value)}
+        onKeyUp={(e) => commitSliderValue(e.currentTarget.value)}
         className="accent-foreground h-1 w-20 cursor-pointer disabled:cursor-not-allowed pointer-coarse:h-2 pointer-coarse:w-28"
       />
       <input
@@ -186,12 +204,15 @@ export function UsageWeightControl({
         onChange={(e) => onDraftChange(e.target.value)}
         onBlur={() => {
           if (draftValue === undefined) return
-          const parsed = Number(draftValue)
-          if (Number.isFinite(parsed)) {
-            const next = clampWeight(parsed)
-            if (next !== activeWeight) {
-              onCommit(next)
-              return
+          const trimmed = draftValue.trim()
+          if (trimmed !== "") {
+            const parsed = Number(trimmed)
+            if (Number.isFinite(parsed)) {
+              const next = clampWeight(parsed)
+              if (next !== activeWeight) {
+                onCommit(next)
+                return
+              }
             }
           }
           onDraftClear()
@@ -207,7 +228,7 @@ export function UsageWeightControl({
       {activeWeight !== 1 && !unlimited && (
         <button
           type="button"
-          disabled={busy}
+          disabled={disabled || busy}
           onClick={() => onCommit(1)}
           title="Reset weight to 1×"
           className="text-muted-foreground hover:text-foreground ml-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:px-2"

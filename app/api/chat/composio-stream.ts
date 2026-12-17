@@ -498,14 +498,25 @@ export async function orlonComposioStream(options: {
     activeSlugs
   )
 
+  const turnGuidance = [prompt.turn, composioInstructions, preDiscoveredTools]
+    .filter(Boolean)
+    .join("\n\n")
+  const lastUserIdx = history.reduce(
+    (last, m, idx) => (m.role === "user" ? idx : last),
+    -1
+  )
   const conversationMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
     { role: "system", content: prompt.standing },
-    {
-      role: "system",
-      content: [prompt.turn, composioInstructions, preDiscoveredTools].filter(Boolean).join("\n\n"),
-    },
-    ...history,
   ]
+  for (let i = 0; i < history.length; i++) {
+    if (i === lastUserIdx && turnGuidance) {
+      conversationMessages.push({ role: "system", content: turnGuidance })
+    }
+    conversationMessages.push(history[i])
+  }
+  if (lastUserIdx < 0 && turnGuidance) {
+    conversationMessages.push({ role: "system", content: turnGuidance })
+  }
 
   return createDataStreamResponse({
     headers: {

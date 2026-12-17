@@ -37,7 +37,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AdminAccessCard } from "./admin-access"
 
 function Card({
@@ -84,11 +84,22 @@ function PlanForm({ user }: { user: AdminUser }) {
   const [days, setDays] = useState(user.manualGrant?.until ? "keep" : "0")
   const [saved, setSaved] = useState<string | null>(null)
 
+  useEffect(() => {
+    if (days === "keep" && !user.manualGrant?.until) {
+      setDays("0")
+    }
+  }, [days, user.manualGrant?.until])
+
   const save = async () => {
     setSaved(null)
+    const effectiveDays =
+      plan === "free" ? "0" : days === "keep" && !user.manualGrant?.until ? "0" : days
     await action.mutateAsync({
-      path: `/user/${user.username}/manual-access`,
-      body: days === "keep" ? { plan, until: user.manualGrant?.until } : { plan, days: Number(days) },
+      path: `/user/${encodeURIComponent(user.username)}/manual-access`,
+      body:
+        effectiveDays === "keep"
+          ? { plan, until: user.manualGrant?.until }
+          : { plan, days: Number(effectiveDays) },
     })
     setSaved("Manual access saved.")
   }
@@ -122,6 +133,7 @@ function PlanForm({ user }: { user: AdminUser }) {
           <AdminSelect
             value={days}
             onValueChange={setDays}
+            disabled={plan === "free"}
             aria-label="Access duration"
             options={[
               ...(user.manualGrant?.until ? [{ value: "keep", label: "Keep current end date" }] : []),
@@ -199,7 +211,7 @@ function AllowanceForm({ user }: { user: AdminUser }) {
     setSaved(null)
     try {
       await action.mutateAsync({
-        path: `/user/${user.username}/limits`,
+        path: `/user/${encodeURIComponent(user.username)}/limits`,
         body: {
           daily: daily === "" ? "" : Number(daily),
           weekly: weekly === "" ? "" : Number(weekly),
@@ -347,7 +359,7 @@ function AccessCard({ user }: { user: AdminUser }) {
 
   const suspend = async () => {
     await action.mutateAsync({
-      path: `/user/${user.username}/suspend`,
+      path: `/user/${encodeURIComponent(user.username)}/suspend`,
       body: { on: true, hours: Number(hours), reason },
     })
     setMessage("Account suspended.")
@@ -356,7 +368,7 @@ function AccessCard({ user }: { user: AdminUser }) {
   const restore = async () => {
     try {
       await action.mutateAsync({
-        path: `/user/${user.username}/suspend`,
+        path: `/user/${encodeURIComponent(user.username)}/suspend`,
         body: { on: false },
       })
       setMessage("Suspension lifted.")
@@ -367,7 +379,7 @@ function AccessCard({ user }: { user: AdminUser }) {
 
   const signOut = async () => {
     await action.mutateAsync({
-      path: `/user/${user.username}/signout`,
+      path: `/user/${encodeURIComponent(user.username)}/signout`,
       body: { confirmation: user.username },
     })
     setMessage("Signed out on all devices.")
@@ -538,9 +550,10 @@ function SupportCard({ user }: { user: AdminUser }) {
     }
   }
 
+  const encoded = encodeURIComponent(user.username)
   const remove = async () => {
     await action.mutateAsync({
-      path: `/user/${user.username}/delete`,
+      path: `/user/${encoded}/delete`,
       body: { confirmation: user.username },
     })
     router.replace("/admin/users")
@@ -550,10 +563,10 @@ function SupportCard({ user }: { user: AdminUser }) {
   const renameAccount = async () => {
     const next = rename.trim().toLowerCase()
     await action.mutateAsync({
-      path: `/user/${user.username}/rename`,
+      path: `/user/${encoded}/rename`,
       body: { username: next },
     })
-    router.replace(`/admin/users/${next}`)
+    router.replace(`/admin/users/${encodeURIComponent(next)}`)
     router.refresh()
   }
 
@@ -599,7 +612,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               disabled={!warning.trim() || action.isPending}
               onClick={() =>
                 run(
-                  `/user/${user.username}/warn`,
+                  `/user/${encoded}/warn`,
                   { reason: warning.trim() },
                   "Warning sent."
                 ).then((ok) => ok && setWarning(""))
@@ -614,7 +627,7 @@ function SupportCard({ user }: { user: AdminUser }) {
                 confirmLabel="Clear warnings"
                 onConfirm={() =>
                   run(
-                    `/user/${user.username}/clearwarn`,
+                    `/user/${encoded}/clearwarn`,
                     {},
                     "Warnings cleared."
                   )
@@ -655,7 +668,7 @@ function SupportCard({ user }: { user: AdminUser }) {
             disabled={action.isPending}
             onClick={() =>
               run(
-                `/user/${user.username}/note`,
+                `/user/${encoded}/note`,
                 { note },
                 note.trim() ? "Note saved." : "Note cleared."
               )
@@ -738,7 +751,7 @@ function SupportCard({ user }: { user: AdminUser }) {
               requireText={user.username}
               onConfirm={() =>
                 run(
-                  `/user/${user.username}/password`,
+                  `/user/${encoded}/password`,
                   { confirmation: user.username, password },
                   "Password updated."
                 ).then((ok) => ok && setPassword(""))
@@ -763,7 +776,7 @@ function SupportCard({ user }: { user: AdminUser }) {
           description="They can try their password again immediately."
           confirmLabel="Unlock"
           onConfirm={() =>
-            run(`/user/${user.username}/unlock`, {}, "Sign-in lockout cleared.")
+            run(`/user/${encoded}/unlock`, {}, "Sign-in lockout cleared.")
           }
         >
           <Button
@@ -952,15 +965,23 @@ export default function AccountPage() {
         </Card>
 
         <div className="space-y-4">
-          <PlanForm user={account} />
-          <AllowanceForm user={account} />
+          {can("accounts.manage") && (
+            <>
+              <PlanForm key={account.username} user={account} />
+              <AllowanceForm key={account.username} user={account} />
+            </>
+          )}
           <BankedResetsCard key={account.username} user={account} />
         </div>
       </div>
 
-      <AccessCard user={account} />
+      {can("accounts.manage") && (
+        <AccessCard key={account.username} user={account} />
+      )}
 
-      {can("accounts.manage") && <SupportCard user={account} />}
+      {can("accounts.manage") && (
+        <SupportCard key={account.username} user={account} />
+      )}
 
       <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
         <ShieldCheck className="size-3.5" strokeWidth={1.8} />

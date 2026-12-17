@@ -166,20 +166,32 @@ export default function SecurityPage() {
             />
           </div>
           {data.mfaSource !== "account" && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-3 h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
-              onClick={rotate}
-              disabled={busy !== null}
+            <AdminConfirm
+              title="Replace your recovery codes?"
+              description={
+                <p>
+                  All existing recovery codes will stop working immediately and a
+                  new set will be generated. Make sure you save the new codes.
+                </p>
+              }
+              confirmLabel="Replace codes"
+              destructive
+              onConfirm={rotate}
             >
-              {busy === "recovery" ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <RotateCcw className="size-3.5" strokeWidth={1.8} />
-              )}
-              Replace recovery codes
-            </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3 h-8 pointer-coarse:min-h-11 rounded-full px-3 text-xs"
+                disabled={busy !== null}
+              >
+                {busy === "recovery" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <RotateCcw className="size-3.5" strokeWidth={1.8} />
+                )}
+                Replace recovery codes
+              </Button>
+            </AdminConfirm>
           )}
         </Panel>
 

@@ -13,6 +13,8 @@ import {
 } from "@/lib/integrations/monid"
 import { ORLON_ANNOTATION, type OrlonSource } from "@/lib/orlon/chat-annotations"
 import { apiFetch } from "@/lib/orlon/api-client"
+import { budgetMessages } from "@/lib/orlon/context"
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { deviceId, getSession } from "@/lib/orlon/session"
 import { buildSystemPrompt } from "@/lib/prompt/build"
 import { orlonThinkingFields, type ThinkingEffort } from "@/lib/thinking-effort/config"
@@ -384,18 +386,47 @@ export async function orlonMonidStream(options: {
     complexity: options.complexity,
   })
 
-  const history = options.messages
-    .filter(
+  const PRIOR_UI_FENCE_RE =
+    /```(?:orlon-ui|orlon-images|adaptive-ui|intelligent-ui|smart-ui|interactive-ui|adaptive)\b[\s\S]*?```/g
+  const budgeted = budgetMessages(
+    options.messages.filter(
       (m): m is IncomingMessage & { role: "user" | "assistant" } =>
-        (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && Boolean(m.content.trim())
-    )
-    .map((m) => ({ role: m.role as "user" | "assistant", content: (m.content as string).trim() }))
+        (m.role === "user" || m.role === "assistant") &&
+        typeof m.content === "string" &&
+        Boolean(m.content.trim())
+    ),
+    options.complexity === "low" ? 12_000 : 24_000
+  )
+  const history = budgeted.map((m, idx) => {
+    let content = (m.content as string).trim()
+    if (m.role === "assistant" && idx < budgeted.length - 1) {
+      const stripped = content.replace(PRIOR_UI_FENCE_RE, "").replace(/\n{3,}/g, "\n\n").trim()
+      content = stripped || "[rendered interactive view]"
+    }
+    return { role: m.role as "user" | "assistant", content }
+  })
 
+  // Keep [system(standing), ...priorHistory] cache-stable; place per-turn
+  // instructions immediately before the latest user message.
+  const turnInstructions = [prompt.turn, buildMonidSessionInstructions()]
+    .filter(Boolean)
+    .join("\n\n")
+  const lastUserIdx = history.reduce(
+    (last, m, idx) => (m.role === "user" ? idx : last),
+    -1
+  )
   const conversationMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
     { role: "system", content: prompt.standing },
-    { role: "system", content: [prompt.turn, buildMonidSessionInstructions()].filter(Boolean).join("\n\n") },
-    ...history,
   ]
+  for (let i = 0; i < history.length; i++) {
+    if (i === lastUserIdx && turnInstructions) {
+      conversationMessages.push({ role: "system", content: turnInstructions })
+    }
+    conversationMessages.push(history[i])
+  }
+  if (lastUserIdx < 0 && turnInstructions) {
+    conversationMessages.push({ role: "system", content: turnInstructions })
+  }
 
   return createDataStreamResponse({
     headers: {
@@ -409,6 +440,7 @@ export async function orlonMonidStream(options: {
       })
       const collectedSources: OrlonSource[] = []
       let toolCalls = 0
+      let failed = false
 
       try {
         for (let step = 0; step < MAX_TOOL_STEPS; step++) {
@@ -433,7 +465,16 @@ export async function orlonMonidStream(options: {
             signal: options.request.signal,
           })
           if (!upstream.ok || !upstream.body) {
-            throw new Error(`Upstream model returned ${upstream.status}`)
+            const errPayload = (await upstream.json().catch(() => null)) as {
+              error?: unknown
+              code?: unknown
+            } | null
+            throw new Error(
+              safeUpstreamMessage(errPayload?.error, {
+                status: upstream.status,
+                code: typeof errPayload?.code === "string" ? errPayload.code : undefined,
+              })
+            )
           }
 
           const reader = upstream.body.getReader()
@@ -476,15 +517,29 @@ export async function orlonMonidStream(options: {
                   if (REASONING_EVENT.test(eventName) || !payload || payload === "[DONE]") {
                     // Reasoning and control frames are not answer text.
                   } else {
+                    let parsed: {
+                      choices?: Array<{ delta?: { content?: unknown } }>
+                      error?: unknown
+                      code?: unknown
+                      status?: unknown
+                    } | null = null
                     try {
-                      const parsed = JSON.parse(payload) as { choices?: Array<{ delta?: { content?: unknown } }> }
-                      const content = parsed.choices?.[0]?.delta?.content
-                      if (typeof content === "string" && content) {
-                        rawOutput += content
-                        flushBufferedPrefix()
-                      }
+                      parsed = JSON.parse(payload)
                     } catch {
-                      // Non-JSON data frames are ignored.
+                      parsed = null
+                    }
+                    if (parsed?.error) {
+                      throw new Error(
+                        safeUpstreamMessage(parsed.error, {
+                          status: typeof parsed.status === "number" ? parsed.status : undefined,
+                          code: typeof parsed.code === "string" ? parsed.code : undefined,
+                        })
+                      )
+                    }
+                    const content = parsed?.choices?.[0]?.delta?.content
+                    if (typeof content === "string" && content) {
+                      rawOutput += content
+                      flushBufferedPrefix()
                     }
                   }
                 }
@@ -497,6 +552,12 @@ export async function orlonMonidStream(options: {
 
           const call = extractMonidCall(rawOutput)
           if (!call || decidedTextOnly || toolCalls >= 2) {
+            if (!decidedTextOnly) {
+              writer.writeMessageAnnotation({
+                type: ORLON_ANNOTATION.activity,
+                step: { id: "model", phase: "generation", state: "completed" },
+              })
+            }
             if (rawOutput) {
               writer.write(formatDataStreamPart("text", rawOutput))
               rawOutput = ""
@@ -527,11 +588,19 @@ export async function orlonMonidStream(options: {
             content: `[Monid tool result for ${call.tool}]\n${compactResultText(result)}\nNow continue: answer the person, or make the next single tool call if still needed.`,
           })
         }
-      } catch {
+      } catch (err) {
+        failed = true
         writer.writeMessageAnnotation({
           type: ORLON_ANNOTATION.activity,
           step: { id: "model", phase: "social", state: "failed" },
         })
+        if (!options.request.signal.aborted) {
+          const message =
+            err instanceof Error
+              ? safeUpstreamMessage(err.message)
+              : "Orlon couldn't finish that answer. Try again."
+          writer.write(formatDataStreamPart("error", message))
+        }
       } finally {
         if (collectedSources.length) {
           const seen = new Set<string>()
@@ -540,6 +609,13 @@ export async function orlonMonidStream(options: {
             type: ORLON_ANNOTATION.sources,
             sources: unique.slice(0, 20),
           })
+        }
+        if (!failed && !options.request.signal.aborted) {
+          writer.write(
+            formatDataStreamPart("finish_message", {
+              finishReason: "stop",
+            })
+          )
         }
       }
     },

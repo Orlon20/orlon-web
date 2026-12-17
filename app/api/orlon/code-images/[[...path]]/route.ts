@@ -1,6 +1,13 @@
+import { readImageModelConfig } from "@/lib/admin/image-model-store"
 import { generateFallbackImage } from "@/lib/orlon/image-fallback"
+import { generateMartLLMImage } from "@/lib/orlon/image-martllm"
+import {
+  enforceImageOverridePolicy,
+  recordLocalOverrideImage,
+} from "@/lib/orlon/image-service"
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { webFetch } from "@/lib/orlon/legacy-web"
-import { SESSION_COOKIE } from "@/lib/orlon/session"
+import { getSession, isValidToken, SESSION_COOKIE } from "@/lib/orlon/session"
 import { NextResponse } from "next/server"
 import { randomBytes, randomUUID } from "node:crypto"
 
@@ -63,7 +70,15 @@ export async function POST(
   }
 
   const token = bearerToken(request)
-  if (!token) {
+  if (!isValidToken(token)) {
+    return openAIError("Sign in to Orlon to generate images.", 401, "unauthorized")
+  }
+  const session = await getSession(
+    new Request(request.url, {
+      headers: { cookie: `${SESSION_COOKIE}=${token}` },
+    })
+  )
+  if (session.state !== "signedIn") {
     return openAIError("Sign in to Orlon to generate images.", 401, "unauthorized")
   }
 
@@ -73,6 +88,62 @@ export async function POST(
   }
 
   const device = deviceFor(request)
+
+  // Respect admin-configured underlying image model (MartLLM or Workers AI).
+  const configured = await readImageModelConfig().catch(() => null)
+  if (configured && configured.provider !== "default" && !request.signal.aborted) {
+    const policy = await enforceImageOverridePolicy(request, {
+      token,
+      device,
+      username: session.user.username,
+    })
+    if (!policy.ok) {
+      return openAIError(policy.error, policy.status, policy.code)
+    }
+    const targetModel =
+      configured.provider === "martllm"
+        ? image
+          ? configured.editModel
+          : configured.generateModel
+        : undefined
+    if (configured.provider === "martllm" && targetModel) {
+      const martImage = await generateMartLLMImage({
+        model: targetModel,
+        prompt,
+        image: image ?? null,
+        signal: request.signal,
+      }).catch(() => null)
+      if (martImage && typeof martImage.src === "string") {
+        recordLocalOverrideImage(session.user.username)
+        const b64 = martImage.src.replace(/^data:[^;]+;base64,/, "")
+        return NextResponse.json(
+          { created: Math.floor(Date.now() / 1000), data: [{ b64_json: b64 }] },
+          { status: 200, headers: { "Cache-Control": "no-store" } }
+        )
+      }
+      if (!configured.fallbackToDefault) {
+        return openAIError(
+          "The configured image model couldn't finish that request. Try again.",
+          503,
+          "image_generation_failed"
+        )
+      }
+    } else if (configured.provider === "workers-ai") {
+      const cfImage = await generateFallbackImage({
+        prompt: image ? `Edit the reference image: ${prompt}` : prompt,
+        image: image ?? null,
+      }).catch(() => null)
+      if (cfImage && typeof cfImage.src === "string") {
+        recordLocalOverrideImage(session.user.username)
+        const b64 = cfImage.src.replace(/^data:[^;]+;base64,/, "")
+        return NextResponse.json(
+          { created: Math.floor(Date.now() / 1000), data: [{ b64_json: b64 }] },
+          { status: 200, headers: { "Cache-Control": "no-store" } }
+        )
+      }
+    }
+  }
+
   const cookie = `orlon_device=${device}; ${SESSION_COOKIE}=${token}`
   const headers = {
     Accept: "application/json",
@@ -119,7 +190,10 @@ export async function POST(
     }
 
     if (!imgRes.ok) {
-      if (!request.signal.aborted && /image_capacity|temporarily at capacity|capacity/i.test(rawText)) {
+      if (
+        !request.signal.aborted &&
+        (imgRes.status >= 500 || /image_capacity|temporarily at capacity|capacity/i.test(rawText))
+      ) {
         const fallback = await generateFallbackImage({
           prompt: image ? `Edit the reference image: ${prompt}` : prompt,
           image: image ?? null,
@@ -132,8 +206,9 @@ export async function POST(
           )
         }
       }
-      const msg = typeof parsed?.error === "string" ? parsed.error : "Orlon image generation failed."
+      const rawMsg = typeof parsed?.error === "string" ? parsed.error : ""
       const code = typeof parsed?.code === "string" ? parsed.code : "image_generation_failed"
+      const msg = safeUpstreamMessage(rawMsg, { status: imgRes.status, code })
       return openAIError(msg, imgRes.status, code)
     }
 
@@ -164,10 +239,10 @@ export async function POST(
     }
 
     return openAIError("Orlon returned an empty image response.", 502, "empty_image_response")
-  } catch (err) {
+  } catch {
     if (request.signal.aborted) {
       return openAIError("Image request cancelled.", 499, "cancelled")
     }
-    return openAIError(err instanceof Error ? err.message : "The image service is unavailable.", 503, "unavailable")
+    return openAIError("The image service is unavailable.", 503, "unavailable")
   }
 }

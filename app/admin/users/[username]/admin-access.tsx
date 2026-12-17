@@ -64,6 +64,7 @@ export function AdminAccessCard({ user }: { user: AdminUser }) {
           body: { permissions: [...selected] },
         })
         setMessage("Access saved.")
+        setDraft(null)
       } else {
         await mutation.mutateAsync({
           path: "/admins",

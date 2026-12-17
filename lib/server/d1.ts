@@ -163,14 +163,19 @@ async function d1Write<T>(
 export async function d1Mutate<T, R>(
   key: string,
   fallback: T,
-  work: (value: T) => Promise<{ value: T; result: R }> | { value: T; result: R }
+  work: (
+    value: T
+  ) =>
+    | Promise<{ value: T; result: R; unchanged?: boolean }>
+    | { value: T; result: R; unchanged?: boolean }
 ): Promise<R> {
   const db = await d1Ready()
   if (!db) throw new Error("D1 is not available.")
   for (let attempt = 0; attempt < 8; attempt++) {
     const current = await d1Read<T>(key)
-    const value = current?.value ?? fallback
+    const value = current ? current.value : structuredClone(fallback)
     const next = await work(value)
+    if (next.unchanged) return next.result
     if (await d1Write(db, key, next.value, current?.version ?? null)) {
       return next.result
     }
@@ -218,10 +223,12 @@ export async function d1InsertAudit(entry: {
   const result = await db
     .prepare(
       `INSERT INTO admin_audit
-       (at, actor_id, actor_username, action, target, detail, prev_hash, hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       (seq, at, actor_id, actor_username, action, target, detail, prev_hash, hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT DO NOTHING`
     )
     .bind(
+      entry.seq,
       entry.at,
       entry.actorId,
       entry.actorUsername,

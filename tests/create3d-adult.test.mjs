@@ -13,8 +13,9 @@ test("3D Creator asks for the 18+ confirmation when an uncensored model is chose
 })
 
 test("every 3D build sends the confirmation, as chat turns do", () => {
-  assert.match(view, /chosenModel\?\.uncensored && isAdultConfirmed\(\) \? \{ adult: true \} : \{\}/)
+  // The flag follows the model each build actually uses, not only the one shown as selected.
+  assert.match(view, /models\.find\(\(m\) => m\.id === id\)\?\.uncensored && isAdultConfirmed\(\) \? \{ adult: true \} : \{\}/)
   const builds = view.split("await streamBuild(").slice(1)
   assert.equal(builds.length, 2, "the build and the self-review")
-  for (const call of builds) assert.match(call.slice(0, 700), /\.\.\.adultFlag\(\)/)
+  for (const call of builds) assert.match(call.slice(0, 700), /\.\.\.adultFlag\(\w+\)/)
 })

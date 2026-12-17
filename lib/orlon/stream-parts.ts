@@ -41,7 +41,7 @@ export function annotateTruncation(
     if (!line) return
     if (!sent && isLengthLimitedFinish(line)) {
       sent = true
-      controller.enqueue(`8:${JSON.stringify(TRUNCATION_ANNOTATION)}\n`)
+      controller.enqueue(`8:${JSON.stringify([TRUNCATION_ANNOTATION])}\n`)
     }
     controller.enqueue(`${line}\n`)
   }

@@ -163,7 +163,7 @@ export function visibleGroups(
 export function tabMatches(tab: AdminTab, pathname: string) {
   return tab.href === "/admin"
     ? pathname === "/admin"
-    : pathname.startsWith(tab.href)
+    : pathname === tab.href || pathname.startsWith(`${tab.href}/`)
 }
 
 export function areaFor(pathname: string) {

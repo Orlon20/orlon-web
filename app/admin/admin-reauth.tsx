@@ -25,39 +25,46 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const resolver = useRef<((value: boolean) => void) | null>(null)
+  const pending = useRef<{
+    promise: Promise<boolean>
+    resolve: (value: boolean) => void
+  } | null>(null)
+  const inFlight = useRef(false)
 
-  const ask = useCallback(
-    () =>
-      new Promise<boolean>((resolve) => {
-        if (resolver.current) return resolve(false)
-        resolver.current = resolve
-        setCode("")
-        setError(null)
-        setOpen(true)
-      }),
-    []
-  )
+  const ask = useCallback(() => {
+    if (pending.current) return pending.current.promise
+    let resolveFn!: (value: boolean) => void
+    const promise = new Promise<boolean>((resolve) => {
+      resolveFn = resolve
+    })
+    pending.current = { promise, resolve: resolveFn }
+    setCode("")
+    setError(null)
+    setOpen(true)
+    return promise
+  }, [])
 
   useEffect(() => {
     const unregister = setReauthHandler(ask)
     return () => {
       unregister()
-      resolver.current?.(false)
-      resolver.current = null
+      pending.current?.resolve(false)
+      pending.current = null
     }
   }, [ask])
 
   const finish = useCallback((value: boolean) => {
-    resolver.current?.(value)
-    resolver.current = null
+    const current = pending.current
+    pending.current = null
+    current?.resolve(value)
     setOpen(false)
     setCode("")
     setError(null)
   }, [])
 
   const verify = async (value: string) => {
-    if (value.length !== 6 || busy) return
+    if (value.length !== 6 || inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     setError(null)
     try {
@@ -70,6 +77,7 @@ export function AdminReauth({ children }: { children: React.ReactNode }) {
           : "That code couldn’t be confirmed."
       )
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }

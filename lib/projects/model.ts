@@ -34,7 +34,7 @@ export function cleanProjectInstructions(value: unknown): string {
  * A stored timestamp as ISO: ISO strings, epoch seconds or milliseconds.
  * Anything unreadable is null so the caller can choose a fallback.
  */
-function stamp(value: unknown): string | null {
+export function projectTimestamp(value: unknown): string | null {
   if (typeof value === "number") {
     if (!Number.isFinite(value) || value <= 0) return null
     // A finite epoch can still be outside the range Date can represent.
@@ -43,7 +43,7 @@ function stamp(value: unknown): string | null {
   if (typeof value === "string" && value) {
     // Numeric strings are epoch values, not dates.
     if (/^\d+(?:\.\d+)?$/.test(value)) {
-      return stamp(Number(value))
+      return projectTimestamp(Number(value))
     }
     const ms = Date.parse(value)
     return Number.isNaN(ms) ? null : new Date(ms).toISOString()
@@ -64,13 +64,13 @@ export function parseProjects(raw: unknown): LocalProject[] {
     if (!id || !name || seen.has(id)) continue
     seen.add(id)
     const created =
-      stamp(p.created_at) ?? stamp(p.updated_at) ?? new Date().toISOString()
+      projectTimestamp(p.created_at) ?? projectTimestamp(p.updated_at) ?? new Date().toISOString()
     out.push({
       id,
       name,
       instructions: cleanProjectInstructions(p.instructions),
       created_at: created,
-      updated_at: stamp(p.updated_at) ?? created,
+      updated_at: projectTimestamp(p.updated_at) ?? created,
     })
   }
   return sortProjects(out)

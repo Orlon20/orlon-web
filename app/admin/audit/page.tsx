@@ -31,6 +31,24 @@ function detailText(detail: Record<string, unknown> | null) {
   if (typeof detail.status === "number" && typeof detail.method === "string") {
     return `${detail.method} · ${detail.status}`
   }
+  if (typeof detail.provider === "string") {
+    const parts = [detail.provider]
+    if (typeof detail.generateModel === "string" && detail.generateModel) {
+      parts.push(detail.generateModel)
+    }
+    if (typeof detail.editModel === "string" && detail.editModel) {
+      parts.push(`edit: ${detail.editModel}`)
+    }
+    return parts.join(" · ")
+  }
+  if (typeof detail.version === "string") {
+    return typeof detail.channel === "string"
+      ? `v${detail.version} (${detail.channel})`
+      : `v${detail.version}`
+  }
+  if (typeof detail.username === "string" && detail.username) {
+    return `@${detail.username}`
+  }
   if (typeof detail.reason === "string") return detail.reason
   if (typeof detail.count === "number") return `${detail.count}`
   return ""
@@ -158,15 +176,19 @@ export default function AuditPage() {
                       <td className="text-muted-foreground px-3 py-2">
                         @{entry.actorUsername}
                       </td>
-                      <td
-                        className="text-muted-foreground max-w-[220px] px-3 py-2 [overflow-wrap:anywhere]"
-                        title={`${entry.target ? `${entry.target} · ` : ""}${detailText(entry.detail)}`}
-                      >
-                        <span className="line-clamp-2">
-                          {entry.target ? `${entry.target} · ` : ""}
-                          {detailText(entry.detail)}
-                        </span>
-                      </td>
+                      {(() => {
+                        const summary = [entry.target, detailText(entry.detail)]
+                          .filter(Boolean)
+                          .join(" · ")
+                        return (
+                          <td
+                            className="text-muted-foreground max-w-[220px] px-3 py-2 [overflow-wrap:anywhere]"
+                            title={summary || undefined}
+                          >
+                            <span className="line-clamp-2">{summary || "—"}</span>
+                          </td>
+                        )
+                      })()}
                       <td className="text-muted-foreground px-3.5 py-2 text-right tabular-nums">
                         {entry.seq}
                       </td>

@@ -7,6 +7,7 @@ import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
 import { sanitizePublicDescription } from "@/lib/orlon/provider-label"
+import { injectGatewayCacheControl } from "@/lib/orlon/prompt-cache"
 import { getSession, isValidToken, SESSION_COOKIE } from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
@@ -72,13 +73,22 @@ function approxPayloadChars(messages: unknown[]): number {
   return n
 }
 
+/**
+ * Emergency-only gateway compaction: client-side `boundToolResults` handles
+ * normal prefix-stable pruning. Only clip on the server when a payload exceeds
+ * ~90k tokens, and quantize the cutoff boundary to multiples of 8 tool calls so
+ * prefix caches stay hot across consecutive tool steps instead of busting on
+ * every turn.
+ */
 function compactGatewayMessages(messages: unknown[]): unknown[] {
-  if (!Array.isArray(messages) || approxPayloadChars(messages) <= 180_000) return messages
+  if (!Array.isArray(messages) || approxPayloadChars(messages) <= 360_000) return messages
   const toolIndices: number[] = []
   for (let i = 0; i < messages.length; i++) {
     if ((messages[i] as { role?: unknown })?.role === "tool") toolIndices.push(i)
   }
-  const cutoffTool = toolIndices.length > 10 ? toolIndices[toolIndices.length - 10] : Infinity
+  const bucketedCut = Math.floor(Math.max(0, toolIndices.length - 10) / 8) * 8
+  const cutoffTool = bucketedCut > 0 ? toolIndices[bucketedCut] : -1
+  if (cutoffTool <= 0) return messages
   const recentStart = Math.max(0, messages.length - 4)
   const clip = (s: string) =>
     s.length <= 1800
@@ -105,63 +115,13 @@ function compactGatewayMessages(messages: unknown[]): unknown[] {
   })
 }
 
-function addMessageCacheControl(msg: unknown): unknown {
-  if (!msg || typeof msg !== "object") return msg
-  const record = msg as Record<string, unknown>
-  if (typeof record.content === "string" && record.content.length >= 200) {
-    return {
-      ...record,
-      content: [{ type: "text", text: record.content, cache_control: { type: "ephemeral" } }],
-    }
-  }
-  if (Array.isArray(record.content) && record.content.length > 0) {
-    const next = [...record.content]
-    for (let i = next.length - 1; i >= 0; i--) {
-      const part = next[i]
-      if (part && typeof part === "object" && (part as { type?: unknown }).type === "text") {
-        next[i] = { ...part, cache_control: { type: "ephemeral" } }
-        return { ...record, content: next }
-      }
-    }
-  }
-  return msg
-}
-
-/** Add ephemeral cache breakpoints on Anthropic gateway routes (system, tools, multi-turn prefix). */
+/** Add ephemeral cache breakpoints on Claude & Qwen gateway routes (system, tools, multi-turn prefix). */
 function prepareGatewayPayload(payload: Record<string, unknown>, catalogId: string): Record<string, unknown> {
   const next: Record<string, unknown> = { ...payload, model: catalogId }
   if (Array.isArray(next.messages)) {
     next.messages = compactGatewayMessages(next.messages)
   }
-  const canonicalId = catalogId.toLowerCase()
-  const isAnthropic = canonicalId.startsWith("anthropic/") || canonicalId.includes("claude")
-  if (!isAnthropic || !Array.isArray(next.messages) || next.messages.length === 0) {
-    return next
-  }
-  const msgs = [...next.messages]
-  // Cache leading system prompt when non-trivial, plus rolling conversation anchor on multi-turn loops.
-  const firstSystemIdx = msgs.findIndex((m) => (m as { role?: unknown })?.role === "system")
-  if (firstSystemIdx >= 0) {
-    const sys = msgs[firstSystemIdx] as { content?: unknown }
-    const len = typeof sys.content === "string" ? sys.content.length : 0
-    if (len >= 1024) msgs[firstSystemIdx] = addMessageCacheControl(sys)
-  }
-  if (msgs.length >= 6) {
-    const anchorIdx = msgs.length - 3
-    if (anchorIdx > firstSystemIdx) {
-      msgs[anchorIdx] = addMessageCacheControl(msgs[anchorIdx])
-    }
-  }
-  next.messages = msgs
-  if (Array.isArray(next.tools) && next.tools.length > 0) {
-    const tools = [...next.tools]
-    const last = tools[tools.length - 1]
-    if (last && typeof last === "object") {
-      tools[tools.length - 1] = { ...last, cache_control: { type: "ephemeral" } }
-      next.tools = tools
-    }
-  }
-  return next
+  return injectGatewayCacheControl(next, catalogId)
 }
 
 function openAIError(message: string, status: number, code = "orlon_error", retryAfter?: number) {

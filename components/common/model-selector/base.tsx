@@ -537,7 +537,17 @@ export function ModelSelector({
                     onChange={handleSearchChange}
                     onClick={(e) => e.stopPropagation()}
                     onFocus={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Escape" ||
+                        e.key === "ArrowDown" ||
+                        e.key === "ArrowUp" ||
+                        e.key === "Tab"
+                      ) {
+                        return
+                      }
+                      e.stopPropagation()
+                    }}
                   />
                   {searchQuery && (
                     <button

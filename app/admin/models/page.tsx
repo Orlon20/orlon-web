@@ -1,6 +1,7 @@
 "use client"
 
 import { AdminConfirm } from "@/app/admin/admin-confirm"
+import { ImageModelPanel } from "./image-model-panel"
 import { useAdminPermissions } from "@/app/admin/admin-permissions"
 import {
   AdminEmpty,
@@ -108,33 +109,38 @@ function ModelEditDialog({
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (action.isPending) return
     const inNum = input.trim() !== "" ? Number(input) : NaN
     const outNum = output.trim() !== "" ? Number(output) : NaN
-    await action.mutateAsync({
-      path: "/models/edit",
-      body: {
-        id: model.id,
-        name: name.trim(),
-        description: description.trim(),
-        ...(Number.isFinite(inNum) && inNum >= 0
-          ? { in: inNum / 1_000_000 }
-          : !isGateway
-            ? { in: 0 }
-            : {}),
-        ...(Number.isFinite(outNum) && outNum >= 0
-          ? { out: outNum / 1_000_000 }
-          : !isGateway
-            ? { out: 0 }
-            : {}),
-        vision,
-        reasoning,
-      },
-    })
-    onClose()
+    try {
+      await action.mutateAsync({
+        path: "/models/edit",
+        body: {
+          id: model.id,
+          name: name.trim(),
+          description: description.trim(),
+          ...(Number.isFinite(inNum) && inNum >= 0
+            ? { in: inNum / 1_000_000 }
+            : !isGateway
+              ? { in: 0 }
+              : {}),
+          ...(Number.isFinite(outNum) && outNum >= 0
+            ? { out: outNum / 1_000_000 }
+            : !isGateway
+              ? { out: 0 }
+              : {}),
+          vision,
+          reasoning,
+        },
+      })
+      onClose()
+    } catch {
+      // Action error is rendered in the dialog footer.
+    }
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !action.isPending && onClose()}>
       <DialogContent className="gap-0 rounded-lg p-5 sm:max-w-[440px]">
         <DialogHeader className="mb-3">
           <DialogTitle className="text-[15px]">Edit model</DialogTitle>
@@ -231,6 +237,7 @@ function ModelEditDialog({
               size="sm"
               className="h-8 pointer-coarse:min-h-11 rounded-full px-3"
               onClick={onClose}
+              disabled={action.isPending}
             >
               Cancel
             </Button>
@@ -897,6 +904,11 @@ export default function ModelsPage() {
         ? {
             ...old,
             config: { ...(old.config ?? {}), unlimited: nextList },
+            models: old.models.map((item) =>
+              item.id === model.id
+                ? { ...item, unlimited: nextUnlimited }
+                : item
+            ),
           }
         : old
     )
@@ -949,6 +961,8 @@ export default function ModelsPage() {
           <Chip>{counts.removed} removed</Chip>
         </div>
       </PageHead>
+
+      <ImageModelPanel canManage={canManage} />
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">

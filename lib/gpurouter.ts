@@ -1,4 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
+import { gatewayCachedFetch } from "@/lib/orlon/prompt-cache"
 
 /**
  * GPU Router (https://gpurouter.io) — an OpenAI-compatible gateway. One key
@@ -38,6 +39,7 @@ export function createGpuRouter(apiKey?: string) {
     name: "gpurouter",
     baseURL: GPU_ROUTER_BASE_URL,
     apiKey: gpuRouterApiKey(apiKey),
+    fetch: gatewayCachedFetch,
   })
 }
 

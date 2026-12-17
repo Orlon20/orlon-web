@@ -7,8 +7,8 @@ import { getCachedChats } from "./chats/api"
 import { getCachedMessages } from "./messages/api"
 import {
   clearChatStores,
-  deleteFromIndexedDB,
-  readFromIndexedDB,
+  deleteFromIndexedDBStrict,
+  readFromIndexedDBStrict,
   writeToIndexedDBStrict,
 } from "./persist"
 import type { Chats } from "./types"
@@ -77,21 +77,21 @@ function mergedMessages(left: Message[], right: Message[]) {
 
 async function activeSnapshot() {
   const [chats, projects] = await Promise.all([
-    getCachedChats(),
-    readProjects(),
+    getCachedChats(true),
+    readProjects(true),
   ])
   if (chats.length === 0) return { chats: [], messages: [], projects }
   const messages = await Promise.all(
     chats.map(async (chat) => ({
       id: chat.id,
-      messages: await getCachedMessages(chat.id),
+      messages: await getCachedMessages(chat.id, true),
     }))
   )
   return { chats, messages, projects }
 }
 
 async function readVault(owner: string): Promise<ChatVault | null> {
-  const value = await readFromIndexedDB<ChatVault>("vault", owner)
+  const value = await readFromIndexedDBStrict<ChatVault>("vault", owner)
   if (!value || Array.isArray(value) || value.version !== 1) return null
   return value
 }
@@ -125,7 +125,7 @@ export async function archiveActiveChats(owner: string) {
   const live = await activeSnapshot()
   if (live.chats.length === 0 && live.projects.length === 0) {
     await clearChatStores()
-    await deleteFromIndexedDB("sync", PROJECTS_STORAGE_KEY)
+    await deleteFromIndexedDBStrict("sync", PROJECTS_STORAGE_KEY)
     return { chats: 0, messages: 0 }
   }
 
@@ -158,7 +158,7 @@ export async function archiveActiveChats(owner: string) {
     throw new Error("The local chat backup could not be verified.")
   }
   await clearChatStores()
-  await deleteFromIndexedDB("sync", PROJECTS_STORAGE_KEY)
+  await deleteFromIndexedDBStrict("sync", PROJECTS_STORAGE_KEY)
   return {
     chats: live.chats.length,
     messages: live.messages.reduce((n, item) => n + item.messages.length, 0),
@@ -181,12 +181,12 @@ export async function restoreVault(owner: string) {
       items: vault.projects,
     })
   }
-  await deleteFromIndexedDB("vault", owner)
+  await deleteFromIndexedDBStrict("vault", owner)
   return vault.chats.length
 }
 
 export async function activeOwner() {
-  const value = await readFromIndexedDB<{ id: string; owner: string }>(
+  const value = await readFromIndexedDBStrict<{ id: string; owner: string }>(
     "sync",
     ACTIVE_OWNER
   )

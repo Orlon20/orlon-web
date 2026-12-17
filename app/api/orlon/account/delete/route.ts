@@ -33,6 +33,10 @@ export async function POST(request: Request) {
   if (session.state !== "signedIn") return fail(401, "Sign in first.")
 
   const body = await readBody(request, 2000)
+  if (!body) return fail(400, "Confirm account deletion again.")
+  if (body.username !== undefined && body.username !== session.user.username) {
+    return fail(409, "The active account changed. Reopen Settings before deleting an account.")
+  }
   const password = typeof body?.password === "string" ? body.password : ""
   if (password.length > 200) return fail(400, "That password isn't valid.")
 

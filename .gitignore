@@ -78,3 +78,8 @@ bun.lock
 
 # local design-taste gate state
 .taste-skill/
+
+# desktop apps
+desktop/*/node_modules/
+desktop/*/dist/
+desktop/*/release/

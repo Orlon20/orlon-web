@@ -139,7 +139,7 @@ export async function GET(request: Request) {
   const codeWeights = unlimited.codeWeights ?? {}
   const liveGatewayMap = new Map<
     string,
-    { inputUsd?: number; outputUsd?: number; context?: number }
+    { inputUsd?: number; outputUsd?: number; cacheReadUsd?: number; context?: number }
   >()
   for (const e of martCatalog) liveGatewayMap.set(`martllm:${e.catalogId}`, e)
   for (const e of gpuCatalog) liveGatewayMap.set(`gpurouter:${e.catalogId}`, e)
@@ -176,6 +176,7 @@ export async function GET(request: Request) {
           if (live) {
             if (live.inputUsd !== undefined) out.inputUsd = live.inputUsd
             if (live.outputUsd !== undefined) out.outputUsd = live.outputUsd
+            if (live.cacheReadUsd !== undefined) out.cacheReadUsd = live.cacheReadUsd
             if (typeof item.context_length !== "number" && live.context)
               out.context_length = live.context
           }
@@ -203,6 +204,8 @@ export async function GET(request: Request) {
         m.priceOverride && m.outputUsd !== undefined
           ? m.outputUsd
           : (live?.outputUsd ?? m.outputUsd)
+      // A cached price only follows the live catalog; an admin price override leaves cached tokens at the input price.
+      const cacheReadUsd = m.priceOverride ? undefined : live?.cacheReadUsd
       const effectiveTier = m.codeTier ?? m.tier
       const tierRank = PLAN_RANK[effectiveTier] ?? 0
       const company = companyLabelForId(null, m.catalogId)
@@ -225,6 +228,7 @@ export async function GET(request: Request) {
         ...(desc ? { description: desc } : {}),
         ...(inputUsd !== undefined ? { inputUsd } : {}),
         ...(outputUsd !== undefined ? { outputUsd } : {}),
+        ...(cacheReadUsd !== undefined ? { cacheReadUsd } : {}),
         usageWeight: codeWeights[m.id] ?? m.codeUsageWeight ?? m.usageWeight ?? 1,
       }
     })

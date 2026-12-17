@@ -230,10 +230,19 @@ function CanvasSession({
     const prompt = editPrompt.trim()
     if (!prompt) return
     setEditPrompt("")
-    const editedNote = isEdited
-      ? ` Using my current edited version in Canvas.`
-      : ""
-    void submitToChat(`Update "${artifact.title}": ${prompt}${editedNote}`)
+    if (!isEdited) {
+      void submitToChat(`Update "${artifact.title}": ${prompt}`)
+      return
+    }
+    const currentText =
+      artifact.kind === "draft"
+        ? `Subject: ${subject}\n\n${body}`
+        : editedCode
+    const snippet = currentText.slice(0, 12_000)
+    const lang = artifact.kind === "code" ? artifact.language || "" : ""
+    void submitToChat(
+      `Update "${artifact.title}": ${prompt}\n\nHere is my current edited version from Canvas:\n\`\`\`${lang}\n${snippet}\n\`\`\``
+    )
   }
 
   const Icon =

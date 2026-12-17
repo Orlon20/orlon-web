@@ -238,8 +238,14 @@ export function isRecentAdminAuth(session: StoredAdminSession) {
 }
 
 export async function adminSessionCount() {
+  const now = Date.now()
   const db = await d1()
-  if (!db) return memory.size
+  if (!db) {
+    sweep(memory, now)
+    return memory.size
+  }
   const doc = await d1Read<SessionDoc>(D1_KEY)
-  return Object.keys(doc?.value.sessions || {}).length
+  const sessions = fromDoc(doc?.value ?? null)
+  sweep(sessions, now)
+  return sessions.size
 }

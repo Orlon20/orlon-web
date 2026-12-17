@@ -177,7 +177,7 @@ function ControlsPanel({
                     destructive={"danger" in item && Boolean(item.danger)}
                     onConfirm={() => setControl(item.key, !checked)}
                   >
-                    <span>{switchButton}</span>
+                    {switchButton}
                   </AdminConfirm>
                 ) : (
                   switchButton
@@ -245,13 +245,13 @@ function ControlsPanel({
             {!readOnly && (
               <AdminConfirm
                 title={
-                  announcement
+                  announcement.trim()
                     ? "Publish this announcement?"
                     : "Clear the announcement?"
                 }
                 description={
                   <p>
-                    {announcement
+                    {announcement.trim()
                       ? "Everyone using Orlon will see this banner."
                       : "The current banner will be removed."}
                   </p>
@@ -387,11 +387,14 @@ function PlanAllowancesPanel({
   configData: AdminConfig
   readOnly: boolean
 }) {
+  const [message, setMessage] = useState<string | null>(null)
   return (
     <PlanAllowancesForm
       key={JSON.stringify(configData.plans ?? {})}
       configData={configData}
       readOnly={readOnly}
+      message={message}
+      onMessage={setMessage}
     />
   )
 }
@@ -399,22 +402,25 @@ function PlanAllowancesPanel({
 function PlanAllowancesForm({
   configData,
   readOnly,
+  message,
+  onMessage,
 }: {
   configData: AdminConfig
   readOnly: boolean
+  message: string | null
+  onMessage: (value: string | null) => void
 }) {
   const action = useAdminAction()
   const [drafts, setDrafts] = useState<PlanDrafts>(() =>
     buildPlanDrafts(configData.plans)
   )
-  const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const freeDaily = Number(drafts.free?.daily) || configData.plans?.free?.now?.daily || 0.03
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
-    setMessage(null)
+    onMessage(null)
     setError(null)
 
     const nextPlans: Partial<Record<AdminPlan, Partial<AdminPlanSpec>>> = {}
@@ -423,8 +429,10 @@ function PlanAllowancesForm({
       if (!base) continue
       const row: Record<string, number> = {}
       for (const { key, label } of PLAN_FIELDS) {
-        const parsed = Number(drafts[id]?.[key])
-        if (!Number.isFinite(parsed) || parsed < 0) {
+        const raw = (drafts[id]?.[key] ?? "").trim()
+        const parsed = raw === "" ? NaN : Number(raw)
+        const min = key === "maxTokens" ? 1 : 0
+        if (!Number.isFinite(parsed) || parsed < min) {
           setError(`${configData.plans?.[id]?.name ?? id}: enter a valid ${label.toLowerCase()}.`)
           return
         }
@@ -445,7 +453,7 @@ function PlanAllowancesForm({
         path: "/config",
         body: { ...baseCfg, plans: nextPlans },
       })
-      setMessage("Plan allowances updated.")
+      onMessage("Plan allowances updated.")
     } catch {
       // Action error is rendered below.
     }
@@ -489,17 +497,18 @@ function PlanAllowancesForm({
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                  {PLAN_FIELDS.map(({ key, label, step }) => (
+                  {PLAN_FIELDS.map(({ key, label }) => (
                     <label key={key} className="grid gap-1 text-[11px]">
                       <span className="text-muted-foreground truncate">{label}</span>
                       <Input
                         type="number"
-                        step={step}
-                        min={key === "imageDaily" ? 0 : key === "maxTokens" ? 256 : 0.001}
+                        step={key === "imageDaily" || key === "maxTokens" ? "1" : "any"}
+                        min={key === "maxTokens" ? 1 : 0}
                         disabled={readOnly || action.isPending}
                         value={drafts[id]?.[key] ?? ""}
                         onChange={(e) => {
                           const val = e.target.value
+                          onMessage(null)
                           setDrafts((prev) => ({
                             ...prev,
                             [id]: { ...prev[id], [key]: val },
@@ -586,11 +595,18 @@ export default function ControlsPage() {
           : "View-only access. Ask the owner for controls management to change these switches."}
       </div>
       <ControlsPanel data={controls.data} readOnly={!canManage} />
-      {config.data?.plans && (
-        <PlanAllowancesPanel
-          configData={config.data}
-          readOnly={!canMaintain}
+      {config.isError ? (
+        <AdminQueryError
+          error={config.error}
+          onRetry={() => config.refetch()}
         />
+      ) : (
+        config.data?.plans && (
+          <PlanAllowancesPanel
+            configData={config.data}
+            readOnly={!canMaintain}
+          />
+        )
       )}
       {canMaintain && <MaintenancePanel />}
     </div>

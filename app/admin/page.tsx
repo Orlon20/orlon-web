@@ -106,9 +106,12 @@ export default function AdminOverviewPage() {
   const { can, isOwner } = useAdminPermissions()
   const allowed = can("overview.view")
   const stats = useAdminStats(range * 2, allowed)
-  const audit = useAdminAudit(can("audit.view"))
-  const crashes = useAdminDiagSummary("24h", allowed && isOwner)
-  const newest = useAdminNewestUsers(allowed && can("accounts.view"))
+  const canAudit = allowed && can("audit.view")
+  const canCrashes = allowed && isOwner
+  const canAccounts = allowed && can("accounts.view")
+  const audit = useAdminAudit(canAudit)
+  const crashes = useAdminDiagSummary("24h", canCrashes)
+  const newest = useAdminNewestUsers(canAccounts)
 
   const view = useMemo(() => {
     const data = stats.data
@@ -129,24 +132,34 @@ export default function AdminOverviewPage() {
     const paid =
       (data.plans?.go ?? 0) + (data.plans?.plus ?? 0) + (data.plans?.pro ?? 0)
 
+    const previousOffset = current.length - previous.length
+    const previousAt = (index: number) =>
+      index >= previousOffset ? previous[index - previousOffset] : undefined
+
     const tokenChart = current.map((day, index) => {
-      const earlier = previous[index]
+      const earlier = previousAt(index)
       return {
         label: day.day.slice(5),
         current: (day.tin ?? 0) + (day.tout ?? 0),
         previous: earlier ? (earlier.tin ?? 0) + (earlier.tout ?? 0) : undefined,
       }
     })
-    const chart = current.map((day, index) => ({
-      label: day.day.slice(5),
-      current: requestsIn(day),
-      previous: requestsIn(previous[index]),
-    }))
-    const signupChart = current.map((day, index) => ({
-      label: day.day.slice(5),
-      current: day.signupsTotal ?? 0,
-      previous: previous[index]?.signupsTotal ?? 0,
-    }))
+    const chart = current.map((day, index) => {
+      const earlier = previousAt(index)
+      return {
+        label: day.day.slice(5),
+        current: requestsIn(day),
+        previous: earlier ? requestsIn(earlier) : undefined,
+      }
+    })
+    const signupChart = current.map((day, index) => {
+      const earlier = previousAt(index)
+      return {
+        label: day.day.slice(5),
+        current: day.signupsTotal ?? 0,
+        previous: earlier ? (earlier.signupsTotal ?? 0) : undefined,
+      }
+    })
     return {
       data,
       now,
@@ -192,10 +205,10 @@ export default function AdminOverviewPage() {
   }, [stats.data, audit.data, range])
 
   const refresh = () => {
-    void stats.refetch()
-    void audit.refetch()
-    void crashes.refetch()
-    void newest.refetch()
+    if (allowed) void stats.refetch()
+    if (canAudit) void audit.refetch()
+    if (canCrashes) void crashes.refetch()
+    if (canAccounts) void newest.refetch()
   }
 
   if (!allowed) {
@@ -544,7 +557,7 @@ export default function AdminOverviewPage() {
               {newest.data?.map((user) => (
                 <li key={user.username}>
                   <Link
-                    href={`/admin/users/${user.username}`}
+                    href={`/admin/users/${encodeURIComponent(user.username)}`}
                     className="hover:bg-accent/50 focus-visible:ring-ring -mx-2 flex items-center gap-2.5 rounded-md px-2 py-2 text-xs outline-none focus-visible:ring-[3px]"
                   >
                     <UserAvatar user={user} />

@@ -42,8 +42,6 @@ jobs:
     name: Build Application
     needs: validate
     runs-on: ubuntu-latest
-    outputs:
-      cache-key: ${{ steps.build-cache.outputs.key }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -57,29 +55,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Generate build cache key
-        id: build-cache
-        run: echo "key=build-${{ hashFiles('**/*.ts', '**/*.tsx', '**/*.js', 'package-lock.json') }}" >> $GITHUB_OUTPUT
-
-      - name: Check build cache
-        id: check-build-cache
+      - name: Cache Next.js compiler inputs
         uses: actions/cache@v4
         with:
-          path: .next
-          key: ${{ steps.build-cache.outputs.key }}
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Build application
-        if: steps.check-build-cache.outputs.cache-hit != 'true'
         env:
           ORLON_LOCAL_PREVIEW: "1"
         run: npm run build
-
-      - name: Cache build output
-        if: steps.check-build-cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
-        with:
-          path: .next
-          key: ${{ steps.build-cache.outputs.key }}
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

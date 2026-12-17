@@ -8,6 +8,7 @@ type SelectionState = {
   text: string
   top: number
   left: number
+  placeBelow: boolean
 }
 
 function formatQuote(text: string) {
@@ -65,7 +66,7 @@ export function SelectionQuote() {
       const placeBelow = rect.top < 72
       const top = placeBelow ? rect.bottom + 8 : rect.top - 8
 
-      setSelection({ text, top, left: clampedLeft })
+      setSelection({ text, top, left: clampedLeft, placeBelow })
     }
 
     const onMouseUp = () => {
@@ -87,15 +88,21 @@ export function SelectionQuote() {
       if (!sel || sel.isCollapsed) setSelection(null)
     }
 
+    const onScroll = () => {
+      setSelection(null)
+    }
+
     document.addEventListener("mouseup", onMouseUp)
     document.addEventListener("keyup", onKeyUp)
     document.addEventListener("selectionchange", onSelectionChange)
     document.addEventListener("mousedown", onMouseDown)
+    window.addEventListener("scroll", onScroll, true)
     return () => {
       document.removeEventListener("mouseup", onMouseUp)
       document.removeEventListener("keyup", onKeyUp)
       document.removeEventListener("selectionchange", onSelectionChange)
       document.removeEventListener("mousedown", onMouseDown)
+      window.removeEventListener("scroll", onScroll, true)
     }
   }, [])
 
@@ -116,7 +123,7 @@ export function SelectionQuote() {
         top: selection.top,
         left: selection.left,
         transform:
-          selection.top < 72
+          selection.placeBelow
             ? "translate(-50%, 0)"
             : "translate(-50%, -100%)",
       }}

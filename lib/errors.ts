@@ -583,8 +583,9 @@ export function normalizeError({
   return {
     ...base,
     category: "unknown",
+    // The title already says it failed; the message says what to do, instead of repeating it.
     title: "Something went wrong",
-    message: "Something went wrong. Try again.",
+    message: "Try again. If it keeps happening, pick another model.",
     retry,
     retryAfterMs: retryAfterFrom(raw),
   }

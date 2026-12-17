@@ -156,9 +156,9 @@ export function MessageUser({
         className="flex w-full flex-col items-end [@media(hover:hover)_and_(pointer:fine)]:flex-row [@media(hover:hover)_and_(pointer:fine)]:items-center [@media(hover:hover)_and_(pointer:fine)]:justify-end [@media(hover:hover)_and_(pointer:fine)]:gap-1">
       {isEditing ? (
         <div
-          className="bg-accent relative flex w-full max-w-xl min-w-[180px] flex-col gap-2 rounded-3xl px-5 py-2.5"
+          className="bg-accent relative flex w-full max-w-xl min-w-[min(100%,280px)] flex-col gap-2 rounded-3xl px-5 py-2.5"
           style={{
-            width: contentRef.current?.offsetWidth,
+            width: Math.max(contentRef.current?.offsetWidth ?? 0, 320),
           }}
         >
           <textarea

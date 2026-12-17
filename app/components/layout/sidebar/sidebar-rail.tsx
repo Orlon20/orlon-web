@@ -16,7 +16,7 @@ import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
 import { FolderNavIcon, PenIcon } from "./nav-icons"
 import { NavMore } from "./nav-more"
-import { NAV_ICON, RAIL_BUTTON, RAIL_BUTTON_ACTIVE } from "./nav-styles"
+import { NAV_ICON, NEW_CHAT_ACCENT, RAIL_BUTTON, RAIL_BUTTON_ACTIVE } from "./nav-styles"
 import { RailTip } from "./rail-tip"
 import { SidebarToggleIcon } from "./sidebar-toggle-icon"
 
@@ -109,7 +109,7 @@ export function SidebarRail({
             href="/"
             label={copy.newChat}
             onClick={() => triggerNewChat({ signedIn })}
-            className="bg-sidebar-accent hover:bg-selected ring-foreground/10 ring-1 ring-inset [&>svg]:text-sidebar-accent-foreground"
+            className={NEW_CHAT_ACCENT}
           >
             <PenIcon {...NAV_ICON} />
           </RailLink>

@@ -9,12 +9,19 @@ export type TrendPoint = {
   previous?: number
 }
 
+function xOf(index: number, count: number) {
+  return count === 1 ? 50 : (index / (count - 1)) * 100
+}
+
+function yOf(value: number, max: number) {
+  return 38 - (max ? (value / max) * 34 : 0)
+}
+
 function pathFor(values: number[], max: number) {
-  const height = 34
   return values
     .map((value, index) => {
-      const x = values.length === 1 ? 50 : (index / (values.length - 1)) * 100
-      const y = 38 - (max ? (value / max) * height : 0)
+      const x = xOf(index, values.length)
+      const y = yOf(value, max)
       return `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`
     })
     .join(" ")
@@ -50,14 +57,8 @@ export function TrendChart({
   const hasData = values.some((value) => value > 0)
   const currentPath = pathFor(current, max)
   const previousPath = pathFor(previous, max)
-  const activeX =
-    hoverIndex !== null && data.length > 0
-      ? data.length === 1
-        ? 50
-        : (hoverIndex / (data.length - 1)) * 100
-      : null
-  const activeY =
-    active !== null ? 38 - (max ? (active.current / max) * 34 : 0) : null
+  const activeX = active && hoverIndex !== null ? xOf(hoverIndex, data.length) : null
+  const activeY = active ? yOf(active.current, max) : null
 
   return (
     <div>
@@ -116,7 +117,7 @@ export function TrendChart({
               vectorEffect="non-scaling-stroke"
             />
           )}
-          {hasData && (
+          {hasData && data.length >= 2 && (
             <>
               <path
                 d={`${currentPath} L100 38 L0 38 Z`}
@@ -134,6 +135,14 @@ export function TrendChart({
                 vectorEffect="non-scaling-stroke"
               />
             </>
+          )}
+          {hasData && data.length === 1 && (
+            <circle
+              cx={xOf(0, 1)}
+              cy={yOf(data[0].current, max)}
+              r="2.2"
+              className="fill-foreground"
+            />
           )}
           {activeX !== null && activeY !== null && (
             <>

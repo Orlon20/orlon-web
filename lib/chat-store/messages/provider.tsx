@@ -289,7 +289,7 @@ export function MessagesProvider({ children }: { children: React.ReactNode }) {
       value={{
         messages: visibleMessages,
         isLoading: visibleLoading,
-        setMessages,
+        setMessages: setMessagesAndRef,
         refresh,
         saveAllMessages,
         cacheAndAddMessage,

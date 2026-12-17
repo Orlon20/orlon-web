@@ -42,7 +42,7 @@ export function AdminQueryError({
   const verifyAgain = async () => {
     setBusy(true)
     try {
-      await signOutAdmin()
+      await signOutAdmin().catch(() => undefined)
       router.refresh()
     } finally {
       setBusy(false)

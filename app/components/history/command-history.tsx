@@ -160,8 +160,10 @@ function CommandItemDelete({
         <span className="line-clamp-1 text-base font-normal">{chat.title}</span>
         <input
           type="text"
-          className="sr-only hidden"
+          className="sr-only"
           autoFocus
+          readOnly
+          aria-label={`Confirm deleting ${chat.title || "chat"}`}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.preventDefault()
@@ -339,7 +341,10 @@ function CustomCommandDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <Command className="[&_[cmdk-group-heading]]:text-muted-foreground border-none **:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5 [&_[cmdk-item]_svg]:border-none">
+        <Command
+          shouldFilter={false}
+          className="[&_[cmdk-group-heading]]:text-muted-foreground border-none **:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5 [&_[cmdk-item]_svg]:border-none"
+        >
           {children}
         </Command>
       </DialogContent>
@@ -513,6 +518,7 @@ export function CommandHistory({
               return
             }
             if (!editingId && !deletingId) {
+              setIsOpen(false)
               router.push(`/c/${chat.id}`)
             }
           }}

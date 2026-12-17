@@ -15,6 +15,7 @@ import path from "node:path"
 import {
   d1,
   d1AuditCount,
+  d1AuditLast,
   d1AuditRows,
   d1GetOrCreate,
   d1InsertAudit,
@@ -78,7 +79,9 @@ export type AdminAudit = {
 
 export class AdminStoreError extends Error {}
 
-const EMPTY: Store = { version: 1, admins: {}, mfa: {} }
+function emptyStore(): Store {
+  return { version: 1, admins: {}, mfa: {} }
+}
 
 export function adminDataDir() {
   return (
@@ -121,14 +124,14 @@ async function readStore(): Promise<Store> {
   const db = await d1()
   if (db) {
     const row = await d1Read<Store>(D1_KEY)
-    return row && validStore(row.value) ? row.value : EMPTY
+    return row && validStore(row.value) ? row.value : emptyStore()
   }
   try {
     const text = await readFile(storePath(), "utf8")
     const parsed = JSON.parse(text)
-    return validStore(parsed) ? parsed : EMPTY
+    return validStore(parsed) ? parsed : emptyStore()
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return EMPTY
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyStore()
     throw error
   }
 }
@@ -149,14 +152,19 @@ async function writeStore(store: Store) {
 function mutateStore<T>(work: (store: Store) => Promise<T> | T): Promise<T> {
   return d1().then((db) => {
     if (db)
-      return d1Mutate(D1_KEY, EMPTY, async (store) => ({
-        value: store,
-        result: await work(store),
-      }))
+      return d1Mutate(D1_KEY, emptyStore(), async (store) => {
+        const before = JSON.stringify(store)
+        const result = await work(store)
+        const unchanged = JSON.stringify(store) === before
+        return { value: store, result, unchanged }
+      })
     return exclusive(async () => {
       const store = await readStore()
+      const before = JSON.stringify(store)
       const result = await work(store)
-      await writeStore(store)
+      if (JSON.stringify(store) !== before) {
+        await writeStore(store)
+      }
       return result
     })
   })
@@ -421,12 +429,13 @@ export async function verifyRecoveryForAdmin(
 
 export async function replaceRecoveryCodes(id: string) {
   const codes = createRecoveryCodes()
-  await mutateStore((store) => {
+  const replaced = await mutateStore((store) => {
     const record = store.mfa[id]
-    if (!record) return
+    if (!record?.enrolledAt) return false
     record.recovery = codes.map((code) => hashRecoveryCode(code))
+    return true
   })
-  return codes
+  return replaced ? codes : null
 }
 
 /** The pending secret is already encrypted at rest; this confirms it exists. */
@@ -503,16 +512,19 @@ async function appendAuditD1(input: {
   detail?: Record<string, unknown> | null
 }) {
   for (let attempt = 0; attempt < 8; attempt++) {
-    const entries = await readAuditD1()
-    const broken = verifyEntries(entries)
-    if (broken) {
-      throw new AdminStoreError(
-        `The admin audit chain is broken at entry ${broken}. Refusing to extend it.`
-      )
+    const lastRow = await d1AuditLast<D1AuditRow>()
+    const last = lastRow ? auditFromRow(lastRow) : null
+    if (last) {
+      const { hash, ...body } = last
+      if (auditHash(body) !== hash) {
+        throw new AdminStoreError(
+          `The admin audit chain is broken at entry ${last.seq}. Refusing to extend it.`
+        )
+      }
     }
-    const previous = entries.at(-1)?.hash ?? ""
+    const previous = last?.hash ?? ""
     const entry: Omit<AdminAuditEntry, "hash"> = {
-      seq: entries.length + 1,
+      seq: last ? last.seq + 1 : 1,
       at: Date.now(),
       actorId: input.actorId,
       actorUsername: input.actorUsername,

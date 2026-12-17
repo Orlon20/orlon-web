@@ -2,6 +2,7 @@ import {
   deleteFromIndexedDB,
   patchCachedChat,
   readFromIndexedDB,
+  readFromIndexedDBStrict,
   writeToIndexedDBStrict,
 } from "@/lib/chat-store/persist"
 import type { Chat, Chats } from "@/lib/chat-store/types"
@@ -124,8 +125,9 @@ export async function fetchAndCacheChats(userId: string): Promise<Chats[]> {
   return data
 }
 
-export async function getCachedChats(): Promise<Chats[]> {
-  const all = await readFromIndexedDB<Chats>("chats")
+export async function getCachedChats(strict = false): Promise<Chats[]> {
+  const read = strict ? readFromIndexedDBStrict : readFromIndexedDB
+  const all = await read<Chats>("chats")
   return (all as Chats[]).sort(
     (a, b) => +new Date(b.created_at || "") - +new Date(a.created_at || "")
   )
