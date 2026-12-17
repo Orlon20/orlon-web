@@ -68,7 +68,6 @@ import { runMonidForTurn } from "@/lib/integrations/monid"
 import { abandonedTurnOf, closeLookups, FIRST_WORDS_HEDGE_MS, firstResponding, hedgeBackupModel, hedgeFirstText, isLookupProgress, SEARCHED_HEDGE_MS, SEARCHED_WRITING_HEDGE_MS, startsWriting } from "@/lib/orlon/hedge"
 import { sourcesIn, workersAiBackup } from "@/lib/orlon/workers-ai-backup"
 import { orlonPipelineStream, trimAbandonedTurn, type ResearchDepth } from "./orlon-pipeline"
-import { DEEPSEEK_1214_CHAT } from "@/lib/orlon/deepseek-1214"
 import { createErrorResponse, extractErrorMessage } from "./utils"
 import {
   composioUserIdFor,
@@ -481,11 +480,8 @@ export async function POST(req: Request) {
     const token = sessionToken(req)
     const finishRoute = timer.stage("route")
 
-    // Hosted models all route through Orlon's pipeline, so only explicit local
-    // Ollama models and GPU Router / MartLLM models (direct SDK, never
-    // pipeline-hosted) ever need the local catalog. Skipping getAllModels()
-    // for hosted models keeps cold catalog reads and Ollama probes off
-    // first-token.
+    const meteredMartLLM = model.startsWith("martllm:")
+    // Load MartLLM capabilities for prompt preparation, not for SDK routing.
     const needsLocalConfig =
       model.startsWith("ollama:") ||
       model.startsWith("gpurouter:") ||
@@ -617,19 +613,14 @@ export async function POST(req: Request) {
       .filter(Boolean)
       .join("\n")
 
-    // Route all hosted models through the Orlon API pipeline (sources, research, Smart UI, unified billing);
-    // only explicit local Ollama models and GPU Router / MartLLM models
-    // (direct SDK, never pipeline-hosted) use a direct local SDK adapter.
-    // DeepSeek 1214 is metered by the private Orlon pipeline despite its gateway-prefixed ID.
-    const exactDeepSeek = model === DEEPSEEK_1214_CHAT
+    // MartLLM uses the same metered pipeline as other hosted Chat models.
     const isDirectLocalModel =
-      !exactDeepSeek &&
+      !meteredMartLLM &&
       modelConfig?.apiSdk &&
       (modelConfig.providerId === "ollama" ||
-        modelConfig.providerId === "gpu-router" ||
-        modelConfig.providerId === "martllm")
+        modelConfig.providerId === "gpu-router")
     if (!isDirectLocalModel) {
-      if (useComposioForTurn && signedInUsername) {
+      if (!meteredMartLLM && useComposioForTurn && signedInUsername) {
         const composioResponse = await orlonComposioStream({
           request: req,
           username: signedInUsername,
@@ -654,7 +645,7 @@ export async function POST(req: Request) {
       // Live free lookups the pre-fetch did not already answer (e.g. a link
       // whose platform needs the model's own follow-up): the marker loop runs
       // the Monid tools server-side on the hosted model.
-      if (useMonidForTurn && signedInUsername) {
+      if (!meteredMartLLM && useMonidForTurn && signedInUsername) {
         const monidResponse = await orlonMonidStream({
           request: req,
           username: signedInUsername,
@@ -697,7 +688,7 @@ export async function POST(req: Request) {
       // search gets its lookup time first, and the backup is handed what it
       // found. Research and files are real work before the first word, so they
       // are left alone.
-      const mayHedge = !exactDeepSeek && !deepConfirmed && !hasFileAttachment && !searchDepth
+      const mayHedge = !meteredMartLLM && !deepConfirmed && !hasFileAttachment && !searchDepth
       const hedgeEligible = mayHedge && !allowWeb && !monidTurn
       const pipelineAbort = new AbortController()
       const pipelineRequest = mayHedge
@@ -710,7 +701,7 @@ export async function POST(req: Request) {
       const result = await orlonPipelineStream({
         request: pipelineRequest,
         model,
-        allowModelFallback: exactDeepSeek ? false : undefined,
+        allowModelFallback: meteredMartLLM ? false : undefined,
         messages,
         customInstructions: Boolean(instructions || project?.instructions),
         instructions: pureOpeningGreeting
@@ -755,7 +746,7 @@ export async function POST(req: Request) {
         // reached, answer through the public chat API instead of leaving the
         // composer broken. Plan, limit and permission failures are not
         // connectivity problems and are never bypassed this way.
-        if (!exactDeepSeek && shouldUseDirectChat(result)) {
+        if (!meteredMartLLM && shouldUseDirectChat(result)) {
           logChatFailure("orlon-pipeline-fallback", result.code, result.status)
           const memories = await directMemories()
           const askDirect = (request: Request, backup = false) =>

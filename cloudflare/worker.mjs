@@ -10,7 +10,7 @@ export class MeteredDeepSeekChat extends WorkerEntrypoint {
   async fetch(request) {
     const path = new URL(request.url).pathname
     const handler = request.method === "GET" && path === "/catalog"
-      ? deepSeekChatCatalog
+      ? () => deepSeekChatCatalog(request)
       : request.method === "POST" && path === "/completion"
         ? () => deepSeekChatCompletion(request)
         : null

@@ -300,7 +300,8 @@ export async function POST(
   // upstream errors surface as a clean OpenAI-shaped JSON error.
   const wantsStream = payload.stream === true
   const prepared = prepareGatewayPayload(payload, catalogId)
-  const body = JSON.stringify(prepared)
+  // A named Code selection must not fail over to a different model.
+  const body = JSON.stringify(gateway.prefix === "martllm:" ? { ...prepared, models: [catalogId] } : prepared)
 
   let upstream: Response
   try {
@@ -340,6 +341,9 @@ export async function POST(
       if (parsed.error?.code) code = parsed.error.code
     } catch {
       if (text.trim()) rawMessage = text.trim().slice(0, 500)
+    }
+    if (gateway.prefix === "martllm:" && code === "max_price_exceeded") {
+      return openAIError("This model isn’t available within the price limit right now. Pick another model or try again later.", 503, code)
     }
     const status =
       upstream.status === 401 || upstream.status === 403

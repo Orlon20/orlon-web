@@ -1,21 +1,26 @@
 import { readMartLLMModelState } from "@/lib/admin/martllm-model-store"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { MARTLLM_BASE_URL } from "@/lib/martllm"
-import { DEEPSEEK_1214_CHAT, DEEPSEEK_1214_UPSTREAM } from "@/lib/orlon/deepseek-1214"
+import { DEEPSEEK_1214_CHAT } from "@/lib/orlon/deepseek-1214"
 import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
 
-async function approvedModel() {
+const TIERS = new Set(["free", "go", "plus", "pro"])
+
+async function approvedModel(id: string) {
+  if (!id.startsWith("martllm:")) return undefined
   const state = await readMartLLMModelState()
-  if (state.removed.includes(DEEPSEEK_1214_CHAT)) return undefined
+  if (state.removed.includes(id)) return undefined
   return state.approved.find((row) =>
-    row.id === DEEPSEEK_1214_CHAT && row.catalogId === DEEPSEEK_1214_UPSTREAM && row.tier !== "off" &&
+    row.id === id && `martllm:${row.catalogId}` === id && TIERS.has(row.tier) &&
     typeof row.inputUsd === "number" && row.inputUsd > 0 && row.inputUsd <= 2.5 &&
     typeof row.outputUsd === "number" && row.outputUsd > 0 && row.outputUsd <= 10
   )
 }
 
-export async function deepSeekChatCatalog() {
-  const row = await approvedModel()
+export async function deepSeekChatCatalog(request: Request) {
+  // Keep the original binding contract for overlapping proxy deployments.
+  const id = new URL(request.url).searchParams.get("selected") ?? DEEPSEEK_1214_CHAT
+  const row = await approvedModel(id)
   if (!row) return new Response(null, { status: 404 })
   return Response.json({
     id: row.id, name: row.name, description: row.description, tier: row.tier,
@@ -27,11 +32,12 @@ export async function deepSeekChatCatalog() {
 /** The proxy has already authenticated the caller and reserved usage. */
 export async function deepSeekChatCompletion(request: Request) {
   const body = await request.json().catch(() => null)
-  if (body?.model !== DEEPSEEK_1214_UPSTREAM || !Array.isArray(body.messages) || !body.messages.length ||
+  if (typeof body?.model !== "string" || !Array.isArray(body.messages) || !body.messages.length ||
       !Number.isSafeInteger(body.max_tokens) || body.max_tokens < 1) {
     return new Response(null, { status: 400 })
   }
-  if (!await approvedModel()) return new Response(null, { status: 404 })
+  const row = await approvedModel(`martllm:${body.model}`)
+  if (!row) return new Response(null, { status: 404 })
   const key = await resolveMartLLMApiKey()
   if (!key) return new Response(null, { status: 503 })
   const reply = await fetch(`${MARTLLM_BASE_URL}/chat/completions`, {
@@ -40,8 +46,8 @@ export async function deepSeekChatCompletion(request: Request) {
     redirect: "manual",
     signal: request.signal,
     body: JSON.stringify({
-      model: DEEPSEEK_1214_UPSTREAM,
-      models: [DEEPSEEK_1214_UPSTREAM],
+      model: row.catalogId,
+      models: [row.catalogId],
       messages: body.messages,
       max_tokens: body.max_tokens,
       stream: true,
@@ -51,7 +57,7 @@ export async function deepSeekChatCompletion(request: Request) {
     }),
   })
   if (!reply.ok || !reply.body || !reply.headers.get("content-type")?.includes("text/event-stream")) {
-    const payload = reply.status === 400 ? await reply.json().catch(() => null) : null
+    const payload = !reply.ok ? await reply.json().catch(() => null) : null
     if (!reply.bodyUsed) await reply.body?.cancel().catch(() => {})
     if (payload?.error?.code === "max_price_exceeded") {
       return Response.json({ code: "max_price_exceeded" }, { status: 400 })
