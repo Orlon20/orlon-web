@@ -57,7 +57,7 @@ const FAQ = [
   },
   {
     question: "Do I need a separate account for Orlon Chat?",
-    answer: "No. Orlon Code and Orlon Chat share one account and one plan.",
+    answer: "No. Sign in once and both apps use the same account and plan.",
   },
   {
     question: "Can I use Orlon on my phone?",
@@ -65,7 +65,7 @@ const FAQ = [
   },
   {
     question: "Where does Orlon Code do its work?",
-    answer: "Inside the repositories you open on your own computer, with the tools and files already there.",
+    answer: "On your own computer, in the folder you open. It reads and edits the files there and runs commands, and asks first unless you turn on full access.",
   },
 ] as const
 
@@ -122,9 +122,9 @@ export function DownloadView() {
             >
               Code on your desktop. Chat everywhere else.
             </h1>
-            <p className={cn("mt-5 max-w-[34rem] text-[17px] leading-7", MUTED)}>
-              Orlon Code works inside your repositories on Windows and Linux. Orlon Chat runs in your browser and on
-              Android. Same account, same plan.
+            <p className={cn("mt-5 max-w-[40rem] text-[17px] leading-7", MUTED)}>
+              Orlon Code reads your project, edits the files and runs your tests on Windows and Linux. Orlon Chat is
+              in your browser and on your phone. One account covers both.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
               <a href={primary.href} download={primary.filename} className={PRIMARY}>
@@ -157,12 +157,11 @@ export function DownloadView() {
                 className="absolute inset-0 size-full object-cover object-[50%_80%] opacity-80"
               />
               <div className="relative">
-                <p className={CAPTION}>
-                  your repo.
-                  <br />
-                  your machine.
+                <p className={CAPTION}>works in your repo</p>
+                <p className={cn("mt-2 max-w-[22rem] text-[14px]", MUTED)}>
+                  Open a folder and it edits files and runs commands in your terminal. Windows and Linux now, macOS
+                  later.
                 </p>
-                <p className={cn("mt-2 text-[14px]", MUTED)}>Windows and Linux. macOS is on the way.</p>
               </div>
               {/* The app sits just under the horizon and runs off the card, like a window opened onto the view. */}
               <div className="absolute top-[52%] -right-[24%] left-7 overflow-hidden rounded-tl-[12px] border-t border-l border-white/[0.12] shadow-[0_40px_90px_-20px_rgb(0_0_0/0.9)] sm:left-10">
@@ -178,23 +177,17 @@ export function DownloadView() {
             </article>
 
             <article className={cn(CARD, "min-h-[300px] lg:col-span-5")}>
-              <p className={CAPTION}>
-                one account.
-                <br />
-                every screen.
+              <p className={CAPTION}>one account everywhere</p>
+              <p className={cn("mt-2 max-w-[17rem] text-[14px]", MUTED)}>
+                Desktop, browser and Android share your plan, and your chats come with you.
               </p>
-              <p className={cn("mt-2 text-[14px]", MUTED)}>Same plan on your desktop, in the browser and on Android.</p>
               <DeviceTickets />
             </article>
 
             <article className={cn(CARD, "min-h-[300px] lg:col-span-5")}>
-              <p className={CAPTION}>
-                free to start.
-                <br />
-                free to keep.
-              </p>
+              <p className={CAPTION}>$0 to get going</p>
               <p className={cn("mt-2 max-w-[15rem] text-[14px]", MUTED)}>
-                Both apps are free, and the free plan includes models you can use every day.
+                Both apps are free, and the free plan comes with models you can use every day.
               </p>
               <TokenReceipt />
             </article>
@@ -205,7 +198,7 @@ export function DownloadView() {
           <div className={PAGE}>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <h2 id="builds-heading" className={HEADING}>
-                Every build
+                Downloads
               </h2>
               {version ? (
                 <p className={META}>
