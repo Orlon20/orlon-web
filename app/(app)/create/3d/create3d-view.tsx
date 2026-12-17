@@ -85,6 +85,7 @@ type Turn = {
   id: number
   prompt: string
   picture: boolean
+  modelId: string
   state: "running" | "done" | "error" | "stopped"
   /** What the worker is really doing; only from stream events. */
   activity: string
@@ -183,8 +184,8 @@ export function Create3DView() {
   // Uncensored models are adult-only, here as in chat: the 18+ confirmation is
   // asked the moment one is chosen, and the server needs it with every build.
   const chosenModel = models.find((m) => m.id === modelId)
-  const adultFlag = () =>
-    chosenModel?.uncensored && isAdultConfirmed() ? { adult: true } : {}
+  const adultFlag = (id: string) =>
+    models.find((m) => m.id === id)?.uncensored && isAdultConfirmed() ? { adult: true } : {}
   // Fast: one pass. Balanced (default): one pass, then the AI checks renders
   // of its own build and fixes what's off. High: a high quality build, then
   // the same check. Remembered on this device.
@@ -390,7 +391,7 @@ export function Create3DView() {
           // Reasoning shares the reply budget: kept low so corrections get written.
           thinking: "low",
           mode: "review",
-          ...adultFlag(),
+          ...adultFlag(modelId),
           id: built.id ?? undefined,
           base: { name: built.name, parts: built.parts },
           sceneQuality: built.quality,
@@ -437,7 +438,7 @@ export function Create3DView() {
     )
   }
 
-  const build = async (text: string) => {
+  const build = async (text: string, useModelId = modelId) => {
     if (busy) return
     if (!signedIn) {
       setAuthOpen(true)
@@ -448,9 +449,7 @@ export function Create3DView() {
     // A picture attached while a model is open is a reference for editing
     // that model, not a reason to silently start a second one.
     const editing = Boolean(previous?.parts.length)
-    const chosen = models.find((m) => m.id === modelId)
-    // A picture needs a model that can see; Orlon's own model always can.
-    const useModelId = picture && !chosen?.vision ? AUTO : modelId
+    const chosen = models.find((m) => m.id === useModelId)
     // In Orlon's 3D API reasoning shares the reply's budget, so a high chat
     // setting can leave no room for parts at all (a build that ends with
     // nothing). Fast and Balanced think briefly; High at most medium.
@@ -464,6 +463,7 @@ export function Create3DView() {
         id,
         prompt: text || "Build from this picture",
         picture: Boolean(picture),
+        modelId: useModelId,
         state: "running",
         activity: editing ? "Updating model" : "Generating 3D model",
       },
@@ -558,7 +558,7 @@ export function Create3DView() {
           quality: editing ? undefined : quality,
           model: useModelId,
           thinking: buildThinking,
-          ...adultFlag(),
+          ...adultFlag(useModelId),
           ...(picture ? { image: picture } : {}),
           ...(editing
             ? {
@@ -1063,7 +1063,8 @@ export function Create3DView() {
     if (busy) return
     // Replace the failed turn rather than adding a second prompt.
     setTurns((all) => all.filter((t) => t.id !== turn.id))
-    void build(turn.prompt)
+    setModelId(turn.modelId)
+    void build(turn.prompt, turn.modelId)
   }
 
   const composer = (

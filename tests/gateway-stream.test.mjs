@@ -24,3 +24,15 @@ test("invalid upstream data becomes a safe, parseable error instead of leaking p
   assert.doesNotMatch(result, /vendor private diagnostics/)
   assert.equal(JSON.parse(result.slice(6)).error.code, "invalid_upstream_stream")
 })
+
+test("MartLLM can send adjacent JSON chunks, usage and DONE without blank separators", async () => {
+  const chunks = [
+    { choices: [{ delta: { content: '{"type":"box"}' } }] },
+    { choices: [{ delta: {}, finish_reason: "stop" }] },
+    { choices: [], usage: { completion_tokens: 12, cost_usd: 0.001 } },
+  ]
+  const entries = [...chunks.map(JSON.stringify), "[DONE]"]
+  const source = new Response(entries.map((entry) => `data: ${entry}\r\n`).join("")).body
+  assert.equal(await new Response(normalizeGatewayStream(source)).text(),
+    entries.map((entry) => `data: ${entry}\n\n`).join(""))
+})
