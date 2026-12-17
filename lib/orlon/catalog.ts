@@ -1,4 +1,5 @@
 import { getApprovedGatewayModels } from "@/lib/admin/gateway-models-server"
+import { withinChatPrice } from "./chat-price"
 import { martllmModels } from "@/lib/models/data/martllm"
 import type { ModelConfig } from "@/lib/models/types"
 import {
@@ -233,6 +234,7 @@ function withGpuRouterModels(
   const byKey = new Map<string, number>()
 
   for (const model of merged) {
+    if (model.id.startsWith("martllm:") && !withinChatPrice(model.inputCost, model.outputCost)) continue
     if (model.id === "orlon/auto") {
       deduped.push(model)
       continue

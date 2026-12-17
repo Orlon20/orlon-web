@@ -30,6 +30,7 @@ function loadTs(relativePath, name) {
 // at the transpiled copies so the test runs without the Next.js bundler.
 function loadCatalog(name) {
   const source = readFileSync(join(root, "lib/orlon/catalog.ts"), "utf8")
+    .replaceAll('"./chat-price"', '"./chat-price.mjs"')
     .replaceAll("@/lib/models/data/martllm", "./martllm-lib-data.mjs")
     .replaceAll("@/lib/orlon/provider-label", "./provider-label.mjs")
     .replaceAll("@/lib/models/types", "./model-types.mjs")
@@ -46,6 +47,7 @@ function loadCatalog(name) {
 const utilsFile = loadTs("lib/model-store/utils.ts", "utils")
 const martllmLibFile = loadTs("lib/martllm.ts", "martllm-lib")
 loadTs("lib/orlon/provider-label.ts", "provider-label")
+loadTs("lib/orlon/chat-price.ts", "chat-price")
 
 {
   const source = readFileSync(join(root, "lib/models/data/martllm.ts"), "utf8")
@@ -102,6 +104,14 @@ after(() => {
 })
 
 const notHidden = () => false
+
+test("MartLLM Chat price rails include the boundary and reject missing and over-cap prices", async () => {
+  const { withinChatPrice } = await import(pathToFileURL(join(workDir, "chat-price.mjs")).href)
+  assert.equal(withinChatPrice(2.5, 10), true)
+  for (const [input, output] of [[8, 40], [2.51, 10], [2, 10.01], [undefined, 1], [1, 0]]) {
+    assert.equal(withinChatPrice(input, output), false)
+  }
+})
 
 test("catalog keeps every upstream model, including locked ones", async () => {
   const result = await getOrlonModels(true, GUEST_VIEWER)

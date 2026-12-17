@@ -3,6 +3,7 @@ import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { MARTLLM_BASE_URL } from "@/lib/martllm"
 import { DEEPSEEK_1214_CHAT } from "@/lib/orlon/deepseek-1214"
 import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
+import { withinChatPrice } from "@/lib/orlon/chat-price"
 
 const TIERS = new Set(["free", "go", "plus", "pro"])
 
@@ -12,8 +13,7 @@ async function approvedModel(id: string) {
   if (state.removed.includes(id)) return undefined
   return state.approved.find((row) =>
     row.id === id && `martllm:${row.catalogId}` === id && TIERS.has(row.tier) &&
-    typeof row.inputUsd === "number" && row.inputUsd > 0 && row.inputUsd <= 2.5 &&
-    typeof row.outputUsd === "number" && row.outputUsd > 0 && row.outputUsd <= 10
+    withinChatPrice(row.inputUsd, row.outputUsd)
   )
 }
 
