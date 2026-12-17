@@ -1,4 +1,5 @@
 import type { Message } from "@ai-sdk/react"
+import { displayAssistantText } from "@/lib/orlon/chat-annotations"
 
 export const OPEN_CONVERSATION_FIND = "orlon:find-in-chat"
 
@@ -7,9 +8,9 @@ const normalize = (text: string) => text.trim().replace(/\s+/g, " ")
 export function findMessages(messages: Message[], query: string) {
   const term = normalize(query)
   const pattern = term && new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu")
-  return messages.flatMap(({ id, role, content, experimental_attachments }) => {
+  return messages.flatMap(({ id, role, content, annotations, experimental_attachments }) => {
     if (role !== "user" && !(pattern && role === "assistant")) return []
-    let text = normalize(content)
+    let text = normalize(role === "assistant" ? displayAssistantText(content, annotations) : content)
     let source: "message" | "attachment" = "message"
     if (!text || (pattern && !pattern.test(text))) {
       // Search each filename independently so a query can't match across files.
