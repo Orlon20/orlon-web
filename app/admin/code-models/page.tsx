@@ -21,9 +21,10 @@ import {
   modelPriceIn,
   modelPriceOut,
   sourceApiOf,
+  PlanFit,
   UsageWeightControl,
 } from "@/app/admin/model-weight-ui"
-import { useAdminAction, useAdminCodeModels } from "@/app/admin/use-admin"
+import { useAdminAction, useAdminCodeModels, useAdminConfig } from "@/app/admin/use-admin"
 import { Input } from "@/components/ui/input"
 import type { AdminCodeModel, AdminCodeModels } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
@@ -49,6 +50,8 @@ export default function CodeModelsPage() {
   const canManage = can("models.manage")
   const queryClient = useQueryClient()
   const query = useAdminCodeModels(canView)
+  // Plans' allowances, so each model shows how many typical messages fit a day.
+  const config = useAdminConfig(canView)
   const action = useAdminAction()
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState<Filter>("all")
@@ -394,6 +397,7 @@ export default function CodeModelsPage() {
                     >
                       {estimatedChargeLabel(model, liveWeight)}
                     </span>
+                    <PlanFit model={model} weight={liveWeight} unlimited={Boolean(model.unlimited)} plans={config.data?.plans} />
                     {!canManage ? (
                       <Chip>
                         {model.eligible

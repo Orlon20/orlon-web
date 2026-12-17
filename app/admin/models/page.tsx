@@ -25,6 +25,7 @@ import {
   modelPriceIn,
   modelPriceOut,
   sourceApiOf,
+  PlanFit,
   UsageWeightControl,
 } from "@/app/admin/model-weight-ui"
 import {
@@ -586,13 +587,13 @@ function PendingModels({
                   )}
                   <div
                     className="border-border/60 bg-background flex h-7 pointer-coarse:min-h-11 items-center gap-1 rounded-full border px-2 text-xs tabular-nums"
-                    title="Chat usage multiplier (0.1× to 500×)"
+                    title="Chat usage rate (0.01× to 500×)"
                   >
                     <input
                       type="number"
-                      min="0.1"
+                      min="0.01"
                       max="500"
-                      step="0.1"
+                      step="0.01"
                       aria-label={`Multiplier for ${model.name}`}
                       value={weightRaw ?? "1"}
                       onChange={(e) =>
@@ -1136,6 +1137,7 @@ export default function ModelsPage() {
                     >
                       {estimatedChargeLabel(model, liveWeight, unlimited)}
                     </span>
+                    <PlanFit model={model} weight={liveWeight} unlimited={unlimited} plans={config.data?.plans} />
                     {!canManage ? (
                       <Chip>
                         {removed

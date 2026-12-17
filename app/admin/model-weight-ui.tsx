@@ -2,27 +2,23 @@
 
 import { cn } from "@/lib/utils"
 
-export const MIN_WEIGHT = 0.1
+// Matches the gateway: an expensive model only fits a plan's per-message limit when it can count for well under a tenth
+// of its price.
+export const MIN_WEIGHT = 0.01
 export const MAX_WEIGHT = 500
-export const SLIDER_MAX = 1000
+
+/** The rates most models need; anything else is a custom value. */
+export const WEIGHT_PRESETS = [
+  { label: "Light", weight: 0.25 },
+  { label: "Standard", weight: 1 },
+  { label: "Premium", weight: 2 },
+] as const
 
 export function clampWeight(value: number): number {
   if (!Number.isFinite(value)) return 1
   return (
     Math.round(Math.min(MAX_WEIGHT, Math.max(MIN_WEIGHT, value)) * 100) / 100
   )
-}
-
-export function weightToSlider(weight: number): number {
-  const w = clampWeight(weight)
-  const ratio = Math.log(w / MIN_WEIGHT) / Math.log(MAX_WEIGHT / MIN_WEIGHT)
-  return Math.round(ratio * SLIDER_MAX)
-}
-
-export function sliderToWeight(pos: number): number {
-  const t = Math.min(1, Math.max(0, pos / SLIDER_MAX))
-  const raw = MIN_WEIGHT * Math.pow(MAX_WEIGHT / MIN_WEIGHT, t)
-  return clampWeight(raw < 10 ? Math.round(raw * 10) / 10 : Math.round(raw))
 }
 
 export function formatWeight(weight: number): string {
@@ -137,105 +133,145 @@ export function UsageWeightControl({
   onCommit: (nextWeight: number) => void
 }) {
   const activeWeight = clampWeight(weight)
-  const trimmedDraft = draftValue?.trim() ?? ""
-  const draftNum =
-    draftValue !== undefined && trimmedDraft !== "" ? Number(trimmedDraft) : NaN
-  const displayWeight = Number.isFinite(draftNum)
-    ? clampWeight(draftNum)
-    : activeWeight
-
-  const commitSliderValue = (rawSlider: string) => {
-    const next = sliderToWeight(Number(rawSlider))
-    if (next !== activeWeight) onCommit(next)
-  }
+  const off = disabled || unlimited || busy
 
   return (
     <div
+      role="group"
+      aria-label={`Usage rate for ${modelName}`}
       className={cn(
-        "border-border/60 bg-background flex h-7 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full border px-2",
+        "border-border/60 bg-background flex h-7 pointer-coarse:min-h-11 items-center gap-0.5 rounded-full border p-0.5",
         unlimited && "opacity-50"
       )}
       title={
         unlimited
           ? "Disabled while Unlimited is enabled"
-          : "Usage weight multiplier (0.1× to 500×)"
+          : "How much of this model's real cost counts against a plan's allowance"
       }
     >
-      <input
-        type="range"
-        min={0}
-        max={SLIDER_MAX}
-        step={1}
-        disabled={disabled || unlimited}
-        aria-label={`Usage weight slider for ${modelName}`}
-        value={weightToSlider(displayWeight)}
-        onChange={(e) => {
-          onDraftChange(String(sliderToWeight(Number(e.target.value))))
-        }}
-        onPointerDown={(e) => {
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId)
-          } catch {
-            // Pointer capture not available on synthetic events.
-          }
-        }}
-        onPointerUp={(e) => {
-          try {
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-              e.currentTarget.releasePointerCapture(e.pointerId)
-            }
-          } catch {
-            // ignore
-          }
-          commitSliderValue(e.currentTarget.value)
-        }}
-        onPointerCancel={(e) => commitSliderValue(e.currentTarget.value)}
-        onKeyUp={(e) => commitSliderValue(e.currentTarget.value)}
-        className="accent-foreground h-1 w-20 cursor-pointer disabled:cursor-not-allowed pointer-coarse:h-2 pointer-coarse:w-28"
-      />
-      <input
-        type="number"
-        min={MIN_WEIGHT}
-        max={MAX_WEIGHT}
-        step="0.1"
-        disabled={disabled || unlimited}
-        aria-label={`Usage weight for ${modelName}`}
-        value={draftValue ?? String(activeWeight)}
-        onChange={(e) => onDraftChange(e.target.value)}
-        onBlur={() => {
-          if (draftValue === undefined) return
-          const trimmed = draftValue.trim()
-          if (trimmed !== "") {
-            const parsed = Number(trimmed)
-            if (Number.isFinite(parsed)) {
+      {WEIGHT_PRESETS.map((preset) => (
+        <button
+          key={preset.label}
+          type="button"
+          disabled={off}
+          aria-pressed={activeWeight === preset.weight}
+          onClick={() => {
+            onDraftClear()
+            if (activeWeight !== preset.weight) onCommit(preset.weight)
+          }}
+          title={`${preset.label}: counts ${formatWeight(preset.weight)} of the real cost`}
+          className={cn(
+            "h-6 rounded-full px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed pointer-coarse:min-h-10",
+            activeWeight === preset.weight
+              ? "bg-foreground text-background"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          {preset.label}
+        </button>
+      ))}
+      <label className="flex items-center gap-0.5 pr-1.5 pl-1">
+        <input
+          type="number"
+          min={MIN_WEIGHT}
+          max={MAX_WEIGHT}
+          step="0.01"
+          disabled={disabled || unlimited}
+          aria-label={`Custom usage rate for ${modelName}`}
+          value={draftValue ?? String(activeWeight)}
+          onChange={(e) => onDraftChange(e.target.value)}
+          onBlur={() => {
+            if (draftValue === undefined) return
+            const parsed = Number(draftValue.trim())
+            if (draftValue.trim() !== "" && Number.isFinite(parsed)) {
               const next = clampWeight(parsed)
               if (next !== activeWeight) {
                 onCommit(next)
                 return
               }
             }
-          }
-          onDraftClear()
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            ;(e.target as HTMLInputElement).blur()
-          }
-        }}
-        className="text-foreground w-12 bg-transparent text-right text-xs tabular-nums outline-none disabled:cursor-not-allowed pointer-coarse:w-16 pointer-coarse:text-base"
-      />
-      <span className="text-muted-foreground text-[11px]">×</span>
-      {activeWeight !== 1 && !unlimited && (
-        <button
-          type="button"
-          disabled={disabled || busy}
-          onClick={() => onCommit(1)}
-          title="Reset weight to 1×"
-          className="text-muted-foreground hover:text-foreground ml-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:px-2"
-        >
-          Reset
-        </button>
-      )}
+            onDraftClear()
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur()
+          }}
+          className="text-foreground w-11 bg-transparent text-right text-xs tabular-nums outline-none disabled:cursor-not-allowed pointer-coarse:w-16 pointer-coarse:text-base"
+        />
+        <span className="text-muted-foreground text-[11px]">×</span>
+      </label>
+    </div>
+  )
+}
+
+/** A typical Orlon Code message: a long conversation, most of it sent last turn, and a short reply. */
+const TYPICAL_CODE_MESSAGE = { inputTokens: 40_000, earlierTokens: 32_000, outputTokens: 1_500 }
+// Matches the gateway's assumption about how much of the earlier turns come back from the cache.
+const CACHE_HIT_ESTIMATE = 0.8
+// Admin rows carry no cached price; Claude, DeepSeek and OpenAI all bill cached input at about a tenth of input.
+const CACHED_PRICE_SHARE = 0.1
+const PLAN_ORDER = ["free", "go", "plus", "pro"] as const
+
+type PlanAllowance = { name: string; now: { daily: number; requestMax: number } }
+
+/** What a typical Orlon Code message counts against an allowance at this rate, or undefined when it is free. */
+export function typicalMessageCharge(
+  model: { in?: number; out?: number; inputUsd?: number; outputUsd?: number },
+  weight: number
+): number | undefined {
+  const pin = modelPriceIn(model)
+  const pout = modelPriceOut(model)
+  if (!pin && !pout) return undefined
+  const cached = TYPICAL_CODE_MESSAGE.earlierTokens * CACHE_HIT_ESTIMATE
+  const fresh = TYPICAL_CODE_MESSAGE.inputTokens - cached
+  const cost =
+    fresh * (pin ?? 0) +
+    cached * (pin ?? 0) * CACHED_PRICE_SHARE +
+    TYPICAL_CODE_MESSAGE.outputTokens * (pout ?? 0)
+  return cost * clampWeight(weight)
+}
+
+/**
+ * How a model at this rate fits each plan: about how many typical Orlon Code messages a day allows, or a warning when
+ * one message is already over the plan's per-message limit, which is the case that made pricey models fail outright.
+ */
+export function PlanFit({
+  model,
+  weight,
+  unlimited,
+  plans,
+}: {
+  model: { in?: number; out?: number; inputUsd?: number; outputUsd?: number }
+  weight: number
+  unlimited?: boolean
+  plans: Partial<Record<(typeof PLAN_ORDER)[number], PlanAllowance>> | undefined
+}) {
+  const charge = typicalMessageCharge(model, weight)
+  if (unlimited || charge === undefined || !plans) return null
+
+  return (
+    <div className="flex flex-wrap items-center gap-1" aria-label="Typical Orlon Code messages per day by plan">
+      {PLAN_ORDER.map((id) => {
+        const plan = plans[id]
+        if (!plan) return null
+        const over = charge > plan.now.requestMax
+        const perDay = Math.floor(plan.now.daily / charge)
+        return (
+          <span
+            key={id}
+            title={
+              over
+                ? `A typical Orlon Code message counts $${charge.toFixed(3)}, over ${plan.name}'s $${plan.now.requestMax} per-message limit. Lower the rate for this model to make it usable on ${plan.name}.`
+                : `About ${perDay} typical Orlon Code messages a day on ${plan.name} ($${charge.toFixed(3)} each, cached turns assumed at a tenth of input).`
+            }
+            className={cn(
+              "rounded-full px-1.5 py-0.5 text-[11px] tabular-nums",
+              over ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground"
+            )}
+          >
+            {plan.name} {over ? "too costly" : perDay >= 1000 ? "999+/day" : `${perDay}/day`}
+          </span>
+        )
+      })}
     </div>
   )
 }

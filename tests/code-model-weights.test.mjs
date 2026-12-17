@@ -11,7 +11,8 @@ import {
   setCodeUnlimitedModel,
 } from "../lib/admin/unlimited-store.ts"
 
-test("normalizeUsageWeight accepts 0.1x to 500x decimals and rejects out-of-range values", () => {
+test("normalizeUsageWeight accepts 0.01x to 500x decimals and rejects out-of-range values", () => {
+  assert.equal(normalizeUsageWeight(0.01), 0.01)
   assert.equal(normalizeUsageWeight(0.1), 0.1)
   assert.equal(normalizeUsageWeight(1), 1)
   assert.equal(normalizeUsageWeight("2.75"), 2.75)
@@ -19,7 +20,8 @@ test("normalizeUsageWeight accepts 0.1x to 500x decimals and rejects out-of-rang
   assert.equal(normalizeUsageWeight(500), 500)
 
   assert.equal(normalizeUsageWeight(0), null)
-  assert.equal(normalizeUsageWeight(0.09), null)
+  assert.equal(normalizeUsageWeight(0.09), 0.09)
+  assert.equal(normalizeUsageWeight(0.009), null)
   assert.equal(normalizeUsageWeight(500.01), null)
   assert.equal(normalizeUsageWeight(-5), null)
   assert.equal(normalizeUsageWeight(""), null)

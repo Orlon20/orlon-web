@@ -24,7 +24,7 @@ function exclusive<T>(work: () => Promise<T>): Promise<T> {
   return run
 }
 
-export const MIN_USAGE_WEIGHT = 0.1
+export const MIN_USAGE_WEIGHT = 0.01
 export const MAX_USAGE_WEIGHT = 500
 
 export function normalizeUsageWeight(raw: unknown): number | null {
