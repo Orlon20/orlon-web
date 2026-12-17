@@ -20,13 +20,18 @@ export function AdminHeader({ home }: { home: string }) {
         .find((item) => item.title === current.area.title)
     : undefined
   const tabs = area?.tabs ?? []
-  const userDetail =
+  let userDetail: string | null = null
+  if (
     pathname.startsWith("/admin/users/") &&
     pathname.length > "/admin/users/".length
-      ? decodeURIComponent(
-          pathname.slice("/admin/users/".length).split("/")[0] || ""
-        )
-      : null
+  ) {
+    const segment = pathname.slice("/admin/users/".length).split("/")[0] || ""
+    try {
+      userDetail = decodeURIComponent(segment)
+    } catch {
+      userDetail = segment
+    }
+  }
 
   return (
     <header className="bg-background border-border/60 sticky top-0 z-20 flex shrink-0 flex-wrap items-center gap-x-2 border-b px-3 pt-[env(safe-area-inset-top)] sm:flex-nowrap md:rounded-t-2xl md:px-5">

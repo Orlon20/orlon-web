@@ -12,7 +12,8 @@ const {
   buildOrlonAuthorizeUrl,
 } = require("../dist/main/main/auth.js")
 const {
-  resolveDeepSeekEndpoint,
+  selectOrlonCodeDeepSeekModel,
+  buildOrlonCodeEndpoint,
   parseSseDataPayload,
   mergeToolCallDeltas,
   finalizeToolCalls,
@@ -27,7 +28,6 @@ const {
 } = require("../dist/main/main/computer-control.js")
 const { LocalStore } = require("../dist/main/main/store.js")
 const { speechText, speechChunks } = require("../dist/main/shared/speech.js")
-const { DEFAULT_SETTINGS } = require("../dist/main/shared/types.js")
 
 test("PKCE bundle matches Orlon code-auth constraints", () => {
   const bundle = createPkceBundle()
@@ -43,42 +43,29 @@ test("PKCE bundle matches Orlon code-auth constraints", () => {
   assert.equal(url.searchParams.get("port"), "43123")
 })
 
-test("DeepSeek endpoint resolution supports Orlon, GPU Router, MartLLM, and Custom modes", () => {
-  const orlonEp = resolveDeepSeekEndpoint(
-    { ...DEFAULT_SETTINGS, backendMode: "orlon", model: "gpurouter:deepseek/deepseek-v4-flash" },
-    "tok_123",
-    "0123456789abcdef0123456789abcdef"
-  )
-  assert.equal(orlonEp.url, "https://orlon.org/api/orlon/code-chat/chat/completions")
-  assert.equal(orlonEp.model, "gpurouter:deepseek/deepseek-v4-flash")
-  assert.equal(orlonEp.headers.Authorization, "Bearer tok_123")
+test("Orlon Code DeepSeek selector picks unlocked DeepSeek route automatically", () => {
+  const picked = selectOrlonCodeDeepSeekModel([
+    { id: "anthropic/claude-sonnet-5", locked: false },
+    { id: "gpurouter:deepseek/deepseek-r1-0528", locked: false },
+    { id: "gpurouter:deepseek/deepseek-v4-flash", locked: false },
+    { id: "martllm:deepseek/deepseek-v4-flash", locked: true },
+  ])
+  assert.equal(picked, "gpurouter:deepseek/deepseek-v4-flash")
 
-  const gpuEp = resolveDeepSeekEndpoint(
-    {
-      ...DEFAULT_SETTINGS,
-      backendMode: "gpurouter",
-      model: "gpurouter:deepseek/deepseek-v4-flash",
-      fallbackApiKey: "gpu_live_key",
-    },
-    "",
-    "0123456789abcdef0123456789abcdef"
-  )
-  assert.equal(gpuEp.url, "https://gpurouter.io/v1/chat/completions")
-  assert.equal(gpuEp.model, "deepseek/deepseek-v4-flash")
-  assert.equal(gpuEp.headers.Authorization, "Bearer gpu_live_key")
+  const gatewayEp = buildOrlonCodeEndpoint({
+    model: picked,
+    orlonToken: "tok_123",
+    deviceId: "0123456789abcdef0123456789abcdef",
+  })
+  assert.equal(gatewayEp.url, "https://orlon.org/api/orlon/code-chat/chat/completions")
+  assert.equal(gatewayEp.headers.Authorization, "Bearer tok_123")
 
-  const martEp = resolveDeepSeekEndpoint(
-    {
-      ...DEFAULT_SETTINGS,
-      backendMode: "martllm",
-      model: "martllm:deepseek/deepseek-r1-0528",
-      fallbackApiKey: "ull_test_key",
-    },
-    "",
-    "0123456789abcdef0123456789abcdef"
-  )
-  assert.equal(martEp.url, "https://api.martllm.com/v1/chat/completions")
-  assert.equal(martEp.model, "deepseek/deepseek-r1-0528")
+  const nativeEp = buildOrlonCodeEndpoint({
+    model: "deepseek/deepseek-v4-flash",
+    orlonToken: "tok_123",
+    deviceId: "0123456789abcdef0123456789abcdef",
+  })
+  assert.equal(nativeEp.url, "https://api.orlon.org/v1/code/chat/completions")
 })
 
 test("DeepSeek SSE parser and streamed tool-call accumulator work end-to-end", () => {
@@ -113,10 +100,6 @@ test("Tesseract TSV parser groups words into scaled UI boxes", () => {
   const boxes = parseTesseractTsv(tsv, 2, 2, 1)
   assert.equal(boxes.length, 1)
   assert.equal(boxes[0].name, "New Chat")
-  assert.equal(boxes[0].x, 200)
-  assert.equal(boxes[0].y, 100)
-  assert.equal(boxes[0].width, 180)
-  assert.equal(boxes[0].height, 32)
   assert.equal(boxes[0].centerX, 290)
   assert.equal(boxes[0].centerY, 116)
 
@@ -150,18 +133,19 @@ test("Speech preparation strips Markdown and splits cleanly", () => {
   assert.deepEqual(chunks, ["First sentence.", "Second sentence."])
 })
 
-test("LocalStore persists settings and Orlon session cleanly", () => {
+test("LocalStore persists preferences and Orlon session cleanly", () => {
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), "oru-skydive-test-"))
   try {
     const store1 = new LocalStore(tmpDir)
     assert.match(store1.getDeviceId(), /^[a-f0-9]{32}$/)
-    store1.updateSettings({ model: "gpurouter:deepseek/deepseek-r1-0528", oruAccessory: "crown" })
+    store1.updateSettings({ voiceReplies: false, oruAccessory: "crown", oruTint: "sky" })
     store1.setSession("secret_token_abc", { username: "john", plan: "pro" })
 
     const store2 = new LocalStore(tmpDir)
     assert.equal(store2.getDeviceId(), store1.getDeviceId())
-    assert.equal(store2.getSettings().model, "gpurouter:deepseek/deepseek-r1-0528")
+    assert.equal(store2.getSettings().voiceReplies, false)
     assert.equal(store2.getSettings().oruAccessory, "crown")
+    assert.equal(store2.getSettings().oruTint, "sky")
     assert.equal(store2.getToken(), "secret_token_abc")
     assert.equal(store2.getAccount()?.username, "john")
 

@@ -1,3 +1,22 @@
+# Latest deploy — 2026-12-16: MartLLM backup models
+
+`orlon-v3-prod` is now `351f2bfa-b18d-4e5d-b82c-4a4b9106f16d`, built from `martllm-backups` @ `9c3aa84`: the live
+baseline `3cceb16` (PR #13) plus one commit, in a clean worktree under `~/.cache/orlon-deploy-backups` with its own
+reflinked `node_modules`. The working folder's uncommitted changes were not deployed. Previous: `33a1fee0`.
+
+- Chat and Code requests to MartLLM name four backup models in `models` (Qwen 3.7 Flash, Gemini 3.8 Flash,
+  DeepSeek V4.1 Flash 1017, MiniMax M3), so a model nobody sells within the key's minimum discount
+  (`400 max_price_exceeded`) is answered by the next one instead of failing.
+- The download page no longer animates the detected-platform swap on load.
+
+Checks: 702/702 tests, deploy isolation, tsc. After deploy: `node scripts/smoke-prod.mjs` passed.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 33a1fee0-75a6-471e-a8d5-ba6879e0d63f --name orlon-v3-prod
+```
+
+---
+
 # Latest change — 2026-12-11: three free Cloudflare models
 
 `quark-proxy` is now `973f0c28-0d05-49f5-b3bd-96c683d7f1b8` (`proxy-do-hotfix` @ `be0ee9f`, previous `cd7d74f0`):

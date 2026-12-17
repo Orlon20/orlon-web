@@ -15,6 +15,7 @@ import { sameOrigin } from "@/lib/admin/request"
 import { rotateAdminSession } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
 import { verifyAdminMfaCode } from "@/lib/admin/verify"
+import { isSecureRequest } from "@/lib/orlon/session"
 
 export const dynamic = "force-dynamic"
 
@@ -83,5 +84,5 @@ export async function POST(request: Request) {
     actorUsername: gate.user?.username ?? "unknown",
     action: "auth.reauth",
   }).catch(() => undefined)
-  return setAdminSession(authJson({ ok: true }), token)
+  return setAdminSession(authJson({ ok: true }), token, isSecureRequest(request))
 }

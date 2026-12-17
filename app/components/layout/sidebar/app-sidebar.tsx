@@ -282,6 +282,10 @@ function ChatHistory({ currentChatId, onNavigate, onSignIn }: {
 // Matches the Sheet's exit (data-[state=closed]:duration-300).
 const SHEET_EXIT_MS = 300
 
+
+/** Settings tabs other apps may open by link. */
+const LINKABLE_SETTINGS: ReadonlySet<SettingsTab> = new Set(["account", "usage", "data", "memory", "personalization"])
+
 export function AppSidebar() {
   const { open, isMobile, setOpenMobile, setSidebarOpen } =
     useSidebarToggle()
@@ -297,8 +301,9 @@ export function AppSidebar() {
   // update the moment someone signs in or out.
   const { account } = useOrlonAccount()
   const signedIn = account.state === "signedIn"
+  const { chatId: sessionChatId } = useChatSession()
   const params = useParams<{ chatId?: string }>()
-  const currentChatId = params?.chatId || ""
+  const currentChatId = sessionChatId || params?.chatId || ""
   const pathname = usePathname() || "/"
   const plan = signedIn ? account.user.plan : null
   const isPro = signedIn && plan === "pro"
@@ -351,6 +356,18 @@ export function AppSidebar() {
     )
   }, [searchParams])
 
+  // Orlon Code's Account page links here (/?settings=account) for the account tools it doesn't duplicate:
+  // profile, email, two-factor sign-in, data and deletion. Consumed once, like ?signin.
+  useEffect(() => {
+    const requested = searchParams?.get("settings")
+    if (!requested || !LINKABLE_SETTINGS.has(requested as SettingsTab)) return
+    setSettingsTab(requested as SettingsTab)
+    setSettingsOpen(true)
+    const url = new URL(window.location.href)
+    url.searchParams.delete("settings")
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
+  }, [searchParams])
+
   useEffect(() => {
     const onOpenSettings = (event: Event) => {
       const detail = (event as CustomEvent<{ tab?: string }>).detail
@@ -358,6 +375,8 @@ export function AppSidebar() {
         setSettingsTab("appearance")
       } else if (detail?.tab && detail.tab !== "subscription" && detail.tab !== "apps") {
         setSettingsTab(detail.tab as SettingsTab)
+      } else {
+        setSettingsTab(undefined)
       }
       setSettingsOpen(true)
     }

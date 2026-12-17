@@ -18,7 +18,9 @@ export async function verifyAdminMfaCode(
     : await verifyTotpForAdmin(id, code)
   if (admin.ok) return admin
 
-  const account = await verifyAccountMfaCode(id, code)
+  const account = await verifyAccountMfaCode(id, code, {
+    allowRecovery: recovery,
+  })
   if (account.ok) return account
 
   if (admin.reason === "replayed" || account.reason === "replayed")

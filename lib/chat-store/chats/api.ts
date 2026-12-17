@@ -1,6 +1,8 @@
 import {
   deleteFromIndexedDB,
+  patchCachedChat,
   readFromIndexedDB,
+  readFromIndexedDBStrict,
   writeToIndexedDBStrict,
 } from "@/lib/chat-store/persist"
 import type { Chat, Chats } from "@/lib/chat-store/types"
@@ -123,8 +125,9 @@ export async function fetchAndCacheChats(userId: string): Promise<Chats[]> {
   return data
 }
 
-export async function getCachedChats(): Promise<Chats[]> {
-  const all = await readFromIndexedDB<Chats>("chats")
+export async function getCachedChats(strict = false): Promise<Chats[]> {
+  const read = strict ? readFromIndexedDBStrict : readFromIndexedDB
+  const all = await read<Chats>("chats")
   return (all as Chats[]).sort(
     (a, b) => +new Date(b.created_at || "") - +new Date(a.created_at || "")
   )
@@ -194,6 +197,11 @@ export async function createChat(
 }
 
 export async function updateChatModel(chatId: string, model: string) {
+  if (!isSupabaseEnabled) {
+    await patchCachedChat(chatId, { model })
+    return { success: true }
+  }
+
   try {
     const res = await fetchClient(API_ROUTE_UPDATE_CHAT_MODEL, {
       method: "POST",
@@ -212,11 +220,7 @@ export async function updateChatModel(chatId: string, model: string) {
       )
     }
 
-    const all = await getCachedChats()
-    const updated = (all as Chats[]).map((c) =>
-      c.id === chatId ? { ...c, model } : c
-    )
-    await writeToIndexedDBStrict("chats", updated)
+    await patchCachedChat(chatId, { model })
 
     return responseData
   } catch (error) {
@@ -250,6 +254,12 @@ export async function clearProjectFromChats(projectId: string) {
 }
 
 export async function toggleChatPin(chatId: string, pinned: boolean) {
+  const patch = { pinned, pinned_at: pinned ? new Date().toISOString() : null }
+  if (!isSupabaseEnabled) {
+    await patchCachedChat(chatId, patch)
+    return { success: true }
+  }
+
   try {
     const res = await fetchClient(API_ROUTE_TOGGLE_CHAT_PIN, {
       method: "POST",
@@ -266,12 +276,7 @@ export async function toggleChatPin(chatId: string, pinned: boolean) {
           `Failed to update pinned: ${res.status} ${res.statusText}`
       )
     }
-    const all = await getCachedChats()
-    const now = new Date().toISOString()
-    const updated = (all as Chats[]).map((c) =>
-      c.id === chatId ? { ...c, pinned, pinned_at: pinned ? now : null } : c
-    )
-    await writeToIndexedDBStrict("chats", updated)
+    await patchCachedChat(chatId, patch)
     return responseData
   } catch (error) {
     console.error("Error updating chat pinned:", error)

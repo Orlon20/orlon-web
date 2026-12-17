@@ -10,13 +10,16 @@ import {
   Tray,
 } from "electron"
 import path from "node:path"
-import type { AppSettings, OverlayState } from "../shared/types"
+import {
+  ORLON_WEB_ORIGIN,
+  type AppSettings,
+  type OverlayState,
+} from "../shared/types"
 import { signInWithOrlonBrowser } from "./auth"
 import { SkydiveAgent } from "./skydive-agent"
 import { LocalStore } from "./store"
 import { synthesizeOruVoice, transcribeWithOrlon } from "./voice"
 
-// Improves transparent overlay rendering on Linux Wayland/X11 compositors
 if (process.platform === "linux") {
   app.commandLine.appendSwitch("enable-transparent-visuals")
 }
@@ -26,47 +29,102 @@ let overlayWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let escapeRegistered = false
 
-const HUD_WIDTH = 480
-const HUD_COMPACT_HEIGHT = 176
-const HUD_EXPANDED_HEIGHT = 560
+type HudMode = "signin" | "compact" | "expanded"
 
-function rendererUrl(page: "hud.html" | "overlay.html"): string {
+const HUD_DIMS: Record<HudMode, { width: number; height: number }> = {
+  signin: { width: 380, height: 320 },
+  compact: { width: 540, height: 68 },
+  expanded: { width: 540, height: 470 },
+}
+
+let currentHudMode: HudMode = "signin"
+
+function loadRendererPage(win: BrowserWindow, page: "hud.html" | "overlay.html"): void {
   const devServer = process.env.ORU_DEV_SERVER
   if (devServer) {
-    return `${devServer.replace(/\/$/, "")}/${page}`
+    void win.loadURL(`${devServer.replace(/\/$/, "")}/${page}`)
+    return
   }
-  return `file://${path.join(__dirname, "..", "..", "renderer", page)}`
+  void win.loadFile(path.join(__dirname, "..", "..", "renderer", page))
 }
 
 function createTrayIcon() {
-  // Crisp 18x18 pixel-art Oru silhouette as an inline SVG data URL
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 18 14" shape-rendering="crispEdges">
-    <rect x="6" y="3" width="2" height="1" fill="#38bdf8"/>
-    <rect x="10" y="3" width="2" height="1" fill="#38bdf8"/>
-    <rect x="5" y="4" width="8" height="1" fill="#38bdf8"/>
-    <rect x="4" y="5" width="10" height="6" fill="#38bdf8"/>
-    <rect x="6" y="6" width="2" height="2" fill="#09090b"/>
-    <rect x="10" y="6" width="2" height="2" fill="#09090b"/>
-    <rect x="3" y="7" width="1" height="2" fill="#38bdf8"/>
-    <rect x="14" y="7" width="1" height="2" fill="#38bdf8"/>
-    <rect x="5" y="11" width="3" height="1" fill="#38bdf8"/>
-    <rect x="10" y="11" width="3" height="1" fill="#38bdf8"/>
+    <rect x="6" y="3" width="2" height="1" fill="#f4f4f5"/>
+    <rect x="10" y="3" width="2" height="1" fill="#f4f4f5"/>
+    <rect x="5" y="4" width="8" height="1" fill="#f4f4f5"/>
+    <rect x="4" y="5" width="10" height="6" fill="#f4f4f5"/>
+    <rect x="6" y="6" width="2" height="2" fill="#121214"/>
+    <rect x="10" y="6" width="2" height="2" fill="#121214"/>
+    <rect x="3" y="7" width="1" height="2" fill="#f4f4f5"/>
+    <rect x="14" y="7" width="1" height="2" fill="#f4f4f5"/>
+    <rect x="5" y="11" width="3" height="1" fill="#f4f4f5"/>
+    <rect x="10" y="11" width="3" height="1" fill="#f4f4f5"/>
   </svg>`
   return nativeImage.createFromDataURL(
     `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`
   )
 }
 
-function createWindows() {
+function computeHudBounds(mode: HudMode, keepAnchor = false) {
+  const workArea = screen.getPrimaryDisplay().workArea
+  const { width, height } = HUD_DIMS[mode]
+
+  if (mode === "signin") {
+    return {
+      x: Math.round(workArea.x + (workArea.width - width) / 2),
+      y: Math.round(workArea.y + (workArea.height - height) / 2),
+      width,
+      height,
+    }
+  }
+
+  if (keepAnchor && hudWindow && !hudWindow.isDestroyed()) {
+    const prev = hudWindow.getBounds()
+    const centerX = prev.x + prev.width / 2
+    const bottomY = prev.y + prev.height
+    const x = Math.max(
+      workArea.x + 12,
+      Math.min(workArea.x + workArea.width - width - 12, Math.round(centerX - width / 2))
+    )
+    const y = Math.max(
+      workArea.y + 12,
+      Math.min(workArea.y + workArea.height - height - 12, Math.round(bottomY - height))
+    )
+    return { x, y, width, height }
+  }
+
+  return {
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
+    y: Math.round(workArea.y + workArea.height - height - 32),
+    width,
+    height,
+  }
+}
+
+function applyHudMode(mode: HudMode) {
+  if (!hudWindow || hudWindow.isDestroyed()) return
+  const prevMode = currentHudMode
+  currentHudMode = mode
+  const keepAnchor = prevMode !== "signin" && mode !== "signin"
+  const bounds = computeHudBounds(mode, keepAnchor)
+  hudWindow.setMinimumSize(bounds.width, bounds.height)
+  hudWindow.setMaximumSize(bounds.width, bounds.height)
+  hudWindow.setBounds(bounds, false)
+}
+
+function createWindows(signedIn: boolean) {
   const display = screen.getPrimaryDisplay()
   const { x, y, width, height } = display.bounds
-  const workArea = display.workArea
 
+  // Keep overlay hidden until Oru actually has something to draw on screen.
+  // This prevents Wayland compositors from showing a permanent full-screen transparent layer.
   overlayWindow = new BrowserWindow({
     x,
     y,
     width,
     height,
+    show: false,
     frame: false,
     transparent: true,
     hasShadow: false,
@@ -85,19 +143,19 @@ function createWindows() {
   overlayWindow.setIgnoreMouseEvents(true, { forward: true })
   overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   overlayWindow.setAlwaysOnTop(true, "screen-saver")
-  void overlayWindow.loadURL(rendererUrl("overlay.html"))
+  loadRendererPage(overlayWindow, "overlay.html")
 
-  const hudX = Math.round(workArea.x + (workArea.width - HUD_WIDTH) / 2)
-  const hudY = Math.round(workArea.y + workArea.height - HUD_COMPACT_HEIGHT - 24)
+  currentHudMode = signedIn ? "compact" : "signin"
+  const initialBounds = computeHudBounds(currentHudMode, false)
 
+  // Solid Graphite surface avoids transparent-window compositor glitches on Linux Wayland.
   hudWindow = new BrowserWindow({
-    x: hudX,
-    y: hudY,
-    width: HUD_WIDTH,
-    height: HUD_COMPACT_HEIGHT,
+    ...initialBounds,
+    backgroundColor: "#121214",
     frame: false,
-    transparent: true,
-    hasShadow: false,
+    transparent: false,
+    roundedCorners: true,
+    hasShadow: true,
     resizable: false,
     alwaysOnTop: true,
     skipTaskbar: false,
@@ -109,7 +167,7 @@ function createWindows() {
   })
   hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   hudWindow.setAlwaysOnTop(true, "floating")
-  void hudWindow.loadURL(rendererUrl("hud.html"))
+  loadRendererPage(hudWindow, "hud.html")
 
   hudWindow.on("closed", () => {
     hudWindow = null
@@ -151,8 +209,13 @@ void app.whenReady().then(() => {
       }
     },
     onOverlay: (state: OverlayState) => {
-      if (overlayWindow && !overlayWindow.isDestroyed()) {
-        overlayWindow.webContents.send("oru:overlay", state)
+      if (!overlayWindow || overlayWindow.isDestroyed()) return
+      const shouldShow = state.active || state.annotations.length > 0
+      overlayWindow.webContents.send("oru:overlay", state)
+      if (shouldShow && !overlayWindow.isVisible()) {
+        overlayWindow.showInactive()
+      } else if (!shouldShow && overlayWindow.isVisible()) {
+        overlayWindow.hide()
       }
     },
     onSpeak: (payload) => {
@@ -162,7 +225,7 @@ void app.whenReady().then(() => {
     },
   })
 
-  createWindows()
+  createWindows(Boolean(store.getToken()))
 
   const registerHotkey = (shortcut: string) => {
     globalShortcut.unregisterAll()
@@ -177,7 +240,7 @@ void app.whenReady().then(() => {
         }
       })
     } catch {
-      // Invalid or busy shortcut
+      // ignore busy shortcut
     }
   }
 
@@ -185,19 +248,18 @@ void app.whenReady().then(() => {
 
   try {
     tray = new Tray(createTrayIcon())
-    tray.setToolTip("Oru Skydive — Orlon DeepSeek Desktop Assistant")
+    tray.setToolTip("Oru — Orlon Desktop Assistant")
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "Summon Oru", click: () => showAndFocusHud() },
-        { label: "Stop Active Task", click: () => agent.interrupt() },
-        { label: "Clear Screen Overlays", click: () => agent.clearAnnotations() },
+        { label: "Open Oru", click: () => showAndFocusHud() },
+        { label: "Stop Task", click: () => agent.interrupt() },
         { type: "separator" },
-        { label: "Quit Oru Skydive", click: () => app.quit() },
+        { label: "Quit Oru", click: () => app.quit() },
       ])
     )
     tray.on("click", () => showAndFocusHud())
   } catch {
-    // Tray icon optional on minimal Wayland panels
+    // Tray optional
   }
 
   ipcMain.handle("oru:get-snapshot", () => agent.getSnapshot())
@@ -205,7 +267,6 @@ void app.whenReady().then(() => {
   ipcMain.handle("oru:interrupt", () => agent.interrupt())
   ipcMain.handle("oru:clear-conversation", () => agent.clearConversation())
   ipcMain.handle("oru:clear-annotations", () => agent.clearAnnotations())
-  ipcMain.handle("oru:capture-preview", () => agent.capturePreview())
 
   ipcMain.handle("oru:update-settings", (_e, patch: Partial<AppSettings>) => {
     const prevHotkey = store.getSettings().hotkey
@@ -218,28 +279,30 @@ void app.whenReady().then(() => {
   })
 
   ipcMain.handle("oru:sign-in", async () => {
-    const settings = store.getSettings()
     const result = await signInWithOrlonBrowser({
-      orlonOrigin: settings.orlonOrigin,
+      orlonOrigin: ORLON_WEB_ORIGIN,
       openExternal: (url) => shell.openExternal(url),
     })
     if (result.ok && result.token && result.account) {
       store.setSession(result.token, result.account)
-      agent.emitSnapshot()
+      agent.onAuthChanged()
+      applyHudMode("compact")
+      showAndFocusHud()
       return { ok: true, account: result.account }
     }
-    return { ok: false, error: result.error ?? "Sign-in failed." }
+    return { ok: false, error: result.error ?? "Sign-in was not completed." }
   })
 
   ipcMain.handle("oru:sign-out", () => {
     store.clearSession()
-    agent.emitSnapshot()
+    agent.clearConversation()
+    agent.onAuthChanged()
+    applyHudMode("signin")
   })
 
   ipcMain.handle("oru:transcribe-wav", (_e, wavBase64: string) =>
     transcribeWithOrlon({
       wavBase64,
-      settings: store.getSettings(),
       token: store.getToken(),
       deviceId: store.getDeviceId(),
     })
@@ -248,20 +311,13 @@ void app.whenReady().then(() => {
   ipcMain.handle("oru:speak-text", (_e, text: string) =>
     synthesizeOruVoice({
       text,
-      settings: store.getSettings(),
       token: store.getToken(),
       deviceId: store.getDeviceId(),
     })
   )
 
-  ipcMain.handle("oru:set-hud-expanded", (_e, expanded: boolean) => {
-    if (!hudWindow || hudWindow.isDestroyed()) return
-    const bounds = hudWindow.getBounds()
-    const nextH = expanded ? HUD_EXPANDED_HEIGHT : HUD_COMPACT_HEIGHT
-    const bottomY = bounds.y + bounds.height
-    const workArea = screen.getPrimaryDisplay().workArea
-    const nextY = Math.max(workArea.y + 12, bottomY - nextH)
-    hudWindow.setBounds({ x: bounds.x, y: nextY, width: HUD_WIDTH, height: nextH }, true)
+  ipcMain.handle("oru:set-hud-mode", (_e, mode: HudMode) => {
+    applyHudMode(mode)
   })
 
   ipcMain.handle("oru:hide-hud", () => {

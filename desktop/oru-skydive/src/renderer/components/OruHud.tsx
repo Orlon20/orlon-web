@@ -1,42 +1,31 @@
 import {
+  ArrowUp,
+  Check,
   ChevronDown,
   ChevronUp,
-  Eye,
-  LogIn,
-  LogOut,
+  Loader2,
   Mic,
-  MicOff,
-  Send,
-  Settings,
-  Sparkles,
+  RotateCcw,
+  SlidersHorizontal,
   Square,
-  Trash2,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import { speechText } from "../../shared/speech"
 import {
-  DEEPSEEK_MODEL_PRESETS,
   DEFAULT_SETTINGS,
   type AgentSnapshot,
   type AppSettings,
-  type BackendMode,
   type OruAccessory,
   type OruPose,
   type OruTint,
 } from "../../shared/types"
-import { speechText } from "../../shared/speech"
 import { useVoiceRecorder } from "../hooks/useVoiceRecorder"
-import { OruSprite } from "./OruSprite"
+import { ORU_TINT_SWATCHES, OruSprite } from "./OruSprite"
 
-type DrawerTab = "feed" | "settings"
-
-const QUICK_PROMPTS = [
-  "What's on my screen right now?",
-  "Highlight the main action button",
-  "Open orlon.org in my browser",
-]
+type ViewTab = "chat" | "preferences"
 
 const ACCESSORIES: Array<{ value: OruAccessory; label: string }> = [
   { value: "none", label: "Classic" },
@@ -45,29 +34,29 @@ const ACCESSORIES: Array<{ value: OruAccessory; label: string }> = [
   { value: "glasses", label: "Glasses" },
   { value: "crown", label: "Crown" },
   { value: "hardhat", label: "Hard hat" },
-  { value: "santa", label: "Santa hat" },
+  { value: "santa", label: "Santa" },
 ]
 
 const TINTS: Array<{ value: OruTint; label: string }> = [
+  { value: "auto", label: "Neutral" },
   { value: "sky", label: "Sky" },
   { value: "emerald", label: "Mint" },
   { value: "amber", label: "Amber" },
   { value: "violet", label: "Violet" },
-  { value: "rose", label: "Coral" },
-  { value: "auto", label: "Silver" },
+  { value: "rose", label: "Rose" },
 ]
 
 export function OruHud() {
   const [snap, setSnap] = useState<AgentSnapshot | null>(null)
   const [input, setInput] = useState("")
   const [expanded, setExpanded] = useState(false)
-  const [tab, setTab] = useState<DrawerTab>("feed")
+  const [tab, setTab] = useState<ViewTab>("chat")
   const [clickPose, setClickPose] = useState<OruPose | null>(null)
   const [signingIn, setSigningIn] = useState(false)
-  const [authNotice, setAuthNotice] = useState<string | null>(null)
+  const [authError, setAuthError] = useState<string | null>(null)
 
   const inputRef = useRef<HTMLInputElement>(null)
-  const feedEndRef = useRef<HTMLDivElement>(null)
+  const threadEndRef = useRef<HTMLDivElement>(null)
   const activeAudioRef = useRef<HTMLAudioElement | null>(null)
 
   const stopSpeechPlayback = useCallback(() => {
@@ -80,16 +69,27 @@ export function OruHud() {
     }
   }, [])
 
+  const syncWindowMode = useCallback(
+    (authenticated: boolean, isExpanded: boolean) => {
+      if (!authenticated) {
+        void window.oru.setHudMode("signin")
+      } else {
+        void window.oru.setHudMode(isExpanded ? "expanded" : "compact")
+      }
+    },
+    []
+  )
+
   const submitPrompt = useCallback(
     async (text: string) => {
       const clean = text.trim()
       if (!clean) return
       stopSpeechPlayback()
       setInput("")
+      setTab("chat")
       if (!expanded) {
         setExpanded(true)
-        setTab("feed")
-        void window.oru.setHudExpanded(true)
+        void window.oru.setHudMode("expanded")
       }
       await window.oru.sendPrompt(clean)
     },
@@ -103,11 +103,25 @@ export function OruHud() {
   })
 
   useEffect(() => {
-    void window.oru.getSnapshot().then(setSnap)
-    const unsubSnap = window.oru.onSnapshot((next) => setSnap(next))
+    void window.oru.getSnapshot().then((initial) => {
+      setSnap(initial)
+      const hasHistory = initial.timeline.length > 0
+      setExpanded(hasHistory)
+      syncWindowMode(initial.authenticated, hasHistory)
+    })
+
+    const unsubSnap = window.oru.onSnapshot((next) => {
+      setSnap(next)
+      if (!next.authenticated) {
+        setExpanded(false)
+        setTab("chat")
+      }
+    })
+
     const unsubFocus = window.oru.onFocusInput(() => {
       inputRef.current?.focus()
     })
+
     const unsubSpeak = window.oru.onSpeakAudio((payload) => {
       stopSpeechPlayback()
       if (payload.audioBase64) {
@@ -115,7 +129,6 @@ export function OruHud() {
         const audio = new Audio(`data:${mime};base64,${payload.audioBase64}`)
         activeAudioRef.current = audio
         void audio.play().catch(() => {
-          // Fall back to browser speech synthesis if audio playback fails
           if ("speechSynthesis" in window) {
             const u = new SpeechSynthesisUtterance(speechText(payload.text))
             window.speechSynthesis.speak(u)
@@ -129,39 +142,43 @@ export function OruHud() {
         }
       }
     })
+
     return () => {
       unsubSnap()
       unsubFocus()
       unsubSpeak()
       stopSpeechPlayback()
     }
-  }, [stopSpeechPlayback])
+  }, [stopSpeechPlayback, syncWindowMode])
 
   useEffect(() => {
-    if (expanded && tab === "feed") {
-      feedEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    if (expanded && tab === "chat") {
+      threadEndRef.current?.scrollIntoView({ behavior: "smooth" })
     }
   }, [snap?.timeline.length, expanded, tab])
 
-  const toggleExpand = (nextTab?: DrawerTab) => {
-    if (nextTab && expanded && tab !== nextTab) {
-      setTab(nextTab)
+  const openPanel = (nextTab: ViewTab) => {
+    if (expanded && tab === nextTab) {
+      setExpanded(false)
+      void window.oru.setHudMode("compact")
       return
     }
-    const nextExpanded = nextTab ? !expanded || tab !== nextTab : !expanded
-    if (nextTab) setTab(nextTab)
-    setExpanded(nextExpanded)
-    void window.oru.setHudExpanded(nextExpanded)
+    setTab(nextTab)
+    if (!expanded) {
+      setExpanded(true)
+      void window.oru.setHudMode("expanded")
+    }
   }
 
   const handleOruTap = () => {
+    if (snap?.running) return
     const pool: OruPose[] = ["wave", "jump", "dance", "jam"]
     const next = pool[Math.floor(Math.random() * pool.length)]
     setClickPose(next)
-    setTimeout(() => setClickPose(null), 1500)
+    setTimeout(() => setClickPose(null), 1300)
   }
 
-  const handleFormSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     void submitPrompt(input)
   }
@@ -173,13 +190,11 @@ export function OruHud() {
 
   const handleSignIn = async () => {
     setSigningIn(true)
-    setAuthNotice("Waiting for Orlon sign-in in your browser...")
+    setAuthError(null)
     try {
       const res = await window.oru.signInWithOrlon()
-      if (res.ok && res.account) {
-        setAuthNotice(`Connected as ${res.account.username}!`)
-      } else {
-        setAuthNotice(res.error || "Sign-in was not completed.")
+      if (!res.ok) {
+        setAuthError(res.error || "Sign-in wasn't completed. Try again.")
       }
     } finally {
       setSigningIn(false)
@@ -190,475 +205,402 @@ export function OruHud() {
     void window.oru.updateSettings({ [key]: value })
   }
 
-  const settings = snap?.settings ?? DEFAULT_SETTINGS
+  if (!snap) {
+    return <div className="oru-loading-shell" />
+  }
+
+  const settings = snap.settings ?? DEFAULT_SETTINGS
   const activePose: OruPose = voice.recording
     ? "watch"
-    : clickPose ?? snap?.pose ?? "idle"
+    : clickPose ?? snap.pose ?? "idle"
 
-  const statusDotClass = snap?.running
-    ? "status-dot live"
-    : activePose === "error"
-      ? "status-dot error"
-      : "status-dot"
-
-  const filteredPresets = DEEPSEEK_MODEL_PRESETS.filter((p) =>
-    p.modes.includes(settings.backendMode)
-  )
-
-  return (
-    <div className="hud-shell">
-      {/* Oru perched on top of the Skydive glass dock */}
-      <div className="oru-perch">
-        <button
-          type="button"
-          className="oru-sprite-btn"
-          title="Tap Oru!"
-          onClick={handleOruTap}
-        >
-          <OruSprite
-            pose={activePose}
-            accessory={settings.oruAccessory}
-            tint={settings.oruTint}
-          />
-        </button>
-        <div className="oru-status-chip">
-          <span className={statusDotClass} />
-          <span>
-            {voice.recording
-              ? "Listening to you..."
-              : voice.transcribing
-                ? "Transcribing voice..."
-                : snap?.statusText ?? "Starting Oru..."}
-          </span>
-        </div>
-      </div>
-
-      <div className={`hud-card ${snap?.running ? "live-border" : ""}`}>
-        {/* Draggable header bar */}
-        <div className="hud-topbar">
-          <div className="hud-brand">
-            <span>Oru Skydive</span>
-            <span className="hud-badge">DeepSeek</span>
-            {snap?.account?.username && settings.backendMode === "orlon" && (
-              <span style={{ fontSize: 11, color: "#71717a" }}>
-                @{snap.account.username}
-              </span>
-            )}
-          </div>
-
-          <div className="hud-top-actions">
-            <button
-              type="button"
-              className="icon-btn"
-              title="Snapshot screen"
-              onClick={() => void window.oru.capturePreview()}
-            >
-              <Eye size={14} />
-            </button>
-            <button
-              type="button"
-              className={`icon-btn ${settings.voiceReplies ? "active" : ""}`}
-              title={settings.voiceReplies ? "Voice replies on" : "Voice replies muted"}
-              onClick={() => updateSetting("voiceReplies", !settings.voiceReplies)}
-            >
-              {settings.voiceReplies ? <Volume2 size={14} /> : <VolumeX size={14} />}
-            </button>
-            <button
-              type="button"
-              className={`icon-btn ${expanded && tab === "settings" ? "active" : ""}`}
-              title="Orlon & DeepSeek settings"
-              onClick={() => toggleExpand("settings")}
-            >
-              <Settings size={14} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              title={expanded ? "Collapse drawer" : "Expand live feed"}
-              onClick={() => toggleExpand("feed")}
-            >
-              {expanded ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              title="Hide Oru (Ctrl+Shift+O to summon)"
-              onClick={() => void window.oru.hideHud()}
-            >
-              <X size={14} />
-            </button>
-          </div>
-        </div>
-
-        {/* Expandable Live Feed / Settings Drawer */}
-        {expanded && (
-          <div className="hud-drawer">
-            {tab === "feed" ? (
-              <>
-                {!snap?.authenticated && (
-                  <div className="auth-card" style={{ marginBottom: 10 }}>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 12 }}>
-                        Connect Orlon DeepSeek
-                      </div>
-                      <div style={{ fontSize: 11, color: "#a1a1aa" }}>
-                        Sign in to Orlon or add a GPU Router key to start piloting.
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="primary-btn"
-                      onClick={() => setTab("settings")}
-                    >
-                      Connect
-                    </button>
-                  </div>
-                )}
-
-                {snap?.lastThumbnail && (
-                  <div className="screen-preview-strip">
-                    <img src={snap.lastThumbnail} alt="Latest desktop screen" />
-                    <div className="screen-preview-meta">
-                      <strong>Live Screen Context</strong>
-                      <span>
-                        {snap.capabilities.sessionType.toUpperCase()} • pointer:{" "}
-                        {snap.capabilities.pointerTool} • keys:{" "}
-                        {snap.capabilities.keyboardTool}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Clear screen overlays"
-                      onClick={() => void window.oru.clearAnnotations()}
-                    >
-                      <Sparkles size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Clear conversation"
-                      onClick={() => void window.oru.clearConversation()}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                )}
-
-                {(!snap || snap.timeline.length === 0) && (
-                  <div className="quick-chips">
-                    {QUICK_PROMPTS.map((q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        className="chip-btn"
-                        onClick={() => void submitPrompt(q)}
-                      >
-                        {q}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <div className="timeline-list">
-                  {snap?.timeline.map((item) =>
-                    item.kind === "reasoning" ? (
-                      <details key={item.id} className="timeline-item reasoning">
-                        <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-                          {item.title || "DeepSeek reasoning"}
-                        </summary>
-                        <div style={{ marginTop: 4 }}>{item.text}</div>
-                      </details>
-                    ) : (
-                      <div
-                        key={item.id}
-                        className={`timeline-item ${item.kind} ${
-                          item.status === "error" ? "error" : ""
-                        }`}
-                      >
-                        {item.text}
-                      </div>
-                    )
-                  )}
-                  <div ref={feedEndRef} />
-                </div>
-              </>
-            ) : (
-              <div className="settings-grid">
-                <div className="field-group">
-                  <label className="field-label">Backend Mode</label>
-                  <select
-                    className="field-select"
-                    value={settings.backendMode}
-                    onChange={(e) => {
-                      const mode = e.target.value as BackendMode
-                      const defaultModel =
-                        mode === "orlon"
-                          ? "gpurouter:deepseek/deepseek-v4-flash"
-                          : "deepseek/deepseek-v4-flash"
-                      void window.oru.updateSettings({
-                        backendMode: mode,
-                        model: defaultModel,
-                      })
-                    }}
-                  >
-                    <option value="orlon">Orlon Account (PKCE Sign-In)</option>
-                    <option value="gpurouter">GPU Router API Key (Direct)</option>
-                    <option value="martllm">MartLLM API Key (Direct)</option>
-                    <option value="custom">Custom OpenAI-Compatible Endpoint</option>
-                  </select>
-                </div>
-
-                {settings.backendMode === "orlon" ? (
-                  <div className="auth-card">
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 12 }}>
-                        {snap?.account
-                          ? `Signed in as ${snap.account.username}`
-                          : "Orlon Account"}
-                      </div>
-                      <div style={{ fontSize: 11, color: "#a1a1aa" }}>
-                        {authNotice ||
-                          (snap?.account
-                            ? `Plan: ${snap.account.plan || "free"} • ${settings.orlonOrigin}`
-                            : "Opens orlon.org in your browser for PKCE sign-in.")}
-                      </div>
-                    </div>
-                    {snap?.account ? (
-                      <button
-                        type="button"
-                        className="secondary-btn"
-                        onClick={() => void window.oru.signOutOrlon()}
-                      >
-                        <LogOut size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
-                        Sign out
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="primary-btn"
-                        disabled={signingIn}
-                        onClick={() => void handleSignIn()}
-                      >
-                        <LogIn size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
-                        {signingIn ? "Waiting..." : "Sign in"}
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="field-group">
-                    <label className="field-label">Gateway API Key</label>
-                    <input
-                      type="password"
-                      className="field-input"
-                      placeholder="Paste GPU Router / MartLLM key..."
-                      value={settings.fallbackApiKey}
-                      onChange={(e) => updateSetting("fallbackApiKey", e.target.value)}
-                    />
-                  </div>
-                )}
-
-                {settings.backendMode === "orlon" && (
-                  <div className="field-group">
-                    <label className="field-label">Orlon Origin</label>
-                    <input
-                      className="field-input"
-                      value={settings.orlonOrigin}
-                      onChange={(e) => updateSetting("orlonOrigin", e.target.value)}
-                    />
-                  </div>
-                )}
-
-                {settings.backendMode === "custom" && (
-                  <div className="field-group">
-                    <label className="field-label">Custom Base URL</label>
-                    <input
-                      className="field-input"
-                      value={settings.customBaseUrl}
-                      onChange={(e) => updateSetting("customBaseUrl", e.target.value)}
-                    />
-                  </div>
-                )}
-
-                <div className="field-group">
-                  <label className="field-label">DeepSeek Model</label>
-                  <select
-                    className="field-select"
-                    value={settings.model}
-                    onChange={(e) => updateSetting("model", e.target.value)}
-                  >
-                    {filteredPresets.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field-group">
-                  <label className="field-label">
-                    Optional Vision Helper Model (for visual screen summary)
-                  </label>
-                  <input
-                    className="field-input"
-                    placeholder="e.g. gpurouter:google/gemini-2.5-flash-lite (blank = AT-SPI/OCR)"
-                    value={settings.visionHelperModel}
-                    onChange={(e) => updateSetting("visionHelperModel", e.target.value)}
-                  />
-                </div>
-
-                <label className="toggle-row">
-                  <span>Attach raw screenshot directly to DeepSeek</span>
-                  <input
-                    type="checkbox"
-                    checked={settings.attachScreenshots}
-                    onChange={(e) => updateSetting("attachScreenshots", e.target.checked)}
-                  />
-                </label>
-
-                <label className="toggle-row">
-                  <span>Speak Oru replies aloud (Orlon Voice / Local)</span>
-                  <input
-                    type="checkbox"
-                    checked={settings.voiceReplies}
-                    onChange={(e) => updateSetting("voiceReplies", e.target.checked)}
-                  />
-                </label>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  <div className="field-group">
-                    <label className="field-label">Oru Accessory</label>
-                    <select
-                      className="field-select"
-                      value={settings.oruAccessory}
-                      onChange={(e) =>
-                        updateSetting("oruAccessory", e.target.value as OruAccessory)
-                      }
-                    >
-                      {ACCESSORIES.map((a) => (
-                        <option key={a.value} value={a.value}>
-                          {a.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field-group">
-                    <label className="field-label">Oru Tint</label>
-                    <select
-                      className="field-select"
-                      value={settings.oruTint}
-                      onChange={(e) =>
-                        updateSetting("oruTint", e.target.value as OruTint)
-                      }
-                    >
-                      {TINTS.map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {snap && (
-                  <div className="diag-box">
-                    <strong>System Control Drivers:</strong> {snap.capabilities.platform} (
-                    {snap.capabilities.sessionType}) • Pointer:{" "}
-                    <code>{snap.capabilities.pointerTool}</code> • Keys:{" "}
-                    <code>{snap.capabilities.keyboardTool}</code> • AT-SPI2:{" "}
-                    {snap.capabilities.atspiAvailable ? "yes" : "no"} • OCR:{" "}
-                    {snap.capabilities.ocrAvailable ? "yes" : "no"}
-                    {snap.capabilities.notes.length > 0 && (
-                      <div style={{ marginTop: 4, color: "#fbbf24" }}>
-                        {snap.capabilities.notes.join(" ")}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => setTab("feed")}
-                  >
-                    Back to Live Feed
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => void window.oru.quitApp()}
-                  >
-                    Quit App
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Skydive Command Composer */}
-        <form className="hud-composer" onSubmit={handleFormSubmit}>
+  // ==================== Signed-Out Onboarding ====================
+  if (!snap.authenticated) {
+    return (
+      <div className="signin-shell">
+        <div className="signin-bar">
+          <span className="signin-brand">Orlon</span>
           <button
             type="button"
-            className={`mic-btn ${voice.recording ? "recording" : ""}`}
-            title={voice.recording ? "Stop & send voice" : "Talk to Oru"}
-            style={
-              voice.recording
-                ? { transform: `scale(${1 + voice.level * 0.14})` }
-                : undefined
-            }
-            onClick={voice.toggle}
+            className="ghost-icon-btn"
+            title="Quit Oru"
+            onClick={() => void window.oru.quitApp()}
           >
-            {voice.recording ? <MicOff size={16} /> : <Mic size={16} />}
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="signin-body">
+          <div className="signin-mascot">
+            <OruSprite
+              pose={signingIn ? "think" : "wave"}
+              accessory={settings.oruAccessory}
+              tint={settings.oruTint}
+            />
+          </div>
+          <h1 className="signin-title">Meet Oru</h1>
+          <p className="signin-copy">
+            Your desktop companion from Orlon. Sign in to let Oru see your screen and help directly.
+          </p>
+
+          <button
+            type="button"
+            className="orlon-primary-btn"
+            disabled={signingIn}
+            onClick={() => void handleSignIn()}
+          >
+            {signingIn ? "Finish sign-in in browser…" : "Continue with Orlon"}
+          </button>
+
+          {authError && <p className="signin-error">{authError}</p>}
+        </div>
+      </div>
+    )
+  }
+
+  // ==================== Signed-In Compact Bar ====================
+  if (!expanded) {
+    const canSend = input.trim().length > 0 && !voice.transcribing
+    return (
+      <div className="compact-shell">
+        <form className="compact-bar" onSubmit={handleSubmit}>
+          <button
+            type="button"
+            className="oru-avatar-btn"
+            title="Oru"
+            onClick={handleOruTap}
+          >
+            <OruSprite
+              pose={activePose}
+              accessory={settings.oruAccessory}
+              tint={settings.oruTint}
+            />
           </button>
 
           <input
             ref={inputRef}
-            className="prompt-input"
+            className="bar-input"
             placeholder={
-              snap?.running
-                ? "Steer Oru mid-task or press Esc to stop..."
-                : "Ask Oru to see, highlight, or do something..."
+              voice.recording
+                ? "Listening…"
+                : voice.transcribing
+                  ? "Transcribing…"
+                  : snap.running && snap.statusText
+                    ? `${snap.statusText}…`
+                    : "Ask Oru anything…"
+            }
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            autoFocus
+          />
+
+          <div className="bar-controls">
+            <button
+              type="button"
+              className={`circle-btn ${voice.recording ? "recording" : ""}`}
+              title={voice.recording ? "Stop listening" : "Voice input"}
+              onClick={voice.toggle}
+            >
+              <Mic size={16} />
+            </button>
+
+            {snap.running ? (
+              <button
+                type="button"
+                className="send-circle-btn ready"
+                title="Stop (Esc)"
+                onClick={handleInterrupt}
+              >
+                <Square size={12} fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className={`send-circle-btn ${canSend ? "ready" : ""}`}
+                disabled={!canSend}
+                title="Send"
+              >
+                <ArrowUp size={16} strokeWidth={2.2} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="ghost-icon-btn"
+              title="Open conversation"
+              onClick={() => openPanel("chat")}
+            >
+              <ChevronUp size={16} />
+            </button>
+
+            <button
+              type="button"
+              className="ghost-icon-btn"
+              title="Preferences"
+              onClick={() => openPanel("preferences")}
+            >
+              <SlidersHorizontal size={14} />
+            </button>
+          </div>
+        </form>
+      </div>
+    )
+  }
+
+  // ==================== Signed-In Expanded Workspace ====================
+  const canSend = input.trim().length > 0 && !voice.transcribing
+
+  return (
+    <div className="expanded-shell">
+      <header className="expanded-header">
+        <div className="header-left">
+          <button
+            type="button"
+            className="oru-header-btn"
+            title="Oru"
+            onClick={handleOruTap}
+          >
+            <OruSprite
+              pose={activePose}
+              accessory={settings.oruAccessory}
+              tint={settings.oruTint}
+            />
+          </button>
+          <span className="header-title">Oru</span>
+          {snap.running && snap.statusText ? (
+            <span className="header-meta">{snap.statusText}</span>
+          ) : snap.account?.username ? (
+            <span className="header-meta">@{snap.account.username}</span>
+          ) : null}
+        </div>
+
+        <div className="header-actions">
+          {tab === "chat" && snap.timeline.length > 0 && (
+            <button
+              type="button"
+              className="ghost-icon-btn"
+              title="New conversation"
+              onClick={() => void window.oru.clearConversation()}
+            >
+              <RotateCcw size={14} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="ghost-icon-btn"
+            title={settings.voiceReplies ? "Mute voice replies" : "Enable voice replies"}
+            onClick={() => updateSetting("voiceReplies", !settings.voiceReplies)}
+          >
+            {settings.voiceReplies ? <Volume2 size={15} /> : <VolumeX size={15} />}
+          </button>
+          <button
+            type="button"
+            className={`ghost-icon-btn ${tab === "preferences" ? "active" : ""}`}
+            title="Preferences"
+            onClick={() => setTab(tab === "preferences" ? "chat" : "preferences")}
+          >
+            <SlidersHorizontal size={14} />
+          </button>
+          <button
+            type="button"
+            className="ghost-icon-btn"
+            title="Compact bar"
+            onClick={() => {
+              setExpanded(false)
+              setTab("chat")
+              void window.oru.setHudMode("compact")
+            }}
+          >
+            <ChevronDown size={16} />
+          </button>
+          <button
+            type="button"
+            className="ghost-icon-btn"
+            title="Hide (Ctrl+Shift+O to summon)"
+            onClick={() => void window.oru.hideHud()}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      </header>
+
+      <main className="expanded-body">
+        {tab === "chat" ? (
+          snap.timeline.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-mascot">
+                <OruSprite
+                  pose={activePose}
+                  accessory={settings.oruAccessory}
+                  tint={settings.oruTint}
+                />
+              </div>
+              <p className="empty-heading">How can I help on your screen?</p>
+              <p className="empty-sub">
+                Ask a question, have Oru highlight something, or let Oru handle a task.
+              </p>
+            </div>
+          ) : (
+            <div className="thread">
+              {snap.timeline.map((item) => {
+                if (item.kind === "action") {
+                  return (
+                    <div
+                      key={item.id}
+                      className={`action-row ${item.status === "error" ? "error" : ""}`}
+                    >
+                      {item.status === "running" ? (
+                        <Loader2 size={12} className="spin" />
+                      ) : (
+                        <Check size={12} />
+                      )}
+                      <span>{item.text}</span>
+                    </div>
+                  )
+                }
+                return (
+                  <div key={item.id} className={`msg msg-${item.kind}`}>
+                    {item.text}
+                  </div>
+                )
+              })}
+              <div ref={threadEndRef} />
+            </div>
+          )
+        ) : (
+          <div className="prefs-panel">
+            <div className="prefs-section">
+              <div className="prefs-row">
+                <div>
+                  <div className="prefs-label">Orlon Account</div>
+                  <div className="prefs-desc">
+                    Signed in as @{snap.account?.username ?? "user"}
+                    {snap.account?.plan ? ` · ${snap.account.plan}` : ""}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="subtle-btn"
+                  onClick={() => void window.oru.signOutOrlon()}
+                >
+                  Sign out
+                </button>
+              </div>
+            </div>
+
+            <div className="prefs-section">
+              <label className="prefs-row clickable">
+                <div>
+                  <div className="prefs-label">Spoken replies</div>
+                  <div className="prefs-desc">Read Oru's answers out loud</div>
+                </div>
+                <input
+                  type="checkbox"
+                  className="orlon-switch"
+                  checked={settings.voiceReplies}
+                  onChange={(e) => updateSetting("voiceReplies", e.target.checked)}
+                />
+              </label>
+            </div>
+
+            <div className="prefs-section">
+              <div className="prefs-label" style={{ marginBottom: 8 }}>
+                Oru appearance
+              </div>
+              <div className="pill-grid">
+                {ACCESSORIES.map((acc) => (
+                  <button
+                    key={acc.value}
+                    type="button"
+                    className={`option-pill ${
+                      settings.oruAccessory === acc.value ? "selected" : ""
+                    }`}
+                    onClick={() => updateSetting("oruAccessory", acc.value)}
+                  >
+                    {acc.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="swatch-row">
+                {TINTS.map((t) => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    className={`swatch-btn ${settings.oruTint === t.value ? "selected" : ""}`}
+                    title={t.label}
+                    onClick={() => updateSetting("oruTint", t.value)}
+                  >
+                    <span
+                      className="swatch-dot"
+                      style={{ background: ORU_TINT_SWATCHES[t.value] }}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="prefs-footer">
+              <span className="prefs-hint">
+                Press <kbd>Ctrl+Shift+O</kbd> anywhere · <kbd>Esc</kbd> to stop
+              </span>
+              <button
+                type="button"
+                className="subtle-btn danger"
+                onClick={() => void window.oru.quitApp()}
+              >
+                Quit Oru
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="expanded-footer">
+        {voice.voiceError && <div className="voice-error-bar">{voice.voiceError}</div>}
+        <form className="composer-pill" onSubmit={handleSubmit}>
+          <input
+            ref={inputRef}
+            className="bar-input"
+            placeholder={
+              voice.recording
+                ? "Listening…"
+                : snap.running
+                  ? "Steer Oru or press Esc to stop…"
+                  : "Message Oru…"
             }
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />
-
-          {snap?.running ? (
+          <button
+            type="button"
+            className={`circle-btn ${voice.recording ? "recording" : ""}`}
+            title={voice.recording ? "Stop listening" : "Voice input"}
+            onClick={voice.toggle}
+          >
+            <Mic size={16} />
+          </button>
+          {snap.running ? (
             <button
               type="button"
-              className="send-btn stop"
-              title="Stop Oru immediately (Esc)"
+              className="send-circle-btn ready"
+              title="Stop (Esc)"
               onClick={handleInterrupt}
             >
-              <Square size={13} fill="currentColor" />
-              Stop
+              <Square size={12} fill="currentColor" />
             </button>
           ) : (
             <button
               type="submit"
-              className="send-btn"
-              disabled={!input.trim() || voice.transcribing}
+              className={`send-circle-btn ${canSend ? "ready" : ""}`}
+              disabled={!canSend}
+              title="Send"
             >
-              <Send size={13} />
-              Go
+              <ArrowUp size={16} strokeWidth={2.2} />
             </button>
           )}
         </form>
-
-        {voice.voiceError && (
-          <div
-            style={{
-              padding: "0 12px 8px",
-              fontSize: 11,
-              color: "#fda4af",
-            }}
-          >
-            {voice.voiceError}
-          </div>
-        )}
-      </div>
+      </footer>
     </div>
   )
 }

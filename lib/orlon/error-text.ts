@@ -21,8 +21,10 @@
 /** Anything that must never be repeated: keys, tokens, signed query values. */
 const SECRET_PATTERNS: Array<[RegExp, string]> = [
   // OpenAI-style and generic provider keys.
-  [/\bsk-[A-Za-z0-9_-]{8,}/g, "[key]"],
-  [/\bsk_(?:live|test)_[A-Za-z0-9]{8,}/g, "[key]"],
+  [/\bsk-[A-Za-z0-9._-]{8,}/g, "[key]"],
+  [/\bsk_(?:live|test)_[A-Za-z0-9._-]{8,}/g, "[key]"],
+  [/\bthk_(?:live|test)_[A-Za-z0-9._-]+/g, "[key]"],
+  [/\bull_[A-Za-z0-9._-]{6,}/g, "[key]"],
   [/\bAIza[0-9A-Za-z_-]{20,}/g, "[key]"],
   [/\bgsk_[A-Za-z0-9]{8,}/g, "[key]"],
   [/\b(?:or|cf|key)-[A-Za-z0-9_-]{16,}/g, "[key]"],
@@ -57,8 +59,13 @@ export function redact(text: string): string {
 function isProductMessage(text: string): boolean {
   if (!text || text.length > 180) return false
   if (/[{}[\]<>]/.test(text)) return false
-  if (/\b(?:https?:\/\/|traceback|stack|error code|request id|model:|provider)\b/i.test(text)) return false
-  if (/[:;]\s*\S/.test(text) && /\b(?:sk-|key|token|secret)\b/i.test(text)) return false
+  if (
+    /\b(?:https?:\/\/|traceback|stack|error code|request[_ ]id|chatcmpl-|cmpl-|req_|model:|provider|anthropic|openai|deepseek|openrouter|tokenharbor|martllm|gpurouter|refuseless|fireworks|together|groq|replicate|bedrock|vertex|cloudflare|wallet balance|credit balance|insufficient balance|insufficient[_ ]quota|billing|hold a pass|top up|api[_ -]?key|api-keys|no active plan|official price|no provider is selling|organization|upstream|gateway|econnrefused|etimedout|socket hang up)\b/i.test(
+      text
+    )
+  )
+    return false
+  if (/[:;]\s*\S/.test(text) && /\b(?:sk-|thk_|ull_|key|token|secret)\b/i.test(text)) return false
   // A sentence: starts with a capital or a number, has a few words.
   return /^[A-Z0-9£$"']/.test(text) && text.split(/\s+/).length >= 2
 }
@@ -92,7 +99,13 @@ export function safeUpstreamMessage(
   raw: unknown,
   options: { status?: number; code?: string } = {}
 ): string {
-  const text = redact(typeof raw === "string" ? raw : "")
+  const rawStr =
+    typeof raw === "string"
+      ? raw
+      : raw && typeof raw === "object" && typeof (raw as { message?: unknown }).message === "string"
+        ? (raw as { message: string }).message
+        : ""
+  const text = redact(rawStr)
   const code = String(options.code || "").toUpperCase()
 
   // Codes the product owns: their wording is already the product's.

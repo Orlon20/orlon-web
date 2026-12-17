@@ -250,7 +250,7 @@ export function LandingView() {
                 <div className={PRODUCT_FRAME}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
                   <img
-                    src="/landing/real-orlon-code.png"
+                    src="/landing/real-orlon-code.png?v=2"
                     alt="Orlon Code desktop workspace showing a project list and a new coding session"
                     loading="lazy"
                     decoding="async"

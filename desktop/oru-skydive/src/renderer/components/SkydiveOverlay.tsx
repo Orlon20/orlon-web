@@ -24,37 +24,34 @@ export function SkydiveOverlay() {
 
   return (
     <div className="skydive-overlay-root">
-      {/* Subtle glowing perimeter while Oru is actively piloting the desktop */}
-      {state.active && <div className="skydive-edge-glow" />}
+      {state.active && <div className="skydive-edge-frame" />}
 
-      {/* Live top-center status pill */}
       {state.statusText && (
         <div className="skydive-top-pill">
           <span className="skydive-live-dot" />
-          <span className="skydive-pill-title">Oru Skydive</span>
-          <span className="skydive-pill-sep">•</span>
+          <span className="skydive-pill-title">Oru</span>
+          <span className="skydive-pill-sep">·</span>
           <span className="skydive-pill-text">{state.statusText}</span>
-          <span className="skydive-pill-esc">Esc to stop</span>
+          <kbd className="skydive-pill-esc">Esc</kbd>
         </div>
       )}
 
-      {/* Vector layer for arrows */}
       <svg className="skydive-svg-layer">
         <defs>
           <marker
             id="oru-arrowhead"
-            markerWidth="10"
-            markerHeight="10"
-            refX="8"
+            markerWidth="9"
+            markerHeight="9"
+            refX="7"
             refY="3.5"
             orient="auto"
           >
-            <polygon points="0 0, 10 3.5, 0 7" fill="#38bdf8" />
+            <polygon points="0 0, 9 3.5, 0 7" fill="#f4f4f5" />
           </marker>
         </defs>
         {state.annotations.map((ann) => {
           if (ann.kind !== "arrow") return null
-          const color = ann.color || "#38bdf8"
+          const color = ann.color || "#f4f4f5"
           const midX = (ann.fromX + ann.toX) / 2
           const midY = (ann.fromY + ann.toY) / 2
           return (
@@ -65,22 +62,21 @@ export function SkydiveOverlay() {
                 x2={ann.toX}
                 y2={ann.toY}
                 stroke={color}
-                strokeWidth="3.5"
+                strokeWidth="2.5"
                 strokeLinecap="round"
                 markerEnd="url(#oru-arrowhead)"
-                filter="drop-shadow(0 0 8px rgba(56,189,248,0.8))"
               />
               {ann.label && (
                 <g transform={`translate(${midX}, ${midY - 14})`}>
                   <rect
-                    x="-70"
+                    x="-68"
                     y="-12"
-                    width="140"
+                    width="136"
                     height="24"
                     rx="12"
-                    fill="rgba(9, 9, 11, 0.88)"
-                    stroke={color}
-                    strokeWidth="1.2"
+                    fill="#121214"
+                    stroke="#2a2a2e"
+                    strokeWidth="1"
                   />
                   <text
                     x="0"
@@ -88,7 +84,7 @@ export function SkydiveOverlay() {
                     textAnchor="middle"
                     fill="#f4f4f5"
                     fontSize="12"
-                    fontWeight="600"
+                    fontWeight="500"
                   >
                     {ann.label.slice(0, 24)}
                   </text>
@@ -99,10 +95,9 @@ export function SkydiveOverlay() {
         })}
       </svg>
 
-      {/* DOM layer for boxes, click ripples, and callouts */}
       {state.annotations.map((ann) => {
         if (ann.kind === "box") {
-          const color = ann.color || "#38bdf8"
+          const color = ann.color || "#f4f4f5"
           return (
             <div
               key={ann.id}
@@ -113,59 +108,36 @@ export function SkydiveOverlay() {
                 width: `${ann.width}px`,
                 height: `${ann.height}px`,
                 borderColor: color,
-                boxShadow: `0 0 0 1px ${color}40, 0 0 24px ${color}55, inset 0 0 18px ${color}20`,
               }}
             >
-              {ann.label && (
-                <div
-                  className="skydive-box-label"
-                  style={{ background: color }}
-                >
-                  {ann.label}
-                </div>
-              )}
+              {ann.label && <div className="skydive-box-label">{ann.label}</div>}
             </div>
           )
         }
 
         if (ann.kind === "ripple") {
-          const color = ann.color || "#38bdf8"
+          const color = ann.color || "#f4f4f5"
           return (
             <div
               key={ann.id}
               className="skydive-ripple-wrap"
               style={{ left: `${ann.x}px`, top: `${ann.y}px` }}
             >
-              <span
-                className="skydive-ripple-ring"
-                style={{ borderColor: color }}
-              />
-              <span
-                className="skydive-ripple-core"
-                style={{ background: color }}
-              />
-              {ann.label && (
-                <div className="skydive-callout-chip" style={{ borderColor: `${color}80` }}>
-                  {ann.label}
-                </div>
-              )}
+              <span className="skydive-ripple-ring" style={{ borderColor: color }} />
+              <span className="skydive-ripple-core" style={{ background: color }} />
+              {ann.label && <div className="skydive-callout-chip">{ann.label}</div>}
             </div>
           )
         }
 
         if (ann.kind === "callout") {
-          const color = ann.color || "#38bdf8"
           return (
             <div
               key={ann.id}
               className="skydive-callout-pin"
-              style={{
-                left: `${ann.x}px`,
-                top: `${ann.y}px`,
-                borderColor: color,
-              }}
+              style={{ left: `${ann.x}px`, top: `${ann.y}px` }}
             >
-              <span className="skydive-pin-dot" style={{ background: color }} />
+              <span className="skydive-pin-dot" />
               <span>{ann.text}</span>
             </div>
           )

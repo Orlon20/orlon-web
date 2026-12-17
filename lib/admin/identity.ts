@@ -117,14 +117,8 @@ async function requestFromHeaders() {
 async function cookieFrom(request?: Request) {
   const req = request ?? (await requestFromHeaders())
   const secure = isSecureRequest(req)
-  for (const name of [
-    adminSessionCookieName(secure),
-    adminSessionCookieName(!secure),
-  ]) {
-    const value = readCookie(req, name)
-    if (value) return value
-  }
-  return undefined
+  // On HTTPS, trust only the __Host- prefixed cookie so a sibling subdomain cannot inject a session cookie.
+  return readCookie(req, adminSessionCookieName(secure)) || undefined
 }
 
 function userAgentFrom(request: Request) {
@@ -194,7 +188,13 @@ export async function getAdminGate(request?: Request): Promise<AdminGate> {
   const id = String(account.created)
   const isOwner = owners.has(id)
   let grant = isOwner ? null : await getGrant(id)
-  if (!isOwner && grant) {
+  if (
+    !isOwner &&
+    grant &&
+    (grant.username !== account.username ||
+      grant.name !== account.name ||
+      grant.email !== account.email)
+  ) {
     grant = await touchGrantIdentity(id, {
       username: account.username,
       name: account.name,
@@ -295,12 +295,5 @@ export function canAdmin(
 
 export function adminSessionToken(request: Request) {
   const secure = isSecureRequest(request)
-  for (const name of [
-    adminSessionCookieName(secure),
-    adminSessionCookieName(!secure),
-  ]) {
-    const value = readCookie(request, name)
-    if (value) return value
-  }
-  return null
+  return readCookie(request, adminSessionCookieName(secure)) || null
 }

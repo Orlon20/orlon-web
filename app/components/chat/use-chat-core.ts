@@ -171,8 +171,14 @@ export function useChatCore({
   // is sent (before the address changes to /c/<id>).
   const activeChatIdRef = useRef<string | null>(chatId)
   if (chatId) activeChatIdRef.current = chatId
-  const isAuthenticated = useMemo(() => !!user?.id, [user?.id])
   const { account: orlonAccount } = useOrlonAccount()
+  const isAuthenticated = useMemo(
+    () =>
+      Boolean(
+        (user?.id && !user?.anonymous) || orlonAccount.state === "signedIn"
+      ),
+    [user?.id, user?.anonymous, orlonAccount.state]
+  )
   // Local memories are private to a person. In Orlon-only deployments the
   // Supabase profile is a shared "guest" row, so scope by the Orlon account
   // first and fall back to the Supabase id or guest.
@@ -223,19 +229,31 @@ export function useChatCore({
     const token = csrfToken()
     if (token) headers.set("x-csrf-token", token)
 
-    // A generated picture or 3D scene is not context for the next turn: its annotation
-    // would be replayed to the model as if it were part of the conversation.
+    // Strip bulky media payloads from generated image/3D annotations before
+    // sending history to /api/chat, while keeping the tiny `title` on generated
+    // images so follow-ups ("make the last one warmer") still know the subject.
     let body = raw
     if (raw.includes(CHAT_IMAGE) || raw.includes(CHAT_MODEL3D)) {
       const parsed = JSON.parse(raw) as { messages?: Message[] }
       for (const message of parsed.messages ?? []) {
-        message.annotations = message.annotations?.filter(
-          (annotation) =>
-            !annotation ||
-            typeof annotation !== "object" ||
-            !("type" in annotation) ||
-            (annotation.type !== CHAT_IMAGE && annotation.type !== CHAT_MODEL3D)
-        )
+        if (!Array.isArray(message.annotations)) continue
+        const next: unknown[] = []
+        for (const annotation of message.annotations) {
+          if (!annotation || typeof annotation !== "object" || !("type" in annotation)) {
+            next.push(annotation)
+            continue
+          }
+          const rec = annotation as Record<string, unknown>
+          if (rec.type === CHAT_MODEL3D) continue
+          if (rec.type === CHAT_IMAGE) {
+            if (typeof rec.title === "string" && rec.title.trim()) {
+              next.push({ type: CHAT_IMAGE, title: rec.title.trim().slice(0, 200) })
+            }
+            continue
+          }
+          next.push(annotation)
+        }
+        message.annotations = next as Message["annotations"]
       }
       body = JSON.stringify(parsed)
     }
@@ -457,6 +475,7 @@ export function useChatCore({
       }
       stop()
       if (!markStopped) return
+      if (status !== "streaming" && status !== "submitted") return
       setMessages((prev) => {
         if (!prev.length) return prev
         const last = prev[prev.length - 1]
@@ -494,7 +513,7 @@ export function useChatCore({
         return prev
       })
     },
-    [setMessages, stop]
+    [setMessages, status, stop]
   )
 
   // Handle search params on mount
@@ -581,7 +600,11 @@ export function useChatCore({
       setMessages([])
     }
     window.addEventListener("orlon:new-chat", onNewChat)
-    return () => window.removeEventListener("orlon:new-chat", onNewChat)
+    window.addEventListener("orlon:chats-reset", onNewChat)
+    return () => {
+      window.removeEventListener("orlon:new-chat", onNewChat)
+      window.removeEventListener("orlon:chats-reset", onNewChat)
+    }
   }, [clearChatError, setMessages, stopGeneration])
 
   // Submit action
@@ -894,7 +917,8 @@ export function useChatCore({
 
       if (!newContent.trim()) return
 
-      if (!chatId) {
+      const targetChatId = chatId ?? activeChatIdRef.current
+      if (!targetChatId) {
         noteIssue("This chat could not be found. Start a new chat.")
         return
       }
@@ -940,14 +964,14 @@ export function useChatCore({
 
       try {
         const trimmedMessages = messages.slice(0, editIndex)
-        setMessages([...trimmedMessages, optimisticEditedMessage])
+        setMessages(trimmedMessages)
 
         try {
           const { writeToIndexedDBStrict } = await import(
             "@/lib/chat-store/persist"
           )
           await writeToIndexedDBStrict("messages", {
-            id: chatId,
+            id: targetChatId,
             messages: trimmedMessages,
           })
         } catch {
@@ -969,7 +993,7 @@ export function useChatCore({
           return
         }
 
-        const currentChatId = await ensureChatExists(uid, newContent)
+        const currentChatId = (await ensureChatExists(uid, newContent)) ?? targetChatId
         if (!currentChatId) {
           setMessages(originalMessages)
           return
@@ -1010,9 +1034,6 @@ export function useChatCore({
           },
           options
         )
-
-        // Remove optimistic message
-        setMessages((prev) => prev.filter((msg) => msg.id !== optimisticId))
 
         bumpChat(currentChatId)
       } catch (error) {
@@ -1100,7 +1121,8 @@ export function useChatCore({
             model: selectedModel,
             isAuthenticated,
             ...(adultConfirmation() ? { quark_adult: true } : {}),
-            systemPrompt: SYSTEM_PROMPT_DEFAULT,
+            systemPrompt: systemPrompt || SYSTEM_PROMPT_DEFAULT,
+            enableSearch,
             ...(imageRequest && { ...imageRequest, imageJobId: optimisticId }),
             thinkingEffort: thinkingEffortSupported
               ? getThinkingEffort()
@@ -1186,6 +1208,7 @@ export function useChatCore({
           ...(imageRequest && { ...imageRequest, imageJobId: generateUUID() }),
           ...(adultConfirmation() ? { quark_adult: true } : {}),
           systemPrompt: systemPrompt || SYSTEM_PROMPT_DEFAULT,
+          enableSearch,
           thinkingEffort: thinkingEffortSupported ? getThinkingEffort() : null,
         },
       }
@@ -1221,12 +1244,13 @@ export function useChatCore({
       if (!uid) return
       reload({
         body: {
-          chatId,
+          chatId: chatId ?? activeChatIdRef.current,
           userId: uid,
           model: selectedModel,
           isAuthenticated,
           ...(adultConfirmation() ? { quark_adult: true } : {}),
           systemPrompt: systemPrompt || SYSTEM_PROMPT_DEFAULT,
+          enableSearch: true,
           thinkingEffort: thinkingEffortSupported ? getThinkingEffort() : null,
           searchDepth: depth,
           deepConfirmed: depth === "deep",

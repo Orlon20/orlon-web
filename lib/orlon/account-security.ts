@@ -56,7 +56,9 @@ type Store = {
   accounts: Record<string, AccountMfaRecord>
 }
 
-const EMPTY: Store = { version: 1, accounts: {} }
+function emptyStore(): Store {
+  return { version: 1, accounts: {} }
+}
 
 /** Same persistent location as the admin console unless overridden. */
 function dataDir() {
@@ -91,7 +93,7 @@ async function readStore(): Promise<Store> {
         "The account security store is not in a format this version understands."
       )
     }
-    return EMPTY
+    return emptyStore()
   }
   try {
     const text = await readFile(storePath(), "utf8")
@@ -103,7 +105,7 @@ async function readStore(): Promise<Store> {
     }
     return parsed
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return EMPTY
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyStore()
     throw error
   }
 }
@@ -136,7 +138,7 @@ function exclusive<T>(work: () => Promise<T>): Promise<T> {
 function mutateStore<T>(work: (store: Store) => Promise<T> | T): Promise<T> {
   return d1().then((db) => {
     if (db) {
-      return d1Mutate(D1_KEY, EMPTY, async (store) => ({
+      return d1Mutate(D1_KEY, emptyStore(), async (store) => ({
         value: store,
         result: await work(store),
       }))
@@ -370,9 +372,14 @@ async function verifyRecoveryForAccount(
   })
 }
 
-/** Accepts either a six-digit authenticator code or a recovery code. */
-export async function verifyAccountMfaCode(id: string, code: string) {
-  const recovery = normalizeRecoveryCode(code).length > 7
+/** Accepts either a six-digit authenticator code or (when permitted) a recovery code. */
+export async function verifyAccountMfaCode(
+  id: string,
+  code: string,
+  options?: { allowRecovery?: boolean }
+) {
+  const allowRecovery = options?.allowRecovery ?? true
+  const recovery = allowRecovery && normalizeRecoveryCode(code).length > 7
   return recovery
     ? verifyRecoveryForAccount(id, code)
     : verifyTotpForAccount(id, code)

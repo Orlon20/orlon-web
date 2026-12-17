@@ -83,6 +83,7 @@ export function gatewayApprovedToModelConfig(
         ? m.tier
         : undefined,
     unlimited: m.unlimited,
+    ...(typeof m.usageWeight === "number" ? { pricingMultiplier: m.usageWeight } : {}),
     free: m.tier === "free",
     apiSdk: meta.sdkFor(m.catalogId) as ModelConfig["apiSdk"],
   }
@@ -144,14 +145,15 @@ function normalizeFullSlug(id: string): string {
 
 let openRouterPriceInflight: Promise<OpenRouterPriceMaps> | null = null
 
-async function getOpenRouterPriceMaps() {
+async function getOpenRouterPriceMaps(force = false) {
   if (
+    !force &&
     openRouterPriceCache &&
     Date.now() - openRouterPriceCache.at < OPENROUTER_PRICE_CACHE_MS
   ) {
     return openRouterPriceCache
   }
-  if (openRouterPriceInflight) {
+  if (!force && openRouterPriceInflight) {
     return openRouterPriceInflight
   }
   const load = (async () => {
@@ -202,10 +204,13 @@ async function getOpenRouterPriceMaps() {
         }
       }
     } catch {
-      /* keep partial/empty map */
+      /* keep previous cache on transient failure */
     }
-    openRouterPriceCache = { at: Date.now(), exact, normalized }
-    return openRouterPriceCache
+    if (exact.size > 0) {
+      openRouterPriceCache = { at: Date.now(), exact, normalized }
+      return openRouterPriceCache
+    }
+    return openRouterPriceCache ?? { at: 0, exact, normalized }
   })()
   openRouterPriceInflight = load.finally(() => {
     if (openRouterPriceInflight === load) openRouterPriceInflight = null
@@ -225,8 +230,8 @@ export async function fetchEnrichedGpuRouterCatalog(
     fetchGpuRouterCatalog(apiKey, opts),
     opts?.martCatalog
       ? Promise.resolve(opts.martCatalog)
-      : fetchMartLLMCatalog(undefined).catch(() => []),
-    getOpenRouterPriceMaps(),
+      : fetchMartLLMCatalog(undefined, { force: opts?.force }).catch(() => []),
+    getOpenRouterPriceMaps(opts?.force),
   ])
 
   const staticExact = new Map<string, PriceHint>()

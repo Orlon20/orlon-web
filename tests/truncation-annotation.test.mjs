@@ -10,6 +10,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 const { streamText, simulateReadableStream, createDataStreamResponse } = await import("ai")
+const { parseDataStreamPart } = await import("@ai-sdk/ui-utils")
 const { ORLON_ANNOTATION, orlonTurnOf } = await import("../lib/orlon/chat-annotations.ts")
 const { annotateTruncation } = await import("../lib/orlon/stream-parts.ts")
 
@@ -65,7 +66,10 @@ async function run(finishReason) {
   annotations = body
     .split("\n")
     .filter((line) => line.startsWith("8:"))
-    .map((line) => JSON.parse(line.slice(2)))
+    .flatMap((line) => {
+      const part = parseDataStreamPart(line)
+      return part.type === "message_annotations" ? part.value : []
+    })
   return { body, annotations }
 }
 
@@ -112,7 +116,10 @@ test("a finish part split across chunks is still recognised, once", async () => 
   const annotations = out
     .split("\n")
     .filter((line) => line.startsWith("8:"))
-    .map((line) => JSON.parse(line.slice(2)))
+    .flatMap((line) => {
+      const part = parseDataStreamPart(line)
+      return part.type === "message_annotations" ? part.value : []
+    })
   // Exactly one note, even though two parts report a length stop.
   assert.equal(annotations.length, 1)
   assert.equal(annotations[0].type, "orlon-truncated")

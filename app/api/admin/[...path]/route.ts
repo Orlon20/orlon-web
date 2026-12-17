@@ -476,6 +476,8 @@ async function handleGatewayModelAction(
     }
 
     if (path === "/models/edit") {
+      const state = await gateway.readState()
+      const existing = state.approved.find((m) => m.id === id)
       const patch: Partial<GatewayApprovedModel> = {}
       if (typeof payload.name === "string" && payload.name.trim()) {
         patch.name = payload.name.trim()
@@ -489,12 +491,28 @@ async function handleGatewayModelAction(
       }
       const input = typeof payload.in === "number" ? payload.in : NaN
       const output = typeof payload.out === "number" ? payload.out : NaN
+      let priceChanged = false
       if (Number.isFinite(input) && input >= 0) {
-        patch.inputUsd = Math.round(input * 1_000_000 * 1e6) / 1e6
-        patch.priceOverride = true
+        const nextIn = Math.round(input * 1_000_000 * 1e6) / 1e6
+        if (
+          existing?.inputUsd === undefined ||
+          Math.abs(nextIn - existing.inputUsd) > 1e-6
+        ) {
+          patch.inputUsd = nextIn
+          priceChanged = true
+        }
       }
       if (Number.isFinite(output) && output >= 0) {
-        patch.outputUsd = Math.round(output * 1_000_000 * 1e6) / 1e6
+        const nextOut = Math.round(output * 1_000_000 * 1e6) / 1e6
+        if (
+          existing?.outputUsd === undefined ||
+          Math.abs(nextOut - existing.outputUsd) > 1e-6
+        ) {
+          patch.outputUsd = nextOut
+          priceChanged = true
+        }
+      }
+      if (priceChanged) {
         patch.priceOverride = true
       }
       await gateway.editModel(id, patch)
@@ -504,14 +522,18 @@ async function handleGatewayModelAction(
 
     // /models/approve — { id, tier, unlimited, usageWeight?, in?, out?, target? }
     const catalogId = id.slice(gateway.prefix.length)
-    const entries = await gateway.fetchCatalog().catch(() => [])
+    const [existingState, entries] = await Promise.all([
+      gateway.readState(),
+      gateway.fetchCatalog().catch(() => []),
+    ])
+    const existing = existingState.approved.find((m) => m.id === id)
     const found = entries.find((e) => e.catalogId === catalogId)
     const requestedTier =
       typeof payload.tier === "string" && GATEWAY_TIERS.has(payload.tier)
         ? payload.tier
         : "free"
     const forCode = payload.target === "code"
-    const tier = forCode ? "off" : requestedTier
+    const tier = forCode ? (existing?.tier ?? "off") : requestedTier
     const weight =
       payload.usageWeight !== undefined
         ? normalizeUsageWeight(payload.usageWeight)
@@ -530,12 +552,13 @@ async function handleGatewayModelAction(
     const hasCustomOut = Number.isFinite(overrideOut) && overrideOut >= 0
     const inputUsd = hasCustomIn
       ? Math.round(overrideIn * 1_000_000 * 1e6) / 1e6
-      : found?.inputUsd
+      : (existing?.inputUsd ?? found?.inputUsd)
     const outputUsd = hasCustomOut
       ? Math.round(overrideOut * 1_000_000 * 1e6) / 1e6
-      : found?.outputUsd
+      : (existing?.outputUsd ?? found?.outputUsd)
 
     const priceChanged =
+      existing?.priceOverride === true ||
       (hasCustomIn &&
         (found?.inputUsd === undefined ||
           Math.abs((inputUsd ?? 0) - found.inputUsd) > 1e-6)) ||
@@ -546,23 +569,45 @@ async function handleGatewayModelAction(
     await gateway.approveModel({
       id,
       catalogId,
-      name: found?.name ?? catalogId.split("/").pop() ?? catalogId,
+      name: existing?.name ?? found?.name ?? catalogId.split("/").pop() ?? catalogId,
       tier,
-      ...(forCode ? { codeTier: requestedTier } : {}),
-      unlimited: forCode ? false : payload.unlimited === true,
-      ...(forCode ? { codeUnlimited: payload.unlimited === true } : {}),
-      ...(!forCode && weight !== null && weight !== 1 ? { usageWeight: weight } : {}),
-      ...(forCode && weight !== null && weight !== 1
+      ...(forCode
+        ? { codeTier: requestedTier }
+        : existing?.codeTier
+          ? { codeTier: existing.codeTier }
+          : {}),
+      unlimited: forCode
+        ? (existing?.unlimited ?? false)
+        : payload.unlimited === true,
+      ...(forCode
+        ? { codeUnlimited: payload.unlimited === true }
+        : typeof existing?.codeUnlimited === "boolean"
+          ? { codeUnlimited: existing.codeUnlimited }
+          : {}),
+      ...(!forCode && weight !== null && weight !== 1
+        ? { usageWeight: weight }
+        : forCode && existing?.usageWeight !== undefined
+          ? { usageWeight: existing.usageWeight }
+          : {}),
+      ...(forCode && weight !== null
         ? { codeUsageWeight: weight }
-        : {}),
-      vision: found?.vision ?? false,
-      reasoning: found?.reasoning ?? false,
-      tools: found?.tools ?? true,
-      context: found?.context,
+        : !forCode && existing?.codeUsageWeight !== undefined
+          ? { codeUsageWeight: existing.codeUsageWeight }
+          : {}),
+      vision: existing?.vision ?? found?.vision ?? false,
+      reasoning: existing?.reasoning ?? found?.reasoning ?? false,
+      tools: existing?.tools ?? found?.tools ?? true,
+      context: existing?.context ?? found?.context,
       inputUsd,
       outputUsd,
       ...(priceChanged ? { priceOverride: true } : {}),
+      ...(existing?.description ? { description: existing.description } : {}),
     })
+    if (forCode) {
+      await setCodeUnlimitedModel(id, payload.unlimited === true).catch(() => undefined)
+    } else {
+      await setChatUnlimitedModel(id, payload.unlimited === true).catch(() => undefined)
+    }
     invalidateOrlonCatalog()
     return authJson({ ok: true, id, tier: requestedTier }, 200)
   } catch (error) {
@@ -755,7 +800,7 @@ async function appendGpuRouterKeyToList(
     if (keys.some((k) => k?.name === GPU_ROUTER_PLATFORM_KEY_NAME)) {
       return { text, appended: false }
     }
-    const record = await readGpuRouterKeyRecord().catch(() => null)
+    const record = await readGpuRouterKeyRecord({ fresh: true }).catch(() => null)
     const view = await gpuRouterKeyView(record)
     parsed.keys = [...keys, view]
     return { text: JSON.stringify(parsed), appended: true }
@@ -775,7 +820,7 @@ async function appendMartLLMKeyToList(
     if (keys.some((k) => k?.name === MARTLLM_PLATFORM_KEY_NAME)) {
       return { text, appended: false }
     }
-    const record = await readMartLLMKeyRecord().catch(() => null)
+    const record = await readMartLLMKeyRecord({ fresh: true }).catch(() => null)
     const view = await martllmKeyView(record)
     parsed.keys = [...keys, view]
     return { text: JSON.stringify(parsed), appended: true }
@@ -949,17 +994,19 @@ async function forward(
       ? await fetch(`${ADMIN_API_ORIGIN}${targetPath}`, reqInit)
       : await apiFetch(targetPath, reqInit)
   } catch {
-    await appendAudit({
-      actorId: String(gate.user.created),
-      actorUsername: gate.user.username,
-      action: "api.write.failed",
-      target: path,
-      detail: { method, reason: "unreachable" },
-    }).catch(() => undefined)
+    if (method !== "GET") {
+      await appendAudit({
+        actorId: String(gate.user.created),
+        actorUsername: gate.user.username,
+        action: "api.write.failed",
+        target: path,
+        detail: { method, reason: "unreachable" },
+      }).catch(() => undefined)
+    }
     if (method === "GET" && path === "/platform-keys") {
       const [gpuRecord, martRecord] = await Promise.all([
-        readGpuRouterKeyRecord().catch(() => null),
-        readMartLLMKeyRecord().catch(() => null),
+        readGpuRouterKeyRecord({ fresh: true }).catch(() => null),
+        readMartLLMKeyRecord({ fresh: true }).catch(() => null),
       ])
       const [gpuView, martView] = await Promise.all([
         gpuRouterKeyView(gpuRecord),
@@ -1094,9 +1141,18 @@ async function forward(
                 (x): x is string => typeof x === "string"
               )
             : []
+          const gatewayUnlimited = GATEWAY_DEFS.flatMap((_, idx) =>
+            states[idx].approved.filter((m) => m.unlimited).map((m) => m.id)
+          )
           parsed.config = {
             ...cfg,
-            unlimited: [...new Set([...existingUnlimited, ...store.chat])],
+            unlimited: [
+              ...new Set([
+                ...existingUnlimited,
+                ...store.chat,
+                ...gatewayUnlimited,
+              ]),
+            ],
             removed: [
               ...new Set([
                 ...removedExisting,
@@ -1175,7 +1231,30 @@ async function forward(
                 }
               })
           )
-          parsed.models = extra.length > 0 ? [...stamped, ...extra] : stamped
+          const mergedModels = extra.length > 0 ? [...stamped, ...extra] : stamped
+          if (extra.length > 0) {
+            const codeTiers =
+              parsed.codeTiers && typeof parsed.codeTiers === "object"
+                ? { ...(parsed.codeTiers as Record<string, string>) }
+                : {}
+            for (const row of extra) {
+              if (typeof row.id === "string") {
+                if (typeof row.tier === "string") codeTiers[row.id] = row.tier
+                if (typeof row.usageWeight === "number" && row.usageWeight !== 1) {
+                  mergedWeights[row.id] = row.usageWeight
+                }
+              }
+            }
+            parsed.codeTiers = codeTiers
+          }
+          parsed.models = mergedModels
+          parsed.total = mergedModels.length
+          parsed.enabled = mergedModels.filter(
+            (m) =>
+              m &&
+              typeof m === "object" &&
+              (m as Record<string, unknown>).enabled === true
+          ).length
           parsed.codeWeights = mergedWeights
           text = JSON.stringify(parsed)
         }
@@ -1186,9 +1265,24 @@ async function forward(
       try {
         const payload = JSON.parse(body) as Record<string, unknown>
         if (path === "/config" && Array.isArray(payload.unlimited)) {
-          await setChatUnlimitedList(
-            payload.unlimited.filter((x): x is string => typeof x === "string")
+          const unlimitedList = payload.unlimited.filter(
+            (x): x is string => typeof x === "string"
           )
+          await setChatUnlimitedList(unlimitedList)
+          const unlimitedSet = new Set(unlimitedList)
+          let syncedGateway = false
+          for (const g of GATEWAY_DEFS) {
+            const state = await g.readState().catch(() => null)
+            if (!state) continue
+            for (const model of state.approved) {
+              const want = unlimitedSet.has(model.id)
+              if (model.unlimited !== want) {
+                await g.editModel(model.id, { unlimited: want }).catch(() => undefined)
+                syncedGateway = true
+              }
+            }
+          }
+          if (syncedGateway) invalidateOrlonCatalog()
         }
         if (path === "/config" && Array.isArray(payload.removed)) {
           const removedList = payload.removed.filter(
@@ -1204,7 +1298,11 @@ async function forward(
           typeof payload.id === "string" &&
           typeof payload.unlimited === "boolean"
         ) {
-          await setChatUnlimitedModel(payload.id, payload.unlimited)
+          if (payload.target === "code") {
+            await setCodeUnlimitedModel(payload.id, payload.unlimited)
+          } else {
+            await setChatUnlimitedModel(payload.id, payload.unlimited)
+          }
         } else if (path === "/code/models" && typeof payload.id === "string") {
           if (typeof payload.unlimited === "boolean") {
             await setCodeUnlimitedModel(payload.id, payload.unlimited)
@@ -1220,7 +1318,9 @@ async function forward(
     }
   }
 
-  const response = new NextResponse(text, {
+  const responseBody =
+    upstream.status === 204 || upstream.status === 304 ? null : text
+  const response = new NextResponse(responseBody, {
     status: upstream.status,
     headers: {
       "Content-Type":

@@ -1,4 +1,5 @@
 import { d1, d1Mutate, d1Read, d1Ready } from "@/lib/server/d1"
+import { randomBytes } from "node:crypto"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { normalizeUsageWeight } from "./unlimited-store.ts"
@@ -103,7 +104,7 @@ export function createGatewayModelStore(config: GatewayModelStoreConfig) {
         ? { codeUnlimited: o.codeUnlimited }
         : {}),
       ...(weight !== null && weight !== 1 ? { usageWeight: weight } : {}),
-      ...(codeWeight !== null && codeWeight !== 1
+      ...(codeWeight !== null && (codeWeight !== 1 || (weight !== null && weight !== 1))
         ? { codeUsageWeight: codeWeight }
         : {}),
       vision: o.vision === true,
@@ -117,8 +118,24 @@ export function createGatewayModelStore(config: GatewayModelStoreConfig) {
     }
   }
 
+  const emptyState = (): GatewayModelState => ({
+    approved: [],
+    dismissed: [],
+    removed: [],
+  })
+
+  let tail: Promise<unknown> = Promise.resolve()
+  function exclusive<T>(work: () => Promise<T>): Promise<T> {
+    const run = tail.then(work, work)
+    tail = run.then(
+      () => undefined,
+      () => undefined
+    )
+    return run
+  }
+
   function normalizeState(raw: unknown): GatewayModelState {
-    if (!raw || typeof raw !== "object") return EMPTY
+    if (!raw || typeof raw !== "object") return emptyState()
     const o = raw as Record<string, unknown>
     const approved: GatewayApprovedModel[] = []
     const seen = new Set<string>()
@@ -146,57 +163,68 @@ export function createGatewayModelStore(config: GatewayModelStoreConfig) {
   }
 
   async function readState(): Promise<GatewayModelState> {
-    try {
-      if (await d1()) {
-        const row = await d1Read<GatewayModelState>(storageKey)
-        return normalizeState(row?.value)
-      }
-    } catch {
-      /* fall back to local file */
+    const db = await d1()
+    if (db) {
+      const row = await d1Read<GatewayModelState>(storageKey)
+      return normalizeState(row?.value)
     }
     try {
       const raw = await readFile(/*turbopackIgnore: true*/ localPath(), "utf8")
       return normalizeState(JSON.parse(raw))
     } catch {
-      return EMPTY
+      return emptyState()
     }
   }
 
   async function mutateState(
     updater: (current: GatewayModelState) => GatewayModelState
   ): Promise<GatewayModelState> {
-    try {
-      if (await d1Ready()) {
-        return await d1Mutate<GatewayModelState, GatewayModelState>(
-          storageKey,
-          EMPTY,
-          (current) => {
-            const next = normalizeState(updater(normalizeState(current)))
-            return { value: next, result: next }
-          }
-        )
-      }
-    } catch {
-      /* fall back to local file */
+    const db = await d1Ready()
+    if (db) {
+      return await d1Mutate<GatewayModelState, GatewayModelState>(
+        storageKey,
+        emptyState(),
+        (current) => {
+          const next = normalizeState(updater(normalizeState(current)))
+          return { value: next, result: next }
+        }
+      )
     }
-    const current = await readState()
-    const next = normalizeState(updater(current))
-    const file = localPath()
-    await mkdir(path.dirname(file), { recursive: true })
-    const tmp = `${file}.${process.pid}.tmp`
-    await writeFile(tmp, JSON.stringify(next, null, 2), "utf8")
-    await rename(tmp, file)
-    return next
+    return exclusive(async () => {
+      const current = await readState()
+      const next = normalizeState(updater(current))
+      const file = localPath()
+      await mkdir(path.dirname(file), { recursive: true })
+      const tmp = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`
+      await writeFile(tmp, JSON.stringify(next, null, 2), "utf8")
+      await rename(tmp, file)
+      return next
+    })
   }
 
   async function approveModel(model: GatewayApprovedModel): Promise<GatewayModelState> {
     const clean = normalizeApproved(model)
     if (!clean) throw new Error(`Invalid ${label} model.`)
-    return mutateState((curr) => ({
-      approved: [...curr.approved.filter((m) => m.id !== clean.id), clean],
-      dismissed: curr.dismissed.filter((id) => id !== clean.id),
-      removed: curr.removed.filter((id) => id !== clean.id),
-    }))
+    return mutateState((curr) => {
+      const existing = curr.approved.find((m) => m.id === clean.id)
+      const merged = existing
+        ? normalizeApproved({
+            ...existing,
+            ...clean,
+            codeTier: clean.codeTier ?? existing.codeTier,
+            codeUnlimited:
+              typeof clean.codeUnlimited === "boolean"
+                ? clean.codeUnlimited
+                : existing.codeUnlimited,
+            codeUsageWeight: clean.codeUsageWeight ?? existing.codeUsageWeight,
+          }) ?? clean
+        : clean
+      return {
+        approved: [...curr.approved.filter((m) => m.id !== clean.id), merged],
+        dismissed: curr.dismissed.filter((id) => id !== clean.id),
+        removed: curr.removed.filter((id) => id !== clean.id),
+      }
+    })
   }
 
   async function dismissModel(id: string): Promise<GatewayModelState> {

@@ -2,10 +2,10 @@
 
 import { OrlonIcon } from "@/components/icons/orlon"
 import { Button } from "@/components/ui/button"
-import { AlertCircle, ArrowLeft, Blocks, Check } from "lucide-react"
+import { AlertCircle, ArrowLeft, Blocks } from "lucide-react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useEffect } from "react"
 
 const TOOLKIT_LABELS: Record<string, string> = {
   gmail: "Gmail",
@@ -37,12 +37,9 @@ function formatToolkitName(slug: string) {
 function CallbackContent() {
   const params = useSearchParams()
   const toolkit = params.get("toolkit") || "app"
-  const status = params.get("status") || "connected"
+  const status = params.get("status")?.toLowerCase() || "unknown"
   const isError =
-    status.toLowerCase() === "error" ||
-    status.toLowerCase() === "failed" ||
-    status.toLowerCase() === "cancelled"
-  const [closed, setClosed] = useState(false)
+    params.has("error") || ["error", "failed", "cancelled", "canceled"].includes(status)
 
   useEffect(() => {
     const payload = { type: "orlon:integration-connected", toolkit, status }
@@ -61,19 +58,18 @@ function CallbackContent() {
       // Ignore BroadcastChannel unavailability.
     }
 
-    if (isError) return
+    if (isError || !params.get("toolkit")) return
     const timer = window.setTimeout(() => {
       try {
         if (window.opener && !window.opener.closed) {
           window.close()
-          setClosed(true)
         }
       } catch {
         // Browsers may block closing non-script-opened tabs.
       }
     }, 900)
     return () => window.clearTimeout(timer)
-  }, [toolkit, status, isError])
+  }, [toolkit, status, isError, params])
 
   const appName = formatToolkitName(toolkit)
 
@@ -87,27 +83,25 @@ function CallbackContent() {
               className={
                 isError
                   ? "bg-destructive text-white border-card absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2"
-                  : "bg-emerald-500 text-white border-card absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2"
+                  : "bg-muted text-foreground border-card absolute -right-1.5 -bottom-1.5 grid size-6 place-items-center rounded-full border-2"
               }
             >
               {isError ? (
                 <AlertCircle className="size-3.5" strokeWidth={2.2} />
               ) : (
-                <Check className="size-3.5" strokeWidth={2.5} />
+                <Blocks className="size-3.5" />
               )}
             </span>
           </div>
         </div>
 
         <h1 className="text-lg font-semibold tracking-tight">
-          {isError ? `${appName} couldn't connect` : `${appName} connected`}
+          {isError ? `${appName} couldn't connect` : "Check your app connection"}
         </h1>
         <p className="text-muted-foreground mt-1.5 text-[13.5px] leading-5">
           {isError
             ? "Authorization wasn't completed. Return to Orlon Apps to try again."
-            : closed
-              ? `You can close this window and continue using ${appName} in chat.`
-              : `Your ${appName} account is authorized and ready to use inside Orlon chat.`}
+            : "Return to Apps to see whether your account is connected. Connected accounts appear under Installed."}
         </p>
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">

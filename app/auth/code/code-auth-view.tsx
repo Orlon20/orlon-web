@@ -4,10 +4,7 @@ import { OrlonAuthDialog, type AuthMode } from "@/app/components/layout/account/
 import { OrlonIcon } from "@/components/icons/orlon"
 import { Button } from "@/components/ui/button"
 import { csrfToken, fetchClient } from "@/lib/fetch"
-import {
-  PLAN_LABELS,
-  useOrlonAccount,
-} from "@/lib/orlon/account-provider"
+import { PLAN_LABELS, useOrlonAccount } from "@/lib/orlon/account-provider"
 import { API_ROUTE_CSRF } from "@/lib/routes"
 import { Check, Loader2 } from "lucide-react"
 import Link from "next/link"
@@ -67,55 +64,55 @@ export function CodeAuthView({
   }
 
   return (
-    <div className="bg-background text-foreground flex min-h-dvh flex-col items-center justify-center px-4 py-12">
-      <div className="border-border/70 bg-card/80 flex w-full max-w-[380px] flex-col items-center gap-6 rounded-2xl border p-7 shadow-sm">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="border-border/70 bg-muted/60 grid size-11 place-items-center rounded-xl border">
+    <main className="bg-background text-foreground grid min-h-dvh w-full min-w-0 flex-1 place-items-center px-4 py-6 sm:p-8">
+      <section aria-labelledby="code-auth-title" className="border-border bg-card flex w-full max-w-96 flex-col gap-6 rounded-2xl border p-5 shadow-sm sm:p-6">
+        <header className="flex flex-col items-center gap-3 text-center">
+          <div className="border-border bg-muted grid size-11 place-items-center rounded-xl border" aria-hidden="true">
             <OrlonIcon className="text-foreground size-5" />
           </div>
           <div className="flex flex-col gap-1">
-            <h1 className="text-lg font-medium tracking-tight">
+            <h1 id="code-auth-title" className="text-xl font-medium tracking-tight">
               {completed ? "Signed in to Orlon Code" : "Sign in to Orlon Code"}
             </h1>
             <p className="text-muted-foreground text-[13px] leading-5">
               {!valid
-                ? "This sign-in link is missing required details. Start again from Orlon Code."
+                ? "This sign-in link is incomplete. Start again from Orlon Code."
                 : completed
                   ? "You can close this tab and return to Orlon Code."
                   : account.state === "signedIn"
-                    ? "Confirm your account to connect Orlon Code."
-                    : "Sign in once in your browser to connect Orlon Code."}
+                    ? "Connect the account shown below to the desktop app."
+                    : "Sign in with your Orlon account to connect the desktop app."}
             </p>
           </div>
-        </div>
+        </header>
 
         {error && (
           <div
             role="alert"
-            className="bg-destructive/10 text-destructive w-full rounded-xl px-3.5 py-2.5 text-center text-xs leading-5"
+            className="bg-destructive/10 text-destructive rounded-lg px-3 py-2 text-sm leading-5 wrap-break-word"
           >
             {error}
           </div>
         )}
 
         {!valid ? (
-          <Button asChild variant="secondary" className="w-full rounded-xl">
+          <Button asChild variant="secondary" className="min-h-11 w-full rounded-lg">
             <Link href="/download#orlon-code">Back to Orlon Code</Link>
           </Button>
         ) : isInitializing ? (
-          <div className="text-muted-foreground flex h-20 items-center justify-center gap-2 text-xs">
-            <Loader2 className="size-4 animate-spin" />
+          <div role="status" className="text-muted-foreground flex min-h-11 items-center justify-center gap-2 text-sm">
+            <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />
             <span>Checking your session…</span>
           </div>
         ) : completed ? (
-          <div className="bg-muted/60 text-foreground flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-medium">
-            <Check className="size-4" />
+          <div role="status" className="bg-muted text-foreground flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium">
+            <Check aria-hidden="true" className="size-4" />
             <span>Connected to Orlon Code</span>
           </div>
         ) : account.state === "signedIn" ? (
-          <div className="flex w-full flex-col gap-4">
-            <div className="border-border/60 bg-background/70 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex flex-col gap-3">
+            <div className="border-border bg-background flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="flex min-w-0 items-center gap-3">
                 {profile?.image ? (
                   // eslint-disable-next-line @next/next/no-img-element -- user avatar data/https URL
                   <img
@@ -142,7 +139,7 @@ export function CodeAuthView({
                 </div>
               </div>
               {account.user.plan && (
-                <span className="border-border/70 bg-muted/60 text-muted-foreground shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium">
+                <span className="text-muted-foreground shrink-0 text-xs">
                   {PLAN_LABELS[account.user.plan]}
                 </span>
               )}
@@ -153,15 +150,15 @@ export function CodeAuthView({
               size="lg"
               disabled={authorizing}
               onClick={() => void authorize()}
-              className="w-full rounded-xl text-sm font-medium"
+              className="min-h-11 w-full rounded-lg text-sm font-medium"
             >
               {authorizing ? (
                 <>
-                  <Loader2 className="mr-2 size-4 animate-spin" />
+                  <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />
                   Connecting…
                 </>
               ) : (
-                `Continue as @${account.user.username}`
+                "Connect Orlon Code"
               )}
             </Button>
 
@@ -169,13 +166,13 @@ export function CodeAuthView({
               type="button"
               disabled={authorizing}
               onClick={() => void signOut()}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center self-center rounded-full px-3 text-xs transition-colors outline-none focus-visible:ring-[3px]"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center self-center rounded-lg px-3 text-sm transition-colors outline-none focus-visible:ring-[3px]"
             >
               Use a different account
             </button>
           </div>
         ) : (
-          <div className="flex w-full flex-col gap-2.5">
+          <div className="flex flex-col gap-2">
             {account.state === "pending" && (
               <p className="text-muted-foreground text-center text-xs">
                 Verify @{account.user.username} first to continue.
@@ -187,7 +184,7 @@ export function CodeAuthView({
               onClick={() =>
                 openAuth(account.state === "pending" ? "verify" : "login")
               }
-              className="w-full rounded-xl text-sm font-medium"
+              className="min-h-11 w-full rounded-lg text-sm font-medium"
             >
               {account.state === "pending" ? "Verify email" : "Sign in"}
             </Button>
@@ -197,20 +194,20 @@ export function CodeAuthView({
                 variant="outline"
                 size="lg"
                 onClick={() => openAuth("signup")}
-                className="w-full rounded-xl text-sm font-medium"
+                className="min-h-11 w-full rounded-lg text-sm font-medium"
               >
                 Create account
               </Button>
             )}
           </div>
         )}
-      </div>
+      </section>
 
       <OrlonAuthDialog
         open={authOpen}
         onOpenChange={setAuthOpen}
         initialMode={authMode}
       />
-    </div>
+    </main>
   )
 }

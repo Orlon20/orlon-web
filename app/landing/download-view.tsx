@@ -1,5 +1,6 @@
 "use client"
 
+import { OruSprite } from "@/components/icons/oru-sprite"
 import { SiteFooter, SiteHeader } from "@/components/marketing/site-chrome"
 import {
   ANDROID_APP,
@@ -15,6 +16,7 @@ import {
   type CodeBuild,
   type CodePlatform,
 } from "@/lib/code-platform"
+import { SITE_URL } from "@/lib/seo"
 import { useCodeRelease } from "@/lib/use-code-release"
 import { cn } from "@/lib/utils"
 import {
@@ -24,251 +26,66 @@ import {
   CaretDown,
   Check,
   Copy,
+  DeviceMobile,
   DownloadSimple,
   Globe,
   LinuxLogo,
   WindowsLogo,
   type Icon,
 } from "@phosphor-icons/react"
-import Image from "next/image"
-import {
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type KeyboardEvent,
-} from "react"
+import { QRCodeSVG } from "qrcode.react"
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react"
+import { HeroComposer } from "./hero-composer"
+import { PixelField } from "./pixel-field"
 
 const noopSubscribe = () => () => {}
 
 const PAGE = "mx-auto w-full max-w-[1200px] px-5 sm:px-8"
-const HAIRLINE = "border-white/[0.08]"
-const TEXT_SECONDARY = "text-white/65"
-const MANIFEST = "font-mono text-xs text-white/50 tabular-nums"
-const ICON = "size-[18px] shrink-0"
+const MUTED = "text-muted-foreground"
+const META = "text-[13px] text-(--text-subtle) tabular-nums"
+const HEADING = "text-[28px] leading-[1.15] font-medium tracking-[-0.025em] sm:text-[36px]"
+
+const CARD =
+  "relative isolate flex flex-col overflow-hidden rounded-[20px] border border-white/[0.08] bg-card p-7 sm:p-9"
+// Card captions are short lowercase lines in the code font, the way a terminal would say them.
+const CAPTION = "font-mono text-[22px] leading-[1.25] tracking-[-0.01em] lowercase sm:text-[26px]"
+
+const FAQ = [
+  {
+    question: "Which computers does Orlon Code run on?",
+    answer: "Windows (64-bit installer) and Linux (x86-64 AppImage). A macOS build is coming.",
+  },
+  {
+    question: "Do I need a separate account for Orlon Chat?",
+    answer: "No. Orlon Code and Orlon Chat share one account and one plan.",
+  },
+  {
+    question: "Can I use Orlon on my phone?",
+    answer: "Orlon Chat installs on Android. On iPhone and iPad, open it in Safari, tap Share, then Add to Home Screen.",
+  },
+  {
+    question: "Where does Orlon Code do its work?",
+    answer: "Inside the repositories you open on your own computer, with the tools and files already there.",
+  },
+] as const
 
 const PRIMARY =
-  "ease-standard inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-6 text-sm font-medium text-[#09090b] transition-colors duration-150 outline-none hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b]"
-const SECONDARY =
-  "ease-standard inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-white/[0.11] bg-[#16161a] px-4 text-sm font-medium text-[#ededed] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-[background-color,border-color,transform] duration-150 outline-none hover:border-white/[0.2] hover:bg-[#222228] focus-visible:ring-2 focus-visible:ring-white/60 active:scale-[0.97] pointer-coarse:h-11"
-const QUIET_LINK =
-  "ease-standard inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-white/75 transition-colors duration-150 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
+  "ease-standard inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground transition-[background-color,transform] duration-150 outline-none hover:bg-primary/90 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+const ROW_ACTION =
+  "ease-standard inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border px-4 text-sm font-medium text-foreground transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+const TEXT_LINK =
+  "ease-standard inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-foreground/85 transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 
-const SECTION_HEADING =
-  "text-[30px] leading-[1.12] font-medium tracking-[-0.025em] text-balance text-[#f4f4f5] sm:text-[40px]"
-const SECTION_LEAD = cn("mt-4 max-w-[32rem] text-[15.5px] leading-7", TEXT_SECONDARY)
-
-const PLATFORM_ICON: Record<CodePlatform, Icon> = {
-  windows: WindowsLogo,
-  linux: LinuxLogo,
-}
-
-type HeroPlatform = "web" | "android" | "windows" | "linux"
-
-type Pick = {
-  platform: HeroPlatform
-  label: string
-  href: string
-  download?: string
-  manifest: string
-  subtitle: string
-}
-
-const PLATFORM_TABS: readonly { id: HeroPlatform; label: string; icon: Icon }[] = [
-  { id: "windows", label: "Windows", icon: WindowsLogo },
-  { id: "linux", label: "Linux", icon: LinuxLogo },
-  { id: "android", label: "Android", icon: AndroidLogo },
-  { id: "web", label: "Web", icon: Globe },
-]
-
-function defaultHeroPlatform(device: VisitorDevice | undefined): HeroPlatform {
-  if (device === "android") return "android"
-  if (device === "windows") return "windows"
-  if (device === "linux") return "linux"
-  if (device === "ios") return "web"
-  return "windows"
-}
-
-function pickForPlatform(
-  platform: HeroPlatform,
-  device: VisitorDevice | undefined,
-  version: string | null | undefined,
-  sizes: Record<CodePlatform, string | null>
-): Pick {
-  if (platform === "android") {
-    return {
-      platform,
-      label: "Download for Android",
-      href: ANDROID_APP.href,
-      download: ANDROID_APP.filename,
-      manifest: `${ANDROID_APP.filename} · ${formatSmallSize(ANDROID_APP.sizeBytes)} · v${ANDROID_APP.version}`,
-      subtitle: "Orlon Chat packaged for Android with native navigation and gestures.",
-    }
-  }
-  if (platform === "windows" || platform === "linux") {
-    const build = CODE_BUILDS.find((entry) => entry.id === platform)!
-    return {
-      platform,
-      label: `Download for ${build.label}`,
-      href: build.href,
-      download: build.filename,
-      manifest: [build.filename, sizes[platform], version ? `v${version}` : null]
-        .filter(Boolean)
-        .join(" · "),
-      subtitle:
-        platform === "windows"
-          ? "Orlon Code desktop installer (.exe) with local repos, terminal, and app tools."
-          : "Orlon Code AppImage with local repos, terminal, and app tools.",
-    }
-  }
-  return {
-    platform: "web",
-    label: "Open Orlon Chat",
-    href: "/",
-    manifest:
-      device === "ios"
-        ? "Web app · Add to Home Screen in Safari"
-        : "Runs in any modern browser · No install",
-    subtitle: "Launch straight in your browser—nothing to download.",
-  }
-}
-
-function ProductLabel({
-  product,
-  name,
-  manifest,
-}: {
-  product: "chat" | "code"
-  name: string
-  manifest?: string
-}) {
-  return (
-    <div className="flex items-center gap-3">
-      <Image
-        src={product === "chat" ? "/icon-192.png?v=mark-3" : "/orlon-code-icon.png?v=mark-2"}
-        alt=""
-        aria-hidden
-        width={34}
-        height={34}
-        className="size-[34px] rounded-xl ring-1 ring-white/[0.12] shadow-[0_6px_16px_-6px_rgba(0,0,0,0.8)]"
-      />
-      <p className="text-[15px] font-medium tracking-[-0.01em] text-[#f4f4f5]">{name}</p>
-      {manifest ? (
-        <span className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 font-mono text-[11px] text-white/65 tabular-nums">
-          {manifest}
-        </span>
-      ) : null}
-    </div>
-  )
-}
-
-function PlatformRow({
-  icon: IconComponent,
-  name,
-  manifest,
-  recommended = false,
-  muted = false,
-  children,
-}: {
-  icon: Icon
-  name: string
-  manifest: string
-  recommended?: boolean
-  muted?: boolean
-  children?: React.ReactNode
-}) {
-  return (
-    <li
-      className={cn(
-        "flex items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-[background-color,border-color,transform] duration-150",
-        !muted && "hover:-translate-y-0.5 hover:border-white/[0.16] hover:bg-white/[0.045]",
-        muted && "opacity-55"
-      )}
-    >
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/[0.09] bg-[#16161b] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-        <IconComponent aria-hidden className={cn(ICON, "text-white/85")} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[14.5px] font-medium text-[#f4f4f5]">{name}</p>
-          {recommended ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[10.5px] font-medium text-emerald-300">
-              <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden />
-              Recommended
-            </span>
-          ) : null}
-        </div>
-        <p className={cn(MANIFEST, "mt-0.5 [overflow-wrap:anywhere]")}>{manifest}</p>
-      </div>
-      {children}
-    </li>
-  )
-}
-
-function RowDownload({ href, filename }: { href: string; filename: string }) {
-  return (
-    <a href={href} download={filename} className={cn(SECONDARY, "max-sm:h-11 max-sm:w-11 max-sm:px-0")}>
-      <DownloadSimple aria-hidden className="size-4" />
-      <span className="max-sm:sr-only">Download</span>
-    </a>
-  )
-}
-
-function CopyCommand({ command }: { command: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#0b0b0e] py-1.5 pr-1.5 pl-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-      <code className="min-w-0 flex-1 truncate font-mono text-xs text-white/85">
-        {command}
-      </code>
-      <button
-        type="button"
-        onClick={async () => {
-          if (!(await copyText(command))) return
-          setCopied(true)
-          window.setTimeout(() => setCopied(false), 1600)
-        }}
-        aria-label={copied ? "Copied" : "Copy command"}
-        className="ease-standard inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-white/60 transition-colors duration-150 outline-none hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 pointer-coarse:min-h-11"
-      >
-        {copied ? (
-          <>
-            <Check className="size-3.5 text-emerald-400" />
-            <span className="text-emerald-400">Copied</span>
-          </>
-        ) : (
-          <>
-            <Copy className="size-3.5" />
-            <span>Copy</span>
-          </>
-        )}
-      </button>
-    </div>
-  )
-}
-
-function Steps({ steps }: { steps: string[] }) {
-  return (
-    <ol className="mt-4 space-y-3">
-      {steps.map((step, index) => (
-        <li key={step} className={cn("flex items-start gap-3 text-[14px] leading-6", TEXT_SECONDARY)}>
-          <span
-            aria-hidden
-            className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-white/[0.1] bg-white/[0.05] font-mono text-[11px] text-white/75 tabular-nums"
-          >
-            {index + 1}
-          </span>
-          <span>{step}</span>
-        </li>
-      ))}
-    </ol>
-  )
+function desktopFor(device: VisitorDevice | undefined): CodeBuild {
+  const id: CodePlatform = device === "linux" ? "linux" : "windows"
+  return CODE_BUILDS.find((entry) => entry.id === id) ?? CODE_BUILDS[0]
 }
 
 export function DownloadView() {
   const device = useSyncExternalStore(noopSubscribe, visitorDevice, () => undefined)
   const release = useCodeRelease()
-  const [pickedPlatform, setPickedPlatform] = useState<HeroPlatform | null>(null)
-  const selectedPlatform = pickedPlatform ?? defaultHeroPlatform(device)
+  const [facing, setFacing] = useState<"left" | "right">("right")
+  const followPointer = useCallback((x: number) => setFacing(x < 0.35 ? "left" : "right"), [])
 
   const sizes: Record<CodePlatform, string | null> = {
     windows: formatReleaseSize(release?.windows?.size),
@@ -277,409 +94,453 @@ export function DownloadView() {
   const version = release?.version
   const published = formatReleaseDate(release?.publishedAt)
   const notes = release?.releaseNotes?.trim()
-  const pick = pickForPlatform(selectedPlatform, device, version, sizes)
-  const linux: CodeBuild = CODE_BUILDS.find((entry) => entry.id === "linux")!
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
-  // Platform choice follows the radios pattern: one tabbable stop (the
-  // selected platform), ArrowLeft/Right moves and selects, Home/End jump to
-  // the ends, so the download below always matches the focused option. This
-  // is a radiogroup, not a tablist — there is no tabpanel to show.
-  const onPlatformKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const current = PLATFORM_TABS.findIndex((tab) => tab.id === selectedPlatform)
-    let next = current
-    if (event.key === "ArrowRight" || event.key === "ArrowDown")
-      next = (current + 1) % PLATFORM_TABS.length
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp")
-      next = (current - 1 + PLATFORM_TABS.length) % PLATFORM_TABS.length
-    else if (event.key === "Home") next = 0
-    else if (event.key === "End") next = PLATFORM_TABS.length - 1
-    else return
-    event.preventDefault()
-    setPickedPlatform(PLATFORM_TABS[next].id)
-    tabRefs.current[next]?.focus()
-  }
+  const primary = desktopFor(device)
+  const windows = CODE_BUILDS.find((entry) => entry.id === "windows") ?? CODE_BUILDS[0]
+  const linux = CODE_BUILDS.find((entry) => entry.id === "linux") ?? CODE_BUILDS[0]
 
   return (
-    <div className="dark min-h-svh w-full min-w-0 flex-1 overflow-x-clip bg-[#08080a] font-sans text-[#f4f4f5] antialiased [color-scheme:dark]">
+    <div className="dark min-h-svh w-full min-w-0 flex-1 overflow-x-clip bg-background font-sans text-foreground antialiased [color-scheme:dark]">
       <SiteHeader
         hideMobileChatAction
         anchors={[
-          { href: "#orlon-chat", label: "Orlon Chat" },
-          { href: "#orlon-code", label: "Orlon Code" },
-          { href: "#install", label: "Installation" },
+          { href: "#builds", label: "Downloads" },
+          { href: "#chat", label: "Orlon Chat" },
+          { href: "#install", label: "Install guide" },
+          { href: "#faq", label: "FAQ" },
         ]}
       />
 
       <main id="main-content">
-        {/* Hero */}
-        <section
-          aria-labelledby="landing-heading"
-          className="relative isolate flex flex-col overflow-clip border-b border-white/[0.06]"
-        >
-          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-            <Image
-              src="/landing/hero-horizon.jpg"
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover object-[center_74%] opacity-60"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#08080a]/90 via-[#08080a]/65 to-[#08080a]" />
-          </div>
-
-          <div className={cn(PAGE, "flex flex-col items-center pt-16 pb-20 text-center sm:pt-24 sm:pb-24 lg:pt-28")}>
+        <section aria-labelledby="landing-heading" className="relative isolate overflow-clip">
+          <PixelField onPointer={followPointer} />
+          <div className={cn(PAGE, "flex flex-col items-center pt-16 pb-14 text-center sm:pt-24 sm:pb-16 lg:pt-28")}>
+            {/* Oru looks toward the pointer, so the page notices you before you click anything. */}
+            <OruSprite pose="idle" facing={facing} className="size-12 [image-rendering:pixelated]" />
             <h1
               id="landing-heading"
-              className="max-w-[16ch] text-[40px] leading-[1.04] font-medium tracking-[-0.035em] text-white sm:text-[60px] lg:text-[72px]"
+              className="mt-6 max-w-[15ch] text-[44px] leading-[1.02] font-medium tracking-[-0.035em] text-balance sm:text-[64px]"
             >
-              Download Orlon
+              Code on your desktop. Chat everywhere else.
             </h1>
-            <p
-              className="mt-4 max-w-lg text-base leading-7 text-balance text-white/75 sm:text-lg"
-            >
-              Get Orlon Code for your desktop, or use Orlon Chat on Android and the web.
+            <p className={cn("mt-5 max-w-[34rem] text-[17px] leading-7", MUTED)}>
+              Orlon Code works inside your repositories on Windows and Linux. Orlon Chat runs in your browser and on
+              Android. Same account, same plan.
             </p>
-
-            {/* Interactive Platform Selector Dock */}
-            <div
-              className="mt-8 w-full max-w-[660px] rounded-2xl border border-white/[0.12] bg-[#111114] p-3 sm:p-4"
-            >
-              <div
-                role="radiogroup"
-                aria-label="Choose your platform"
-                className="grid grid-cols-2 gap-1 rounded-xl bg-black/45 p-1 sm:grid-cols-4"
-              >
-                {PLATFORM_TABS.map((tab, index) => {
-                  const IconComp = tab.icon
-                  const active = selectedPlatform === tab.id
-                  const isVisitor =
-                    (device === "android" && tab.id === "android") ||
-                    (device === "windows" && tab.id === "windows") ||
-                    (device === "linux" && tab.id === "linux")
-                  return (
-                    <button
-                      key={tab.id}
-                      ref={(node) => {
-                        tabRefs.current[index] = node
-                      }}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      tabIndex={active ? 0 : -1}
-                      onKeyDown={onPlatformKeyDown}
-                      onClick={() => setPickedPlatform(tab.id)}
-                      className={cn(
-                        "ease-standard flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-inset pointer-coarse:h-11",
-                        active
-                          ? "bg-[#f4f4f5] text-[#09090b] shadow-sm"
-                          : "text-white/65 hover:bg-white/[0.06] hover:text-white"
-                      )}
-                    >
-                      <IconComp aria-hidden className="size-4 shrink-0" />
-                      <span>{tab.label}</span>
-                      {isVisitor && !active ? (
-                        <span className="flex items-center gap-1" title="Your device">
-                          <span aria-hidden className="size-1.5 rounded-full bg-emerald-400" />
-                          <span className="sr-only">(your device)</span>
-                        </span>
-                      ) : null}
-                    </button>
-                  )
-                })}
-              </div>
-
-              <div className="mt-4 flex flex-col items-center justify-between gap-4 px-2 pb-1 text-left sm:flex-row">
-                <div className="min-w-0 flex-1 max-sm:text-center">
-                  <p className="text-[13.5px] leading-5 text-white/75">{pick.subtitle}</p>
-                  <p className={cn(MANIFEST, "mt-1.5 text-white/50")}>{pick.manifest}</p>
-                </div>
-                <div className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2.5 sm:w-auto">
-                  <a href={pick.href} download={pick.download} className={cn(PRIMARY, "max-sm:w-full")}>
-                    {pick.download ? <DownloadSimple aria-hidden className="size-[18px]" /> : null}
-                    {pick.label}
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4">
-              <a href="#orlon-code" className={QUIET_LINK}>
-                All desktop builds
-                <ArrowRight aria-hidden className="size-3.5" />
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
+              <a href={primary.href} download={primary.filename} className={PRIMARY}>
+                <DownloadSimple aria-hidden className="size-[18px]" />
+                Download for {primary.label}
               </a>
-              <a href="#orlon-chat" className={QUIET_LINK}>
-                Web & Android
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the chat uses its own document shell */}
+              <a href="/" className={TEXT_LINK}>
+                Open Orlon Chat
                 <ArrowRight aria-hidden className="size-3.5" />
               </a>
             </div>
-
-            <dl className="mt-12 grid w-full gap-6 border-t border-white/10 pt-6 text-left sm:grid-cols-3 sm:gap-8">
-              <div>
-                <dt className="text-sm font-medium">Connected apps</dt>
-                <dd className="mt-2 text-sm leading-6 text-white/65">Use Gmail, Calendar, GitHub, Slack, and Drive from chat.</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium">Themes and Oru</dt>
-                <dd className="mt-2 text-sm leading-6 text-white/65">Choose a workspace theme and customize Oru, your chat companion.</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium">One account across devices</dt>
-                <dd className="mt-2 text-sm leading-6 text-white/65">Your allowance and app connections follow your account on web, Android, and desktop.</dd>
-              </div>
-            </dl>
+            <p className={cn(META, "mt-4")}>
+              {[version ? `Version ${version}` : null, sizes[primary.id], published].filter(Boolean).join(" · ") ||
+                "Free to download"}
+            </p>
           </div>
         </section>
 
-        {/* Orlon Chat */}
-        <section
-          id="orlon-chat"
-          aria-labelledby="chat-heading"
-          className="scroll-mt-20 py-20 sm:py-28"
-        >
-          <div className={cn(PAGE, "grid items-center gap-12 lg:grid-cols-12 lg:gap-16")}>
-            <div className="min-w-0 lg:col-span-5">
-              <ProductLabel product="chat" name="Orlon Chat" />
-              <h2 id="chat-heading" className={cn(SECTION_HEADING, "mt-5")}>
-                Web and Android
-              </h2>
-              <p className={SECTION_LEAD}>
-                Sourced web research, connected workspace apps, image generation, and 3D creation—from any browser or Android phone.
-              </p>
-              <ul className="mt-8 space-y-2.5">
-                <PlatformRow icon={Globe} name="Web" manifest="Modern browsers · No installation required">
-                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the chat uses its own document shell */}
-                  <a href="/" className={cn(SECONDARY, "max-sm:h-11 max-sm:w-11 max-sm:px-0")}>
-                    <span className="max-sm:sr-only">Open</span>
-                    <ArrowRight aria-hidden className="size-3.5" />
-                  </a>
-                </PlatformRow>
-                <PlatformRow
-                  icon={AndroidLogo}
-                  name="Android"
-                  recommended={device === "android"}
-                  manifest={`${ANDROID_APP.filename} · ${formatSmallSize(ANDROID_APP.sizeBytes)} · v${ANDROID_APP.version}`}
-                >
-                  <RowDownload href={ANDROID_APP.href} filename={ANDROID_APP.filename} />
-                </PlatformRow>
-                <PlatformRow
-                  icon={AppleLogo}
-                  name="iOS and iPadOS"
-                  recommended={device === "ios"}
-                  manifest="Safari · Share · Add to Home Screen"
-                />
-              </ul>
-            </div>
-
-            <figure className="min-w-0 lg:col-span-7">
-              <div className="overflow-hidden rounded-2xl border border-white/[0.11] bg-[#111115] shadow-[0_40px_96px_-36px_rgba(0,0,0,0.95)] ring-1 ring-inset ring-white/[0.05]">
-                <div className="flex h-10 items-center justify-between border-b border-white/[0.07] bg-white/[0.03] px-4">
-                  <div className="flex items-center gap-2">
-                    <Image
-                      src="/icon-192.png?v=mark-3"
-                      alt=""
-                      aria-hidden
-                      width={16}
-                      height={16}
-                      className="size-4 rounded-[4px]"
-                    />
-                    <span className="text-xs font-medium text-white/75">Orlon Chat</span>
-                  </div>
-                  <span className="font-mono text-[11px] text-white/50 tabular-nums">orlon.org</span>
-                </div>
-                {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Chat screenshot */}
-                <img
-                  src="/landing/real-orlon-chat.png"
-                  alt="Orlon Chat on the web with the Oru companion, composer, and quick actions"
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-[1418/860] w-full bg-[#09090b] object-cover object-top"
-                />
-              </div>
-            </figure>
-          </div>
-        </section>
-
-        {/* Orlon Code */}
-        <section
-          id="orlon-code"
-          aria-labelledby="code-heading"
-          className={cn("scroll-mt-20 border-t bg-[#0c0c0f] py-20 sm:py-28", HAIRLINE)}
-        >
-          <div className={cn(PAGE, "grid items-center gap-12 lg:grid-cols-12 lg:gap-16")}>
-            <div className="min-w-0 lg:order-2 lg:col-span-5">
-              <ProductLabel
-                product="code"
-                name="Orlon Code"
-                manifest={
-                  version
-                    ? `v${version}${published ? ` · ${published}` : ""}`
-                    : undefined
-                }
+        {/* Three cards, each with one thing worth looking at: the real app, the devices it reaches, what it costs. */}
+        <section aria-label="What Orlon gives you" className="pb-20 sm:pb-28">
+          <div className={cn(PAGE, "grid gap-4 lg:grid-cols-12")}>
+            <article className={cn(CARD, "min-h-[460px] lg:col-span-7 lg:row-span-2 lg:min-h-[680px]")}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- decorative scene behind the app */}
+              <img
+                src="/landing/hero-horizon.jpg"
+                alt=""
+                aria-hidden
+                decoding="async"
+                className="absolute inset-0 size-full object-cover object-[50%_80%] opacity-80"
               />
-              <h2 id="code-heading" className={cn(SECTION_HEADING, "mt-5")}>
-                Built for your codebase
-              </h2>
-              <p className={SECTION_LEAD}>
-                Local desktop app with full repository context, inline diffs, integrated terminal, and app connectors on Windows and Linux.
-              </p>
-              <ul className="mt-8 space-y-2.5">
-                {CODE_BUILDS.map((build) => (
-                  <PlatformRow
-                    key={build.id}
-                    icon={PLATFORM_ICON[build.id]}
-                    name={build.label}
-                    recommended={device === build.id}
-                    manifest={[build.filename, sizes[build.id]].filter(Boolean).join(" · ")}
-                  >
-                    <RowDownload href={build.href} filename={build.filename} />
-                  </PlatformRow>
-                ))}
-                <PlatformRow
-                  icon={AppleLogo}
-                  name="macOS"
-                  manifest="Universal build · Coming soon"
-                  muted
+              <div className="relative">
+                <p className={CAPTION}>
+                  your repo.
+                  <br />
+                  your machine.
+                </p>
+                <p className={cn("mt-2 text-[14px]", MUTED)}>Windows and Linux. macOS is on the way.</p>
+              </div>
+              {/* The app sits just under the horizon and runs off the card, like a window opened onto the view. */}
+              <div className="absolute top-[52%] -right-[24%] left-7 overflow-hidden rounded-tl-[12px] border-t border-l border-white/[0.12] shadow-[0_40px_90px_-20px_rgb(0_0_0/0.9)] sm:left-10">
+                {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
+                <img
+                  src="/landing/real-orlon-code.png?v=2"
+                  alt="Orlon Code with a project open and a new session ready"
+                  decoding="async"
+                  fetchPriority="high"
+                  className="aspect-[1418/823] w-full object-cover object-left-top"
                 />
-              </ul>
-              {notes ? (
-                <details className="group mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-2">
-                  <summary
-                    className={cn(
-                      "ease-standard flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-medium transition-colors duration-150 outline-none hover:text-white focus-visible:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none [&::-webkit-details-marker]:hidden",
-                      TEXT_SECONDARY
-                    )}
-                  >
-                    <span>Release notes (v{version})</span>
-                    <CaretDown aria-hidden className="size-3.5 transition-transform duration-200 group-open:rotate-180" />
-                  </summary>
-                  <p className={cn("mt-2 border-t border-white/[0.06] pt-2.5 pb-1 text-sm leading-6 whitespace-pre-line", TEXT_SECONDARY)}>
-                    {notes}
-                  </p>
-                </details>
+              </div>
+            </article>
+
+            <article className={cn(CARD, "min-h-[300px] lg:col-span-5")}>
+              <p className={CAPTION}>
+                one account.
+                <br />
+                every screen.
+              </p>
+              <p className={cn("mt-2 text-[14px]", MUTED)}>Same plan on your desktop, in the browser and on Android.</p>
+              <DeviceTickets />
+            </article>
+
+            <article className={cn(CARD, "min-h-[300px] lg:col-span-5")}>
+              <p className={CAPTION}>
+                free to start.
+                <br />
+                free to keep.
+              </p>
+              <p className={cn("mt-2 max-w-[15rem] text-[14px]", MUTED)}>
+                Both apps are free, and the free plan includes models you can use every day.
+              </p>
+              <TokenReceipt />
+            </article>
+          </div>
+        </section>
+
+        <section id="builds" aria-labelledby="builds-heading" className="scroll-mt-20 py-20 sm:py-24">
+          <div className={PAGE}>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h2 id="builds-heading" className={HEADING}>
+                Every build
+              </h2>
+              {version ? (
+                <p className={META}>
+                  Orlon Code {version}
+                  {published ? ` · ${published}` : ""}
+                </p>
               ) : null}
             </div>
 
-            <figure className="min-w-0 lg:order-1 lg:col-span-7">
-              <div className="overflow-hidden rounded-2xl border border-white/[0.11] bg-[#111115] shadow-[0_40px_96px_-36px_rgba(0,0,0,0.95)] ring-1 ring-inset ring-white/[0.05]">
-                <div className="flex h-10 items-center justify-between border-b border-white/[0.07] bg-white/[0.03] px-4">
-                  <div className="flex items-center gap-2">
-                    <Image
-                      src="/orlon-code-icon.png?v=mark-2"
-                      alt=""
-                      aria-hidden
-                      width={16}
-                      height={16}
-                      className="size-4 rounded-[4px]"
+            <ul className="mt-8 divide-y divide-border/70 overflow-hidden rounded-[20px] border border-border/70 bg-card/40">
+              <BuildRow
+                icon={WindowsLogo}
+                name="Windows"
+                detail="Orlon Code · 64-bit installer"
+                meta={[windows.filename, sizes.windows].filter(Boolean).join(" · ")}
+                current={device === "windows"}
+              >
+                <a href={windows.href} download={windows.filename} className={ROW_ACTION}>
+                  <DownloadSimple aria-hidden className="size-4" />
+                  Download
+                </a>
+              </BuildRow>
+              <BuildRow
+                icon={LinuxLogo}
+                name="Linux"
+                detail="Orlon Code · AppImage, x86-64"
+                meta={[linux.filename, sizes.linux].filter(Boolean).join(" · ")}
+                current={device === "linux"}
+              >
+                <a href={linux.href} download={linux.filename} className={ROW_ACTION}>
+                  <DownloadSimple aria-hidden className="size-4" />
+                  Download
+                </a>
+              </BuildRow>
+              <BuildRow icon={AppleLogo} name="macOS" detail="Orlon Code for Apple silicon and Intel" meta="">
+                <span className={cn(META, "px-4")}>Coming soon</span>
+              </BuildRow>
+              <BuildRow
+                icon={AndroidLogo}
+                name="Android"
+                detail="Orlon Chat · scan with your phone's camera"
+                meta={`${ANDROID_APP.filename} · ${formatSmallSize(ANDROID_APP.sizeBytes)} · v${ANDROID_APP.version}`}
+                current={device === "android"}
+              >
+                <div className="flex items-center gap-4">
+                  <div className="hidden rounded-lg bg-white p-1.5 sm:block">
+                    <QRCodeSVG
+                      value={`${SITE_URL}${ANDROID_APP.href}`}
+                      size={56}
+                      level="M"
+                      bgColor="#ffffff"
+                      fgColor="#121214"
+                      title="Scan to download Orlon for Android"
                     />
-                    <span className="text-xs font-medium text-white/75">Orlon Code</span>
                   </div>
-                  {version ? (
-                    <span className="font-mono text-[11px] text-white/50 tabular-nums">
-                      v{version}
-                    </span>
-                  ) : null}
+                  <a href={ANDROID_APP.href} download={ANDROID_APP.filename} className={ROW_ACTION}>
+                    <DownloadSimple aria-hidden className="size-4" />
+                    Download
+                  </a>
                 </div>
-                {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Code screenshot */}
+              </BuildRow>
+              <BuildRow icon={Globe} name="Web" detail="Orlon Chat in any modern browser" meta="Nothing to install">
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the chat uses its own document shell */}
+                <a href="/" className={ROW_ACTION}>
+                  Open
+                  <ArrowRight aria-hidden className="size-3.5" />
+                </a>
+              </BuildRow>
+              <BuildRow
+                icon={DeviceMobile}
+                name="iPhone and iPad"
+                detail="Orlon Chat from Safari: Share, then Add to Home Screen"
+                meta="No App Store app yet"
+                current={device === "ios"}
+              />
+            </ul>
+
+            <ReleaseNotes version={version} notes={notes} />
+          </div>
+        </section>
+
+        <section id="chat" aria-labelledby="chat-heading" className="scroll-mt-20 border-t border-border/70 py-20 sm:py-24">
+          <div className={cn(PAGE, "grid items-center gap-12 lg:grid-cols-12 lg:gap-14")}>
+            <div className="min-w-0 lg:col-span-5">
+              <h2 id="chat-heading" className={HEADING}>
+                Or start in your browser
+              </h2>
+              <p className={cn("mt-4 max-w-[28rem] text-[16px] leading-7", MUTED)}>
+                Orlon Chat searches the web and cites its sources, makes images and 3D models, and works with your
+                Gmail, Drive and Slack. Type below and it opens with your message ready.
+              </p>
+              <HeroComposer />
+            </div>
+            <figure className="min-w-0 lg:col-span-7">
+              <div className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-card">
+                {/* eslint-disable-next-line @next/next/no-img-element -- real Orlon Chat screenshot */}
                 <img
-                  src="/landing/real-orlon-code.png"
-                  alt="Orlon Code with a project selected and a new session ready"
+                  src="/landing/real-orlon-chat.png"
+                  alt="Orlon Chat in the browser with Oru and the composer"
                   loading="lazy"
                   decoding="async"
-                  className="aspect-[1418/823] w-full bg-[#111114] object-cover object-top"
+                  className="aspect-[1418/860] w-full object-cover object-top"
                 />
               </div>
             </figure>
           </div>
         </section>
 
-        {/* Installation */}
-        <section
-          id="install"
-          aria-labelledby="install-heading"
-          className={cn("scroll-mt-20 border-t py-20 sm:py-28", HAIRLINE)}
-        >
+        <section id="install" aria-labelledby="install-heading" className="scroll-mt-20 border-t border-border/70 py-20 sm:py-24">
           <div className={PAGE}>
-            <div className="flex flex-col gap-2">
-              <h2 id="install-heading" className={SECTION_HEADING}>
-                Install guide
-              </h2>
-              <p className="text-[15px] text-white/60">
-                Choose your operating system below to get set up.
-              </p>
-            </div>
-            <div className="mt-10 grid gap-4 md:grid-cols-3">
-              <div className="rounded-2xl border border-white/[0.09] bg-[#101014] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-                <p className="flex items-center gap-3 text-[15px] font-medium text-[#f4f4f5]">
-                  <span className="grid size-9 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.04]">
-                    <AndroidLogo aria-hidden className={cn(ICON, "text-emerald-300")} />
-                  </span>
-                  Android
-                </p>
+            <h2 id="install-heading" className={HEADING}>
+              Install guide
+            </h2>
+            <div className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
+              <Guide icon={WindowsLogo} title="Windows">
                 <Steps
                   steps={[
-                    "Download and open orlon.apk.",
-                    "Allow app installations from your browser if prompted.",
-                    "Confirm installation and launch Orlon.",
+                    "Run the .exe you downloaded.",
+                    "If SmartScreen stops it, choose More info, then Run anyway.",
+                    "Open Orlon Code from the Start menu.",
                   ]}
                 />
-              </div>
-              <div className="rounded-2xl border border-white/[0.09] bg-[#101014] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-                <p className="flex items-center gap-3 text-[15px] font-medium text-[#f4f4f5]">
-                  <span className="grid size-9 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.04]">
-                    <WindowsLogo aria-hidden className={cn(ICON, "text-sky-300")} />
-                  </span>
-                  Windows
-                </p>
-                <Steps
-                  steps={[
-                    "Run the downloaded .exe installer.",
-                    "If Windows SmartScreen appears, select More info, then Run anyway.",
-                    "Launch Orlon Code from the Start menu.",
-                  ]}
-                />
-              </div>
-              <div className="rounded-2xl border border-white/[0.09] bg-[#101014] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-                <p className="flex items-center gap-3 text-[15px] font-medium text-[#f4f4f5]">
-                  <span className="grid size-9 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.04]">
-                    <LinuxLogo aria-hidden className={cn(ICON, "text-amber-300")} />
-                  </span>
-                  Linux
-                </p>
-                <p className={cn("mt-4 text-[14px] leading-6", TEXT_SECONDARY)}>
-                  Mark the AppImage as executable and launch it directly from your terminal or launcher.
-                </p>
+              </Guide>
+              <Guide icon={LinuxLogo} title="Linux">
+                <p className={cn("mt-3 text-[14px] leading-6", MUTED)}>Make the AppImage executable, then open it.</p>
                 <CopyCommand command={linux.installHint} />
-              </div>
+              </Guide>
+              <Guide icon={AndroidLogo} title="Android">
+                <Steps
+                  steps={[
+                    "Open orlon.apk once it downloads.",
+                    "Allow installs from your browser if asked.",
+                    "Tap Install, then open Orlon.",
+                  ]}
+                />
+              </Guide>
             </div>
           </div>
         </section>
 
-        {/* Bottom CTA */}
-        <section className={cn("border-t py-16 sm:py-24", HAIRLINE)}>
+        <section id="faq" aria-labelledby="faq-heading" className="scroll-mt-20 border-t border-border/70 py-20 sm:py-24">
           <div className={PAGE}>
-            <div className="relative overflow-hidden rounded-3xl border border-white/[0.1] bg-gradient-to-br from-white/[0.05] via-white/[0.02] to-transparent p-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:p-12">
-              <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h2 className="text-[28px] leading-[1.15] font-medium tracking-[-0.025em] text-[#f4f4f5] sm:text-[34px]">
-                    Try Orlon in your browser
-                  </h2>
-                  <p className={cn("mt-2.5 max-w-[32rem] text-[15.5px] leading-7", TEXT_SECONDARY)}>
-                    Chat, research with citations, generate images and 3D, or connect your workspace apps right away.
-                  </p>
+            <h2 id="faq-heading" className={HEADING}>
+              Common questions
+            </h2>
+            <dl className="mt-10 border-t border-border/70">
+              {FAQ.map((item) => (
+                <div
+                  key={item.question}
+                  className="grid gap-2 border-b border-border/70 py-6 md:grid-cols-12 md:gap-8"
+                >
+                  <dt className="font-mono text-[15px] lowercase md:col-span-5">{item.question}</dt>
+                  <dd className={cn("m-0 text-[15px] leading-6 md:col-span-7", MUTED)}>{item.answer}</dd>
                 </div>
-                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the chat uses its own document shell */}
-                <a href="/" className={PRIMARY}>
-                  Open Orlon Chat
-                  <ArrowRight aria-hidden className="size-4" />
-                </a>
-              </div>
-            </div>
+              ))}
+            </dl>
           </div>
         </section>
       </main>
 
       <SiteFooter />
+    </div>
+  )
+}
+
+function BuildRow({
+  icon: IconComponent,
+  name,
+  detail,
+  meta,
+  current = false,
+  children,
+}: {
+  icon: Icon
+  name: string
+  detail: string
+  meta: string
+  current?: boolean
+  children?: ReactNode
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:px-6 sm:py-5">
+      <IconComponent aria-hidden className="size-5 shrink-0 text-muted-icon" />
+      <div className="min-w-0 flex-1 basis-[14rem]">
+        <p className="flex items-center gap-2 text-[15px] font-medium">
+          {name}
+          {current ? (
+            <span className="inline-flex items-center gap-1 text-[12px] font-normal text-muted-foreground">
+              <Check aria-hidden className="size-3" />
+              This device
+            </span>
+          ) : null}
+        </p>
+        <p className={cn("mt-0.5 text-[13.5px] leading-5", MUTED)}>{detail}</p>
+      </div>
+      <p className={cn(META, "hidden min-w-0 truncate md:block md:w-[16rem] md:text-right")}>{meta}</p>
+      {children ? <div className="ms-auto shrink-0">{children}</div> : null}
+    </li>
+  )
+}
+
+function ReleaseNotes({ version, notes }: { version?: string | null; notes?: string }) {
+  if (!notes) return null
+  const lines = notes
+    .split("\n")
+    .map((line) => line.replace(/^[-*•]\s*/, "").trim())
+    .filter(Boolean)
+
+  return (
+    <details className="group mt-4">
+      <summary
+        className={cn(
+          TEXT_LINK,
+          "min-h-11 cursor-pointer list-none text-muted-foreground [&::-webkit-details-marker]:hidden"
+        )}
+      >
+        What&apos;s new in {version}
+        <CaretDown aria-hidden className="size-3.5 transition-transform duration-200 group-open:rotate-180" />
+      </summary>
+      <ul className={cn("mt-2 max-w-[44rem] list-disc space-y-1.5 ps-5 text-[14px] leading-6", MUTED)}>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+function Guide({ icon: IconComponent, title, children }: { icon: Icon; title: string; children: ReactNode }) {
+  return (
+    <div className="border-t border-border/70 pt-5">
+      <p className="flex items-center gap-2.5 text-[15px] font-medium">
+        <IconComponent aria-hidden className="size-[18px] text-muted-icon" />
+        {title}
+      </p>
+      {children}
+    </div>
+  )
+}
+
+function CopyCommand({ command }: { command: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-card/60 py-1.5 pr-1.5 pl-3.5">
+      <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground/90">{command}</code>
+      <button
+        type="button"
+        onClick={async () => {
+          if (!(await copyText(command))) return
+          setCopied(true)
+          window.setTimeout(() => setCopied(false), 1600)
+        }}
+        aria-label={copied ? "Copied" : "Copy command"}
+        className="ease-standard inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-150 outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+      >
+        {copied ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+        <span>{copied ? "Copied" : "Copy"}</span>
+      </button>
+    </div>
+  )
+}
+
+function Steps({ steps }: { steps: string[] }) {
+  return (
+    <ol className="mt-3 space-y-2.5">
+      {steps.map((step, index) => (
+        <li key={step} className={cn("flex items-start gap-3 text-[14px] leading-6", MUTED)}>
+          <span aria-hidden className="w-4 shrink-0 text-right text-(--text-subtle) tabular-nums">
+            {index + 1}.
+          </span>
+          <span>{step}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** The three places one account reaches, fanned like tickets so the stack reads as one set. */
+function DeviceTickets() {
+  const tickets = [
+    { icon: WindowsLogo, name: "Orlon Code", where: "Windows and Linux", tilt: "-rotate-[5deg] translate-x-2" },
+    { icon: Globe, name: "Orlon Chat", where: "Any browser", tilt: "rotate-[2deg] -translate-x-1" },
+    { icon: AndroidLogo, name: "Orlon Chat", where: "Android", tilt: "-rotate-[1deg] translate-x-4" },
+  ]
+
+  return (
+    <div aria-hidden className="mt-auto flex flex-col items-end pt-8">
+      {tickets.map((ticket, index) => (
+        <div
+          key={ticket.where}
+          className={cn(
+            "flex w-[15.5rem] items-center gap-3 rounded-[12px] border border-white/[0.1] bg-[#1d1d20] px-4 py-3 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.9)]",
+            ticket.tilt,
+            index > 0 && "-mt-3",
+          )}
+        >
+          <ticket.icon className="size-5 shrink-0 text-foreground/80" />
+          <div className="min-w-0">
+            <p className="text-[13px] leading-4 font-medium">{ticket.name}</p>
+            <p className="font-mono text-[11px] leading-4 text-muted-foreground">{ticket.where}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A paper receipt for getting started: both apps and the free plan's models, totalling nothing. */
+function TokenReceipt() {
+  const lines = [
+    ["Orlon Code", "$0.00"],
+    ["Orlon Chat", "$0.00"],
+    ["free plan models", "included"],
+  ]
+
+  return (
+    <div
+      aria-hidden
+      className="mt-auto ml-auto w-[16rem] translate-y-3 rotate-[2deg] rounded-t-[6px] bg-[#f3f1ec] px-5 pt-4 pb-5 font-mono text-[11px] leading-5 text-[#1b1b1d] shadow-[0_24px_50px_-20px_rgb(0_0_0/0.9)] sm:translate-y-6"
+    >
+      <p className="text-center text-[13px] font-medium">orlon</p>
+      <p className="text-center text-[#6b6a66]">receipt</p>
+      <div className="mt-3 border-t border-dashed border-[#b9b6ae] pt-3">
+        {lines.map(([item, price]) => (
+          <p key={item} className="flex justify-between">
+            <span>{item}</span>
+            <span>{price}</span>
+          </p>
+        ))}
+      </div>
+      <p className="mt-3 flex items-baseline justify-between border-t border-dashed border-[#b9b6ae] pt-3">
+        <span className="text-[13px] font-medium">total</span>
+        <span className="text-[22px] font-medium">$0.00</span>
+      </p>
+      <p className="mt-1 text-center text-[#6b6a66]">daily allowance on the free plan</p>
     </div>
   )
 }

@@ -12,7 +12,6 @@ const bridge: OruBridge = {
   interrupt: () => ipcRenderer.invoke("oru:interrupt"),
   clearConversation: () => ipcRenderer.invoke("oru:clear-conversation"),
   clearAnnotations: () => ipcRenderer.invoke("oru:clear-annotations"),
-  capturePreview: () => ipcRenderer.invoke("oru:capture-preview"),
   updateSettings: (patch: Partial<AppSettings>) =>
     ipcRenderer.invoke("oru:update-settings", patch),
   signInWithOrlon: () => ipcRenderer.invoke("oru:sign-in"),
@@ -20,8 +19,8 @@ const bridge: OruBridge = {
   transcribeWav: (wavBase64: string) =>
     ipcRenderer.invoke("oru:transcribe-wav", wavBase64),
   speakText: (text: string) => ipcRenderer.invoke("oru:speak-text", text),
-  setHudExpanded: (expanded: boolean) =>
-    ipcRenderer.invoke("oru:set-hud-expanded", expanded),
+  setHudMode: (mode: "signin" | "compact" | "expanded") =>
+    ipcRenderer.invoke("oru:set-hud-mode", mode),
   hideHud: () => ipcRenderer.invoke("oru:hide-hud"),
   quitApp: () => ipcRenderer.invoke("oru:quit"),
 

@@ -71,7 +71,7 @@ export function GoogleSignInReview() {
               {risky.slice(0, 200).map((link) => (
                 <li key={link.username} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-5">
                   <div className="min-w-0">
-                    <Link href={`/admin/users/${link.username}`} className="text-sm font-medium underline-offset-4 hover:underline">
+                    <Link href={`/admin/users/${encodeURIComponent(link.username)}`} className="text-sm font-medium underline-offset-4 hover:underline">
                       @{link.username}
                     </Link>
                     <p className="text-muted-foreground truncate text-xs">

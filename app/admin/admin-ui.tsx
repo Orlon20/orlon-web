@@ -423,7 +423,8 @@ export function AdminSelect({
   placeholder?: string
   "aria-label"?: string
 }) {
-  const mapped = value === "" ? EMPTY_SELECT : value
+  const hasEmptyOption = options.some((option) => option.value === "")
+  const mapped = value === "" ? (hasEmptyOption ? EMPTY_SELECT : "") : value
   return (
     <Select
       value={mapped}

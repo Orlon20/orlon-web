@@ -191,9 +191,28 @@ test("parseMartLLMCatalog keeps available chat models with list prices", () => {
   assert.equal(e.context, 1000000)
   assert.equal(e.inputUsd, 3)
   assert.equal(e.outputUsd, 15)
+  // No published cached price: cached tokens stay at the input price rather than guessing one.
+  assert.equal(e.cacheReadUsd, undefined)
   assert.equal(e.vision, true)
   assert.equal(e.reasoning, true)
   assert.equal(e.tools, true)
+})
+
+test("parseMartLLMCatalog prices cached input in the same terms as the input it bills", () => {
+  const [e] = parseMartLLMCatalog({
+    data: [
+      {
+        id: "deepseek/deepseek-v4.1-flash",
+        type: "chat",
+        available: true,
+        endpoints: ["/v1/chat/completions"],
+        pricing: { input_usd: 0.004, cache_read_usd: 0.0001, list_input_usd: 0.3, output_usd: 0.014 },
+      },
+    ],
+  })
+  assert.equal(e.inputUsd, 0.3)
+  // MartLLM's offer charges cached tokens 2.5% of input; the same share of the list price is billed.
+  assert.ok(Math.abs(e.cacheReadUsd - 0.0075) < 1e-12)
 })
 
 test("fetchMartLLMCatalog reads GET /v1/models without requiring a key", async () => {

@@ -38,10 +38,16 @@ export function clearAdminSession(
   response: NextResponse,
   secure = process.env.NODE_ENV === "production"
 ) {
-  response.cookies.set(adminSessionCookieName(secure), "", {
-    ...adminCookieOptions(secure),
+  response.cookies.set(adminSessionCookieName(false), "", {
+    ...adminCookieOptions(false),
     maxAge: 0,
   })
+  if (secure) {
+    response.cookies.set(adminSessionCookieName(true), "", {
+      ...adminCookieOptions(true),
+      maxAge: 0,
+    })
+  }
   response.cookies.set(LEGACY_ADMIN_KEY_COOKIE, "", {
     ...adminCookieOptions(secure),
     maxAge: 0,

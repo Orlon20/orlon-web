@@ -3,7 +3,7 @@
 import type { ConnectedAppSummary, IntegrationApp } from "@/lib/integrations/composio"
 import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect } from "react"
 
 export type IntegrationsDirectoryResponse = {
@@ -77,14 +77,22 @@ export function useIntegrationDirectory(search = "", enabled = true) {
   const { account } = useOrlonAccount()
   const username = account.state === "signedIn" ? account.user.username : null
   const trimmedSearch = search.trim()
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ["orlon-integrations", username, trimmedSearch],
     enabled: enabled && Boolean(username),
     staleTime: 30_000,
     retry: false,
-    queryFn: async ({ signal }): Promise<IntegrationsDirectoryResponse> => {
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: IntegrationsDirectoryResponse, _pages, _lastParam, params) =>
+      last.nextCursor && !params.includes(last.nextCursor) ? last.nextCursor : undefined,
+    select: ({ pages }) => ({
+      ...pages[0],
+      apps: [...new Map(pages.flatMap((page) => page.apps.map((app) => [app.slug, app] as const))).values()],
+    }),
+    queryFn: async ({ signal, pageParam }): Promise<IntegrationsDirectoryResponse> => {
       const qs = new URLSearchParams()
       if (trimmedSearch) qs.set("q", trimmedSearch)
+      if (pageParam) qs.set("cursor", pageParam)
       const url = qs.size ? `/api/integrations?${qs.toString()}` : "/api/integrations"
       const response = await fetch(url, { signal })
       if (!response.ok) {

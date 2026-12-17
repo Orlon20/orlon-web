@@ -7,10 +7,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useChats } from "@/lib/chat-store/chats/provider"
-import { useMessages } from "@/lib/chat-store/messages/provider"
 import { useChatSession } from "@/lib/chat-store/session/provider"
 import { Chat } from "@/lib/chat-store/types"
-import { deleteOrlonCopy } from "@/lib/orlon/delete-conversation"
 import {
   DotsThree,
   FolderSimple,
@@ -46,14 +44,11 @@ export function SidebarItemMenu({
     onMenuOpenChange?.(open)
   }
   const router = useRouter()
-  const { deleteMessages } = useMessages()
   const { deleteChat, togglePinned } = useChats()
   const { chatId } = useChatSession()
   const isMobile = useBreakpoint(768)
 
   const handleConfirmDelete = async () => {
-    await deleteOrlonCopy(chat.id)
-    await deleteMessages(chat.id)
     await deleteChat(chat.id, chatId!, () => router.push("/"))
   }
 
@@ -81,6 +76,7 @@ export function SidebarItemMenu({
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              changeMenu(false)
               togglePinned(chat.id, !chat.pinned)
             }}
           >

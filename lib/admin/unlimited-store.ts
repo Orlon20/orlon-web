@@ -1,4 +1,5 @@
 import { d1, d1Mutate, d1Read, d1Ready } from "@/lib/server/d1"
+import { randomBytes } from "node:crypto"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 
@@ -9,7 +10,19 @@ export type UnlimitedState = {
 }
 
 const KEY = "unlimited_models"
-const EMPTY: UnlimitedState = { chat: [], code: [], codeWeights: {} }
+function emptyState(): UnlimitedState {
+  return { chat: [], code: [], codeWeights: {} }
+}
+
+let tail: Promise<unknown> = Promise.resolve()
+function exclusive<T>(work: () => Promise<T>): Promise<T> {
+  const run = tail.then(work, work)
+  tail = run.then(
+    () => undefined,
+    () => undefined
+  )
+  return run
+}
 
 export const MIN_USAGE_WEIGHT = 0.1
 export const MAX_USAGE_WEIGHT = 500
@@ -45,7 +58,7 @@ function normalizeIds(raw: unknown): string[] {
 }
 
 function normalizeState(raw: unknown): UnlimitedState {
-  if (!raw || typeof raw !== "object") return EMPTY
+  if (!raw || typeof raw !== "object") return emptyState()
   const obj = raw as { chat?: unknown; code?: unknown; codeWeights?: unknown }
   return {
     chat: normalizeIds(obj.chat),
@@ -55,47 +68,43 @@ function normalizeState(raw: unknown): UnlimitedState {
 }
 
 export async function readUnlimitedModels(): Promise<UnlimitedState> {
-  try {
-    if (await d1()) {
-      const row = await d1Read<UnlimitedState>(KEY)
-      return normalizeState(row?.value)
-    }
-  } catch {
-    /* fall back to local file */
+  const db = await d1()
+  if (db) {
+    const row = await d1Read<UnlimitedState>(KEY)
+    return normalizeState(row?.value)
   }
   try {
     const raw = await readFile(/*turbopackIgnore: true*/ localPath(), "utf8")
     return normalizeState(JSON.parse(raw))
   } catch {
-    return EMPTY
+    return emptyState()
   }
 }
 
 async function mutateUnlimitedModels(
   updater: (current: UnlimitedState) => UnlimitedState
 ): Promise<UnlimitedState> {
-  try {
-    if (await d1Ready()) {
-      return await d1Mutate<UnlimitedState, UnlimitedState>(
-        KEY,
-        EMPTY,
-        (current) => {
-          const next = normalizeState(updater(normalizeState(current)))
-          return { value: next, result: next }
-        }
-      )
-    }
-  } catch {
-    /* fall back to local file */
+  const db = await d1Ready()
+  if (db) {
+    return await d1Mutate<UnlimitedState, UnlimitedState>(
+      KEY,
+      emptyState(),
+      (current) => {
+        const next = normalizeState(updater(normalizeState(current)))
+        return { value: next, result: next }
+      }
+    )
   }
-  const current = await readUnlimitedModels()
-  const next = normalizeState(updater(current))
-  const file = localPath()
-  await mkdir(path.dirname(file), { recursive: true })
-  const tmp = `${file}.${process.pid}.tmp`
-  await writeFile(tmp, JSON.stringify(next, null, 2), "utf8")
-  await rename(tmp, file)
-  return next
+  return exclusive(async () => {
+    const current = await readUnlimitedModels()
+    const next = normalizeState(updater(current))
+    const file = localPath()
+    await mkdir(path.dirname(file), { recursive: true })
+    const tmp = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`
+    await writeFile(tmp, JSON.stringify(next, null, 2), "utf8")
+    await rename(tmp, file)
+    return next
+  })
 }
 
 export async function setChatUnlimitedList(ids: string[]) {

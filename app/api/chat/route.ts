@@ -540,7 +540,11 @@ export async function POST(req: Request) {
         )
       : []
 
-    const directMemories = async () => {
+    // Every text path reads saved memories, so the read starts now and runs
+    // alongside the apps and live-lookup checks below instead of after them;
+    // each caller awaits the same promise.
+    let memoriesRead: ReturnType<typeof readMemories> | undefined
+    const readMemories = async () => {
       const serverNotes = token
         ? await readDirectMemories(req, token, lastUserText, {
             complexity: intent.complexity,
@@ -550,6 +554,10 @@ export async function POST(req: Request) {
         complexity: intent.complexity,
       })
     }
+    const directMemories = () => (memoriesRead ??= readMemories())
+    // A failed read surfaces where a caller awaits it, as before; this only
+    // keeps the early start from reporting an unhandled rejection.
+    directMemories().catch(() => undefined)
 
     // Answer preferences ("keep your answers short") are rules for every
     // reply, so they are taken from all saved notes rather than ranked
@@ -567,19 +575,29 @@ export async function POST(req: Request) {
     let allConnectedApps: ConnectedAppSummary[] = []
     let activeConnectedApps: ConnectedAppSummary[] = []
     const appsExplicitlyOn = enableApps === true || selectedApps.length > 0
-    if (token && enableApps !== false && (await isComposioConfigured())) {
+    const mayNeedApps = Boolean(token && enableApps !== false && (await isComposioConfigured()))
+    const mayNeedMonid = Boolean(
+      token &&
+        (intent.tools.social ||
+          /\b(?:bitcoin|ethereum|solana|cardano|dogecoin|ripple|btc|eth|sol|ada|doge|xrp)\b.{0,40}\b(?:price|cost|worth)\b/i.test(
+            lastUserText
+          ))
+    )
+    if (mayNeedApps || mayNeedMonid) {
       const accountSession = await getSession(req)
       if (accountSession.state === "signedIn") {
         signedInUsername = accountSession.user.username
-        // Keep automatic app detection from stalling normal chat TTFT on cold cache misses;
-        // explicit app-enabled turns keep the full lookup timeout.
-        allConnectedApps = await listConnectedApps(signedInUsername, {
-          timeoutMs: appsExplicitlyOn ? undefined : 1200,
-        }).catch(() => [] as ConnectedAppSummary[])
-        const selectedSet = selectedApps.length > 0 ? new Set(selectedApps) : null
-        activeConnectedApps = allConnectedApps.filter(
-          (app) => app.enabled && (!selectedSet || selectedSet.has(app.toolkitSlug))
-        )
+        if (mayNeedApps) {
+          // Keep automatic app detection from stalling normal chat TTFT on cold cache misses;
+          // explicit app-enabled turns keep the full lookup timeout.
+          allConnectedApps = await listConnectedApps(signedInUsername, {
+            timeoutMs: appsExplicitlyOn ? undefined : 1200,
+          }).catch(() => [] as ConnectedAppSummary[])
+          const selectedSet = selectedApps.length > 0 ? new Set(selectedApps) : null
+          activeConnectedApps = allConnectedApps.filter(
+            (app) => app.enabled && (!selectedSet || selectedSet.has(app.toolkitSlug))
+          )
+        }
       }
     }
 
@@ -859,10 +877,24 @@ export async function POST(req: Request) {
 
       // On a model the person chose, the searched backup would be that same
       // model without its sources, so only Auto hedges searched turns.
-      if (hedgeEligible || (mayHedge && model === "orlon/auto")) {
+      // Scale plain-chat hedge timeout by reasoning effort and skip hedging
+      // explicit user-selected reasoning turns so normal thinking latency
+      // never double-bills a full second LLM call.
+      const resolvedTurnEffort = effortForTurn(thinkingEffort, intent)
+      const skipReasoningHedge =
+        model !== "orlon/auto" &&
+        capabilities.reasoning &&
+        resolvedTurnEffort !== "low"
+      const plainHedgeMs =
+        resolvedTurnEffort === "high"
+          ? 7500
+          : resolvedTurnEffort === "medium"
+            ? 4500
+            : Math.max(FIRST_WORDS_HEDGE_MS, 2500)
+      if ((!skipReasoningHedge && hedgeEligible) || (mayHedge && model === "orlon/auto")) {
         const hedged = hedgeFirstText({
           primary: result.response,
-          afterMs: allowWeb ? SEARCHED_HEDGE_MS : FIRST_WORDS_HEDGE_MS,
+          afterMs: allowWeb ? SEARCHED_HEDGE_MS : plainHedgeMs,
           writing: allowWeb
             ? { seen: startsWriting, afterMs: SEARCHED_WRITING_HEDGE_MS }
             : undefined,
@@ -1039,7 +1071,11 @@ export async function POST(req: Request) {
     ])
 
     const searching = allowWeb && capabilities.webSearch
-    const preparedMessages = prepareModelMessages(messages, capabilities)
+    const preparedMessages = prepareModelMessages(
+      messages,
+      capabilities,
+      intent.complexity
+    )
     const resolvedEffort = effectiveEffort(
       requestedThinkingEffort,
       intent.recommendedEffort,
@@ -1065,7 +1101,8 @@ export async function POST(req: Request) {
       }).catch(() => null)
       if (sessionId) {
         localTools = buildComposioAiSdkTools(sessionId)
-        localComposioNote = buildComposioSessionInstructions(allConnectedApps, enableApps)
+        const appNames = activeConnectedApps.map((a) => a.name).join(", ")
+        localComposioNote = `Connected apps available via native tools: ${appNames}. Use the provided tool schemas directly when the user asks to read or act on their connected apps.`
       }
     }
     // Free live tools on the direct SDK path (local Ollama / user-key models):
@@ -1073,7 +1110,8 @@ export async function POST(req: Request) {
     let localMonidNote = ""
     if (monidConfigured && signedInUsername && !useComposioForTurn) {
       localTools = { ...localTools, ...buildMonidAiSdkTools() }
-      localMonidNote = buildMonidSessionInstructions()
+      localMonidNote =
+        "Live lookup tools (social posts/profiles/transcripts, crypto prices, web search/fetch) are available as native tools; call them directly when current external info is needed and cite returned URLs."
     }
     finishPrepare()
     const finishStream = timer.stage("stream")
@@ -1143,10 +1181,33 @@ export async function POST(req: Request) {
               : "generation"
         const stepId = phase === "search" ? "search" : "model"
         let preparing = true
+        // Keep the top-level `system` prompt immutable (`prompt.standing`) so
+        // prefix caching hits across turns; inject per-turn ephemeral guidance
+        // right before the latest user message instead.
+        const ephemeralTurnNote = [
+          prompt.turn,
+          localComposioNote,
+          localMonidNote,
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+        const cacheStableMessages = (() => {
+          if (!ephemeralTurnNote) return preparedMessages
+          const lastUserIdx = preparedMessages.reduce(
+            (last, m, idx) => (m.role === "user" ? idx : last),
+            -1
+          )
+          if (lastUserIdx < 0) return preparedMessages
+          return [
+            ...preparedMessages.slice(0, lastUserIdx),
+            { role: "system" as const, content: ephemeralTurnNote },
+            ...preparedMessages.slice(lastUserIdx),
+          ]
+        })()
         const result = streamText({
           model: provider,
-          system: [prompt.standing, prompt.turn, localComposioNote, localMonidNote].filter(Boolean).join("\n\n"),
-          messages: preparedMessages,
+          system: prompt.standing,
+          messages: cacheStableMessages,
           tools: localTools,
           maxSteps: 10,
           // The Anthropic SDK defaults to 4096 output tokens while Orlon's own

@@ -49,8 +49,8 @@ const SEVERITY_TONE: Record<AdminDiagSeverity, "default" | "warning" | "danger">
   critical: "danger",
 }
 
-const top = (map: Record<string, number>) =>
-  Object.entries(map).sort((a, b) => b[1] - a[1])[0]?.[0] ?? ""
+const top = (map: Record<string, number> | null | undefined) =>
+  Object.entries(map ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0] ?? ""
 
 /**
  * Status is a single-choice filter, not a tab strip: there is no tabpanel,
@@ -114,7 +114,7 @@ function Trend({ points }: { points: { label: string; count: number }[] }) {
   return (
     <div className="flex h-20 items-end gap-1" role="img" aria-label="Reports over time">
       {points.map((p) => (
-        <div key={p.label} className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+        <div key={p.label} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
           <div
             title={`${p.label}: ${p.count}`}
             className={cn("w-full rounded-sm", p.count ? "bg-foreground/70" : "bg-muted")}
@@ -217,7 +217,10 @@ export default function DiagnosticsPage() {
   const update = async (fingerprint: string, body: Record<string, string>) => {
     setError(null)
     try {
-      await action.mutateAsync({ path: `/diagnostics/issue/${fingerprint}`, body })
+      await action.mutateAsync({
+        path: `/diagnostics/issue/${encodeURIComponent(fingerprint)}`,
+        body,
+      })
       await issues.refetch()
       await summary.refetch()
     } catch (e) {

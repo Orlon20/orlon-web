@@ -1,5 +1,6 @@
 import {
   readFromIndexedDB,
+  readFromIndexedDBStrict,
   writeToIndexedDBStrict,
 } from "@/lib/chat-store/persist"
 import { parseProjects, type LocalProject } from "./model"
@@ -11,8 +12,9 @@ export const PROJECTS_STORAGE_KEY = "local-projects"
 
 type Row = { id: string; items: LocalProject[] }
 
-export async function readProjects(): Promise<LocalProject[]> {
-  const row = (await readFromIndexedDB<Row>(
+export async function readProjects(strict = false): Promise<LocalProject[]> {
+  const read = strict ? readFromIndexedDBStrict : readFromIndexedDB
+  const row = (await read<Row>(
     "sync",
     PROJECTS_STORAGE_KEY
   )) as Row | null

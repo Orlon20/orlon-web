@@ -1,3 +1,4 @@
+import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { webFetch } from "@/lib/orlon/legacy-web"
 import { fail, readBoundedBytes } from "@/lib/orlon/route-utils"
 import {
@@ -45,6 +46,21 @@ export async function POST(request: Request) {
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
     })
     const text = await reply.text()
+    if (!reply.ok) {
+      let rawMsg: unknown = ""
+      let code: string | undefined
+      try {
+        const data = JSON.parse(text)
+        rawMsg = data?.error ?? data?.message ?? ""
+        if (typeof data?.code === "string") code = data.code
+      } catch {
+        // non-JSON upstream error
+      }
+      return fail(
+        reply.status || 502,
+        safeUpstreamMessage(rawMsg, { status: reply.status, code })
+      )
+    }
     return new Response(text, {
       status: reply.status,
       headers: {

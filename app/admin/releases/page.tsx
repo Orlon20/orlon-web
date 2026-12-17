@@ -1,6 +1,7 @@
 "use client"
 
 import { useAdminPermissions } from "@/app/admin/admin-permissions"
+import { AdminQueryError } from "@/app/admin/admin-state"
 import { Chip, PageHead, Panel, SectionLocked } from "@/app/admin/admin-ui"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -19,7 +20,7 @@ import {
   Upload,
   X,
 } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 function formatBytes(bytes?: number) {
   if (!bytes || bytes <= 0) return "—"
@@ -118,6 +119,8 @@ export default function DesktopBuildsPage() {
     queryKey: ["admin", "code-release"],
     queryFn: () =>
       adminFetch<{ release: CodeReleaseState | null }>("/code-release"),
+    retry: false,
+    refetchOnWindowFocus: false,
     enabled: canView,
   })
 
@@ -156,6 +159,7 @@ export default function DesktopBuildsPage() {
       const uploaded: Partial<
         Record<Platform, { size: number; sha512: string }>
       > = {}
+      const detectedVersions: Partial<Record<Platform, string>> = {}
       for (const platform of chosen) {
         const file = files[platform]
         if (!file) continue
@@ -174,10 +178,20 @@ export default function DesktopBuildsPage() {
           throw new Error(
             `The ${label} build is version ${built}, not ${version.trim()}. Leave the version blank to use the build's own.`
           )
+        detectedVersions[platform] = built
         uploaded[platform] = {
           size: file.size,
           sha512: await sha512Base64Browser(file),
         }
+      }
+      if (
+        detectedVersions.windows &&
+        detectedVersions.linux &&
+        detectedVersions.windows !== detectedVersions.linux
+      ) {
+        throw new Error(
+          `Windows (${detectedVersions.windows}) and Linux (${detectedVersions.linux}) builds must share the same version.`
+        )
       }
 
       for (const [index, platform] of chosen.entries()) {
@@ -248,6 +262,13 @@ export default function DesktopBuildsPage() {
           <Chip>No release yet</Chip>
         )}
       </PageHead>
+
+      {releaseQuery.isError && (
+        <AdminQueryError
+          error={releaseQuery.error}
+          onRetry={() => void releaseQuery.refetch()}
+        />
+      )}
 
       <Panel
         flush
@@ -376,7 +397,7 @@ export default function DesktopBuildsPage() {
             <Button
               type="submit"
               size="sm"
-              disabled={!canManage || pushing}
+              disabled={!canManage || pushing || (chosen.length === 0 && !current?.version)}
               className="h-9 rounded-full px-4"
             >
               {pushing ? (
@@ -433,6 +454,12 @@ function BuildDrop({
   const [over, setOver] = useState(false)
   const [wrongType, setWrongType] = useState(false)
   const meta = PLATFORMS[platform]
+
+  useEffect(() => {
+    if (!file && input.current) {
+      input.current.value = ""
+    }
+  }, [file])
 
   const take = (next: File | undefined) => {
     if (!next) return
