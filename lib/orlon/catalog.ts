@@ -245,7 +245,7 @@ function withGpuRouterModels(
     // are one entry. The name key catches pairs whose ids differ in punctuation
     // (qwen3.8-27b vs qwen-3-8-27b), matching how Orlon Code collapses them.
     const key = canonicalModelKey(model.id)
-    const nameKey = normalizedModelNameKey(model.name, model.provider)
+    const nameKey = normalizedModelNameKey(model.name, "")
     const idx = (key ? byKey.get(key) : undefined) ?? (nameKey ? byName.get(nameKey) : undefined)
     if (idx === undefined) {
       const at = deduped.length

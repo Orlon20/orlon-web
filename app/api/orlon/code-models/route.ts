@@ -167,6 +167,7 @@ export async function GET(request: Request) {
             name,
             owned_by: id === "orlon/auto" ? "orlon" : companySlug,
             provider: id === "orlon/auto" ? "Orlon" : company,
+            ...(id === "orlon/auto" ? { tier: "free" } : {}),
             ...(desc ? { description: desc } : {}),
             ...(id && codeSet.has(id) ? { unlimited: true } : {}),
             usageWeight: weight,
@@ -268,7 +269,7 @@ export async function GET(request: Request) {
       continue
     }
     const idKey = canonicalModelKey(id)
-    const nameKey = normalizedModelNameKey(name, provider)
+    const nameKey = normalizedModelNameKey(name, "")
     const existingIdx = byIdKey.get(idKey) ?? (nameKey ? byNameKey.get(nameKey) : undefined)
     if (existingIdx === undefined) {
       const idx = deduped.length
