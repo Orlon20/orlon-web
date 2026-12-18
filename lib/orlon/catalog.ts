@@ -7,6 +7,7 @@ import {
   cleanModelDisplayName,
   companyLabelForId,
   companySlugForId,
+  normalizedModelNameKey,
   sanitizePublicDescription,
 } from "@/lib/orlon/provider-label"
 import { keepAlive } from "@/lib/server/background"
@@ -232,6 +233,7 @@ function withGpuRouterModels(
   )
   const deduped: ModelConfig[] = []
   const byKey = new Map<string, number>()
+  const byName = new Map<string, number>()
 
   for (const model of merged) {
     if (model.id.startsWith("martllm:") && !withinChatPrice(model.inputCost, model.outputCost)) continue
@@ -239,11 +241,17 @@ function withGpuRouterModels(
       deduped.push(model)
       continue
     }
+    // A gateway row and the native row for the same model (e.g. Qwen 3.8 27B)
+    // are one entry. The name key catches pairs whose ids differ in punctuation
+    // (qwen3.8-27b vs qwen-3-8-27b), matching how Orlon Code collapses them.
     const key = canonicalModelKey(model.id)
-    const idx = key ? byKey.get(key) : undefined
+    const nameKey = normalizedModelNameKey(model.name, model.provider)
+    const idx = (key ? byKey.get(key) : undefined) ?? (nameKey ? byName.get(nameKey) : undefined)
     if (idx === undefined) {
-      if (key) byKey.set(key, deduped.length)
+      const at = deduped.length
       deduped.push(model)
+      if (key) byKey.set(key, at)
+      if (nameKey) byName.set(nameKey, at)
       continue
     }
     if (prefersChatCandidate(model, deduped[idx])) {
