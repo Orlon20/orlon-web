@@ -4,6 +4,7 @@ import { readMartLLMModelState } from "@/lib/admin/martllm-model-store"
 import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
 import { fetchMartLLMCatalog } from "@/lib/martllm"
 import { apiFetch } from "@/lib/orlon/api-client"
+import { withinChatPrice } from "@/lib/orlon/chat-price"
 import {
   canonicalModelKey,
   cleanModelDisplayName,
@@ -192,18 +193,17 @@ export async function GET(request: Request) {
   const extra = [...martState.approved, ...gpuState.approved]
     .filter((m) => {
       const codeTier = m.codeTier ?? m.tier
-      return !removed.has(m.id) && codeTier !== "off"
+      if (removed.has(m.id) || codeTier === "off") return false
+      // Orlon Code mirrors Chat: a gateway model Chat hides for price is hidden here too.
+      if (m.id.startsWith("martllm:") && !withinChatPrice(m.inputUsd, m.outputUsd)) return false
+      return true
     })
     .map((m): Record<string, unknown> => {
       const live = liveGatewayMap.get(m.id)
-      const inputUsd =
-        m.priceOverride && m.inputUsd !== undefined
-          ? m.inputUsd
-          : (live?.inputUsd ?? m.inputUsd)
-      const outputUsd =
-        m.priceOverride && m.outputUsd !== undefined
-          ? m.outputUsd
-          : (live?.outputUsd ?? m.outputUsd)
+      // Chat shows the curated price saved with the model; a live list price must not
+      // replace it here or Code would quote (and meter) a different number than Chat.
+      const inputUsd = m.inputUsd ?? live?.inputUsd
+      const outputUsd = m.outputUsd ?? live?.outputUsd
       // A cached price only follows the live catalog; an admin price override leaves cached tokens at the input price.
       const cacheReadUsd = m.priceOverride ? undefined : live?.cacheReadUsd
       const effectiveTier = m.codeTier ?? m.tier

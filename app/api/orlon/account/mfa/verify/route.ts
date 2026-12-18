@@ -117,7 +117,8 @@ export async function POST(request: Request) {
     }
 
     const user = publicUser(raw)
-    const pendingVerification = raw.verificationPending === true
+    const pendingVerification =
+      raw.verificationRequired === true && raw.verificationPending === true
     clearFailures(key)
     const status = await accountMfaStatus(pending.id)
     const cookies = [

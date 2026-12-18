@@ -58,7 +58,8 @@ export async function POST(request: Request) {
   }
 
   const user = publicUser(raw)
-  const pending = raw.verificationPending === true
+  const pending =
+    raw.verificationRequired === true && raw.verificationPending === true
   let challenge: string | null = null
   let mfaChecked = true
   if (!pending) {

@@ -79,7 +79,9 @@ export async function GET(request: Request) {
         const raw = data?.user as Record<string, unknown> | undefined
         if (raw && typeof raw.username === "string") {
           const user = publicUser(raw)
-          const pending = raw.verificationPending === true
+          const pending =
+            raw.verificationRequired === true &&
+            raw.verificationPending === true
           let challenge: string | null = null
           // `result` already means "error" before a code is exchanged, so the
           // second-factor check needs its own flag: on a normal success the

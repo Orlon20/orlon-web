@@ -224,7 +224,11 @@ async function askMe(token: string, device: string): Promise<OrlonSession> {
     return fallback()
   }
 
-  let data: { user?: RawUser; verificationPending?: boolean } = {}
+  let data: {
+    user?: RawUser
+    verificationPending?: boolean
+    verificationRequired?: boolean
+  } = {}
   try {
     data = await reply.json()
   } catch {
@@ -236,8 +240,12 @@ async function askMe(token: string, device: string): Promise<OrlonSession> {
   }
 
   const user = publicUser(raw)
+  // A pending mailbox only holds a session when the deployment asks for confirmation.
+  const required =
+    data.verificationRequired === true || raw.verificationRequired === true
   const pending =
-    data.verificationPending === true || raw.verificationPending === true
+    required &&
+    (data.verificationPending === true || raw.verificationPending === true)
   const session = pending
     ? ({ state: "pending", token, user } as const)
     : ({ state: "signedIn", token, user } as const)

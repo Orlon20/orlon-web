@@ -47,6 +47,10 @@ export async function enter(request: Request, kind: "login" | "signup") {
   }
 
   const payload: Record<string, string> = { username, password }
+  // The web sign-up form mints a Turnstile token; the Worker verifies it before creating an account.
+  const turnstile =
+    typeof body.turnstile === "string" ? body.turnstile.slice(0, 2048) : ""
+  if (kind === "signup" && turnstile) payload.turnstile = turnstile
   if (kind === "signup") {
     if (!USERNAME.test(username)) {
       return fail(
@@ -89,7 +93,8 @@ export async function enter(request: Request, kind: "login" | "signup") {
   if (!isValidToken(data.token) || !user || typeof user.username !== "string") {
     return fail(502, "That didn't work. Try again.", cookies)
   }
-  const pending = user.verificationPending === true
+  const pending =
+    user.verificationRequired === true && user.verificationPending === true
   const account = publicUser(user)
 
   // A verified account with an authenticator does not receive the session

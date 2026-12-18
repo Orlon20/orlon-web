@@ -16,6 +16,7 @@ import { ANDROID_GOOGLE_VERIFIER_KEY } from "@/lib/orlon/google"
 import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { READ_ONLY_STAGING } from "@/lib/orlon/read-only"
+import { useTurnstile } from "@/lib/orlon/turnstile"
 import { SpinnerGapIcon } from "@phosphor-icons/react"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useId, useState } from "react"
@@ -64,6 +65,7 @@ export function OrlonAuthDialog({
   const [notice, setNotice] = useState<string | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const id = useId()
+  const turnstile = useTurnstile(open && mode === "signup")
 
   // Each opening starts from the requested step with a clean slate.
   useEffect(() => {
@@ -114,7 +116,9 @@ export function OrlonAuthDialog({
       const result = await signIn(mode, {
         username: username.trim(),
         password,
-        ...(mode === "signup" ? { email: email.trim() } : {}),
+        ...(mode === "signup"
+          ? { email: email.trim(), turnstile: turnstile.token }
+          : {}),
       })
       setPassword("")
       if (result.state === "mfa_required") {
@@ -133,6 +137,8 @@ export function OrlonAuthDialog({
       }
       onOpenChange(false)
     } catch (caught) {
+      // A Turnstile token is single-use: after any failed attempt the widget needs a fresh one.
+      if (mode === "signup") turnstile.reset()
       setError(
         caught instanceof Error
           ? caught.message
@@ -165,7 +171,8 @@ export function OrlonAuthDialog({
       ? /^[0-9]{6}$/.test(code)
       : username.trim().length > 0 &&
         password.length > 0 &&
-        (mode === "login" || email.trim().length > 0)
+        (mode === "login" || email.trim().length > 0) &&
+        (mode !== "signup" || turnstile.token.length > 0)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -251,6 +258,20 @@ export function OrlonAuthDialog({
                   className="h-11 rounded-xl md:h-10"
                 />
               </div>
+              {mode === "signup" && (
+                <div className="flex min-h-[65px] flex-col items-center justify-center gap-1">
+                  <div ref={turnstile.containerRef} />
+                  {turnstile.failed && (
+                    <button
+                      type="button"
+                      onClick={turnstile.retry}
+                      className="text-muted-foreground text-xs underline underline-offset-2"
+                    >
+                      The human check didn’t load. Try again.
+                    </button>
+                  )}
+                </div>
+              )}
             </>
           )}
 

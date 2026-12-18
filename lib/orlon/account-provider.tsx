@@ -46,7 +46,12 @@ export type OrlonSignInResult =
   | (OrlonAccountState & { codeSent?: boolean })
   | OrlonMfaRequired
 
-type Credentials = { username: string; password: string; email?: string }
+type Credentials = {
+  username: string
+  password: string
+  email?: string
+  turnstile?: string
+}
 
 type AccountContextValue = {
   account: OrlonAccountState
