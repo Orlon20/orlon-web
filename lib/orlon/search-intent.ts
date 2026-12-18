@@ -146,6 +146,18 @@ const FUZZY_EDITING_VERBS = [
   "translate",
 ]
 
+// A bare follow-up command with only a pronoun or a bare verb ("expand it as
+// much as you can", "make it longer", "continue", "summarize this"): the
+// material is earlier in the chat or was never supplied. There is nothing to
+// look up, and on a first turn it must not trigger a web search or a request to
+// work on Orlon's own instructions.
+const BARE_EDIT =
+  /^(?:(?:please|can you|could you|would you|will you)\s+)?(?:(?:expand|elaborate|continue|keep going|go on|shorten|condense|trim|rephrase|reword|rewrite|re-?write|improve|polish|refine|summari[sz]e|summarise|paraphrase|translate|simplify|clarify|explain|detail|expound|fix|correct)(?:\s+(?:on|it|this|that|them|those|everything|more|further|fully|out|up|again|please|for me|(?:as\s+much|as\s+far|as\s+long)\s+as\s+(?:you\s+can|possible)|(?:to|into|in)\s+[a-z][a-z\s-]{0,20}))*|(?:make|take)\s+(?:it|this|that|them|those)\s+(?:longer|shorter|clearer|better|simpler|more\s+detailed|more\s+professional|less\s+formal|(?:as\s+(?:long|detailed)\s+as\s+(?:you\s+can|possible))|[\w\s-]{0,30}(?:more|less|longer|shorter|clearer|better))|(?:more|longer|shorter|simpler|better|deeper|in\s+more\s+detail|again|continue))[\s.!?]*$/i
+
+export function isBareEditRequest(text: string): boolean {
+  return BARE_EDIT.test(normalizeInformal(text).trim())
+}
+
 function editDistanceAtMost(a: string, b: string, max: number): boolean {
   if (Math.abs(a.length - b.length) > max) return false
   const prev = Array.from({ length: b.length + 1 }, (_, i) => i)
@@ -255,6 +267,9 @@ export function needsWebSearch(
   // citations to someone's own draft.
   if (EDITING.test(value) || EDITING_DEGREE.test(value)) return false
   if (PASTED.test(value) && EDITING.test(value)) return false
+  // "expand it as much as you can", "make it longer", "continue": work on
+  // material already supplied or referred to, never an information need.
+  if (isBareEditRequest(value) && !CURRENT.test(value) && !LOOKUP.test(value)) return false
   // A short fragment such as "test" or "hello" is not an information need.
   if (value.length < 20 && !/[?]/.test(value)) {
     return false

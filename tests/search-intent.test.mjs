@@ -30,6 +30,23 @@ test("editing the person's own text never searches", () => {
   }
 })
 
+test("a bare editing or continuation follow-up never searches", () => {
+  // "expand it as much as you can" on a fresh chat used to search the web and
+  // then expand Orlon's own guidelines because there was no other "it".
+  for (const text of [
+    "expand it as much as you can",
+    "expand this",
+    "make it longer",
+    "rewrite it",
+    "summarize this",
+    "translate this to Spanish",
+    "continue",
+    "go deeper",
+  ]) {
+    assert.equal(needsWebSearch(text), false, text)
+  }
+})
+
 test("making a picture never searches", () => {
   for (const text of [
     "Generate a logo for my bakery",
