@@ -4,6 +4,10 @@ import {
   OrlonAuthDialog,
   type AuthMode,
 } from "@/app/components/layout/account/orlon-auth-dialog"
+import {
+  SETTINGS_ACTION,
+  SETTINGS_CARD,
+} from "@/app/components/layout/settings/account/shared"
 import { Button } from "@/components/ui/button"
 import {
   PLAN_LABELS,
@@ -14,13 +18,17 @@ import {
   type OrlonPlans,
 } from "@/lib/orlon/account-provider"
 import {
+  hasActiveKoFiMembership,
+  KOFI_ACCOUNT_URL,
+  koFiBillingOf,
+} from "@/lib/orlon/billing"
+import {
   choosePrimaryPlanId,
   PLAN_RANK,
   planAction,
   planIsUpgrade,
   type PlanAction,
 } from "@/lib/orlon/plan-actions"
-import { hasActiveKoFiMembership, KOFI_ACCOUNT_URL, koFiBillingOf } from "@/lib/orlon/billing"
 import { buildComparison, type CompareCell } from "@/lib/orlon/plan-compare"
 import { cn } from "@/lib/utils"
 import {
@@ -33,9 +41,9 @@ import {
   Loader2,
 } from "lucide-react"
 import Link from "next/link"
-import { SETTINGS_ACTION, SETTINGS_CARD } from "@/app/components/layout/settings/account/shared"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BillingEmailDialog } from "./billing-email-dialog"
+
 const INHERITED = /^everything in /i
 
 type PendingCheckout = {
@@ -63,10 +71,14 @@ function storedCheckout(owner: string): PendingCheckout | null {
     const now = Date.now()
     if (
       attempt?.owner !== owner ||
-      (attempt.plan !== "go" && attempt.plan !== "plus" && attempt.plan !== "pro") ||
-      !Number.isFinite(attempt.since) || attempt.since > now ||
+      (attempt.plan !== "go" &&
+        attempt.plan !== "plus" &&
+        attempt.plan !== "pro") ||
+      !Number.isFinite(attempt.since) ||
+      attempt.since > now ||
       now - attempt.since >= CHECKOUT_MAX_AGE
-    ) return null
+    )
+      return null
     return {
       state: now - attempt.since > PATIENCE_MS ? "delayed" : "waiting",
       owner,
@@ -128,7 +140,8 @@ function CellValue({
 }
 
 const BUTTON_BASE = cn(SETTINGS_ACTION, "w-full whitespace-normal")
-const PLAN_GRID = "mt-6 grid gap-3 @min-[28rem]/upgrade:grid-cols-2 @min-[55rem]/upgrade:grid-cols-4"
+const PLAN_GRID =
+  "mt-6 grid gap-3 @min-[28rem]/upgrade:grid-cols-2 @min-[55rem]/upgrade:grid-cols-4"
 
 function planPrice(plan: OrlonPlanInfo) {
   return plan.price ? `$${plan.price}` : plan.id === "free" ? "$0" : null
@@ -262,13 +275,15 @@ export function UpgradeView({
 }: {
   initialPlans?: OrlonPlans | null
 }) {
-  const { account, isInitializing, refresh } = useOrlonAccount()
+  const { account, isInitializing, refresh, verify } = useOrlonAccount()
   const { data, isLoading, isError, isFetching, refetch } = useOrlonPlans(
     true,
     initialPlans
   )
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const [billingOpen, setBillingOpen] = useState(false)
+  const [sendingVerify, setSendingVerify] = useState(false)
+  const [verifyError, setVerifyError] = useState<string | null>(null)
   const [compareOpen, setCompareOpen] = useState(true)
   const [comparePlan, setComparePlan] = useState<string | null>(null)
   const [faqOpen, setFaqOpen] = useState<number | null>(null)
@@ -383,15 +398,20 @@ export function UpgradeView({
       ) {
         return
       }
-      const billing = next.state === "signedIn" && ownerOf(next.user) === current.owner
-        ? koFiBillingOf(next.user)
-        : null
+      const billing =
+        next.state === "signedIn" && ownerOf(next.user) === current.owner
+          ? koFiBillingOf(next.user)
+          : null
       if (
         billing &&
         hasActiveKoFiMembership(next.state === "signedIn" ? next.user : null) &&
         PLAN_RANK[billing.plan] >= PLAN_RANK[current.plan]
       ) {
-        setCheckoutState({ state: "active", plan: billing.plan, owner: current.owner })
+        setCheckoutState({
+          state: "active",
+          plan: billing.plan,
+          owner: current.owner,
+        })
       }
     } catch {
       // A network hiccup is not an activation. Keep waiting (or delayed).
@@ -401,19 +421,26 @@ export function UpgradeView({
   }, [refresh, setCheckoutState])
 
   useEffect(() => {
-    if ((checkout.state !== "waiting" && checkout.state !== "delayed") || !pendingPlan) return
+    if (
+      (checkout.state !== "waiting" && checkout.state !== "delayed") ||
+      !pendingPlan
+    )
+      return
     const onFocus = () => {
       if (!document.hidden) void check()
     }
     onFocus()
-    const timer = checkout.state === "waiting" ? window.setInterval(() => {
-      if (document.hidden) return
-      if (Date.now() - checkout.since > PATIENCE_MS) {
-        setCheckoutState({ ...checkout, state: "delayed" })
-      } else {
-        void check()
-      }
-    }, POLL_MS) : undefined
+    const timer =
+      checkout.state === "waiting"
+        ? window.setInterval(() => {
+            if (document.hidden) return
+            if (Date.now() - checkout.since > PATIENCE_MS) {
+              setCheckoutState({ ...checkout, state: "delayed" })
+            } else {
+              void check()
+            }
+          }, POLL_MS)
+        : undefined
     window.addEventListener("focus", onFocus)
     document.addEventListener("visibilitychange", onFocus)
     return () => {
@@ -428,7 +455,11 @@ export function UpgradeView({
     // Only an upgrade can be bought here. Lower tiers are managed on Ko-fi.
     // A null current plan means Orlon could not confirm it: never risk a
     // duplicate purchase for someone who may already be on a paid plan.
-    if (!checkoutOwner || currentPlan === null || !planIsUpgrade(plan, currentPlan))
+    if (
+      !checkoutOwner ||
+      currentPlan === null ||
+      !planIsUpgrade(plan, currentPlan)
+    )
       return false
     const current = checkoutRef.current
     // Reopening the same waiting checkout is allowed, but must not restart
@@ -441,7 +472,12 @@ export function UpgradeView({
     if (Date.now() - lastOpen.current < 2000) return false
     lastOpen.current = Date.now()
     if (!reopening) {
-      setCheckoutState({ state: "waiting", plan, owner: checkoutOwner, since: Date.now() })
+      setCheckoutState({
+        state: "waiting",
+        plan,
+        owner: checkoutOwner,
+        since: Date.now(),
+      })
     }
     return true
   }
@@ -455,6 +491,30 @@ export function UpgradeView({
       window.setTimeout(() => setCopied(false), 1600)
     } catch {
       // Clipboard unavailable; the email stays visible to copy by hand.
+    }
+  }
+
+  const needsEmailVerification = Boolean(
+    user?.email &&
+      user.membershipEmailVerificationAvailable &&
+      !user.membershipEmailVerified
+  )
+
+  const sendEmailCode = async () => {
+    if (!user?.email || sendingVerify) return
+    setSendingVerify(true)
+    setVerifyError(null)
+    try {
+      await verify("send")
+      setAuthMode("verify")
+    } catch (caught) {
+      setVerifyError(
+        caught instanceof Error
+          ? caught.message
+          : "Couldn't send a code. Try again."
+      )
+    } finally {
+      setSendingVerify(false)
     }
   }
 
@@ -534,11 +594,12 @@ export function UpgradeView({
       </>
     ) : null
 
-function formatPerk(perk: string): string {
-  if (/^even longer answers$/i.test(perk)) return "Extended context & detailed answers"
-  if (/^longer answers$/i.test(perk)) return "Longer, structured answers"
-  return perk
-}
+  function formatPerk(perk: string): string {
+    if (/^even longer answers$/i.test(perk))
+      return "Extended context & detailed answers"
+    if (/^longer answers$/i.test(perk)) return "Longer, structured answers"
+    return perk
+  }
 
   return (
     <div className="bg-background text-foreground w-full">
@@ -548,7 +609,10 @@ function formatPerk(perk: string): string {
       >
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 id="upgrade-title" className="text-2xl leading-tight font-semibold tracking-tight md:text-[32px]">
+            <h1
+              id="upgrade-title"
+              className="text-2xl leading-tight font-semibold tracking-tight md:text-[32px]"
+            >
               Plans and pricing
             </h1>
             <p className="text-muted-foreground mt-1.5 text-sm leading-5">
@@ -557,7 +621,9 @@ function formatPerk(perk: string): string {
           </div>
           {plans.length > 0 && comparison.length > 0 && (
             <Button variant="outline" className={SETTINGS_ACTION} asChild>
-              <a href="#compare-plans" onClick={() => setCompareOpen(true)}>Compare plans</a>
+              <a href="#compare-plans" onClick={() => setCompareOpen(true)}>
+                Compare plans
+              </a>
             </Button>
           )}
         </header>
@@ -566,13 +632,21 @@ function formatPerk(perk: string): string {
           {banner && (
             <div
               role="status"
-              className={cn(SETTINGS_CARD, "mt-4 flex items-start gap-2.5 p-3 text-sm")}
+              className={cn(
+                SETTINGS_CARD,
+                "mt-4 flex items-start gap-2.5 p-3 text-sm"
+              )}
             >
               {banner}
             </div>
           )}
           {expiredMembership && !banner && (
-            <div className={cn(SETTINGS_CARD, "mt-4 flex items-start gap-2.5 p-3 text-sm")}>
+            <div
+              className={cn(
+                SETTINGS_CARD,
+                "mt-4 flex items-start gap-2.5 p-3 text-sm"
+              )}
+            >
               <CircleAlert
                 className="text-warning mt-0.5 size-4 shrink-0"
                 strokeWidth={1.8}
@@ -621,7 +695,12 @@ function formatPerk(perk: string): string {
             ))}
           </div>
         ) : plans.length === 0 ? (
-          <div className={cn(SETTINGS_CARD, "mt-6 flex flex-col items-center justify-center rounded-2xl border border-black/[0.08] px-6 py-12 text-center shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]")}>
+          <div
+            className={cn(
+              SETTINGS_CARD,
+              "mt-6 flex flex-col items-center justify-center rounded-2xl border border-black/[0.08] px-6 py-12 text-center shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
+            )}
+          >
             <span className="bg-muted/70 text-muted-foreground border-border/60 grid size-10 place-items-center rounded-full border">
               <CircleAlert className="size-4.5" strokeWidth={1.8} />
             </span>
@@ -665,7 +744,7 @@ function formatPerk(perk: string): string {
                     SETTINGS_CARD,
                     "flex min-w-0 flex-col rounded-2xl border p-5 transition-[border-color,box-shadow] duration-(--duration-hover) xl:p-5",
                     recommended && !isCurrent
-                      ? "border-black/[0.18] bg-card shadow-[inset_0_1px_0_rgb(255_255_255/0.65),0_14px_34px_-16px_rgb(0_0_0/0.14)] dark:border-white/[0.2] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_18px_42px_-16px_rgb(0_0_0/0.72)]"
+                      ? "bg-card border-black/[0.18] shadow-[inset_0_1px_0_rgb(255_255_255/0.65),0_14px_34px_-16px_rgb(0_0_0/0.14)] dark:border-white/[0.2] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_18px_42px_-16px_rgb(0_0_0/0.72)]"
                       : isCurrent
                         ? "border-foreground/25 dark:border-white/[0.22]"
                         : "border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.4)] hover:border-black/[0.14] dark:border-white/[0.09] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.055)] dark:hover:border-white/[0.16]"
@@ -679,22 +758,31 @@ function formatPerk(perk: string): string {
                       {plan.name}
                     </h2>
                     {isCurrent ? (
-                      <span className="border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 rounded-full border px-2.5 py-0.5 text-[11px] leading-4 font-medium">
+                      <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] leading-4 font-medium text-emerald-700 dark:text-emerald-400">
                         Current
                       </span>
                     ) : recommended ? (
-                      <span className="border-black/[0.08] bg-black/[0.04] text-foreground dark:border-white/[0.14] dark:bg-white/[0.08] rounded-full border px-2.5 py-0.5 text-[11px] leading-4 font-medium">
+                      <span className="text-foreground rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] leading-4 font-medium dark:border-white/[0.14] dark:bg-white/[0.08]">
                         Recommended
                       </span>
                     ) : null}
                   </div>
                   <p className="mt-3 flex min-h-9 flex-wrap items-baseline gap-x-1.5">
-                    <span className={cn("font-semibold tabular-nums", price ? "text-[32px] leading-9 tracking-tight" : "text-base leading-9")}>
+                    <span
+                      className={cn(
+                        "font-semibold tabular-nums",
+                        price
+                          ? "text-[32px] leading-9 tracking-tight"
+                          : "text-base leading-9"
+                      )}
+                    >
                       {price ?? "Price unavailable"}
                     </span>
                     {price && (
                       <span className="text-muted-foreground text-xs">
-                        {plan.id === "free" ? "forever" : `/ ${data?.period ?? "month"}`}
+                        {plan.id === "free"
+                          ? "forever"
+                          : `/ ${data?.period ?? "month"}`}
                       </span>
                     )}
                   </p>
@@ -724,7 +812,9 @@ function formatPerk(perk: string): string {
                             className="text-muted-icon mt-0.5 size-3.5 shrink-0"
                             strokeWidth={1.8}
                           />
-                          <span className="text-pretty">{formatPerk(perk)}</span>
+                          <span className="text-pretty">
+                            {formatPerk(perk)}
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -739,23 +829,49 @@ function formatPerk(perk: string): string {
           <div className={cn(SETTINGS_CARD, "mt-5 grid gap-2.5 p-4 text-sm")}>
             {user?.email ? (
               <p className="text-muted-foreground">
-                {paidMembership ? (
+                {!user.membershipEmailVerified ? (
+                  user.membershipEmailVerificationAvailable ? (
+                    <>
+                      Ko-fi payments to{" "}
+                      <span className="text-foreground break-words">
+                        {user.email}
+                      </span>{" "}
+                      wait until you verify this email. Verify it and your plan
+                      turns on automatically, usually within a minute.
+                    </>
+                  ) : (
+                    <>
+                      Ko-fi payments to{" "}
+                      <span className="text-foreground break-words">
+                        {user.email}
+                      </span>{" "}
+                      can’t be matched until this email is verified. Contact
+                      support to verify it.
+                    </>
+                  )
+                ) : paidMembership ? (
                   <>
                     Your Ko-fi membership uses{" "}
-                    <span className="text-foreground break-words">{user.email}</span>.
-                    Payments and renewals reach this account automatically.
+                    <span className="text-foreground break-words">
+                      {user.email}
+                    </span>
+                    . Payments and renewals reach this account automatically.
                   </>
                 ) : expiredMembership ? (
                   <>
                     Renew on Ko-fi with{" "}
-                    <span className="text-foreground break-words">{user.email}</span> and
-                    your plan turns on automatically.
+                    <span className="text-foreground break-words">
+                      {user.email}
+                    </span>{" "}
+                    and your plan turns on automatically.
                   </>
                 ) : (
                   <>
                     You&apos;ll pay on Ko-fi. Use{" "}
-                    <span className="text-foreground break-words">{user.email}</span> there
-                    and your plan turns on automatically, usually within a
+                    <span className="text-foreground break-words">
+                      {user.email}
+                    </span>{" "}
+                    there and your plan turns on automatically, usually within a
                     minute.
                   </>
                 )}
@@ -784,17 +900,33 @@ function formatPerk(perk: string): string {
                   {copied ? "Copied" : "Copy email"}
                 </button>
               )}
-              {user?.membershipEmailVerificationAvailable && (
+              {needsEmailVerification && (
                 <button
                   type="button"
-                  onClick={() => setBillingOpen(true)}
-                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex min-h-8 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
+                  onClick={() => void sendEmailCode()}
+                  disabled={sendingVerify}
+                  aria-busy={sendingVerify || undefined}
+                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:opacity-60 pointer-coarse:min-h-11"
                 >
-                  {user.membershipEmailVerified
-                    ? "Change linked email"
-                    : "Link another email first"}
+                  {sendingVerify && (
+                    <Loader2
+                      className="size-3.5 animate-spin"
+                      strokeWidth={2}
+                    />
+                  )}
+                  {sendingVerify ? "Sending code…" : "Verify email"}
                 </button>
               )}
+              {user?.membershipEmailVerificationAvailable &&
+                user.membershipEmailVerified && (
+                  <button
+                    type="button"
+                    onClick={() => setBillingOpen(true)}
+                    className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex min-h-8 items-center rounded-full px-2.5 text-xs transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:min-h-11"
+                  >
+                    Change linked email
+                  </button>
+                )}
               {manageUrl && billing && (
                 <a
                   href={manageUrl}
@@ -807,21 +939,31 @@ function formatPerk(perk: string): string {
                 </a>
               )}
             </div>
+            {verifyError && (
+              <p role="alert" className="text-destructive text-xs leading-5">
+                {verifyError}
+              </p>
+            )}
             {user?.membershipEmailVerified && (
               <p className="text-muted-foreground text-xs">
-                A separate Ko-fi email is linked to your account, so payments
-                from it reach you too.
+                Your email is verified, so payments sent to it reach this
+                account automatically.
               </p>
             )}
           </div>
         )}
 
         {plans.length > 0 && comparison.length > 0 && (
-          <section id="compare-plans" className="scroll-mt-24 mt-8 md:mt-10">
+          <section id="compare-plans" className="mt-8 scroll-mt-24 md:mt-10">
             <h2 className="text-base font-semibold tracking-tight">
               Compare plans
             </h2>
-            <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden rounded-2xl border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]")}>
+            <div
+              className={cn(
+                SETTINGS_CARD,
+                "mt-3 overflow-hidden rounded-2xl border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]"
+              )}
+            >
               <button
                 type="button"
                 aria-expanded={compareOpen}
@@ -880,9 +1022,11 @@ function formatPerk(perk: string): string {
                           {comparePlanInfo.name}
                         </p>
                         <p className="text-muted-foreground text-right text-xs tabular-nums">
-                          {comparePlanInfo.id === "free" ? "Free"
-                            : comparePlanInfo.price ? `${planPrice(comparePlanInfo)} / ${data?.period ?? "month"}`
-                            : "Price unavailable"}
+                          {comparePlanInfo.id === "free"
+                            ? "Free"
+                            : comparePlanInfo.price
+                              ? `${planPrice(comparePlanInfo)} / ${data?.period ?? "month"}`
+                              : "Price unavailable"}
                         </p>
                       </div>
                     )}
@@ -969,7 +1113,12 @@ function formatPerk(perk: string): string {
           <h2 className="text-base font-semibold tracking-tight">
             Common questions
           </h2>
-          <div className={cn(SETTINGS_CARD, "mt-3 overflow-hidden rounded-2xl border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]")}>
+          <div
+            className={cn(
+              SETTINGS_CARD,
+              "mt-3 overflow-hidden rounded-2xl border-black/[0.08] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] dark:border-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]"
+            )}
+          >
             {FAQ.map((item, i) => (
               <div
                 key={item.q}

@@ -8,6 +8,7 @@ import {
 import {
   assertSameOrigin,
   forgetSession,
+  getSession,
   isSecureRequest,
   isValidToken,
   publicUser,
@@ -65,12 +66,22 @@ export async function POST(request: Request) {
 
   forgetSession(token)
   const user = data.user as Record<string, unknown> | undefined
-  if (!isValidToken(data.token) || !user || typeof user.username !== "string") {
-    return fail(502, "Sign in again to finish verifying.", cookies)
+  if (isValidToken(data.token) && user && typeof user.username === "string") {
+    return json({ state: "signedIn", user: publicUser(user) }, 200, [
+      ...cookies,
+      sessionCookie(data.token, false, isSecureRequest(request)),
+      termsCookie(),
+    ])
   }
-  return json({ state: "signedIn", user: publicUser(user) }, 200, [
-    ...cookies,
-    sessionCookie(data.token, false, isSecureRequest(request)),
-    termsCookie(),
-  ])
+  // Verifying an email on an account that was already signed in (for
+  // example, to claim a waiting Ko-fi payment) keeps the same session. Read
+  // back the updated account instead of requiring a new token.
+  const fresh = await getSession(request, { fresh: true })
+  if (fresh.state === "signedIn") {
+    return json({ state: "signedIn", user: fresh.user }, 200, [
+      ...cookies,
+      termsCookie(),
+    ])
+  }
+  return fail(502, "Sign in again to finish verifying.", cookies)
 }

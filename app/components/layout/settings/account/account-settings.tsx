@@ -19,7 +19,14 @@ import { hasActiveKoFiMembership } from "@/lib/orlon/billing"
 import { READ_ONLY_STAGING } from "@/lib/orlon/read-only"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
-import { BadgeCheck, Camera, ChevronRight, Loader2, LogOut, UserRound } from "lucide-react"
+import {
+  BadgeCheck,
+  Camera,
+  ChevronRight,
+  Loader2,
+  LogOut,
+  UserRound,
+} from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import Link from "next/link"
 import { useId, useRef, useState } from "react"
@@ -30,9 +37,9 @@ import {
   Group,
   initials,
   Row,
+  Section,
   SETTINGS_ACTION,
   SETTINGS_CARD,
-  Section,
   SettingsSkeleton,
   SettingsUnavailable,
 } from "./shared"
@@ -85,8 +92,10 @@ async function saveProfile(update: { name?: string; image?: string }) {
 }
 
 /** Orlon profile and session. Only real account data is shown. */
-export function AccountSettings({ onNavigate }: { onNavigate?: () => void } = {}) {
-  const { account, isInitializing, profile, refresh, signOut } =
+export function AccountSettings({
+  onNavigate,
+}: { onNavigate?: () => void } = {}) {
+  const { account, isInitializing, profile, refresh, signOut, verify } =
     useOrlonAccount()
   const showSkeleton = useDelayedLoading(isInitializing)
   const queryClient = useQueryClient()
@@ -101,11 +110,29 @@ export function AccountSettings({ onNavigate }: { onNavigate?: () => void } = {}
       : null
   )
   const [saving, setSaving] = useState<"name" | "photo" | null>(null)
+  const [sendingVerify, setSendingVerify] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const id = useId()
 
   const openAuth = (mode: AuthMode) =>
     requestAuth ? requestAuth(mode) : setAuthMode(mode)
+
+  const sendVerifyCode = async () => {
+    if (sendingVerify) return
+    setSendingVerify(true)
+    try {
+      await verify("send")
+      openAuth("verify")
+    } catch (error) {
+      toast({
+        title: error instanceof Error ? error.message : "Couldn't send a code.",
+        status: "error",
+      })
+    } finally {
+      setSendingVerify(false)
+    }
+  }
+
   // Inside Settings the sidebar hosts sign-in, so two modals never stack.
   const authDialog = requestAuth ? null : (
     <OrlonAuthDialog
@@ -156,7 +183,10 @@ export function AccountSettings({ onNavigate }: { onNavigate?: () => void } = {}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: EASE_STANDARD }}
-          className={cn(SETTINGS_CARD, "flex flex-col items-start gap-3 p-4 sm:p-5")}
+          className={cn(
+            SETTINGS_CARD,
+            "flex flex-col items-start gap-3 p-4 sm:p-5"
+          )}
         >
           <span className="bg-muted text-muted-icon grid size-9 place-items-center rounded-lg">
             <UserRound className="size-5" strokeWidth={1.7} />
@@ -334,7 +364,12 @@ export function AccountSettings({ onNavigate }: { onNavigate?: () => void } = {}
 
   return (
     <div className="flex flex-col gap-6 pb-8">
-      <div className={cn(SETTINGS_CARD, "flex min-w-0 items-center gap-4 p-4 sm:p-5")}>
+      <div
+        className={cn(
+          SETTINGS_CARD,
+          "flex min-w-0 items-center gap-4 p-4 sm:p-5"
+        )}
+      >
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
@@ -343,28 +378,52 @@ export function AccountSettings({ onNavigate }: { onNavigate?: () => void } = {}
           aria-busy={saving === "photo" || undefined}
           className="group/avatar focus-visible:ring-ring relative shrink-0 rounded-full outline-none focus-visible:ring-[3px]"
         >
-          <Avatar supporter={hasActiveKoFiMembership(user)} className="size-14 sm:size-16">
+          <Avatar
+            supporter={hasActiveKoFiMembership(user)}
+            className="size-14 sm:size-16"
+          >
             {profile?.image && <AvatarImage src={profile.image} alt="" />}
-            <AvatarFallback className="bg-muted text-xl font-medium">{initials(displayName)}</AvatarFallback>
+            <AvatarFallback className="bg-muted text-xl font-medium">
+              {initials(displayName)}
+            </AvatarFallback>
           </Avatar>
           {saving === "photo" ? (
             <span className="absolute inset-0 grid place-items-center rounded-full bg-black/50 text-white">
-              <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" />
+              <Loader2
+                aria-hidden
+                className="size-5 animate-spin motion-reduce:animate-none"
+              />
             </span>
           ) : (
-            <span aria-hidden className="bg-card border-border text-muted-icon absolute right-0 bottom-0 grid size-6 place-items-center rounded-full border">
+            <span
+              aria-hidden
+              className="bg-card border-border text-muted-icon absolute right-0 bottom-0 grid size-6 place-items-center rounded-full border"
+            >
               <Camera className="size-3.5" strokeWidth={1.8} />
             </span>
           )}
         </button>
         <div className="min-w-0">
-          <p className="text-lg font-semibold tracking-tight wrap-anywhere">{displayName}</p>
+          <p className="text-lg font-semibold tracking-tight wrap-anywhere">
+            {displayName}
+          </p>
           <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <span className="truncate">@{user.username}</span>
-            {plan && <span className="bg-muted rounded-md px-2 py-0.5 text-xs">{plan} plan</span>}
+            {plan && (
+              <span className="bg-muted rounded-md px-2 py-0.5 text-xs">
+                {plan} plan
+              </span>
+            )}
           </p>
         </div>
-        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={choosePhoto} aria-hidden />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={choosePhoto}
+          aria-hidden
+        />
       </div>
 
       <Group label="Profile" index={1}>
@@ -484,7 +543,7 @@ export function AccountSettings({ onNavigate }: { onNavigate?: () => void } = {}
         </Row>
         {user.email && (
           <Row label="Email">
-            <span className="truncate">{user.email}</span>
+            <span className="min-w-0 truncate">{user.email}</span>
             <span
               className={cn(
                 "inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium",
@@ -498,6 +557,21 @@ export function AccountSettings({ onNavigate }: { onNavigate?: () => void } = {}
               )}
               {user.verified ? "Verified" : "Not verified"}
             </span>
+            {user.membershipEmailVerificationAvailable &&
+              !user.membershipEmailVerified && (
+                <button
+                  type="button"
+                  onClick={() => void sendVerifyCode()}
+                  disabled={sendingVerify}
+                  aria-busy={sendingVerify || undefined}
+                  className="bg-accent hover:bg-selected text-foreground focus-visible:ring-ring inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:opacity-60 pointer-coarse:min-h-11"
+                >
+                  {sendingVerify && (
+                    <Loader2 className="size-3 animate-spin" strokeWidth={2} />
+                  )}
+                  {sendingVerify ? "Sending…" : "Verify"}
+                </button>
+              )}
           </Row>
         )}
       </Group>
