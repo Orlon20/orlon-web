@@ -73,6 +73,12 @@ const TOO_COSTLY = new Set(["request_cost", "allowance_too_low"])
 const NEEDS_PLAN = new Set(["plan_required", "paid_locked"])
 const GUEST_LIMIT = new Set(["guest_limit", "guest_chat_limit"])
 
+// A picture request carries one reference image: the image service cannot take
+// several at once. This is a fixable attachment issue, not a failed generation.
+const IMAGE_REFERENCE_LIMIT = new Set(["image_reference_limit"])
+const IMAGE_REFERENCE_INVALID = new Set(["image_reference_invalid"])
+const IMAGE_PROMPT_REQUIRED = new Set(["image_prompt_required"])
+
 /** A short, server-written explanation is shown as it is; anything else falls back. */
 function serverSentence(raw: string, fallback: string) {
   const text = raw.trim()
@@ -539,6 +545,59 @@ export function normalizeError({
       category: "too_long",
       title: "Message too long",
       message: "That message is too long. Shorten it and try again.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "edit",
+    }
+  }
+
+  if (
+    IMAGE_PROMPT_REQUIRED.has(normalizedCode) ||
+    has(lower, /describe the image you want to make|describe what you want to (?:make|create)/)
+  ) {
+    return {
+      ...base,
+      category: "image",
+      title: "Describe the image you want to make",
+      message: "Add a short description of the picture, then try again.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "edit",
+    }
+  }
+
+  if (
+    IMAGE_REFERENCE_LIMIT.has(normalizedCode) ||
+    has(
+      lower,
+      /attach (?:a single|at most one|only one) (?:jpeg|png|webp|image)|image generation (?:can|may) (?:use|take) (?:one|a single) reference|one reference image at a time|only one reference image/
+    )
+  ) {
+    return {
+      ...base,
+      category: "attachment",
+      title: "Use one reference image at a time",
+      message:
+        "Image generation can use one reference image. Remove the extra image and try again.",
+      retry: false,
+      retryAfterMs: 0,
+      action: "edit",
+    }
+  }
+
+  if (
+    IMAGE_REFERENCE_INVALID.has(normalizedCode) ||
+    has(
+      lower,
+      /image generation only accepts (?:one|a single|a) (?:jpeg|png|webp|image)|attach (?:a|one) (?:jpeg|png|webp) image as (?:the|a) reference/
+    )
+  ) {
+    return {
+      ...base,
+      category: "attachment",
+      title: "Attach one image as the reference",
+      message:
+        "Image generation only accepts one JPEG, PNG or WebP image as a reference. Remove the other files and try again.",
       retry: false,
       retryAfterMs: 0,
       action: "edit",

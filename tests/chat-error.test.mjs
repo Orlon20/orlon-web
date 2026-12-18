@@ -132,3 +132,16 @@ test("generic file or image words without an attachment error preserve retry", (
   assert.notEqual(err.category, "attachment")
   assert.ok(err.retry)
 })
+
+test("an extra reference image is an editable notice with no retry", () => {
+  const err = describeChatError({
+    phase: "send",
+    raw: "Image generation can use one reference image. Remove the extra image and try again.",
+    code: "image_reference_limit",
+  })
+  assert.equal(err.category, "attachment")
+  assert.equal(err.title, "Use one reference image at a time")
+  assert.equal(err.action, "edit")
+  assert.equal(err.retry, null)
+  assert.equal(err.retryAfterMs, 0)
+})

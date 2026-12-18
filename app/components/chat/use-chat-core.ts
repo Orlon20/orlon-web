@@ -125,9 +125,9 @@ export function useChatCore({
   // notice above the composer. A floating toast for "that message is too long"
   // appears over whatever the person is looking at, and on a narrow window it
   // covers the sidebar. Nothing is sent, so there is nothing to retry.
-  const noteIssue = useCallback((raw: string) => {
+  const noteIssue = useCallback((raw: string, code = "") => {
     setChatError({
-      ...describeChatError({ phase: "send", raw }),
+      ...describeChatError({ phase: "send", raw, code }),
       retry: null,
       scope: "send",
     })
@@ -617,8 +617,22 @@ export function useChatCore({
     autoRetriedRef.current = false
     setChatError(null)
     const attemptId = newErrorReference()
-    if (imageRequest && (!input.trim() || files.length > 1 || files.some((file) => !isOrlonImage(file)))) {
-      noteIssue("Describe your image and attach at most one JPEG, PNG or WebP.")
+    if (imageRequest && !input.trim()) {
+      noteIssue("Describe the image you want to make.", "image_prompt_required")
+      return false
+    }
+    if (imageRequest && files.length > 1) {
+      noteIssue(
+        "Image generation can use one reference image. Remove the extra image and try again.",
+        "image_reference_limit"
+      )
+      return false
+    }
+    if (imageRequest && files.some((file) => !isOrlonImage(file))) {
+      noteIssue(
+        "Image generation only accepts one JPEG, PNG or WebP image as a reference. Remove the other files and try again.",
+        "image_reference_invalid"
+      )
       return false
     }
     previousImageRequest.current = imageRequest
@@ -847,6 +861,7 @@ export function useChatCore({
         .find((m) => m.role === "user")
       const described = describeChatError({
         phase: reachedSend ? "reply" : "send",
+        surface: imageRequest ? "image" : "chat",
         raw: message,
         code,
         status,

@@ -449,8 +449,21 @@ export async function POST(req: Request) {
 
     if (imageMode || detected.kind !== "none") {
       const image = attachedImage
-      if (attachmentCount > 1 || (attachmentCount === 1 && !image)) {
-        return createErrorResponse({ message: "Attach a single JPEG, PNG or WebP image.", statusCode: 400 })
+      if (attachmentCount > 1) {
+        return createErrorResponse({
+          code: "image_reference_limit",
+          message:
+            "Image generation can use one reference image. Remove the extra image and try again.",
+          statusCode: 400,
+        })
+      }
+      if (attachmentCount === 1 && !image) {
+        return createErrorResponse({
+          code: "image_reference_invalid",
+          message:
+            "Image generation only accepts one JPEG, PNG or WebP image as a reference. Remove the other files and try again.",
+          statusCode: 400,
+        })
       }
       // The classifier completes a follow-up ("make an icon for it") into a
       // full brief, and does the same for an edit of an earlier picture whose

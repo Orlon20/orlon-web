@@ -174,3 +174,69 @@ test("Auto with no model that fits the request says to pick one, not 'something 
   assert.match(error.message, /choose|pick/i)
   assert.equal(error.retry, false)
 })
+
+test("extra reference images explain the one-image limit instead of failing generically", () => {
+  const coded = normalizeError({
+    surface: "chat",
+    requestId: "image-ref-1",
+    code: "image_reference_limit",
+    status: 400,
+  })
+  assert.equal(coded.category, "attachment")
+  assert.equal(coded.title, "Use one reference image at a time")
+  assert.match(coded.message, /remove the extra image/i)
+  assert.equal(coded.action, "edit")
+  assert.equal(coded.retry, false)
+
+  const legacyRaw = normalizeError({
+    surface: "chat",
+    requestId: "image-ref-2",
+    raw: "Attach a single JPEG, PNG or WebP image.",
+    status: 400,
+  })
+  assert.equal(legacyRaw.category, "attachment")
+  assert.equal(legacyRaw.title, "Use one reference image at a time")
+
+  const composerRaw = normalizeError({
+    surface: "chat",
+    requestId: "image-ref-3",
+    raw: "Describe your image and attach at most one JPEG, PNG or WebP.",
+  })
+  assert.equal(composerRaw.category, "attachment")
+  assert.equal(composerRaw.action, "edit")
+})
+
+test("a non-image reference for image generation says which files to remove", () => {
+  const error = normalizeError({
+    surface: "image",
+    requestId: "image-ref-invalid",
+    code: "image_reference_invalid",
+    status: 400,
+  })
+  assert.equal(error.category, "attachment")
+  assert.equal(error.title, "Attach one image as the reference")
+  assert.match(error.message, /jpeg, png or webp/i)
+  assert.equal(error.action, "edit")
+  assert.equal(error.retry, false)
+})
+
+test("an empty image prompt is an editable image error, not unknown", () => {
+  const byCode = normalizeError({
+    surface: "image",
+    requestId: "image-prompt-1",
+    code: "image_prompt_required",
+  })
+  assert.equal(byCode.category, "image")
+  assert.match(byCode.title, /describe the image/i)
+  assert.equal(byCode.action, "edit")
+  assert.equal(byCode.retry, false)
+
+  const byText = normalizeError({
+    surface: "chat",
+    requestId: "image-prompt-2",
+    raw: "Describe the image you want to make.",
+    status: 400,
+  })
+  assert.equal(byText.category, "image")
+  assert.equal(byText.action, "edit")
+})

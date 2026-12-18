@@ -18,6 +18,7 @@ export async function chatImage(
 ) {
   if (!prompt.trim())
     return createErrorResponse({
+      code: "image_prompt_required",
       message: "Describe the image you want to make.",
       statusCode: 400,
     })
