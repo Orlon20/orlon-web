@@ -40,7 +40,10 @@ export function loadTurnstile(): Promise<TurnstileApi> {
       if (window.turnstile) resolve(window.turnstile)
       else reject(new Error(LOAD_ERROR))
     }
-    const failed = () => reject(new Error(LOAD_ERROR))
+    const failed = () => {
+      document.getElementById(SCRIPT_ID)?.remove()
+      reject(new Error(LOAD_ERROR))
+    }
     const existing = document.getElementById(SCRIPT_ID) as
       | HTMLScriptElement
       | null

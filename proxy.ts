@@ -125,10 +125,11 @@ function contentSecurityPolicy(isDev: boolean, denyFraming = false): string {
   const supabaseRealtime = supabase ? supabase.replace(/^https:/, "wss:") : ""
   // Cloudflare Web Analytics injects its beacon from static.cloudflareinsights.com
   // and reports to cloudflareinsights.com; without both, the CSP blocked it and
-  // analytics recorded nothing.
+  // analytics recorded nothing. Cloudflare Turnstile on the sign-up form loads
+  // its script, challenge iframe, and API calls from challenges.cloudflare.com.
   const script = isDev
-    ? "'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com"
-    : "'self' 'unsafe-inline' https://static.cloudflareinsights.com"
+    ? "'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com https://challenges.cloudflare.com"
+    : "'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com"
   const connect = [
     "'self'",
     ...(isDev ? ["wss:"] : []),
@@ -139,6 +140,7 @@ function contentSecurityPolicy(isDev: boolean, denyFraming = false): string {
     supabaseRealtime,
     "https://api.github.com",
     "https://cloudflareinsights.com",
+    "https://challenges.cloudflare.com",
   ]
     .filter(Boolean)
     .join(" ")
@@ -151,7 +153,7 @@ function contentSecurityPolicy(isDev: boolean, denyFraming = false): string {
     "media-src 'self' blob:",
     "img-src 'self' data: https: blob:",
     `connect-src ${connect}`,
-    "frame-src 'self'",
+    "frame-src 'self' https://challenges.cloudflare.com",
     `frame-ancestors ${denyFraming ? "'none'" : "'self'"}`,
     "form-action 'self'",
     "base-uri 'none'",
