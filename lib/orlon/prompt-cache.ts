@@ -1,4 +1,5 @@
 import { isMartLLMChatRequest, withMartLLMBackups } from "@/lib/martllm-backups"
+import { withMartLLMMaxPrice } from "@/lib/orlon/chat-price"
 /**
  * Prefix-caching breakpoints for OpenAI-compatible gateways (MartLLM / GPU Router).
  *
@@ -83,8 +84,8 @@ function tagMessageCacheControl(
 }
 
 /**
- * Adds ephemeral prompt-cache breakpoints (tools, leading system message, and
- * rolling conversation prefix anchor) for Claude and Qwen gateway models.
+ * Adds stable ephemeral prompt-cache breakpoints to tools and leading
+ * system instructions for Claude and Qwen gateway models.
  * Preserves existing breakpoints untouched when the caller already set them.
  */
 export function injectGatewayCacheControl(
@@ -110,41 +111,25 @@ export function injectGatewayCacheControl(
     }
   }
 
-  // 2. Cache the leading system prompt (immutable standing instructions).
-  const firstSystemIdx = msgs.findIndex(
-    (m) => (m as { role?: unknown })?.role === "system"
-  )
-  if (firstSystemIdx >= 0) {
-    const marked = tagMessageCacheControl(msgs[firstSystemIdx], 256)
-    if (marked.tagged) msgs[firstSystemIdx] = marked.value
-  }
-
-  // 3. Cache the rolling conversation prefix (latest cacheable message before
-  //    the final turn, plus a second anchor on the final message for tool loops
-  //    so the next step hits the cache immediately).
-  const searchEnd = msgs.length - 1
-  let rollingMarked = false
-  for (let i = searchEnd; i > firstSystemIdx; i--) {
-    const marked = tagMessageCacheControl(msgs[i], 1)
-    if (marked.tagged) {
-      msgs[i] = marked.value
-      rollingMarked = true
-      // Also tag one prior stable boundary if the conversation has multiple turns.
-      if (i >= 3) {
-        for (let j = i - 2; j > firstSystemIdx; j--) {
-          const prior = tagMessageCacheControl(msgs[j], 1)
-          if (prior.tagged) {
-            msgs[j] = prior.value
-            break
-          }
-        }
-      }
-      break
-    }
-  }
-
-  if (rollingMarked || firstSystemIdx >= 0) {
+  // Cache after all leading system instructions without moving markers on later turns.
+  const end = msgs.findIndex((message) => message?.role !== "system")
+  for (let i = (end === -1 ? msgs.length : end) - 1; i >= 0; i--) {
+    const marked = tagMessageCacheControl(msgs[i])
+    if (!marked.tagged) continue
+    msgs[i] = marked.value
     next.messages = msgs
+    break
+  }
+  // Keep one rolling cache anchor for providers that require explicit breakpoints. The anchor is
+  // a cache hint, not prompt content; the earlier text and static breakpoint never change.
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const message = msgs[i]
+    if (message?.role === "system") break
+    const marked = tagMessageCacheControl(message)
+    if (!marked.tagged) continue
+    msgs[i] = marked.value
+    next.messages = msgs
+    break
   }
   return next
 }
@@ -160,7 +145,7 @@ export const gatewayCachedFetch: typeof fetch = async (input, init) => {
       const modelId = typeof parsed?.model === "string" ? parsed.model : ""
       const cached = modelId && supportsGatewayCacheControl(modelId) ? injectGatewayCacheControl(parsed, modelId) : parsed
       // MartLLM chat requests carry backup models so a model nobody sells cheaply enough right now still answers.
-      const updated = isMartLLMChatRequest(input) ? withMartLLMBackups(cached) : cached
+      const updated = isMartLLMChatRequest(input) ? withMartLLMMaxPrice(withMartLLMBackups(cached)) : cached
       if (updated !== parsed) {
         return fetch(input, { ...init, body: JSON.stringify(updated) })
       }

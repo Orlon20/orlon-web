@@ -1,5 +1,6 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { gatewayCachedFetch } from "@/lib/orlon/prompt-cache"
+import { withMartLLMMaxPrice } from "@/lib/orlon/chat-price"
 
 /**
  * MartLLM (https://martllm.com) — an OpenAI-compatible marketplace. One key
@@ -335,11 +336,11 @@ export async function pingMartLLM(
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
+    body: JSON.stringify(withMartLLMMaxPrice({
       model: modelId,
       messages: [{ role: "user", content: "Reply with exactly: ok" }],
       max_tokens: 512,
-    }),
+    })),
     signal: AbortSignal.timeout(15_000),
   })
   const body = (await res.json().catch(() => ({}))) as {

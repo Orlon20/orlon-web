@@ -1,6 +1,5 @@
 import { dashboardMartLLMKey } from "./admin/martllm-key-store.ts"
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
-import { MARTLLM_BASE_URL, martllmApiKey } from "./martllm.ts"
+import { createMartLLM, martllmApiKey } from "./martllm.ts"
 
 /**
  * Server-only MartLLM key resolution with the dashboard layer.
@@ -24,9 +23,5 @@ export async function resolveMartLLMApiKey(
 
 /** Builds the provider with the fully resolved platform key. */
 export async function createMartLLMResolved(apiKey?: string) {
-  return createOpenAICompatible({
-    name: "martllm",
-    baseURL: MARTLLM_BASE_URL,
-    apiKey: await resolveMartLLMApiKey(apiKey),
-  })
+  return createMartLLM(await resolveMartLLMApiKey(apiKey))
 }

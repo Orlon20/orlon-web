@@ -6,6 +6,26 @@
  */
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { withMartLLMMaxPrice } from "../lib/orlon/chat-price.ts"
+
+test("MartLLM caps cannot be raised by callers and apply to all fallback models", (t) => {
+  const previous = process.env.MARTLLM_CHAT_MAX_PRICE
+  t.after(() => {
+    if (previous === undefined) delete process.env.MARTLLM_CHAT_MAX_PRICE
+    else process.env.MARTLLM_CHAT_MAX_PRICE = previous
+  })
+  process.env.MARTLLM_CHAT_MAX_PRICE = JSON.stringify({
+    tiers: { free: { prompt: 1, completion: 5 } },
+    models: { fast: { prompt: 0.25, completion: 8 }, backup: { completion: 2 } },
+  })
+  assert.deepEqual(withMartLLMMaxPrice({ model: "fast", models: ["backup"], provider: {
+    sort: "price", max_price: { prompt: 500, completion: 1 },
+  } }, "free").provider, { sort: "price", max_price: { prompt: 0.25, completion: 1 } })
+  assert.deepEqual(withMartLLMMaxPrice({ model: "fast", models: ["backup"] }, "free").provider.max_price,
+    { prompt: 0.25, completion: 2 })
+  process.env.MARTLLM_CHAT_MAX_PRICE = "malformed"
+  assert.deepEqual(withMartLLMMaxPrice({ model: "fast" }).provider.max_price, { prompt: 2.5, completion: 10 })
+})
 
 const {
   MARTLLM_BASE_URL,

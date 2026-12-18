@@ -15,7 +15,7 @@ test("supportsGatewayCacheControl matches Claude and Qwen models only", () => {
   assert.equal(supportsGatewayCacheControl("deepseek/deepseek-v3"), false)
 })
 
-test("injectGatewayCacheControl marks tools, system, and nearest non-null rolling anchor", () => {
+test("injectGatewayCacheControl keeps the static prefix stable and advances one cache hint", () => {
   const payload = {
     model: "anthropic/claude-sonnet-4-6",
     tools: [{ type: "function", function: { name: "read" } }],
@@ -33,10 +33,12 @@ test("injectGatewayCacheControl marks tools, system, and nearest non-null rollin
   const msgs = marked.messages
   assert.ok(Array.isArray(msgs[0].content))
   assert.deepEqual(msgs[0].content[0].cache_control, { type: "ephemeral" })
-  // Skips trailing assistant content:null and tags the preceding tool message even though < 200 chars.
-  assert.ok(Array.isArray(msgs[3].content))
-  assert.deepEqual(msgs[3].content[0].cache_control, { type: "ephemeral" })
+  assert.deepEqual(msgs[3].content, [{ type: "text", text: "ok", cache_control: { type: "ephemeral" } }])
   assert.equal(msgs[4].content, null)
+  const next = injectGatewayCacheControl({ ...payload, messages: [...payload.messages, { role: "user", content: "next" }] }, payload.model)
+  assert.equal(JSON.stringify(next.messages[0]), JSON.stringify(msgs[0]))
+  assert.deepEqual(next.messages.slice(1, msgs.length), payload.messages.slice(1))
+  assert.equal(JSON.stringify(next.tools), JSON.stringify(tools))
 })
 
 test("injectGatewayCacheControl preserves client-supplied breakpoints untouched", () => {

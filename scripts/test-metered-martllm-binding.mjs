@@ -80,7 +80,7 @@ test("the bundled Worker serves only approved, in-cap MartLLM models through its
   assert.equal(response.status, 200, await response.clone().text())
   assert.match(await response.text(), /"content":"OK".*"cost_usd":0\.00018/)
   assert.deepEqual(calls, [{ url: "https://api.martllm.com/v1/chat/completions", key: "Bearer fixture-dashboard-key", body: {
-    model: upstream, models: [upstream], messages, max_tokens: 16, stream: true,
+    model: upstream, models: [upstream], messages, max_tokens: 16, stream: true, provider: { max_price: { prompt: 2.5, completion: 10 } },
   } }])
 
   const gptResponse = await ask("/completion", { model: gpt.catalogId, models: [upstream] })

@@ -3,7 +3,7 @@ import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { MARTLLM_BASE_URL } from "@/lib/martllm"
 import { DEEPSEEK_1214_CHAT } from "@/lib/orlon/deepseek-1214"
 import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
-import { withinChatPrice } from "@/lib/orlon/chat-price"
+import { withinChatPrice, withMartLLMMaxPrice } from "@/lib/orlon/chat-price"
 
 const TIERS = new Set(["free", "go", "plus", "pro"])
 
@@ -45,7 +45,7 @@ export async function deepSeekChatCompletion(request: Request) {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     redirect: "manual",
     signal: request.signal,
-    body: JSON.stringify({
+    body: JSON.stringify(withMartLLMMaxPrice({
       model: row.catalogId,
       models: [row.catalogId],
       messages: body.messages,
@@ -53,8 +53,7 @@ export async function deepSeekChatCompletion(request: Request) {
       stream: true,
       ...(body.reasoning ? { reasoning: body.reasoning } : {}),
       ...(body.response_format ? { response_format: body.response_format } : {}),
-      // Don't let the caller override the platform key's price limits.
-    }),
+    }, row.tier)),
   })
   if (!reply.ok || !reply.body || !reply.headers.get("content-type")?.includes("text/event-stream")) {
     const payload = !reply.ok ? await reply.json().catch(() => null) : null

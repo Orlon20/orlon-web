@@ -8,6 +8,7 @@ import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
 import { sanitizePublicDescription } from "@/lib/orlon/provider-label"
 import { injectGatewayCacheControl } from "@/lib/orlon/prompt-cache"
+import { withMartLLMMaxPrice } from "@/lib/orlon/chat-price"
 import { getSession, isValidToken, SESSION_COOKIE } from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
@@ -54,74 +55,6 @@ function targetForModel(model: string): GatewayTarget | null {
 function sanitizeCodeUpstreamError(raw: string, status: number): string {
   const safe = safeUpstreamMessage(raw, { status })
   return sanitizePublicDescription(safe) || "That model couldn't finish the request. Try again."
-}
-
-function approxPayloadChars(messages: unknown[]): number {
-  let n = 0
-  for (const m of messages) {
-    if (!m || typeof m !== "object") continue
-    const c = (m as { content?: unknown }).content
-    if (typeof c === "string") n += c.length
-    else if (Array.isArray(c)) {
-      for (const p of c) {
-        if (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string") {
-          n += (p as { text: string }).text.length
-        }
-      }
-    }
-  }
-  return n
-}
-
-/**
- * Emergency-only gateway compaction: client-side `boundToolResults` handles
- * normal prefix-stable pruning. Only clip on the server when a payload exceeds
- * ~90k tokens, and quantize the cutoff boundary to multiples of 8 tool calls so
- * prefix caches stay hot across consecutive tool steps instead of busting on
- * every turn.
- */
-function compactGatewayMessages(messages: unknown[]): unknown[] {
-  if (!Array.isArray(messages) || approxPayloadChars(messages) <= 360_000) return messages
-  const toolIndices: number[] = []
-  for (let i = 0; i < messages.length; i++) {
-    if ((messages[i] as { role?: unknown })?.role === "tool") toolIndices.push(i)
-  }
-  const bucketedCut = Math.floor(Math.max(0, toolIndices.length - 10) / 8) * 8
-  const cutoffTool = bucketedCut > 0 ? toolIndices[bucketedCut] : -1
-  if (cutoffTool <= 0) return messages
-  const recentStart = Math.max(0, messages.length - 4)
-  const clip = (s: string) =>
-    s.length <= 1800
-      ? s
-      : `${s.slice(0, 900)}\n...[trimmed for context efficiency]...\n${s.slice(-700)}`
-  return messages.map((m, i) => {
-    if (!m || typeof m !== "object" || i >= recentStart) return m
-    const msg = m as Record<string, unknown>
-    if (msg.role === "system") return m
-    if (msg.role === "tool" && i < cutoffTool) {
-      if (typeof msg.content === "string") return { ...msg, content: clip(msg.content) }
-      if (Array.isArray(msg.content)) {
-        return {
-          ...msg,
-          content: msg.content.map((p) =>
-            p && typeof p === "object" && (p as { type?: unknown }).type === "text" && typeof (p as { text?: unknown }).text === "string"
-              ? { ...p, text: clip((p as { text: string }).text) }
-              : p
-          ),
-        }
-      }
-    }
-    return m
-  })
-}
-
-/** Add ephemeral cache breakpoints on Claude & Qwen gateway routes (system, tools, multi-turn prefix). */
-function prepareGatewayPayload(payload: Record<string, unknown>, catalogId: string): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...payload, model: catalogId }
-  if (Array.isArray(next.messages)) {
-    next.messages = compactGatewayMessages(next.messages)
-  }
-  return injectGatewayCacheControl(next, catalogId)
 }
 
 function openAIError(message: string, status: number, code = "orlon_error", retryAfter?: number) {
@@ -259,9 +192,15 @@ export async function POST(
   // Preferred: stream through when the client asked for it, otherwise buffer so
   // upstream errors surface as a clean OpenAI-shaped JSON error.
   const wantsStream = payload.stream === true
-  const prepared = prepareGatewayPayload(payload, catalogId)
+  const prepared = injectGatewayCacheControl({ ...payload, model: catalogId }, catalogId)
   // A named Code selection must not fail over to a different model.
-  const body = JSON.stringify(gateway.prefix === "martllm:" ? { ...prepared, models: [catalogId] } : prepared)
+  const body = JSON.stringify(gateway.prefix === "martllm:"
+    ? withMartLLMMaxPrice({ ...prepared, models: [catalogId] }, effectiveTier)
+    : prepared)
+  const affinity = request.headers.get("x-session-id") ?? request.headers.get("x-session-affinity")
+  const affinityHeaders = affinity && /^[\w.:-]{1,256}$/.test(affinity)
+    ? { "X-Session-Id": affinity, "X-Session-Affinity": affinity }
+    : undefined
 
   let upstream: Response
   try {
@@ -273,6 +212,7 @@ export async function POST(
         Accept: wantsStream ? "text/event-stream" : "application/json",
         "X-Orlon-Device": deviceFor(request),
         "User-Agent": "Orlon-Code",
+        ...affinityHeaders,
       },
       body,
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(300_000)]),
@@ -305,12 +245,15 @@ export async function POST(
     if (gateway.prefix === "martllm:" && code === "max_price_exceeded") {
       return openAIError("This model isn’t available within the price limit right now. Pick another model or try again later.", 503, code)
     }
+    if (upstream.status === 429) {
+      const retryAfter = upstream.headers.get("retry-after")
+      return openAIError(sanitizeCodeUpstreamError(rawMessage, 429), 429, "upstream_busy",
+        retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined)
+    }
     const status =
       upstream.status === 401 || upstream.status === 403
         ? 502
-        : upstream.status === 429
-          ? 429
-          : upstream.status
+        : upstream.status
     const normalizedStatus = status === 0 ? 502 : status
     return openAIError(
       sanitizeCodeUpstreamError(rawMessage, upstream.status),
