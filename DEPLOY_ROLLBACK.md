@@ -1,4 +1,28 @@
-# Latest deploy — 2026-12-16: MartLLM backup models
+# Latest deploy — 2026-12-18: contextless edit fix and Auto routing
+
+`orlon-v3-prod` is now `abe0b206-22d1-4369-9ea3-622ffbbbbdf8`, built from `main` @ `5bc9a5e` in a clean worktree
+(`~/.cache/orlon-deploy-20261218`) with reflinked `node_modules`. The working folder's uncommitted changes (promo
+and Auto-fallback work in progress) were not deployed. Previous: `604ec93b`.
+
+- A fresh-chat "expand it as much as you can" no longer triggers a web search or lets the model expand its own
+  guidelines; it asks what to expand.
+
+Checks: deploy isolation 3/3, 720/720 tests (3 skipped), tsc. After deploy, `node scripts/smoke-prod.mjs` failed
+only on `/api/models`: the proxy's `/v1/models` returns no `orlon/auto` for guests because no guest-allowed
+Cloudflare model is currently in the catalog (pre-existing; all other smoke checks passed).
+
+`quark-proxy` is now `5f782030-f3cb-412f-b056-9a5b484977bb` (`proxy-do-hotfix` @ `e8b631d`, clean worktree;
+previous `188f7382`), with logic-puzzle classification, the "gym 3 times" arithmetic false positive removed, and
+profiles for the remaining catalog families. Auto tests 40/40, routing eval 92/92.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 604ec93b-8e89-4388-82dc-13cddf3cc6f3 --name orlon-v3-prod
+cd /tmp/opencode/proxy-deploy/proxy && /home/john/orlon-new/node_modules/.bin/wrangler rollback 188f7382-5436-4b9e-8c2c-5ab6ba0a5031 --name quark-proxy
+```
+
+---
+
+# Prev deploy — 2026-12-16: MartLLM backup models
 
 `orlon-v3-prod` is now `351f2bfa-b18d-4e5d-b82c-4a4b9106f16d`, built from `martllm-backups` @ `9c3aa84`: the live
 baseline `3cceb16` (PR #13) plus one commit, in a clean worktree under `~/.cache/orlon-deploy-backups` with its own
