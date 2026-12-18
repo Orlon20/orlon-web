@@ -286,6 +286,7 @@ function PendingModels({
 }) {
   const [search, setSearch] = useState("")
   const [providerFilter, setProviderFilter] = useState<string>("all")
+  const [freeOnly, setFreeOnly] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const [tiers, setTiers] = useState<Record<string, Tier>>({})
   const [unlimitedMap, setUnlimitedMap] = useState<Record<string, boolean>>({})
@@ -302,9 +303,17 @@ function PendingModels({
     return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]))
   }, [data])
 
+  const freeCount = useMemo(
+    () => (data?.models ?? []).filter((m) => m.free).length,
+    [data]
+  )
+
   const models = useMemo(() => {
     const query = search.trim().toLowerCase()
     return (data?.models ?? []).filter((model) => {
+      if (freeOnly && !model.free) {
+        return false
+      }
       if (providerFilter !== "all" && sourceApiOf(model) !== providerFilter) {
         return false
       }
@@ -313,7 +322,7 @@ function PendingModels({
         .toLowerCase()
         .includes(query)
     })
-  }, [data, providerFilter, search])
+  }, [data, providerFilter, freeOnly, search])
 
   const limit = showAll ? models.length : 12
   const visible = models.slice(0, limit)
@@ -362,8 +371,26 @@ function PendingModels({
           <span className="text-muted-foreground text-xs tabular-nums">
             {loading
               ? "Checking…"
-              : `${models.length} waiting${providerFilter !== "all" || search ? ` (${totalWaiting} total)` : ""}`}
+              : `${models.length} waiting${providerFilter !== "all" || freeOnly || search ? ` (${totalWaiting} total)` : ""}`}
           </span>
+          {freeCount > 0 && (
+            <button
+              type="button"
+              aria-pressed={freeOnly}
+              onClick={() => {
+                setFreeOnly((value) => !value)
+                setShowAll(false)
+              }}
+              className={cn(
+                "inline-flex h-6 items-center rounded-full border px-2.5 text-[11px] font-medium transition-colors",
+                freeOnly
+                  ? "border-success/40 bg-success/12 text-success"
+                  : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Free ({freeCount})
+            </button>
+          )}
           {models.length > 12 && (
             <button
               type="button"
