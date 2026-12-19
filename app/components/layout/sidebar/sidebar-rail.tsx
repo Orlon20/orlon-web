@@ -10,7 +10,7 @@ import { triggerNewChat } from "@/lib/chat-store/new-chat"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 import { useChatLanguage } from "@/lib/user-preference-store/device-values"
-import { Search } from "lucide-react"
+import { CreditCard, Search } from "lucide-react"
 import Link from "next/link"
 import { CREATE_NAV } from "./create-nav"
 import { isNavVisible } from "./nav-flags"
@@ -134,6 +134,13 @@ export function SidebarRail({
               <Icon {...NAV_ICON} />
             </RailLink>
           ))}
+          <RailLink
+            href="/upgrade"
+            label="Plans"
+            active={pathname === "/upgrade"}
+          >
+            <CreditCard {...NAV_ICON} />
+          </RailLink>
           <NavMore
             pathname={pathname}
             iconOnly

@@ -36,9 +36,9 @@ import { useProjects } from "@/lib/projects/provider"
 import { useChatLanguage } from "@/lib/user-preference-store/device-values"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
-import { ArrowCircleUpIcon } from "@phosphor-icons/react"
 import {
   ChevronRight,
+  CreditCard,
   LogIn,
   Search,
   X,
@@ -158,6 +158,13 @@ function PrimaryNav({
           onNavigate={onNavigate}
         />
       ))}
+      <NavLink
+        href="/upgrade"
+        icon={<CreditCard {...ICON} />}
+        label="Plans"
+        active={pathname === "/upgrade"}
+        onNavigate={onNavigate}
+      />
       <NavMore
         pathname={pathname}
         isMobile={isMobile}
@@ -305,16 +312,6 @@ export function AppSidebar() {
   const params = useParams<{ chatId?: string }>()
   const currentChatId = params?.chatId || ""
   const pathname = usePathname() || "/"
-  const plan = signedIn ? account.user.plan : null
-  const isPro = signedIn && plan === "pro"
-  const footerActionLabel = !signedIn
-    ? "Explore plans"
-    : plan === "plus"
-      ? "Upgrade to Pro"
-      : "Upgrade plan"
-  // Pro is the highest plan: there is no upgrade to offer, so no row.
-  const showFooterAction = !isPro && pathname !== "/upgrade"
-
   // The mobile drawer always closes after navigating.
   useEffect(() => {
     setOpenMobile(false)
@@ -553,20 +550,6 @@ export function AppSidebar() {
         </SidebarContent>
 
         <SidebarFooter className="gap-1.5 px-2 pt-2 pb-2.5 max-md:px-3 max-md:pb-3">
-          {showFooterAction && (
-            <Link
-              href="/upgrade"
-              onClick={() => closeMobile()}
-              className="border-border/60 bg-muted/30 hover:bg-accent text-foreground/90 hover:text-foreground focus-visible:ring-ring ease-standard mb-1 flex h-9 items-center gap-3 rounded-[10px] border px-3 text-[0.875rem] font-medium transition-[background-color,border-color,color] duration-(--duration-hover) outline-none focus-visible:ring-[3px] pointer-coarse:h-11"
-            >
-              <ArrowCircleUpIcon
-                className="text-muted-icon size-[18px] shrink-0"
-                weight="regular"
-                aria-hidden="true"
-              />
-              <span className="truncate">{footerActionLabel}</span>
-            </Link>
-          )}
           <SidebarAccount surfaces={surfaces} />
         </SidebarFooter>
       </Sidebar>
