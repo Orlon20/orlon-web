@@ -353,9 +353,12 @@ export function ModelSelector({
         ) : selectionLoading ? (
           <>
             <span
-              className="bg-foreground/10 h-4 w-24 animate-pulse rounded-full motion-reduce:animate-none"
               aria-hidden
-            />
+              className="flex min-w-0 items-center gap-2"
+            >
+              <span className="bg-foreground/[0.07] size-5 shrink-0 animate-pulse rounded-md motion-reduce:animate-none" />
+              <span className="bg-foreground/[0.07] h-3.5 w-24 max-w-full animate-pulse rounded-full motion-reduce:animate-none" />
+            </span>
             <span className="sr-only">Loading models</span>
           </>
         ) : (
