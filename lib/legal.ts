@@ -32,7 +32,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     id: "ai-and-voice-processing",
     title: "AI and voice processing",
     paragraphs: [
-      "Orlon processes the relevant messages, attachments, instructions, and context through its servers and AI service partners to answer your request. Orlon Auto selects a model for the task. Image features process your prompt and any reference image needed for generation or editing.",
+      "Orlon processes the relevant messages, attachments, instructions, and context through its servers and AI service partners to answer your request. Image features process your prompt and any reference image needed for generation or editing.",
       "Voice features may process audio or text on your device or through cloud speech services, depending on the feature. Cloud processing sends the relevant audio or text to the speech service. Screen or camera content is sent only when you use a feature that includes it in a request.",
       "Orlon does not train AI models on your conversations. Processing partners have their own retention and training practices, which vary by service and model. These practices also apply to requests made in Private chat.",
     ],
@@ -155,7 +155,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     title: "AI answers and generated images",
     paragraphs: [
       "AI can produce inaccurate, incomplete, biased, or unsuitable results. Review outputs before relying on them, especially for decisions about health, safety, money, or legal matters. Orlon is not an emergency service or a substitute for a qualified professional.",
-      "Models, voice features, image generation, and internet-dependent features can change or become temporarily unavailable. Orlon Auto selects a model for the task and does not promise a particular provider or result.",
+      "Models, voice features, image generation, and internet-dependent features can change or become temporarily unavailable. Orlon does not promise a particular provider or result.",
     ],
   },
   {

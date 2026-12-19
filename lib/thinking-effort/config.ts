@@ -27,7 +27,6 @@ export function parseThinkingEffort(value: unknown): ThinkingEffort | null {
 type ThinkingCapableModel = {
   id?: string
   reasoning?: boolean
-  automatic?: boolean
   providerId?: string
   apiSdk?: unknown
 }
@@ -70,7 +69,7 @@ function localBudget(
 // where we know the SDK's per-request thinking option (see above).
 export function supportsThinkingEffort(model?: ThinkingCapableModel): boolean {
   if (!model) return false
-  if (!model.apiSdk) return Boolean(model.reasoning || model.automatic)
+  if (!model.apiSdk) return Boolean(model.reasoning)
   return Boolean(model.reasoning) && localBudget(model, "medium") !== undefined
 }
 

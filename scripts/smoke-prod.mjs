@@ -40,7 +40,7 @@ await Promise.all([
   check("home", "/", { body: (text) => /Orlon/.test(text) }),
   check("chat alias", "/chat", { status: 307 }),
   check("models", "/api/models", {
-    json: (data) => Array.isArray(data?.models) && data.models.some((model) => model.id === "orlon/auto"),
+    json: (data) => Array.isArray(data?.models) && data.models.length > 0 && data.models.every((model) => model.id !== "orlon/auto" && model.automatic !== true),
   }),
   check("google status", "/api/orlon/account/google", {
     json: (data) => typeof data?.available === "boolean",

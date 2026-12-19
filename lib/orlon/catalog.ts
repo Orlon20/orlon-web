@@ -72,7 +72,6 @@ type OrlonModel = {
   id?: unknown
   name?: unknown
   description?: unknown
-  automatic?: unknown
   free?: unknown
   unlimited?: unknown
   tier?: unknown
@@ -343,7 +342,6 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
     iconUrl: logo && logo !== "orlon" ? `/api/orlon/logo/${logo}` : undefined,
     // Access always mirrors the backend catalog; the server enforces it again.
     accessible: model.locked !== true,
-    automatic: model.automatic === true,
     free: model.free === true,
     unlimited: model.unlimited === true,
     guestAllowed: model.guestAllowed === true,
@@ -395,7 +393,6 @@ function mapOrlonCodeModel(item: Record<string, unknown>): ModelConfig | null {
     icon: companySlug,
     iconUrl: companySlug && companySlug !== "orlon" ? `/api/orlon/logo/${companySlug}` : undefined,
     accessible: item.locked !== true,
-    automatic: item.automatic === true,
     free: tier === "free" || item.free === true,
     unlimited: item.unlimited === true,
     guestAllowed: item.guestAllowed === true,

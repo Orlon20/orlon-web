@@ -5,14 +5,14 @@
  */
 import type { ModelConfig } from "@/lib/models/types"
 
-/** A fast, free, non-reasoning model; falls back to the automatic model. */
+/** A fast, free, non-reasoning model; falls back to another accessible non-reasoning model. */
 export function pickQuickModel(models: ModelConfig[]): string | null {
   const usable = models.filter((m) => m.accessible !== false)
   const free = usable
-    .filter((m) => m.free && !m.reasoning && !m.automatic)
+    .filter((m) => m.free && !m.reasoning)
     .sort((a, b) => Number(a.speed !== "Fast") - Number(b.speed !== "Fast"))
   if (free[0]) return free[0].id
-  return usable.find((m) => m.automatic)?.id ?? null
+  return usable.find((m) => !m.reasoning)?.id ?? usable[0]?.id ?? null
 }
 
 /** Collects the text parts of an AI SDK data stream. */

@@ -63,10 +63,9 @@ const server = createServer((request, response) => {
     return json(response, 200, {
       models: [
         {
-          id: "orlon/auto",
-          name: "Orlon",
+          id: "martllm:z-ai/glm-5.3-flash",
+          name: "GLM 5.3 Flash",
           description: "Stub model",
-          automatic: true,
           free: true,
           guestAllowed: true,
           vision: true,

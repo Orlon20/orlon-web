@@ -37,7 +37,6 @@ type ModelConfig = {
   // Orlon catalog metadata. Zola's selector reads `accessible`; the rest is
   // kept for future plan and capability UI without guessing values.
   orlonTier?: "free" | "plus" | "pro"
-  automatic?: boolean
   free?: boolean
   unlimited?: boolean
   guestAllowed?: boolean
