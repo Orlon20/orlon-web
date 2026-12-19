@@ -7,6 +7,13 @@ export type ResolvedModel = {
 }
 
 /**
+ * Models that were removed in a release. Saved chats, favorites and the
+ * remembered picker label can still carry their ids; these are never shown or
+ * sent, even while the catalog is empty.
+ */
+export const RETIRED_MODEL_IDS: ReadonlySet<string> = new Set(["orlon/auto"])
+
+/**
  * The model a chat should actually send to. A saved chat or favorite can
  * outlive the catalog: the model may have been removed or moved to a plan
  * the person no longer has. Sending that id would fail before any answer,
@@ -22,6 +29,13 @@ export function resolveModel(
   fallback: string = MODEL_DEFAULT
 ): ResolvedModel {
   const wanted = requested || fallback
+  if (RETIRED_MODEL_IDS.has(wanted)) {
+    if (wanted === fallback) return { id: fallback, replaced: null }
+    if (!availableIds.length || availableIds.includes(fallback)) {
+      return { id: fallback, replaced: wanted }
+    }
+    return { id: availableIds[0], replaced: wanted }
+  }
   if (!availableIds.length) return { id: wanted, replaced: null }
   if (availableIds.includes(wanted)) return { id: wanted, replaced: null }
   if (availableIds.includes(fallback)) return { id: fallback, replaced: wanted }

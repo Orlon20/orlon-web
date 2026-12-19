@@ -10,6 +10,7 @@ const id = `martllm:${upstream}`
 const model = { id, catalogId: upstream, name: "DeepSeek", tier: "free", inputUsd: 0.12, outputUsd: 0.6 }
 const gpt = { ...model, id: "martllm:openai/gpt-6.2-sol", catalogId: "openai/gpt-6.2-sol", name: "GPT", inputUsd: 2, outputUsd: 10 }
 const locked = { ...gpt, id: "martllm:example/over-cap", catalogId: "example/over-cap", outputUsd: 11 }
+const backupModel = { ...model, id: "martllm:qwen/qwen-3-8-27b", catalogId: "qwen/qwen-3-8-27b", name: "Qwen", inputUsd: 0.01, outputUsd: 0.02, vision: true }
 const messages = [{ role: "user", content: "Reply OK" }]
 
 test("the bundled Worker serves only approved, in-cap MartLLM models through its private binding", async (t) => {
@@ -63,7 +64,7 @@ test("the bundled Worker serves only approved, in-cap MartLLM models through its
   })
 
   assert.equal((await get("/catalog")).status, 404, "unapproved")
-  await store("martllm_models", { approved: [model, gpt, locked] })
+  await store("martllm_models", { approved: [model, gpt, locked, backupModel] })
   const catalog = await get("/catalog")
   assert.equal(catalog.status, 200, await catalog.clone().text())
   assert.equal((await catalog.json()).id, id)
@@ -80,13 +81,13 @@ test("the bundled Worker serves only approved, in-cap MartLLM models through its
   assert.equal(response.status, 200, await response.clone().text())
   assert.match(await response.text(), /"content":"OK".*"cost_usd":0\.00018/)
   assert.deepEqual(calls, [{ url: "https://api.martllm.com/v1/chat/completions", key: "Bearer fixture-dashboard-key", body: {
-    model: upstream, models: [upstream], messages, max_tokens: 16, stream: true, provider: { max_price: { prompt: 2.5, completion: 10 } },
+    model: upstream, models: [upstream, backupModel.catalogId], messages, max_tokens: 16, stream: true, provider: { max_price: { prompt: 2.5, completion: 10 } },
   } }])
 
   const gptResponse = await ask("/completion", { model: gpt.catalogId, models: [upstream] })
   assert.equal(gptResponse.status, 200)
   await gptResponse.text()
-  assert.deepEqual(calls.at(-1).body.models, [gpt.catalogId])
+  assert.deepEqual(calls.at(-1).body.models, [gpt.catalogId, backupModel.catalogId])
 
   refuse = true
   const refused = await ask()
@@ -95,5 +96,5 @@ test("the bundled Worker serves only approved, in-cap MartLLM models through its
   await store("martllm_models", { approved: [model], removed: [id] })
   assert.equal((await get("/catalog")).status, 404)
   assert.equal((await ask()).status, 404)
-  assert.equal(calls.length, 3, "price refusal and approval removal never call another model")
+  assert.equal(calls.length, 3, "price refusal and approval removal use the same single MartLLM call")
 })

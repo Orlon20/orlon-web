@@ -33,6 +33,7 @@ import { useModel } from "@/lib/model-store/provider"
 import { filterAndSortModels, groupModelsByProvider } from "@/lib/model-store/utils"
 import type { ModelConfig } from "@/lib/models/types"
 import { cleanModelDisplayName } from "@/lib/orlon/provider-label"
+import { RETIRED_MODEL_IDS } from "@/lib/models/resolve"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
@@ -181,9 +182,11 @@ export function ModelSelector({
     }
   }, [liveModel])
   const rememberedModel = useMemo(() => {
+    if (RETIRED_MODEL_IDS.has(selectedModelId)) return null
     try {
       const saved = JSON.parse(rememberedRaw || "null")
-      return saved?.id === selectedModelId && typeof saved.name === "string"
+      return saved?.id === selectedModelId && typeof saved.name === "string" &&
+        !RETIRED_MODEL_IDS.has(saved.id)
         ? (saved as Pick<ModelConfig, "id" | "name" | "icon" | "iconUrl">)
         : null
     } catch {

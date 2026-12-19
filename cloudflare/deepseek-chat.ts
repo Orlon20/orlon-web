@@ -1,20 +1,25 @@
 import { readMartLLMModelState } from "@/lib/admin/martllm-model-store"
+import type { GatewayApprovedModel, GatewayModelState } from "@/lib/admin/gateway-model-store"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { MARTLLM_BASE_URL } from "@/lib/martllm"
 import { DEEPSEEK_1214_CHAT } from "@/lib/orlon/deepseek-1214"
 import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
 import { withinChatPrice, withMartLLMMaxPrice } from "@/lib/orlon/chat-price"
+import { meteredBackupCatalogIds } from "@/lib/orlon/metered-backups"
 
 const TIERS = new Set(["free", "go", "plus", "pro"])
 
-async function approvedModel(id: string) {
+function approvedFromState(state: GatewayModelState, id: string): GatewayApprovedModel | undefined {
   if (!id.startsWith("martllm:")) return undefined
-  const state = await readMartLLMModelState()
   if (state.removed.includes(id)) return undefined
   return state.approved.find((row) =>
     row.id === id && `martllm:${row.catalogId}` === id && TIERS.has(row.tier) &&
     withinChatPrice(row.inputUsd, row.outputUsd)
   )
+}
+
+async function approvedModel(id: string) {
+  return approvedFromState(await readMartLLMModelState(), id)
 }
 
 export async function deepSeekChatCatalog(request: Request) {
@@ -36,10 +41,15 @@ export async function deepSeekChatCompletion(request: Request) {
       !Number.isSafeInteger(body.max_tokens) || body.max_tokens < 1) {
     return new Response(null, { status: 400 })
   }
-  const row = await approvedModel(`martllm:${body.model}`)
+  const state = await readMartLLMModelState()
+  const row = approvedFromState(state, `martllm:${body.model}`)
   if (!row) return new Response(null, { status: 404 })
   const key = await resolveMartLLMApiKey()
   if (!key) return new Response(null, { status: 503 })
+  // MartLLM's key price rules can refuse one model while another approved
+  // model can answer; explicit backups keep that fallback inside Orlon's
+  // curation and price rails instead of failing the turn.
+  const backups = meteredBackupCatalogIds(state.approved, state.removed, row, body.messages)
   const reply = await fetch(`${MARTLLM_BASE_URL}/chat/completions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -47,7 +57,7 @@ export async function deepSeekChatCompletion(request: Request) {
     signal: request.signal,
     body: JSON.stringify(withMartLLMMaxPrice({
       model: row.catalogId,
-      models: [row.catalogId],
+      models: [row.catalogId, ...backups],
       messages: body.messages,
       max_tokens: body.max_tokens,
       stream: true,

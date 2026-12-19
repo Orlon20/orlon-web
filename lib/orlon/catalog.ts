@@ -212,6 +212,11 @@ function sanitizePublicModel(m: ModelConfig, viewer: CatalogViewer): ModelConfig
     providerId: companySlug,
     baseProviderId: companySlug,
     icon: companySlug,
+    // Gateway rows do not carry an upstream logo URL; point at the proxied
+    // maker logo so the picker never falls back to a generic cube.
+    ...(m.iconUrl || companySlug === "orlon"
+      ? {}
+      : { iconUrl: `/api/orlon/logo/${companySlug}` }),
     ...(description ? { description } : { description: undefined }),
     ...(tier ? { orlonTier: tier } : {}),
     accessible,
