@@ -46,9 +46,7 @@ export function UsageRow({
           {left === null ? "Unavailable" : `${left}% left`}
         </span>
       </div>
-      {left !== null && (
-        <UsageMeterBar name={label} percent={left} className="h-1" />
-      )}
+      {left !== null && <UsageMeterBar name={label} percent={left} />}
       {(reset || count) && (
         <span className="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
           {reset && <span>{reset}</span>}
@@ -78,9 +76,16 @@ export function UsageDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 p-6 sm:max-w-[380px]">
         <DialogHeader className="mb-5 text-left">
-          <DialogTitle className="text-lg font-medium tracking-tight">
-            Usage
-          </DialogTitle>
+          <div className="flex items-center gap-2">
+            <DialogTitle className="text-lg font-medium tracking-tight">
+              Usage
+            </DialogTitle>
+            {plan && (
+              <span className="border-(--edge) text-muted-foreground rounded-full border px-2 py-0.5 text-[11px] leading-4 font-medium">
+                {plan}
+              </span>
+            )}
+          </div>
           <DialogDescription>
             {plan ? `Your ${plan} plan allowance.` : "Your current allowance."}
           </DialogDescription>
@@ -89,9 +94,9 @@ export function UsageDialog({
           // Same footprint as the loaded rows, so nothing jumps.
           <div className="flex flex-col gap-5" aria-busy="true">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="flex flex-col gap-2">
+              <div key={i} className="skeleton-in flex flex-col gap-2">
                 <div className="bg-muted h-4 w-1/3 rounded" />
-                <div className="bg-muted h-1 rounded-full" />
+                <div className="bg-muted h-1.5 rounded-full" />
               </div>
             ))}
           </div>

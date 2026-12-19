@@ -12,7 +12,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import {
@@ -26,15 +25,17 @@ import {
 import type { AccountMemory, MemoryPreferences, SavedMemory } from "@/lib/orlon/memory"
 import { cn } from "@/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Bookmark, Plus, Trash2 } from "lucide-react"
+import { Bookmark, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { ToggleRow } from "../appearance/interaction-preferences"
 import { AboutYouSettings } from "./about-you-settings"
 import {
   Group,
-  SETTINGS_ACTION,
+  SETTINGS_DANGER_ACTION,
   SETTINGS_PAGE,
+  SettingsAddForm,
   SettingsEmpty,
+  SettingsError,
   SettingsSkeleton,
   SettingsUnavailable,
 } from "./shared"
@@ -209,34 +210,15 @@ export function MemorySettings() {
 
       <Group label="Saved memories" index={2}>
         {enabled && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              const value = draft.trim()
-              if (value.length < 3 || change.isPending) return
-              change.mutate({ addText: value })
-            }}
-            className="flex items-center gap-2 px-4 py-3"
-          >
-            <Input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Add something to remember (e.g. Call me Alex, prefer TypeScript)..."
-              maxLength={180}
-              className="bg-background h-10 min-w-0 flex-1 text-sm"
-              aria-label="Add memory"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              variant="secondary"
-              disabled={draft.trim().length < 3 || change.isPending}
-              className={cn(SETTINGS_ACTION, "shrink-0")}
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              Add
-            </Button>
-          </form>
+          <SettingsAddForm
+            value={draft}
+            onChange={setDraft}
+            onSubmit={(value) => change.mutate({ addText: value })}
+            placeholder="Add something to remember (e.g. Call me Alex, prefer TypeScript)..."
+            ariaLabel="Add memory"
+            maxLength={180}
+            disabled={change.isPending}
+          />
         )}
         {items.length === 0 ? (
           <SettingsEmpty
@@ -256,7 +238,10 @@ export function MemorySettings() {
             )}
             <ul className="divide-(--edge) divide-y">
               {items.map((item) => (
-                <li key={item.id} className="flex items-center gap-2 py-2 ps-4 pe-2.5">
+                <li
+                  key={item.id}
+                  className="ease-standard flex items-center gap-2 py-1.5 ps-4 pe-2 transition-colors duration-(--duration-hover) hover:bg-foreground/[0.02]"
+                >
                   <div className="min-w-0 flex-1 py-1.5">
                     <p className="text-sm leading-5 wrap-anywhere">{item.text}</p>
                     {item.project_id && (
@@ -267,7 +252,7 @@ export function MemorySettings() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="text-muted-icon hover:text-destructive size-10 shrink-0 pointer-coarse:size-11"
+                    className="text-muted-icon hover:text-destructive hover:bg-destructive/[0.07] size-10 shrink-0 pointer-coarse:size-11"
                     aria-label={`Delete memory: ${item.text}`}
                     disabled={change.isPending}
                     onClick={() => change.mutate({ deleteId: item.id, text: item.text })}
@@ -284,7 +269,7 @@ export function MemorySettings() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="text-muted-foreground hover:text-destructive"
+                    className={cn(SETTINGS_DANGER_ACTION, "text-xs")}
                     disabled={change.isPending}
                   >
                     Delete all memories
@@ -309,9 +294,7 @@ export function MemorySettings() {
           </>
         )}
       </Group>
-      {change.isError && (
-        <p role="alert" className="text-destructive px-1 text-sm">{change.error.message}</p>
-      )}
+      {change.isError && <SettingsError>{change.error.message}</SettingsError>}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "@/lib/utils"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,10 +17,18 @@ import { Input } from "@/components/ui/input"
 import { fetchClient } from "@/lib/fetch"
 import type { AdaptiveProfile, ProfileLine } from "@/lib/orlon/memory"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Pencil, Trash2 } from "lucide-react"
+import { Pencil, Sparkles, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { ToggleRow } from "../appearance/interaction-preferences"
-import { Group, SETTINGS_ACTION, SettingsEmpty, SettingsStatus } from "./shared"
+import {
+  Group,
+  SETTINGS_ACTION,
+  SETTINGS_DANGER_ACTION,
+  SettingsAddForm,
+  SettingsEmpty,
+  SettingsError,
+  SettingsStatus,
+} from "./shared"
 
 const ENDPOINT = "/api/orlon/profile"
 const MAX_LINE = 160
@@ -140,31 +149,23 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
             ))}
           </ul>
         )}
-        <form
-          className="flex items-center gap-2 px-4 py-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            add()
-          }}
-        >
-          <Input
-            value={draft}
-            maxLength={MAX_LINE}
-            disabled={busy}
-            placeholder="Add a rule, e.g. “Use British spelling”"
-            aria-label="Add a rule for how Orlon answers you"
-            onChange={(event) => setDraft(event.target.value)}
-            className="bg-background h-10 min-w-0 text-sm"
-          />
-          <Button type="submit" variant="secondary" size="sm" className={SETTINGS_ACTION} disabled={busy || draft.trim().length < 3}>
-            Add
-          </Button>
-        </form>
+        <SettingsAddForm
+          value={draft}
+          onChange={setDraft}
+          onSubmit={() => add()}
+          placeholder="Add a rule, e.g. “Use British spelling”"
+          ariaLabel="Add a rule for how Orlon answers you"
+          maxLength={MAX_LINE}
+          disabled={busy}
+        />
       </Group>
 
       <Group label="Learned reply preferences" index={3}>
         {learned.length === 0 ? (
-          <SettingsEmpty title="Nothing learned yet">
+          <SettingsEmpty
+            icon={<Sparkles aria-hidden="true" className="size-4" strokeWidth={1.8} />}
+            title="Nothing learned yet"
+          >
             {active
               ? "As you chat, Orlon will pick up how you like answers."
               : "Turn on “Adapt to me” to let Orlon learn how you like answers."}
@@ -196,7 +197,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-muted-foreground hover:text-destructive"
+                  className={cn(SETTINGS_DANGER_ACTION, "text-xs")}
                   disabled={busy}
                 >
                   Reset what Orlon learned
@@ -218,9 +219,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
           </div>
         )}
       </Group>
-      {change.isError && (
-        <p role="alert" className="text-destructive px-1 text-sm">{change.error.message}</p>
-      )}
+      {change.isError && <SettingsError>{change.error.message}</SettingsError>}
     </>
   )
 }
@@ -284,7 +283,7 @@ function EditableLine({
     )
   }
   return (
-    <li className="flex items-center gap-1 py-2 ps-4 pe-2.5">
+    <li className="ease-standard flex items-center gap-0.5 py-1.5 ps-4 pe-2 transition-colors duration-(--duration-hover) hover:bg-foreground/[0.02]">
       <div className="min-w-0 flex-1 py-1.5">
         <p className="text-sm leading-5 wrap-anywhere">{line.text}</p>
         {hint && <p className="text-muted-foreground mt-0.5 text-xs">{hint}</p>}
@@ -304,7 +303,7 @@ function EditableLine({
         type="button"
         variant="ghost"
         size="icon"
-        className="text-muted-icon hover:text-destructive size-10 shrink-0 pointer-coarse:size-11"
+        className="text-muted-icon hover:text-destructive hover:bg-destructive/[0.07] size-10 shrink-0 pointer-coarse:size-11"
         aria-label={`Remove: ${line.text}`}
         disabled={busy}
         onClick={onRemove}

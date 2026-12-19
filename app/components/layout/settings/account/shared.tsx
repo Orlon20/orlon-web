@@ -1,13 +1,17 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { EASE_STANDARD } from "@/lib/motion"
 import { cn } from "@/lib/utils"
+import { Plus } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import { useId } from "react"
 
 export const SETTINGS_CARD = "border-(--edge) bg-foreground/[0.03] rounded-xl border"
 export const SETTINGS_ACTION = "min-h-9 rounded-lg px-3.5 shadow-none pointer-coarse:min-h-11"
+export const SETTINGS_DANGER_ACTION =
+  "text-muted-foreground hover:text-destructive hover:bg-destructive/[0.07] min-h-9 rounded-lg px-3 shadow-none pointer-coarse:min-h-11"
 export const SETTINGS_PAGE = "flex flex-col gap-6 pb-8"
 
 export function Section({
@@ -232,5 +236,69 @@ export function Row({
         {children}
       </span>
     </div>
+  )
+}
+
+/** One-line form for adding a rule, detail or memory inside a Group. */
+export function SettingsAddForm({
+  value,
+  onChange,
+  onSubmit,
+  placeholder,
+  ariaLabel,
+  maxLength,
+  disabled = false,
+  minLength = 3,
+}: {
+  value: string
+  onChange: (value: string) => void
+  onSubmit: (value: string) => void
+  placeholder: string
+  ariaLabel: string
+  maxLength: number
+  disabled?: boolean
+  minLength?: number
+}) {
+  const canAdd = !disabled && value.trim().length >= minLength
+  return (
+    <form
+      className="flex items-center gap-2 px-4 py-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (canAdd) onSubmit(value.trim())
+      }}
+    >
+      <Input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        maxLength={maxLength}
+        disabled={disabled}
+        className="bg-background h-10 min-w-0 flex-1 text-base pointer-coarse:min-h-11 md:text-sm"
+      />
+      <Button
+        type="submit"
+        variant="secondary"
+        size="sm"
+        className={cn(SETTINGS_ACTION, "shrink-0 gap-1.5")}
+        disabled={!canAdd}
+      >
+        <Plus className="size-3.5" aria-hidden="true" />
+        Add
+      </Button>
+    </form>
+  )
+}
+
+/** Inline failure message with the same footprint everywhere in Settings. */
+export function SettingsError({ children }: { children: React.ReactNode }) {
+  return (
+    <p
+      role="alert"
+      className="bg-destructive/[0.08] text-destructive rounded-lg px-3 py-2 text-[13px] leading-5"
+    >
+      {children}
+    </p>
   )
 }

@@ -12,14 +12,15 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { fetchClient } from "@/lib/fetch"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Trash2 } from "lucide-react"
 import { useState } from "react"
 import {
   Group,
-  SETTINGS_ACTION,
+  SETTINGS_DANGER_ACTION,
+  SettingsAddForm,
+  SettingsError,
   SettingsSkeleton,
   SettingsUnavailable,
 } from "./shared"
@@ -116,17 +117,20 @@ export function AboutYouSettings({
           <h4 className="text-muted-foreground mb-1.5 text-xs font-medium">
             {titles[key]}
           </h4>
-          <ul>
+          <ul className="flex flex-col">
             {lines.map(({ id, text }) => (
-              <li key={id} className="flex items-center justify-between gap-2">
-                <span className="min-w-0 py-1 text-sm leading-5 wrap-anywhere">
+              <li
+                key={id}
+                className="ease-standard -mx-2 flex items-center justify-between gap-2 rounded-lg px-2 transition-colors duration-(--duration-hover) hover:bg-foreground/[0.025]"
+              >
+                <span className="min-w-0 py-1.5 text-sm leading-5 wrap-anywhere">
                   {text}
                 </span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="text-muted-icon hover:text-destructive size-10 shrink-0 pointer-coarse:size-11"
+                  className="text-muted-icon hover:text-destructive hover:bg-destructive/[0.07] size-10 shrink-0 pointer-coarse:size-11"
                   aria-label={`Remove detail: ${text}`}
                   disabled={change.isPending}
                   onClick={() => change.mutate({ remove: id })}
@@ -139,33 +143,15 @@ export function AboutYouSettings({
         </div>
       ))}
       {enabled && (
-        <form
-          className="flex items-center gap-2 px-4 py-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!change.isPending && draft.trim().length >= 3)
-              change.mutate({ text: draft.trim() })
-          }}
-        >
-          <Input
-            className="bg-background h-10 min-w-0 text-sm"
-            aria-label="Detail to add to your profile"
-            placeholder="Something to remember"
-            value={draft}
-            maxLength={140}
-            disabled={change.isPending}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <Button
-            type="submit"
-            variant="secondary"
-            size="sm"
-            className={SETTINGS_ACTION}
-            disabled={change.isPending || draft.trim().length < 3}
-          >
-            Add
-          </Button>
-        </form>
+        <SettingsAddForm
+          value={draft}
+          onChange={setDraft}
+          onSubmit={(text) => change.mutate({ text })}
+          ariaLabel="Detail to add to your profile"
+          placeholder="Something to remember"
+          maxLength={140}
+          disabled={change.isPending}
+        />
       )}
       {sections.length > 0 && (
         <div className="flex justify-end px-3 py-2">
@@ -175,7 +161,7 @@ export function AboutYouSettings({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground hover:text-destructive"
+                className={SETTINGS_DANGER_ACTION}
                 disabled={change.isPending}
               >
                 Clear profile
@@ -204,9 +190,9 @@ export function AboutYouSettings({
         </div>
       )}
       {change.isError && (
-        <p role="alert" className="text-destructive px-4 py-2 text-sm">
-          {change.error.message}
-        </p>
+        <div className="px-3 py-2.5">
+          <SettingsError>{change.error.message}</SettingsError>
+        </div>
       )}
     </Group>
   )

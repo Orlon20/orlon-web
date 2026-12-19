@@ -144,6 +144,26 @@ function ModelRowContent({
   )
 }
 
+/** Loading placeholder shaped like the model rows, so the menu keeps its size. */
+function ModelListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="flex flex-col gap-0.5 px-1 py-1" aria-hidden>
+      {Array.from({ length: rows }, (_, i) => (
+        <div
+          key={i}
+          className="skeleton-in flex items-center gap-3 px-2 py-2.5"
+        >
+          <span className="bg-foreground/[0.06] size-5 shrink-0 animate-pulse rounded-md motion-reduce:animate-none" />
+          <span
+            className="bg-foreground/[0.06] h-3.5 animate-pulse rounded-full motion-reduce:animate-none"
+            style={{ width: `${52 + ((i * 13) % 30)}%` }}
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 const noopSubscribe = () => () => {}
 function readRememberedModel(key: string) {
   try {
@@ -354,7 +374,7 @@ export function ModelSelector({
           <>
             <span
               aria-hidden
-              className="flex min-w-0 items-center gap-2"
+              className="skeleton-in flex min-w-0 items-center gap-2"
             >
               <span className="bg-foreground/[0.07] size-5 shrink-0 animate-pulse rounded-md motion-reduce:animate-none" />
               <span className="bg-foreground/[0.07] h-3.5 w-24 max-w-full animate-pulse rounded-full motion-reduce:animate-none" />
@@ -452,11 +472,12 @@ export function ModelSelector({
                 </div>
               )}
               {isLoadingModels ? (
-                <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                  <p className="text-muted-foreground mb-2 text-sm">
+                <>
+                  <ModelListSkeleton rows={5} />
+                  <span role="status" className="sr-only">
                     Loading models…
-                  </p>
-                </div>
+                  </span>
+                </>
               ) : modelsError && models.length === 0 ? (
                 renderCatalogError()
               ) : groupedModels.length > 0 ? (
@@ -601,11 +622,12 @@ export function ModelSelector({
                 </div>
               )}
               {isLoadingModels ? (
-                <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                  <p className="text-muted-foreground mb-2 text-sm">
+                <>
+                  <ModelListSkeleton rows={5} />
+                  <span role="status" className="sr-only">
                     Loading models…
-                  </p>
-                </div>
+                  </span>
+                </>
               ) : modelsError && models.length === 0 ? (
                 renderCatalogError()
               ) : groupedModels.length > 0 ? (
