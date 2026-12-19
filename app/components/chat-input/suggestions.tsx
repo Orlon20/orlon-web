@@ -154,7 +154,7 @@ export const Suggestions = memo(function Suggestions({
           >
             <suggestion.icon
               className={cn(
-                "text-muted-icon ease-standard size-3.5 transition-colors duration-(--duration-hover)",
+                "text-muted-icon size-3.5",
                 PILL_TINT[suggestion.label]
               )}
               strokeWidth={1.8}
@@ -173,7 +173,7 @@ export const Suggestions = memo(function Suggestions({
               <Cube
                 aria-hidden
                 className={cn(
-                  "text-muted-icon ease-standard size-3.5 transition-colors duration-(--duration-hover)",
+                  "text-muted-icon size-3.5",
                   PILL_TINT["3D Studio"]
                 )}
               />
