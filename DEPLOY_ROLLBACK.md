@@ -1,4 +1,30 @@
-# Latest deploy — 2026-12-19: quark-proxy multi-model metered MartLLM + promo windows, no Auto listing
+# Latest deploy — 2026-12-19: retired Auto label, maker logos, metered backups, settings polish
+
+`orlon-v3-prod` is now `c914f9fc-3e94-4b0f-84fe-6a54a4810977`, built from `main` @ `e3932c2` in a clean worktree
+(`~/.cache/orlon-deploy-polish`). Previous: `b661e285-fe37-43ef-b9ed-da8ac4927ec6`.
+
+- Retired `orlon/auto` never appears from a remembered picker label or saved chat, even before the catalog loads.
+- Maker logos map short slugs (`z-ai`→`zai-org`, `deepseek`→`deepseek-ai`, `minimax`→`minimaxai`, `meta-llama`→`meta`,
+  `stepfun-ai`→`stepfun`), and catalog models get `/api/orlon/logo/<slug>` when they lack one.
+- Metered MartLLM Chat sends approved in-cap, same-or-lower-tier, no-pricier backup models in `models` so a
+  `400 max_price_exceeded` can fall through inside Orlon's curation and price rails.
+- Personalization, Memory and Usage settings share page/empty-state/usage-meter primitives, consistent card groups,
+  and promotional allowances labelled as requests (`x of y requests used`) in settings and the usage dialog.
+
+Checks: clean-worktree tests 755/755 pass (3 skipped), deploy isolation 3/3, tsc, production build, bundled Worker
+metered binding test passes, `node scripts/smoke-prod.mjs` passed. Live `/api/models` has `iconUrl` for every row;
+`/api/orlon/logo/{z-ai,deepseek,minimax,...}` all return 200.
+Note: D1 `martllm_models` currently has `martllm:deepseek/deepseek-v4.1-flash-1214` and
+`martllm:z-ai/glm-5.3-flash` at tier `off` (last admin write 05:20 UTC), so turn them back on in Admin → Models
+before expecting them in Chat/Code.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback b661e285-fe37-43ef-b9ed-da8ac4927ec6 --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-19: quark-proxy multi-model metered MartLLM + promo windows, no Auto listing
 
 `quark-proxy` is now `f7fe0686-3764-4f59-a62d-86a5b465be5f`, built from the `proxy-do-hotfix` baseline
 (`e8b631d`) plus a selective metered/promo port (commit `2403594`) in

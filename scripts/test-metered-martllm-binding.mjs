@@ -87,7 +87,7 @@ test("the bundled Worker serves only approved, in-cap MartLLM models through its
   const gptResponse = await ask("/completion", { model: gpt.catalogId, models: [upstream] })
   assert.equal(gptResponse.status, 200)
   await gptResponse.text()
-  assert.deepEqual(calls.at(-1).body.models, [gpt.catalogId, backupModel.catalogId])
+  assert.deepEqual(calls.at(-1).body.models, [gpt.catalogId, backupModel.catalogId, upstream])
 
   refuse = true
   const refused = await ask()
