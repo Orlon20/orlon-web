@@ -1,4 +1,19 @@
-# Latest deploy — 2026-12-18: pricing polish, promo requests, shared curation
+# Latest deploy — 2026-12-18: Daily usage section
+
+`orlon-v3-prod` is now `259807ce-7107-400a-8699-1727d3d27695`, built from `main` @ `78e9ea6` in a clean worktree
+(`~/.cache/orlon-deploy-usage`). Previous: `86e959e3-2fb4-433d-9bca-f37dff417cbb`.
+
+- Usage settings combines Shared daily allowance, Images and 3D models into one Daily usage section.
+
+Checks: deploy isolation 3/3, 723/723 tests (3 skipped), tsc, `node scripts/smoke-prod.mjs` passed.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 86e959e3-2fb4-433d-9bca-f37dff417cbb --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-18: pricing polish, promo requests, shared curation
 
 `orlon-v3-prod` is now `86e959e3-2fb4-433d-9bca-f37dff417cbb`, built from `main` @ `3a78f03` in a clean worktree
 (`~/.cache/orlon-deploy-20261218b`) with reflinked `node_modules`. Previous: `6804674c-1ff6-4c0f-bccc-bfb60dee08c8`.
