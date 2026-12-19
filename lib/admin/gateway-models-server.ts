@@ -7,7 +7,7 @@ import { createMartLLM, fetchMartLLMCatalog } from "@/lib/martllm"
 import { gpurouterModels } from "@/lib/models/data/gpurouter"
 import type { ModelConfig } from "@/lib/models/types"
 import { cleanModelDisplayName, companyLabelForId } from "@/lib/orlon/provider-label"
-import { enabledPromo, readPromoModels } from "@/lib/orlon/promo"
+import { enabledPromo, promoLimitFor, readPromoModels } from "@/lib/orlon/promo"
 import {
   readGpuRouterModelState,
 } from "./gpurouter-model-store.ts"
@@ -104,7 +104,9 @@ export async function getApprovedForGateway(
   }
 }
 
-export async function getApprovedGatewayModels(): Promise<ModelConfig[]> {
+export async function getApprovedGatewayModels(
+  plan?: string | null
+): Promise<ModelConfig[]> {
   const [mart, gpu, promoModels] = await Promise.all([
     getApprovedForGateway(MARTLLM_GATEWAY_META),
     getApprovedForGateway(GPUROUTER_GATEWAY_META),
@@ -117,7 +119,7 @@ export async function getApprovedGatewayModels(): Promise<ModelConfig[]> {
       ...model,
       promo: {
         name: promo.name ?? model.name,
-        limit: promo.limit,
+        limit: promoLimitFor(promo, plan),
         windowHours: promo.windowHours,
       },
     }

@@ -215,7 +215,7 @@ test("admin UI exposes provider filters, in/out price badges, and chat multiplie
 
 test("chat selector groups by company and hides router source badges from users", () => {
   assert.doesNotMatch(selector, /SourceApiBadge/)
-  assert.match(selector, /companyLabelForModel/)
+  assert.match(selector, /groupModelsByProvider/)
   assert.match(selector, /cleanModelDisplayName/)
 })
 

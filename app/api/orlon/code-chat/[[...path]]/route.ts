@@ -9,7 +9,7 @@ import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
 import { sanitizePublicDescription } from "@/lib/orlon/provider-label"
 import { injectGatewayCacheControl } from "@/lib/orlon/prompt-cache"
 import { withMartLLMMaxPrice } from "@/lib/orlon/chat-price"
-import { enabledPromo, readPromoModels, refundPromo, reservePromo, settlePromo } from "@/lib/orlon/promo"
+import { enabledPromo, promoLimitFor, readPromoModels, refundPromo, reservePromo, settlePromo } from "@/lib/orlon/promo"
 import { getSession, isValidToken, SESSION_COOKIE } from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
@@ -193,11 +193,18 @@ export async function POST(
   // A promotional model counts requests against its own window rather than the shared daily allowance.
   const promos = await readPromoModels().catch(() => ({}))
   const promo = enabledPromo(promos, model)
+  const promoLimit = promoLimitFor(promo, session.user.plan)
   const promoId = promo ? `promo:${randomBytes(16).toString("hex")}` : null
   if (promo && promoId) {
     let reserved
     try {
-      reserved = await reservePromo({ user: session.user.username, id: promoId, model, promo })
+      reserved = await reservePromo({
+        user: session.user.username,
+        id: promoId,
+        model,
+        promo,
+        plan: session.user.plan,
+      })
     } catch {
       return openAIError(
         "Orlon could not check your promotional allowance right now. Try again in a moment.",
@@ -210,7 +217,7 @@ export async function POST(
         ? Math.max(1, Math.ceil((reserved.resetsAt - Date.now()) / 1000))
         : undefined
       return openAIError(
-        `You've used your ${promo.limit} requests on ${approved.name}. Pick another model or wait for it to reset.`,
+        `You've used your ${promoLimit} requests on ${approved.name}. Pick another model or wait for it to reset.`,
         429,
         "promo_limit",
         retryAfter
@@ -299,7 +306,6 @@ export async function POST(
     )
   }
 
-  settlePromoMessage()
   const headers = new Headers({
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -307,8 +313,10 @@ export async function POST(
   const contentType = upstream.headers.get("content-type")
   if (wantsStream && (!upstream.body || !contentType?.toLowerCase().includes("text/event-stream"))) {
     await upstream.body?.cancel().catch(() => {})
+    refundPromoMessage()
     return openAIError("The model did not return a response stream. Try again.", 502, "invalid_upstream_stream")
   }
+  settlePromoMessage()
   if (contentType) headers.set("Content-Type", contentType)
   const retryAfter = upstream.headers.get("retry-after")
   if (retryAfter) headers.set("Retry-After", retryAfter)

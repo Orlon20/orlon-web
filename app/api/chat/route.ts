@@ -71,6 +71,15 @@ import { sourcesIn, workersAiBackup } from "@/lib/orlon/workers-ai-backup"
 import { orlonPipelineStream, trimAbandonedTurn, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
 import {
+  enabledPromo,
+  promoLimitFor,
+  readPromoModels,
+  refundPromo,
+  reservePromo,
+  settlePromo,
+} from "@/lib/orlon/promo"
+import { randomBytes } from "node:crypto"
+import {
   composioUserIdFor,
   ensureToolRouterSession,
   isComposioConfigured,
@@ -319,6 +328,7 @@ export async function POST(req: Request) {
   // it stays spent, because the tokens may already have been produced.
   let reserved: UsageReservation | null = null
   let reservedOn: SupabaseClientType | null = null
+  let promoReservation: { user: string; id: string } | null = null
   const refundReservation = async () => {
     if (!reserved || !reservedOn) return
     const reservation = reserved
@@ -326,6 +336,18 @@ export async function POST(req: Request) {
     await releaseUsage(reservedOn, reservation).catch((error) => {
       console.error("Failed to return the reserved message:", error)
     })
+  }
+  const settlePromoReservation = () => {
+    if (!promoReservation) return
+    const current = promoReservation
+    promoReservation = null
+    void settlePromo(current.user, current.id)
+  }
+  const refundPromoReservation = () => {
+    if (!promoReservation) return
+    const current = promoReservation
+    promoReservation = null
+    void refundPromo(current.user, current.id)
   }
   const logChatFailure = (
     where: string,
@@ -1025,12 +1047,48 @@ export async function POST(req: Request) {
       return result.response
     }
 
+    // Promotional models count requests against their own shared window rather
+    // than the ordinary daily allowance. The same ledger is used by Orlon Code
+    // and hosted Chat, so a web turn and an app turn consume one window.
+    const promo =
+      model.startsWith("gpurouter:") || model.startsWith("martllm:")
+        ? enabledPromo(await readPromoModels().catch(() => ({})), model)
+        : null
+    const promoAccount = promo ? await getSession(req) : null
+    if (promo) {
+      if (promoAccount?.state === "unsure") {
+        return createErrorResponse({
+          statusCode: 503,
+          code: "session_unavailable",
+          message: "Orlon could not confirm your sign-in. Try again.",
+        })
+      }
+      if (promoAccount?.state !== "signedIn") {
+        return createErrorResponse({
+          statusCode: 403,
+          code: "account_required",
+          message: "Promotional models need an Orlon account.",
+        })
+      }
+      if (promoAccount.user.plan === null) {
+        return createErrorResponse({
+          statusCode: 503,
+          code: "plan_unavailable",
+          message: "Orlon could not confirm your plan just now. Try again shortly.",
+        })
+      }
+    }
+    const effectivePromoLimit = promoLimitFor(
+      promo,
+      promoAccount?.state === "signedIn" ? promoAccount.user.plan : "free"
+    )
+
     const finishAuth = timer.stage("auth")
     const { supabase, reservation } = await validateAndTrackUsage({
       userId,
       model,
       isAuthenticated,
-      unlimited: Boolean(modelConfig?.unlimited),
+      unlimited: Boolean(modelConfig?.unlimited || promo),
     })
     finishAuth()
     reserved = reservation
@@ -1073,6 +1131,45 @@ export async function POST(req: Request) {
         code: "sign_in_required",
         message: "Sign in to use this model.",
       })
+    }
+
+    if (promo) {
+      if (promoAccount?.state !== "signedIn") {
+        await refundReservation()
+        return createErrorResponse({
+          statusCode: 403,
+          code: "account_required",
+          message: "Promotional models need an Orlon account.",
+        })
+      }
+      const promoId = `promo:${randomBytes(16).toString("hex")}`
+      let promoCheck
+      try {
+        promoCheck = await reservePromo({
+          user: promoAccount.user.username,
+          id: promoId,
+          model,
+          promo,
+          plan: promoAccount.user.plan,
+        })
+      } catch {
+        return createErrorResponse({
+          statusCode: 503,
+          code: "usage_unavailable",
+          message: "Orlon could not check your promotional allowance right now. Try again in a moment.",
+        })
+      }
+      if (!promoCheck.ok) {
+        const reset = promoCheck.resetsAt
+          ? ` It resets in ${Math.max(1, Math.ceil((promoCheck.resetsAt - Date.now()) / 60000))} min.`
+          : ""
+        return createErrorResponse({
+          statusCode: 429,
+          code: "promo_limit",
+          message: `You've used your ${effectivePromoLimit} requests on ${modelConfig?.name ?? model}. Pick another model or wait for it to reset.${reset}`,
+        })
+      }
+      promoReservation = { user: promoAccount.user.username, id: promoId }
     }
 
     // The allowance was already taken atomically inside
@@ -1350,6 +1447,7 @@ export async function POST(req: Request) {
     })
     // Bookkeeping finishes on its own; a failed write is logged, not surfaced.
     void persistUserMessage
+    settlePromoReservation()
     return streamResponse
   } catch (err: unknown) {
     const error = err as {
@@ -1359,6 +1457,7 @@ export async function POST(req: Request) {
     }
     // Nothing was streamed, so the message is not spent.
     await refundReservation()
+    refundPromoReservation()
     logChatFailure(
       "route",
       error.code,

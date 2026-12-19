@@ -45,7 +45,15 @@ function loadCatalog(name) {
   return file
 }
 
-const utilsFile = loadTs("lib/model-store/utils.ts", "utils")
+const rawUtilsSource = readFileSync(join(root, "lib/model-store/utils.ts"), "utf8")
+  .replaceAll("@/lib/orlon/provider-label", "./provider-label.mjs")
+const utilsFile = join(workDir, "utils.mjs")
+writeFileSync(
+  utilsFile,
+  ts.transpileModule(rawUtilsSource, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+)
 writeFileSync(
   join(workDir, "prompt-cache.mjs"),
   `export function gatewayCachedFetch(input, init) { return fetch(input, init); }\n`
@@ -95,6 +103,7 @@ let server
 let catalogFile
 let getOrlonModels
 let filterAndSortModels
+let groupModelsByProvider
 let GUEST_VIEWER
 
 before(async () => {
@@ -112,7 +121,9 @@ before(async () => {
   const catalog = await import(pathToFileURL(catalogFile).href)
   getOrlonModels = catalog.getOrlonModels
   GUEST_VIEWER = { token: null, key: "guest" }
-  filterAndSortModels = (await import(pathToFileURL(utilsFile).href)).filterAndSortModels
+  const utils = await import(pathToFileURL(utilsFile).href)
+  filterAndSortModels = utils.filterAndSortModels
+  groupModelsByProvider = utils.groupModelsByProvider
 })
 
 after(() => {
@@ -232,6 +243,29 @@ test("search matches name, provider and id, case-insensitively", async () => {
   assert.deepEqual(
     filterAndSortModels(upstreamOnly, [], "qwen3.8", notHidden).map((m) => m.id),
     ["qwen/qwen3.8-27b"]
+  )
+})
+
+test("promotional models get a leading Promotions group and are omitted from provider groups", async () => {
+  const { models } = await getOrlonModels(true, GUEST_VIEWER)
+  for (const model of models) model.promo = undefined
+  const withPromo = models.map((model, index) =>
+    index === 1 ? { ...model, promo: { name: "Launch promo", limit: 20, windowHours: 24 } } : model
+  )
+  const promoModel = withPromo[1]
+  const groups = groupModelsByProvider(withPromo)
+  assert.equal(groups[0].provider, "Promotions")
+  assert.deepEqual(groups[0].models.map((m) => m.id), [promoModel.id])
+  for (const group of groups.slice(1)) {
+    assert.equal(group.models.some((m) => m.id === promoModel.id), false)
+  }
+  assert.deepEqual(
+    filterAndSortModels(withPromo, [], "promo", notHidden).map((m) => m.id),
+    [promoModel.id]
+  )
+  assert.equal(
+    groupModelsByProvider(withPromo.filter((m) => !m.promo)).some((g) => g.provider === "Promotions"),
+    false
   )
 })
 
