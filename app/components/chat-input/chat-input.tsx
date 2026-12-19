@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import { composerPrediction } from "@/lib/composer-predictions"
 import { fetchClient } from "@/lib/fetch"
+import { useChats } from "@/lib/chat-store/chats/provider"
+import { useChatSession } from "@/lib/chat-store/session/provider"
 import { useModel } from "@/lib/model-store/provider"
 import { getModelInfo } from "@/lib/models"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
@@ -119,6 +121,11 @@ export function ChatInput({
   const { copy, controls, language } = useChatLanguage()
   // The live catalog first (Orlon's models aren't in the static list).
   const { models: catalogModels } = useModel()
+  const { chatId } = useChatSession()
+  const { getChatById } = useChats()
+  // While a saved chat is still loading, selectedModel is only the default
+  // fallback. The selector must not paint that default as the chosen model.
+  const modelPending = chatId ? !getChatById(chatId) : false
   const selectModelConfig =
     catalogModels.find((m) => m.id === selectedModel) ??
     getModelInfo(selectedModel)
@@ -716,6 +723,8 @@ export function ChatInput({
                 <ModelSelector
                   selectedModelId={selectedModel}
                   setSelectedModelId={onSelectModel}
+                  rememberedChatId={chatId}
+                  pending={modelPending}
                   menuAlign={compact && isDesktop ? "end" : "start"}
                   className={cn(
                     "h-9 rounded-full transition-[background-color,color,scale] duration-(--duration-hover) active:scale-[0.97]",

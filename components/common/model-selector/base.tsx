@@ -4,7 +4,6 @@ import { useBreakpoint } from "@/app/hooks/use-breakpoint"
 import { useKeyShortcut } from "@/app/hooks/use-key-shortcut"
 import { useMenuFocusReturn } from "@/app/hooks/use-menu-focus-return"
 import { ModelIcon } from "@/components/common/model-icon"
-import { OrlonIcon } from "@/components/icons/orlon"
 import { ThinkingEffortControl } from "@/components/common/model-selector/thinking-effort"
 import { supportsThinkingEffort } from "@/lib/thinking-effort/config"
 import { Button } from "@/components/ui/button"
@@ -30,6 +29,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useModel } from "@/lib/model-store/provider"
+import {
+  MODEL_LABEL_STORAGE_KEY,
+  modelLabelKey,
+  modelSelectorLabel,
+  parseRememberedModelLabel,
+} from "@/lib/model-store/labels"
 import { filterAndSortModels, groupModelsByProvider } from "@/lib/model-store/utils"
 import type { ModelConfig } from "@/lib/models/types"
 import { cleanModelDisplayName } from "@/lib/orlon/provider-label"
@@ -49,6 +54,7 @@ import {
   XIcon,
 } from "@phosphor-icons/react"
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -67,6 +73,10 @@ type ModelSelectorProps = {
   menuAlign?: "start" | "end"
   /** Optional extra control section shown right alongside Thinking effort. */
   extraControl?: React.ReactNode
+  /** Chat being displayed, so its last label can be remembered per chat. */
+  rememberedChatId?: string | null
+  /** True while that chat is loading and its saved model is not known yet. */
+  pending?: boolean
 }
 
 function ModelCapabilityCues({ model }: { model: ModelConfig }) {
@@ -135,9 +145,9 @@ function ModelRowContent({
 }
 
 const noopSubscribe = () => () => {}
-function readRememberedModel() {
+function readRememberedModel(key: string) {
   try {
-    return localStorage.getItem("orlon:model-label")
+    return localStorage.getItem(key)
   } catch {
     return null
   }
@@ -150,6 +160,8 @@ export function ModelSelector({
   className,
   menuAlign = "start",
   extraControl,
+  rememberedChatId,
+  pending = false,
 }: ModelSelectorProps) {
   const {
     models,
@@ -161,40 +173,60 @@ export function ModelSelector({
   const { isModelHidden } = useUserPreferences()
 
   const liveModel = models.find((model) => model.id === selectedModelId)
+  const chatStorageKey = rememberedChatId
+    ? modelLabelKey(rememberedChatId)
+    : null
   // The catalog arrives a moment after the page. The last model shown is
   // remembered (name and icon only), so the button reads the same from the
-  // first frame instead of switching from a placeholder to the name.
-  const rememberedRaw = useSyncExternalStore(
+  // first frame instead of switching from a placeholder to the name. A saved
+  // chat also remembers its own label: while that chat is still loading, its
+  // selected id is only the default fallback, so never paint that default.
+  const globalRememberedRaw = useSyncExternalStore(
     noopSubscribe,
-    readRememberedModel,
+    useCallback(() => readRememberedModel(MODEL_LABEL_STORAGE_KEY), []),
+    () => null
+  )
+  const chatRememberedRaw = useSyncExternalStore(
+    noopSubscribe,
+    useCallback(
+      () => (chatStorageKey ? readRememberedModel(chatStorageKey) : null),
+      [chatStorageKey]
+    ),
     () => null
   )
   useEffect(() => {
-    if (!liveModel) return
+    if (!liveModel || pending) return
     const { id, name, icon, iconUrl } = liveModel
+    const payload = JSON.stringify({ id, name, icon, iconUrl })
     try {
-      localStorage.setItem(
-        "orlon:model-label",
-        JSON.stringify({ id, name, icon, iconUrl })
-      )
+      localStorage.setItem(MODEL_LABEL_STORAGE_KEY, payload)
+      if (chatStorageKey) localStorage.setItem(chatStorageKey, payload)
     } catch {
       /* not remembered */
     }
-  }, [liveModel])
-  const rememberedModel = useMemo(() => {
+  }, [liveModel, pending, chatStorageKey])
+  const globalRemembered = useMemo(
+    () => parseRememberedModelLabel(globalRememberedRaw, RETIRED_MODEL_IDS),
+    [globalRememberedRaw]
+  )
+  const chatRemembered = useMemo(
+    () => parseRememberedModelLabel(chatRememberedRaw, RETIRED_MODEL_IDS),
+    [chatRememberedRaw]
+  )
+  const rememberedForSelection = useMemo(() => {
     if (RETIRED_MODEL_IDS.has(selectedModelId)) return null
-    try {
-      const saved = JSON.parse(rememberedRaw || "null")
-      return saved?.id === selectedModelId && typeof saved.name === "string" &&
-        !RETIRED_MODEL_IDS.has(saved.id)
-        ? (saved as Pick<ModelConfig, "id" | "name" | "icon" | "iconUrl">)
-        : null
-    } catch {
-      return null
-    }
-  }, [rememberedRaw, selectedModelId])
+    if (chatRemembered?.id === selectedModelId) return chatRemembered
+    if (globalRemembered?.id === selectedModelId) return globalRemembered
+    return null
+  }, [selectedModelId, chatRemembered, globalRemembered])
   const currentModel = liveModel
-  const labelModel = liveModel ?? rememberedModel
+  const labelModel = modelSelectorLabel({
+    pending,
+    liveModel,
+    rememberedForSelection,
+    chatRemembered,
+  })
+  const selectionLoading = isLoadingModels || pending
   const isMobile = useBreakpoint(768)
   const { triggerProps, onCloseAutoFocus } = useMenuFocusReturn()
 
@@ -309,8 +341,8 @@ export function ModelSelector({
         "min-h-11 border border-transparent bg-black/[0.022] text-foreground/85 hover:bg-black/[0.05] hover:text-foreground active:bg-black/[0.075] dark:bg-white/[0.03] dark:hover:bg-white/[0.06] dark:active:bg-white/[0.09] justify-between shadow-none disabled:opacity-100 md:min-h-0 md:h-[34px] pointer-coarse:min-h-11",
         className
       )}
-      disabled={isLoadingModels}
-      aria-busy={isLoadingModels}
+      disabled={selectionLoading}
+      aria-busy={selectionLoading}
     >
       <div className="flex min-w-0 items-center gap-2">
         {labelModel ? (
@@ -318,10 +350,12 @@ export function ModelSelector({
             <ModelIcon model={labelModel as ModelConfig} />
             <span className="truncate">{cleanModelDisplayName(labelModel.name)}</span>
           </>
-        ) : isLoadingModels ? (
+        ) : selectionLoading ? (
           <>
-            <OrlonIcon className="text-foreground/85 size-[14px] shrink-0" />
-            <span className="shimmer-text text-sm font-medium">Orlon</span>
+            <span
+              className="bg-foreground/10 h-4 w-24 animate-pulse rounded-full motion-reduce:animate-none"
+              aria-hidden
+            />
             <span className="sr-only">Loading models</span>
           </>
         ) : (
