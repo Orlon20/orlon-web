@@ -161,7 +161,7 @@ function PrimaryNav({
       <NavLink
         href="/upgrade"
         icon={<CreditCard {...ICON} />}
-        label="Plans"
+        label="Membership"
         active={pathname === "/upgrade"}
         onNavigate={onNavigate}
       />

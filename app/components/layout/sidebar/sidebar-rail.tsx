@@ -136,7 +136,7 @@ export function SidebarRail({
           ))}
           <RailLink
             href="/upgrade"
-            label="Plans"
+            label="Membership"
             active={pathname === "/upgrade"}
           >
             <CreditCard {...NAV_ICON} />
