@@ -24,7 +24,7 @@ import { Attachment } from "@/lib/file-handling"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import { isAdultConfirmed } from "@/lib/orlon/adult"
 import { isOrlonImage, prepareOrlonAttachments } from "@/lib/orlon/attachments"
-import { updateLocalMemoriesFromTurn } from "@/lib/orlon/client-memory"
+import { accountMemoryScope, updateLocalMemoriesFromTurn } from "@/lib/orlon/client-memory"
 import { useModel } from "@/lib/model-store/provider"
 import { conversationOf, ORLON_ANNOTATION } from "@/lib/orlon/chat-annotations"
 import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
@@ -184,7 +184,7 @@ export function useChatCore({
   // first and fall back to the Supabase id or guest.
   const memoryScope =
     orlonAccount.state === "signedIn"
-      ? `user-${orlonAccount.user.username}`
+      ? accountMemoryScope(orlonAccount.user.username)
       : (user?.id ?? "guest")
   // Custom instructions from Settings > Personalization come first; the
   // server passes anything other than the default on as the person's own

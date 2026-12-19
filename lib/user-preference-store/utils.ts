@@ -28,6 +28,12 @@ export type UserPreferences = {
 }
 
 export const PREFERENCES_COOKIE = "orlon_prefs"
+export const PREFERENCES_STORAGE_KEY = "user-preferences"
+
+/** Authenticated preferences keep their own local key; guests use the shared one. */
+export function preferencesStorageKey(userId?: string | null): string {
+  return userId ? `${PREFERENCES_STORAGE_KEY}:${userId}` : PREFERENCES_STORAGE_KEY
+}
 
 export const defaultPreferences: UserPreferences = {
   layout: "fullscreen",
@@ -51,6 +57,59 @@ export function convertFromApiFormat(apiData: Record<string, unknown>): UserPref
     dismissKeyboardAfterSend: apiData.dismiss_keyboard_after_send !== false,
     multiModelEnabled: typeof apiData.multi_model_enabled === "boolean" ? apiData.multi_model_enabled : false,
     hiddenModels: Array.isArray(apiData.hidden_models) ? (apiData.hidden_models as string[]) : [],
+    ...(theme ? { theme } : {}),
+    ...(accent ? { accent } : {}),
+  }
+}
+
+/**
+ * Rebuilds preferences read from local storage or a cookie field by field.
+ * Untrusted JSON must never spread arbitrary shapes (e.g. `hiddenModels: 123`)
+ * into component state.
+ */
+export function sanitizeLocalPreferences(
+  value: unknown,
+  fallback: UserPreferences = defaultPreferences
+): UserPreferences {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { ...fallback, hiddenModels: [...fallback.hiddenModels] }
+  }
+  const raw = value as Record<string, unknown>
+  const theme = isThemeId(raw.theme) ? raw.theme : fallback.theme
+  const accent = isAccentId(raw.accent) ? raw.accent : fallback.accent
+  return {
+    layout:
+      raw.layout === "sidebar" || raw.layout === "fullscreen"
+        ? raw.layout
+        : fallback.layout,
+    promptSuggestions:
+      typeof raw.promptSuggestions === "boolean"
+        ? raw.promptSuggestions
+        : fallback.promptSuggestions,
+    showToolInvocations:
+      typeof raw.showToolInvocations === "boolean"
+        ? raw.showToolInvocations
+        : fallback.showToolInvocations,
+    showConversationPreviews:
+      typeof raw.showConversationPreviews === "boolean"
+        ? raw.showConversationPreviews
+        : fallback.showConversationPreviews,
+    dismissKeyboardAfterSend:
+      typeof raw.dismissKeyboardAfterSend === "boolean"
+        ? raw.dismissKeyboardAfterSend
+        : fallback.dismissKeyboardAfterSend,
+    multiModelEnabled:
+      typeof raw.multiModelEnabled === "boolean"
+        ? raw.multiModelEnabled
+        : fallback.multiModelEnabled,
+    hiddenModels: Array.isArray(raw.hiddenModels)
+      ? raw.hiddenModels
+          .filter(
+            (model): model is string =>
+              typeof model === "string" && model.length <= 160
+          )
+          .slice(0, 500)
+      : [...fallback.hiddenModels],
     ...(theme ? { theme } : {}),
     ...(accent ? { accent } : {}),
   }

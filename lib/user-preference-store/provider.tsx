@@ -8,12 +8,15 @@ import {
   type ThemeId,
 } from "@/lib/theme"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createContext, ReactNode, useContext } from "react"
+import { createContext, ReactNode, useContext, useRef } from "react"
 import {
   convertFromApiFormat,
   convertToApiFormat,
   defaultPreferences,
   PREFERENCES_COOKIE,
+  PREFERENCES_STORAGE_KEY,
+  preferencesStorageKey,
+  sanitizeLocalPreferences,
   withStoredAppearance,
   type LayoutType,
   type UserPreferences,
@@ -26,7 +29,6 @@ export {
   convertToApiFormat,
 }
 
-const PREFERENCES_STORAGE_KEY = "user-preferences"
 const LAYOUT_STORAGE_KEY = "preferred-layout"
 
 interface UserPreferencesContextType {
@@ -77,24 +79,28 @@ async function updateUserPreferences(
 
 function getLocalStoragePreferences(
   fallback: UserPreferences = defaultPreferences,
-  themeKey: string = THEME_STORAGE_KEY
+  themeKey: string = THEME_STORAGE_KEY,
+  storageKey: string = PREFERENCES_STORAGE_KEY
 ): UserPreferences {
   if (typeof window === "undefined") return fallback
 
   let preferences = fallback
-  const stored = localStorage.getItem(PREFERENCES_STORAGE_KEY)
-  if (stored) {
-    try {
-      const parsed = JSON.parse(stored)
-      if (parsed && typeof parsed === "object") {
-        preferences = { ...fallback, ...parsed }
+  try {
+    const stored = localStorage.getItem(storageKey)
+    if (stored) {
+      try {
+        preferences = sanitizeLocalPreferences(JSON.parse(stored), fallback)
+      } catch {
+        // fallback to legacy layout storage if JSON parsing fails
       }
-    } catch {
-      // fallback to legacy layout storage if JSON parsing fails
+    } else {
+      const layout = localStorage.getItem(LAYOUT_STORAGE_KEY)
+      if (layout === "sidebar" || layout === "fullscreen") {
+        preferences = { ...fallback, layout }
+      }
     }
-  } else {
-    const layout = localStorage.getItem(LAYOUT_STORAGE_KEY) as LayoutType | null
-    if (layout) preferences = { ...fallback, layout }
+  } catch {
+    // Storage unavailable: use the server/initial preferences.
   }
 
   // Theme and accent have their own keys, and next-themes reads them before
@@ -107,12 +113,13 @@ function getLocalStoragePreferences(
  * and a desktop should not overwrite each other's choice, and it must keep
  * working when an older server has no column for it.
  */
-function localKeyboardPreference(fallback: boolean): boolean {
+function localKeyboardPreference(
+  fallback: boolean,
+  storageKey: string = PREFERENCES_STORAGE_KEY
+): boolean {
   if (typeof window === "undefined") return fallback
   try {
-    const parsed = JSON.parse(
-      localStorage.getItem(PREFERENCES_STORAGE_KEY) || "null"
-    )
+    const parsed = JSON.parse(localStorage.getItem(storageKey) || "null")
     return typeof parsed?.dismissKeyboardAfterSend === "boolean"
       ? parsed.dismissKeyboardAfterSend
       : fallback
@@ -121,14 +128,16 @@ function localKeyboardPreference(fallback: boolean): boolean {
   }
 }
 
-function saveLocalKeyboardPreference(enabled: boolean) {
+function saveLocalKeyboardPreference(
+  enabled: boolean,
+  storageKey: string = PREFERENCES_STORAGE_KEY
+) {
   if (typeof window === "undefined") return
   try {
-    const stored = JSON.parse(
-      localStorage.getItem(PREFERENCES_STORAGE_KEY) || "{}"
-    )
+    const raw = localStorage.getItem(storageKey) || "{}"
+    const stored = sanitizeLocalPreferences(JSON.parse(raw))
     localStorage.setItem(
-      PREFERENCES_STORAGE_KEY,
+      storageKey,
       JSON.stringify({ ...stored, dismissKeyboardAfterSend: enabled })
     )
   } catch {
@@ -136,16 +145,42 @@ function saveLocalKeyboardPreference(enabled: boolean) {
   }
 }
 
-function saveToLocalStorage(preferences: UserPreferences) {
+function saveToLocalStorage(
+  preferences: UserPreferences,
+  storageKey: string = PREFERENCES_STORAGE_KEY,
+  mirrorGuest = true
+) {
   if (typeof window === "undefined") return
 
-  localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(preferences))
-  localStorage.setItem(LAYOUT_STORAGE_KEY, preferences.layout)
-  // Mirrored to a cookie so the server renders the same preferences the
-  // browser has, avoiding hydration mismatches for guests.
-  document.cookie = `${PREFERENCES_COOKIE}=${encodeURIComponent(
-    JSON.stringify(preferences)
-  )}; Path=/; Max-Age=31536000; SameSite=Lax`
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(preferences))
+    // Guest preferences also keep the legacy layout key and the SSR cookie.
+    // Account-scoped copies must never leak into another account or a guest.
+    if (storageKey === PREFERENCES_STORAGE_KEY) {
+      localStorage.setItem(LAYOUT_STORAGE_KEY, preferences.layout)
+      if (mirrorGuest && typeof document !== "undefined") {
+        document.cookie = `${PREFERENCES_COOKIE}=${encodeURIComponent(
+          JSON.stringify(preferences)
+        )}; Path=/; Max-Age=31536000; SameSite=Lax`
+      }
+    }
+  } catch {
+    // Storage unavailable: the setting still applies for this session.
+  }
+}
+
+function mergePreferenceKeys(
+  base: UserPreferences,
+  patch: Partial<UserPreferences>,
+  keys: Array<keyof UserPreferences>
+): UserPreferences {
+  const next = { ...base }
+  for (const key of keys) {
+    if (patch[key] !== undefined) {
+      Object.assign(next, { [key]: patch[key] })
+    }
+  }
+  return next
 }
 
 export function UserPreferencesProvider({
@@ -160,13 +195,17 @@ export function UserPreferencesProvider({
   // Without an auth backend the "guest" profile is local-only, so its
   // preferences must never hit the database routes.
   const isAuthenticated = !!userId && isSupabaseEnabled
+  const localStorageKey = preferencesStorageKey(isAuthenticated ? userId : null)
   // Match the key next-themes uses on the server: per account once a synced
   // theme exists, otherwise the shared key that preserves older local choices.
   const themeStorageKey =
     isAuthenticated && initialPreferences?.theme
       ? getThemeStorageKey(userId)
       : THEME_STORAGE_KEY
+  const queryKey = ["user-preferences", userId]
   const queryClient = useQueryClient()
+  const mutationVersion = useRef(0)
+  const latestByKey = useRef(new Map<keyof UserPreferences, number>())
 
   // Merge initial preferences with defaults
   const getInitialData = (): UserPreferences => {
@@ -174,7 +213,8 @@ export function UserPreferencesProvider({
       return {
         ...initialPreferences,
         dismissKeyboardAfterSend: localKeyboardPreference(
-          initialPreferences.dismissKeyboardAfterSend
+          initialPreferences.dismissKeyboardAfterSend,
+          localStorageKey
         ),
       }
     }
@@ -191,14 +231,15 @@ export function UserPreferencesProvider({
   // Query for user preferences
   const { data: preferences = getInitialData(), isLoading } =
     useQuery<UserPreferences>({
-      queryKey: ["user-preferences", userId],
+      queryKey,
       queryFn: async () => {
         if (!isAuthenticated) {
           const stored = getLocalStoragePreferences(
             initialPreferences ?? defaultPreferences,
-            themeStorageKey
+            themeStorageKey,
+            localStorageKey
           )
-          saveToLocalStorage(stored)
+          saveToLocalStorage(stored, localStorageKey)
           return stored
         }
 
@@ -207,7 +248,8 @@ export function UserPreferencesProvider({
           return {
             ...saved,
             dismissKeyboardAfterSend: localKeyboardPreference(
-              saved.dismissKeyboardAfterSend
+              saved.dismissKeyboardAfterSend,
+              localStorageKey
             ),
           }
         } catch (error) {
@@ -217,7 +259,8 @@ export function UserPreferencesProvider({
           )
           return getLocalStoragePreferences(
             initialPreferences ?? defaultPreferences,
-            themeStorageKey
+            themeStorageKey,
+            localStorageKey
           )
         }
       },
@@ -234,24 +277,30 @@ export function UserPreferencesProvider({
 
   // Mutation for updating preferences
   const mutation = useMutation({
+    // Opaque scope id is required by TanStack Query to serialize mutations
+    // for this account. This keeps an older response from landing after a
+    // newer server write in the same browser session.
+    scope: { id: `user-preferences:${userId ?? "guest"}` },
     mutationFn: async (update: Partial<UserPreferences>) => {
       // onMutate has already applied this update optimistically, so the
       // cache is the current value — reading the `preferences` closure here
       // would lose updates from rapid successive toggles.
       const base =
-        queryClient.getQueryData<UserPreferences>(["user-preferences", userId]) ??
-        preferences
+        queryClient.getQueryData<UserPreferences>(queryKey) ?? preferences
       const updated = { ...base, ...update }
 
       if (!isAuthenticated) {
-        saveToLocalStorage(updated)
+        saveToLocalStorage(updated, localStorageKey)
         return updated
       }
 
       // The keyboard choice is this device's, so it is written separately
       // instead of replacing the rest of the local copy with server data.
       if (typeof update.dismissKeyboardAfterSend === "boolean")
-        saveLocalKeyboardPreference(update.dismissKeyboardAfterSend)
+        saveLocalKeyboardPreference(
+          update.dismissKeyboardAfterSend,
+          localStorageKey
+        )
 
       // The API does not know about `dismissKeyboardAfterSend`; sending an
       // unknown column would fail on a server that has not been migrated.
@@ -264,7 +313,8 @@ export function UserPreferencesProvider({
         return {
           ...saved,
           dismissKeyboardAfterSend: localKeyboardPreference(
-            updated.dismissKeyboardAfterSend
+            updated.dismissKeyboardAfterSend,
+            localStorageKey
           ),
         }
       } catch (error) {
@@ -272,27 +322,48 @@ export function UserPreferencesProvider({
           "Failed to update user preferences in database, falling back to localStorage:",
           error
         )
-        saveToLocalStorage(updated)
+        saveToLocalStorage(updated, localStorageKey, false)
         return updated
       }
     },
     onMutate: async (update) => {
-      const queryKey = ["user-preferences", userId]
+      const version = ++mutationVersion.current
+      for (const key of Object.keys(update) as Array<keyof UserPreferences>) {
+        latestByKey.current.set(key, version)
+      }
       await queryClient.cancelQueries({ queryKey })
 
       const previous = queryClient.getQueryData<UserPreferences>(queryKey)
-      const optimistic = { ...previous, ...update }
-      queryClient.setQueryData(queryKey, optimistic)
+      const optimistic = previous ? { ...previous, ...update } : previous
+      if (optimistic) queryClient.setQueryData(queryKey, optimistic)
 
-      return { previous }
+      return { previous, version }
     },
-    onError: (_err, _update, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(["user-preferences", userId], context.previous)
-      }
+    onError: (_err, update, context) => {
+      if (!context?.previous) return
+      const previous = context.previous
+      queryClient.setQueryData<UserPreferences>(queryKey, (current) => {
+        if (!current) return current
+        return mergePreferenceKeys(
+          current,
+          previous,
+          (Object.keys(update) as Array<keyof UserPreferences>).filter(
+            (key) => latestByKey.current.get(key) === context.version
+          )
+        )
+      })
     },
-    onSuccess: (data) => {
-      queryClient.setQueryData(["user-preferences", userId], data)
+    onSuccess: (data, update, context) => {
+      queryClient.setQueryData<UserPreferences>(queryKey, (current) => {
+        if (!current) return data
+        const keys = (Object.keys(update) as Array<keyof UserPreferences>).filter(
+          (key) =>
+            Boolean(context) &&
+            context?.version === latestByKey.current.get(key) &&
+            key in data
+        )
+        return mergePreferenceKeys(current, data, keys)
+      })
     },
   })
 
@@ -330,8 +401,7 @@ export function UserPreferencesProvider({
     // Read the cache at call time: rapid double-toggles must each see the
     // previous toggle's effect, not the render-time `preferences` snapshot.
     const currentHidden =
-      queryClient.getQueryData<UserPreferences>(["user-preferences", userId])
-        ?.hiddenModels ||
+      queryClient.getQueryData<UserPreferences>(queryKey)?.hiddenModels ||
       preferences.hiddenModels ||
       []
     const isHidden = currentHidden.includes(modelId)

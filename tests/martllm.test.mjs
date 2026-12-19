@@ -67,6 +67,7 @@ test("key resolution: explicit > MARTLLM_API_KEY", () => {
 })
 
 test("martllm: model ids resolve to the martllm provider", () => {
+  assert.ok(martllmModels.length > 0, "the static MartLLM catalog must not be empty")
   for (const m of martllmModels) {
     assert.match(m.id, /^martllm:/)
     assert.equal(getProviderForModel(m.id), "martllm", m.id)
@@ -76,7 +77,8 @@ test("martllm: model ids resolve to the martllm provider", () => {
   }
 })
 
-test("catalog entries build a LanguageModelV1 with the catalog id", { skip: martllmModels.length === 0 }, () => {
+test("catalog entries build a LanguageModelV1 with the catalog id", () => {
+  assert.ok(martllmModels.length > 0, "the static MartLLM catalog must not be empty")
   const first = martllmModels[0]
   const model = first.apiSdk("ull_test")
   assert.equal(model.modelId, first.id.replace(/^martllm:/, ""))
@@ -97,17 +99,26 @@ test("catalog is registered in the model index without colliding with GPU Router
   // Entries are added manually; the catalog may be empty. Every entry that
   // is present must resolve through the static model index.
 
+  assert.ok(martllmModels.length > 0, "the static MartLLM catalog must not be empty")
+  assert.ok(gpurouterModels.length > 0, "the static GPU Router catalog must not be empty")
   for (const m of martllmModels) {
     assert.equal(getModelInfo(m.id)?.id, m.id)
   }
+  const gpuIds = new Set(gpurouterModels.map((m) => m.id))
   const gpuCatalogIds = new Set(
     gpurouterModels.map((m) => m.id.replace(/^gpurouter:/, ""))
   )
   for (const m of martllmModels) {
     // Same underlying model may be served by both gateways; only the
-    // namespaced route ids must differ.
+    // namespaced route ids must differ, and both entries must resolve to
+    // their own provider when an overlap exists.
+    const catalogId = m.id.replace(/^martllm:/, "")
     assert.ok(m.id.startsWith("martllm:"))
-    assert.ok(gpuCatalogIds.has(m.id.replace(/^martllm:/, "")) || true)
+    assert.ok(!gpuIds.has(m.id), "namespaced ids must not collide")
+    if (gpuCatalogIds.has(catalogId)) {
+      assert.equal(getProviderForModel(m.id), "martllm")
+      assert.equal(getProviderForModel(`gpurouter:${catalogId}`), "gpu-router")
+    }
   }
 })
 

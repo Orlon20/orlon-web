@@ -129,7 +129,7 @@ export function ImageModelPanel({ canManage }: { canManage: boolean }) {
       })
     }
     return items
-  }, [filteredGen, genModels, generateModel, serverConfig?.generateModel, serverConfig?.generateModelName])
+  }, [filteredGen, genModels, generateModel, serverConfig])
 
   const editOptions = useMemo(() => {
     const items = [
@@ -155,7 +155,7 @@ export function ImageModelPanel({ canManage }: { canManage: boolean }) {
       })
     }
     return items
-  }, [filteredEdit, editModels, editModel, serverConfig?.editModel, serverConfig?.editModelName])
+  }, [filteredEdit, editModels, editModel, serverConfig])
 
   const save = useMutation({
     mutationFn: () => {

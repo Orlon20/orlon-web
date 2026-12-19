@@ -51,7 +51,7 @@ async function forward(request: Request, method: "GET" | "POST" | "DELETE") {
     if (response.status === 404)
       return fail(501, "About you isn’t available here yet.")
     if (response.status === 422) {
-      const reason = await response.json()
+      const reason = await response.json().catch(() => null)
       const message = reason?.detail ?? reason?.error
       return fail(
         422,

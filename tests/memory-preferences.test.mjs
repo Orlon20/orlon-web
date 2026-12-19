@@ -8,12 +8,19 @@ globalThis.window = {
   localStorage: {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
   },
 }
 const {
+  accountMemoryScope,
+  clearLocalMemories,
   extractAnswerPreference,
+  extractForgetQuery,
   extractRememberedFacts,
+  readClientMemoryPreferences,
+  readLocalMemories,
   updateLocalMemoriesFromTurn,
+  writeClientMemoryPreferences,
 } = await import("../lib/orlon/client-memory.ts")
 const { mergeAndSelectMemories, selectDirectMemories } = await import(
   "../lib/orlon/memory-server.ts"
@@ -119,6 +126,70 @@ test("multi-clause fact capture, slot replacement, and code-fence safety", () =>
   assert.ok(!updated.some((item) => /Alex/i.test(item)), "stale name slot replaced")
   assert.ok(updated.some((item) => /Toronto/i.test(item)))
   assert.ok(!updated.some((item) => /Seattle/i.test(item)), "stale location slot replaced")
+})
+
+test("chat and Settings share one account memory scope", () => {
+  store.clear()
+  assert.equal(accountMemoryScope("alex"), "user-alex")
+  assert.equal(accountMemoryScope(null), "guest")
+
+  const scope = accountMemoryScope("alex")
+  writeClientMemoryPreferences(scope, { enabled: false })
+  assert.equal(readClientMemoryPreferences(scope).enabled, false)
+  assert.deepEqual(updateLocalMemoriesFromTurn("Call me Alex", scope), [])
+  clearLocalMemories(scope)
+  assert.deepEqual(readLocalMemories(scope), [])
+})
+
+test("ordinary I'm facts are not captured as names or overwrite identity", () => {
+  const extracted = extractRememberedFacts(
+    "I'm allergic to peanuts. I'm a developer. I'm on UTC+2."
+  )
+  assert.ok(extracted.some((item) => /allergic to peanuts/i.test(item)))
+  assert.ok(extracted.some((item) => /developer/i.test(item)))
+  assert.ok(extracted.some((item) => /UTC\+2/i.test(item)))
+  assert.ok(!extracted.some((item) => /^I'?m allergic$/i.test(item)))
+
+  store.clear()
+  updateLocalMemoriesFromTurn("Call me Alex", "facts")
+  updateLocalMemoriesFromTurn("I'm allergic to peanuts", "facts")
+  updateLocalMemoriesFromTurn("I'm on UTC+2", "facts")
+  const renamed = updateLocalMemoriesFromTurn("Call me John", "facts")
+  assert.ok(renamed.some((item) => /John/.test(item)))
+  assert.ok(!renamed.some((item) => /Alex/.test(item)))
+  assert.ok(renamed.some((item) => /allergic to peanuts/i.test(item)))
+  assert.ok(renamed.some((item) => /UTC\+2/i.test(item)))
+
+  const updatedAllergy = updateLocalMemoriesFromTurn(
+    "I'm allergic to shellfish",
+    "facts"
+  )
+  assert.ok(updatedAllergy.some((item) => /shellfish/i.test(item)))
+  assert.ok(!updatedAllergy.some((item) => /peanuts/i.test(item)))
+})
+
+test("forget ignores conversational filler and only removes matching memories", () => {
+  store.clear()
+  updateLocalMemoriesFromTurn("Remember I live about 20km from Paris", "forget")
+  updateLocalMemoriesFromTurn("Remember I have a bug in my app", "forget")
+  updateLocalMemoriesFromTurn("Remember I like tea", "forget")
+  const before = readLocalMemories("forget")
+  assert.equal(before.length, 3)
+
+  assert.equal(extractForgetQuery("forget about it"), null)
+  assert.equal(extractForgetQuery("forget about that earlier bug"), null)
+  assert.deepEqual(updateLocalMemoriesFromTurn("forget about it", "forget"), before)
+  assert.deepEqual(
+    updateLocalMemoriesFromTurn("forget about that earlier bug", "forget"),
+    before
+  )
+
+  const afterTea = updateLocalMemoriesFromTurn("forget my tea", "forget")
+  assert.ok(!afterTea.some((item) => /tea/i.test(item)))
+  assert.ok(afterTea.some((item) => /Paris/i.test(item)))
+  assert.ok(afterTea.some((item) => /bug/i.test(item)))
+
+  assert.deepEqual(updateLocalMemoriesFromTurn("forget all my memories", "forget"), [])
 })
 
 test("meta recall queries and merged memories surface core identity without stale duplicates", () => {

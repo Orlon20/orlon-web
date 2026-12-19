@@ -31,7 +31,10 @@ const CLAUSE_FACT_PATTERNS: FactPattern[] = [
   },
   {
     slot: "identity:name",
-    re: /\b(?:i'?m|i\s+am)\s+(?!sorry\b|trying\b|not\b|tired\b|sure\b|ready\b|good\b|fine\b|ok\b|okay\b|here\b|back\b|new\b|working\b|building\b|looking\b|using\b|learning\b|studying\b|doing\b|making\b|asking\b|wondering\b|happy\b|glad\b|interested\b|confused\b|stuck\b|having\b|running\b|getting\b|a\b|an\b|the\b|from\b|based\b|located\b|in\b|on\b|at\b|with\b)([A-Z][a-z]{1,24}(?:\s+[A-Z][a-z]{1,24})?)(?=\s*(?:[,.;!?]|$|\band\b))/i,
+    // Names are title-cased. Keeping this regex case-sensitive for the name
+    // prevents ordinary facts ("I'm allergic", "I'm on UTC+2") being captured
+    // as a name before their own pattern runs.
+    re: /\b(?:[Ii]'?m|[Ii]\s+am)\s+(?!(?:sorry|trying|not|tired|sure|ready|good|fine|ok|okay|here|back|new|working|building|looking|using|learning|studying|doing|making|asking|wondering|happy|glad|interested|confused|stuck|having|running|getting|a|an|the|from|based|located|in|on|at|with)\b)([\p{Lu}][\p{Ll}]{1,24}(?:\s+[\p{Lu}][\p{Ll}]{1,24})?)(?=\s*(?:[,.;!?]|$|\band\b))/u,
   },
   {
     slot: "identity:pronouns",
@@ -76,7 +79,40 @@ const CLAUSE_FACT_PATTERNS: FactPattern[] = [
 const FORGET_PATTERN =
   /^\s*(?:please\s+)?(?:forget(?:\s+(?:about|that|my\s+memory\s+(?:of|about)))?|delete(?:\s+the)?\s+memory(?:\s+(?:of|about))?|remove(?:\s+from)?\s+memory)\s+(.{2,100})$/i
 
+const FORGET_CLEAR_ALL =
+  /^(?:everything|all(?:\s+(?:of\s+)?(?:my|the))?\s+memories|all)$/i
+
+/** Words that point at a conversation topic instead of naming a saved memory. */
+const FORGET_STOPWORDS = new Set([
+  "about", "after", "all", "also", "and", "anything", "are", "been", "before",
+  "being", "but", "can", "could", "did", "does", "earlier", "everything", "for",
+  "from", "had", "has", "have", "her", "here", "him", "his", "how", "into",
+  "its", "just", "last", "may", "memory", "memories", "might", "mine", "must",
+  "note", "notes", "nothing", "now", "ok", "okay", "one", "ones", "our", "ours",
+  "please", "previous", "prior", "really", "saved", "shall", "she", "should",
+  "some", "something", "stuff", "thanks", "that", "the", "their", "them", "then",
+  "there", "these", "they", "thing", "things", "this", "those", "too", "very",
+  "was", "were", "what", "when", "where", "which", "who", "why", "will", "with",
+  "would", "your", "yours",
+])
+
+function forgetTerms(query: string): string[] {
+  return [
+    ...new Set(
+      (query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter(
+        (word) => word.length >= 3 && !FORGET_STOPWORDS.has(word)
+      )
+    ),
+  ]
+}
+
 export { ANSWER_PREFERENCE }
+
+/** The one storage scope used by both chat and Settings for an Orlon account. */
+export function accountMemoryScope(username?: string | null): string {
+  const trimmed = username?.trim()
+  return trimmed ? `user-${trimmed}` : "guest"
+}
 
 /** Groups of preferences that replace each other: a newer one on an axis wins. */
 const AXES: RegExp[] = [
@@ -89,7 +125,10 @@ const AXES: RegExp[] = [
 ]
 
 function slotOfNote(note: string): string | null {
-  if (/^(?:my\s+name\s+is|call\s+me|you\s+can\s+call\s+me|i'?m\s+[A-Z]|i\s+am\s+[A-Z])/i.test(note)) {
+  if (
+    /^(?:my\s+name\s+is|call\s+me|you\s+can\s+call\s+me)\b/i.test(note) ||
+    /^(?:[Ii]'?m|[Ii]\s+am)\s+\p{Lu}/u.test(note)
+  ) {
     return "identity:name"
   }
   if (/\bmy\s+pronouns\s+are\b/i.test(note)) return "identity:pronouns"
@@ -100,6 +139,7 @@ function slotOfNote(note: string): string | null {
     return "identity:timezone"
   }
   if (/\b(?:i\s+work\s+as|i'?m\s+a|i\s+am\s+a)\b/i.test(note)) return "identity:role"
+  if (/\bi'?m\s+allergic\s+to\b/i.test(note)) return "allergy"
   if (/\bi\s+work\s+(?:at|for)\b/i.test(note)) return "identity:employer"
   if (/\bmy\s+(?:tech\s+)?stack\s+is\b/i.test(note)) return "work:stack"
   return null
@@ -244,8 +284,15 @@ export function extractForgetQuery(text: string): string | null {
   const m = trimmed.match(FORGET_PATTERN)
   if (!m?.[1]) return null
   const cleaned = cleanNote(m[1]).toLowerCase()
-  // Ignore conversational filler like "forget about that earlier bug" unless concise memory removal
   if (!cleaned || cleaned.length < 2) return null
+  if (FORGET_CLEAR_ALL.test(cleaned)) return cleaned
+  // "Forget about it/that/that earlier bug" refers to the conversation, not a saved note.
+  if (/^(?:it|that|this|those|these)\b/i.test(cleaned)) return null
+  const terms = forgetTerms(cleaned)
+  if (terms.length === 0) return null
+  if (terms.length === 1 && /^(?:earlier|previous|last|prior)\b/i.test(cleaned)) {
+    return null
+  }
   return cleaned
 }
 
@@ -321,17 +368,18 @@ export function updateLocalMemoriesFromTurn(
 
   const forget = extractForgetQuery(text)
   if (forget) {
-    if (/\b(?:everything|all my memories|all memories)\b/i.test(forget)) {
+    if (FORGET_CLEAR_ALL.test(forget)) {
       next = []
     } else {
-      const terms = forget.split(/\s+/).filter((w) => w.length >= 3)
-      next = next.filter((item) => {
-        const lower = item.toLowerCase()
-        if (lower.includes(forget)) return false
-        if (terms.length === 0) return true
-        const matched = terms.filter((t) => lower.includes(t)).length
-        return matched < Math.max(1, Math.ceil(terms.length * 0.6))
-      })
+      const terms = forgetTerms(forget)
+      if (terms.length) {
+        next = next.filter((item) => {
+          const lower = item.toLowerCase()
+          if (lower.includes(forget)) return false
+          const tokens = new Set(lower.match(/[\p{L}\p{N}]+/gu) ?? [])
+          return !terms.every((term) => tokens.has(term))
+        })
+      }
     }
   } else {
     const preference = extractAnswerPreference(text)

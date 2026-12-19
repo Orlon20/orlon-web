@@ -20,7 +20,7 @@ import {
 import { classifyIntent, effortForTurn } from "@/lib/orlon/intent"
 import { isBareEditRequest } from "@/lib/orlon/search-intent"
 import { imageSubject, polishImagePrompt } from "@/lib/create-image/polish"
-import { mergeAndSelectMemories, readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
+import { mergeAndSelectMemories, readAccountMemory, readDirectMemories, selectDirectMemories } from "@/lib/orlon/memory-server"
 import { readBoundedText } from "@/lib/orlon/route-utils"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { getSession, sessionToken } from "@/lib/orlon/session"
@@ -559,34 +559,29 @@ export async function POST(req: Request) {
       searchDepth,
       imageMode,
     })
-    const selectedLocalMemories = localMemories.length
-      ? selectDirectMemories(
-          {
-            enabled: true,
-            history_enabled: true,
-            items: localMemories.map((text, idx) => ({
-              id: `local-${idx}`,
-              text,
-              project_id: null,
-            })),
-          },
-          lastUserText,
-          null,
-          { complexity: intent.complexity }
-        )
-      : []
+    // Local notes ride along from the browser. They are a fallback while the
+    // server store is unreachable, but must never bypass the account's saved
+    // memory switch when the server explicitly says memory is off.
+    const accountMemoryPromise = token
+      ? readAccountMemory(req, token).catch(() => null)
+      : Promise.resolve(null)
+    let activeLocalMemories = localMemories
 
     // Every text path reads saved memories, so the read starts now and runs
     // alongside the apps and live-lookup checks below instead of after them;
     // each caller awaits the same promise.
     let memoriesRead: ReturnType<typeof readMemories> | undefined
     const readMemories = async () => {
-      const serverNotes = token
-        ? await readDirectMemories(req, token, lastUserText, {
-            complexity: intent.complexity,
-          })
-        : []
-      return mergeAndSelectMemories(serverNotes, localMemories, lastUserText, {
+      const [serverNotes, accountMemory] = await Promise.all([
+        token
+          ? readDirectMemories(req, token, lastUserText, {
+              complexity: intent.complexity,
+            })
+          : Promise.resolve([]),
+        accountMemoryPromise,
+      ])
+      if (accountMemory && accountMemory.enabled !== true) activeLocalMemories = []
+      return mergeAndSelectMemories(serverNotes, activeLocalMemories, lastUserText, {
         complexity: intent.complexity,
       })
     }
@@ -595,14 +590,9 @@ export async function POST(req: Request) {
     // keeps the early start from reporting an unhandled rejection.
     directMemories().catch(() => undefined)
 
-    // Answer preferences ("keep your answers short") are rules for every
-    // reply, so they are taken from all saved notes rather than ranked
-    // against the question, and sent as instructions, not as background.
-    const trivialTurn = /^(?:hi|hey|hello|yo|thanks|thank you|thx|ok|okay|cool|nice)[\s!.?]*$/i.test(lastUserText.trim())
-    const standingPreferences = trivialTurn ? [] : answerPreferencesIn(localMemories)
-    const savedFacts = selectedLocalMemories.filter(
-      (note) => !note.startsWith(ANSWER_PREFERENCE)
-    )
+    let selectedLocalMemories: string[] = []
+    let standingPreferences: string[] = []
+    let savedFacts: string[] = []
 
     const allowWeb = intent.tools.webSearch
     finishRoute()
@@ -680,6 +670,33 @@ export async function POST(req: Request) {
     ]
       .filter(Boolean)
       .join("\n")
+
+    const accountMemory = await accountMemoryPromise
+    if (accountMemory && accountMemory.enabled !== true) activeLocalMemories = []
+    selectedLocalMemories = activeLocalMemories.length
+      ? selectDirectMemories(
+          {
+            enabled: true,
+            history_enabled: true,
+            items: activeLocalMemories.map((text, idx) => ({
+              id: `local-${idx}`,
+              text,
+              project_id: null,
+            })),
+          },
+          lastUserText,
+          null,
+          { complexity: intent.complexity }
+        )
+      : []
+    // Answer preferences ("keep your answers short") are rules for every
+    // reply, so they are taken from all saved notes rather than ranked
+    // against the question, and sent as instructions, not as background.
+    const trivialTurn = /^(?:hi|hey|hello|yo|thanks|thank you|thx|ok|okay|cool|nice)[\s!.?]*$/i.test(lastUserText.trim())
+    standingPreferences = trivialTurn ? [] : answerPreferencesIn(activeLocalMemories)
+    savedFacts = selectedLocalMemories.filter(
+      (note) => !note.startsWith(ANSWER_PREFERENCE)
+    )
 
     // MartLLM uses the same metered pipeline as other hosted Chat models.
     const isDirectLocalModel =

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { fetchClient } from "@/lib/fetch"
 import { useOrlonAccount } from "@/lib/orlon/account-provider"
 import {
+  accountMemoryScope,
   addLocalMemoryNote,
   clearLocalMemories,
   readClientMemoryPreferences,
@@ -52,8 +53,9 @@ function mergeWithLocalMemories(
   server: AccountMemory,
   username: string | null
 ): AccountMemory {
-  const localPrefs = readClientMemoryPreferences(username)
-  const localNotes = readLocalMemories(username)
+  const scope = accountMemoryScope(username)
+  const localPrefs = readClientMemoryPreferences(scope)
+  const localNotes = readLocalMemories(scope)
   const seen = new Set(server.items.map((item) => item.text.trim().toLowerCase()))
   const merged: SavedMemory[] = [...server.items]
   for (let i = 0; i < localNotes.length; i++) {
@@ -105,20 +107,22 @@ export function MemorySettings() {
   const [draft, setDraft] = useState("")
   const change = useMutation({
     mutationFn: async (action: MemoryChange) => {
+      const scope = accountMemoryScope(username)
       if ("preferences" in action) {
-        writeClientMemoryPreferences(username, action.preferences)
         await requireSuccess(await fetchClient(ENDPOINT, {
           method: "PATCH",
           body: JSON.stringify(action.preferences),
         }))
+        // Mirror the accepted preference locally only after the server agrees,
+        // so a failed update cannot resurface later as a stale local-only value.
+        writeClientMemoryPreferences(scope, action.preferences)
       } else if ("addText" in action) {
-        addLocalMemoryNote(action.addText, username)
+        addLocalMemoryNote(action.addText, scope)
       } else {
         if (action.deleteId === null) {
-          clearLocalMemories(username)
           await requireSuccess(await fetchClient(ENDPOINT, { method: "DELETE" }))
+          clearLocalMemories(scope)
         } else {
-          if (action.text) removeLocalMemoryByText(action.text, username)
           if (!action.deleteId.startsWith(LOCAL_ID_PREFIX)) {
             await requireSuccess(
               await fetchClient(`${ENDPOINT}?id=${encodeURIComponent(action.deleteId)}`, {
@@ -126,6 +130,7 @@ export function MemorySettings() {
               })
             )
           }
+          if (action.text) removeLocalMemoryByText(action.text, scope)
         }
       }
     },

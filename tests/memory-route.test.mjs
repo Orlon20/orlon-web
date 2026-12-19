@@ -73,6 +73,32 @@ test("memory controls preserve account identity and keep responses private", asy
   ])
 })
 
+test("memory writes report upstream failure instead of pretending success", async (t) => {
+  const failToken = "d".repeat(40)
+  t.mock.method(globalThis, "fetch", async (input) => {
+    const path = new URL(input).pathname
+    if (path === "/v1/auth/me") {
+      return Response.json({
+        user: { username: "memfail", plan: "free", planKnown: true },
+      })
+    }
+    return Response.json({ error: "store down" }, { status: 503 })
+  })
+
+  const read = await GET(request("GET", { token: failToken }))
+  assert.equal(read.status, 200)
+  assert.equal((await read.json()).localOnly, true)
+
+  const patch = await PATCH(
+    request("PATCH", { token: failToken, body: { enabled: false } })
+  )
+  assert.equal(patch.status, 503)
+  const removeOne = await DELETE(request("DELETE", { token: failToken, id }))
+  assert.equal(removeOne.status, 503)
+  const removeAll = await DELETE(request("DELETE", { token: failToken }))
+  assert.equal(removeAll.status, 503)
+})
+
 test("adaptive profile distinguishes an older worker from a temporary outage", async (t) => {
   let status = 404
   t.mock.method(globalThis, "fetch", async (input) => {
@@ -140,6 +166,16 @@ test("About you reads and edits the signed-in profile without caching it", async
     ["/api/about/lines/interests%3Aabc123", "DELETE", null],
     ["/api/about", "DELETE", null],
   ])
+})
+
+test("About you keeps an upstream validation error even when its body is not JSON", async (t) => {
+  const about = await import("../app/api/orlon/about/route.ts")
+  t.mock.method(globalThis, "fetch", async () => new Response("bad request", { status: 422 }))
+  const response = await about.POST(
+    request("POST", { body: { text: "I like hiking" } })
+  )
+  assert.equal(response.status, 422)
+  assert.match((await response.json()).error, /couldn't save/i)
 })
 
 test("About you tells an older worker apart from an outage, and the panel has an empty state", async (t) => {

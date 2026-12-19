@@ -35,7 +35,12 @@ export function requestMemory(
   })
 }
 
-async function fetchRequestMemory(request: Request, token: string): Promise<AccountMemory | null> {
+/**
+ * Reads the account's memory settings and notes once per request. Returns
+ * null when the store is unreachable; callers can then keep using on-device
+ * memory without waiting a second time for the same timeout.
+ */
+export async function readAccountMemory(request: Request, token: string): Promise<AccountMemory | null> {
   const inflight = inFlightMemory.get(request)
   if (inflight) return inflight
 
@@ -69,7 +74,7 @@ export async function readDirectMemories(
   // A greeting or a sum cannot be improved by a saved preference, so the
   // request never leaves the server for one.
   if (!wantsMemories(latest)) return []
-  const memory = await fetchRequestMemory(request, token)
+  const memory = await readAccountMemory(request, token)
   return memory && memory.enabled === true
     ? selectDirectMemories(memory, latest, options?.projectId, {
         complexity: options?.complexity,
