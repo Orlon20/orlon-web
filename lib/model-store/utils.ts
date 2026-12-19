@@ -3,8 +3,8 @@ import { companyLabelForModel } from "@/lib/orlon/provider-label"
 
 /**
  * Filter and order models for the selector. Search matches both the model and
- * its provider so "google" finds every Google model, while Orlon Auto stays at
- * the top of the catalog.
+ * its provider so "google" finds every Google model. Favorites keep their
+ * saved order ahead of the rest of the catalog.
  */
 export function filterAndSortModels(
   models: ModelConfig[],
@@ -31,10 +31,6 @@ export function filterAndSortModels(
       )
     })
     .sort((a, b) => {
-      const aAutomatic = a.automatic || a.id === "orlon/auto"
-      const bAutomatic = b.automatic || b.id === "orlon/auto"
-      if (aAutomatic !== bAutomatic) return aAutomatic ? -1 : 1
-
       const aFavorite = validFavorites.indexOf(a.id)
       const bFavorite = validFavorites.indexOf(b.id)
       if (aFavorite !== bFavorite) {

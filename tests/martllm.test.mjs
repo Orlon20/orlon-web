@@ -79,7 +79,7 @@ test("martllm: model ids resolve to the martllm provider", () => {
 test("catalog entries build a LanguageModelV1 with the catalog id", { skip: martllmModels.length === 0 }, () => {
   const first = martllmModels[0]
   const model = first.apiSdk("ull_test")
-  assert.equal(model.modelId, "anthropic/claude-sonnet-5")
+  assert.equal(model.modelId, first.id.replace(/^martllm:/, ""))
   assert.match(model.provider, /^martllm(\.chat)?$/)
 })
 

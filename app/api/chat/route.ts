@@ -49,7 +49,7 @@ import {
   storeAssistantMessage,
   validateAndTrackUsage,
 } from "./api"
-import { pickAutoFallbackModel, shouldUseDirectChat } from "./direct-fallback"
+import { shouldUseDirectChat } from "./direct-fallback"
 import { chatImage } from "./image"
 import {
   buildComposioAiSdkTools,
@@ -67,7 +67,7 @@ import {
 } from "./monid-stream"
 import { runMonidForTurn } from "@/lib/integrations/monid"
 import { abandonedTurnOf, closeLookups, FIRST_WORDS_HEDGE_MS, firstResponding, hedgeBackupModel, hedgeFirstText, isLookupProgress, SEARCHED_HEDGE_MS, SEARCHED_WRITING_HEDGE_MS, startsWriting } from "@/lib/orlon/hedge"
-import { sourcesIn, workersAiBackup } from "@/lib/orlon/workers-ai-backup"
+import { sourcesIn } from "@/lib/orlon/workers-ai-backup"
 import { orlonPipelineStream, trimAbandonedTurn, type ResearchDepth } from "./orlon-pipeline"
 import { createErrorResponse, extractErrorMessage } from "./utils"
 import {
@@ -842,14 +842,6 @@ export async function POST(req: Request) {
           const askHedged = async (who: "primary" | "backup") => {
             const abort = new AbortController()
             abortOf.set(who, abort)
-            if (who === "backup" && model === "orlon/auto") {
-              const fast = await workersAiBackup({
-                messages,
-                instructions,
-                signal: AbortSignal.any([req.signal, abort.signal]),
-              })
-              if (fast) return { type: "response" as const, response: fast }
-            }
             return askDirect(
               new Request(req.url, {
                 method: "POST",
@@ -908,67 +900,12 @@ export async function POST(req: Request) {
             withTiming(shown, timer)
             return shown
           }
-          if (model === "orlon/auto" && direct.code === "model_not_allowed" && !hasImageAttachment) {
-            const fast = await workersAiBackup({
-              messages,
-              instructions,
-              signal: req.signal,
-            })
-            if (fast) {
-              withTiming(fast, timer)
-              return fast
-            }
-          }
           logChatFailure("orlon-direct", direct.code, direct.status)
           return createErrorResponse({
             message: direct.message,
             statusCode: direct.status,
             code: direct.code,
           })
-        }
-        // When Auto has no eligible proxy model for the caller's plan (e.g.
-        // free/guest accounts when all free models are routed via MartLLM),
-        // retry on the cheapest compatible free approved MartLLM model, then
-        // fall back to Workers AI for plain text turns.
-        if (model === "orlon/auto" && result.code === "model_not_allowed") {
-          const {
-            getApprovedForGateway,
-            MARTLLM_GATEWAY_META,
-            TOKENROUTER_GATEWAY_META,
-          } = await import("@/lib/admin/gateway-models-server")
-          const [martApproved, tokenApproved] = await Promise.all([
-            getApprovedForGateway(MARTLLM_GATEWAY_META),
-            getApprovedForGateway(TOKENROUTER_GATEWAY_META),
-          ])
-          const fallbackModel = pickAutoFallbackModel(
-            [...martApproved, ...tokenApproved],
-            { hasImageAttachment }
-          )
-          if (fallbackModel) {
-            logChatFailure("orlon-auto-martllm-fallback", result.code, result.status)
-            const retry = await orlonPipelineStream({
-              ...pipelineOptions,
-              request: req,
-              model: fallbackModel.id,
-              allowModelFallback: false,
-            })
-            if (retry.type === "response") {
-              withTiming(retry.response, timer)
-              return retry.response
-            }
-          }
-          if (!hasImageAttachment) {
-            const fast = await workersAiBackup({
-              messages,
-              instructions,
-              signal: req.signal,
-            })
-            if (fast) {
-              logChatFailure("orlon-auto-workers-ai-fallback", result.code, result.status)
-              withTiming(fast, timer)
-              return fast
-            }
-          }
         }
         logChatFailure("orlon-pipeline", result.code, result.status)
         return createErrorResponse({
@@ -978,23 +915,21 @@ export async function POST(req: Request) {
         })
       }
 
-      // On a model the person chose, the searched backup would be that same
-      // model without its sources, so only Auto hedges searched turns.
-      // Scale plain-chat hedge timeout by reasoning effort and skip hedging
-      // explicit user-selected reasoning turns so normal thinking latency
-      // never double-bills a full second LLM call.
+      // The searched backup would be the same model without its sources, so
+      // searched turns only hedge once writing has started. Scale plain-chat
+      // hedge timeout by reasoning effort and skip hedging explicit
+      // user-selected reasoning turns so normal thinking latency never
+      // double-bills a full second LLM call.
       const resolvedTurnEffort = effortForTurn(thinkingEffort, intent)
       const skipReasoningHedge =
-        model !== "orlon/auto" &&
-        capabilities.reasoning &&
-        resolvedTurnEffort !== "low"
+        capabilities.reasoning && resolvedTurnEffort !== "low"
       const plainHedgeMs =
         resolvedTurnEffort === "high"
           ? 7500
           : resolvedTurnEffort === "medium"
             ? 4500
             : Math.max(FIRST_WORDS_HEDGE_MS, 2500)
-      if ((!skipReasoningHedge && hedgeEligible) || (mayHedge && model === "orlon/auto")) {
+      if (!skipReasoningHedge && hedgeEligible) {
         const hedged = hedgeFirstText({
           primary: result.response,
           afterMs: allowWeb ? SEARCHED_HEDGE_MS : plainHedgeMs,
@@ -1011,21 +946,10 @@ export async function POST(req: Request) {
           signal: req.signal,
           headers: result.response.headers,
           startBackup: async (held) => {
-            // On Auto, answer from Workers AI directly: it skips quark-proxy,
-            // which the main reply also depends on, so one slow service can't
-            // stall both. Elsewhere, or if Workers AI is unavailable, fall
-            // back to a direct request.
-            if (model === "orlon/auto") {
-              const fast = await workersAiBackup({
-                messages,
-                instructions,
-                sources: allowWeb ? sourcesIn(held) : undefined,
-                signal: req.signal,
-              })
-              if (fast) return fast
-              // The other backup can't see what the search found.
-              if (allowWeb) return null
-            }
+            // The backup answers from the public chat API with the model the
+            // person chose. It can't see what a searched turn found, so a
+            // searched turn's backup is only started after writing began.
+            void held
             const direct = await orlonChatStream({
               request: req,
               model: hedgeBackupModel(model),

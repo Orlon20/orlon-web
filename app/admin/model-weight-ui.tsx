@@ -141,7 +141,7 @@ export function UsageWeightControl({
       role="group"
       aria-label={`Usage rate for ${modelName}`}
       className={cn(
-        "border-border/60 bg-background flex h-7 pointer-coarse:min-h-11 items-center gap-0.5 rounded-full border p-0.5",
+        "border-border/60 bg-background flex h-auto min-h-7 flex-wrap items-center gap-0.5 rounded-2xl border p-0.5 pointer-coarse:min-h-11",
         unlimited && "opacity-50"
       )}
       title={
@@ -162,7 +162,7 @@ export function UsageWeightControl({
           }}
           title={`${preset.label}: counts ${formatWeight(preset.weight)} of the real cost`}
           className={cn(
-            "h-6 rounded-full px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed pointer-coarse:min-h-10",
+            "h-6 shrink-0 rounded-full px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed pointer-coarse:min-h-10",
             activeWeight === preset.weight
               ? "bg-foreground text-background"
               : "text-muted-foreground hover:text-foreground"
@@ -196,7 +196,7 @@ export function UsageWeightControl({
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.target as HTMLInputElement).blur()
           }}
-          className="text-foreground w-11 bg-transparent text-right text-xs tabular-nums outline-none disabled:cursor-not-allowed pointer-coarse:w-16 pointer-coarse:text-base"
+          className="text-foreground w-14 shrink-0 bg-transparent text-right text-xs tabular-nums outline-none disabled:cursor-not-allowed pointer-coarse:w-16 pointer-coarse:text-base"
         />
         <span className="text-muted-foreground text-[11px]">×</span>
       </label>
@@ -250,7 +250,7 @@ export function PlanFit({
   if (unlimited || charge === undefined || !plans) return null
 
   return (
-    <div className="flex flex-wrap items-center gap-1" aria-label="Typical Orlon Code messages per day by plan">
+    <div role="group" className="flex flex-wrap items-center gap-1" aria-label="Typical Orlon Code messages per day by plan">
       {PLAN_ORDER.map((id) => {
         const plan = plans[id]
         if (!plan) return null

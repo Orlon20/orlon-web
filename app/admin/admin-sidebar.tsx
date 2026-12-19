@@ -101,7 +101,7 @@ export function AdminSidebar({
             className="focus-visible:ring-ring hover:bg-accent flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 transition-colors outline-none focus-visible:ring-2"
           >
             <OrlonIcon className="text-foreground size-[18px] shrink-0" />
-            <span className="text-sm font-semibold">Orlon Console</span>
+            <span className="min-w-0 truncate text-sm font-semibold">Orlon Console</span>
           </Link>
           <button
             type="button"
@@ -203,7 +203,7 @@ export function AdminSidebar({
           >
             <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5 py-2 font-normal">
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm font-medium">
+                <span className="min-w-0 truncate text-sm font-medium" title={displayName}>
                   {displayName}
                 </span>
                 <span className="bg-muted text-muted-foreground inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10.5px] font-medium">

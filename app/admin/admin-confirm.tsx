@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Loader2 } from "lucide-react"
-import { useState } from "react"
+import { useId, useState } from "react"
 
 export function AdminConfirm({
   title,
@@ -33,6 +33,7 @@ export function AdminConfirm({
   onConfirm: () => Promise<unknown>
   children: React.ReactNode
 }) {
+  const inputId = useId()
   const [open, setOpen] = useState(false)
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
@@ -82,11 +83,11 @@ export function AdminConfirm({
         )}
         {requireText && (
           <div className="grid gap-1.5">
-            <Label htmlFor="admin-confirm-text" className="text-xs">
+            <Label htmlFor={inputId} className="text-xs">
               Type <span className="font-mono">{requireText}</span> to confirm
             </Label>
             <Input
-              id="admin-confirm-text"
+              id={inputId}
               value={text}
               onChange={(event) => setText(event.target.value)}
               autoComplete="off"

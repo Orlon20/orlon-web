@@ -16,7 +16,7 @@ export const FREE_MODELS_IDS = [
   "gpt-4.1-nano",
 ]
 
-export const MODEL_DEFAULT = "orlon/auto"
+export const MODEL_DEFAULT = "martllm:z-ai/glm-5.3-flash"
 
 export const APP_NAME = "Orlon"
 export const APP_DOMAIN = "https://orlon.org"

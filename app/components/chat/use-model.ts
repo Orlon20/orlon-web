@@ -69,7 +69,7 @@ export function useModel({
     if (!replaced || warnedModel.current === replaced) return
     warnedModel.current = replaced
     toast({
-      title: "That model isn't available anymore. Switched to Orlon.",
+      title: "That model isn't available anymore. Switched to the default model.",
       status: "info",
     })
     if (localResolved?.replaced) setLocalSelectedModel(null)

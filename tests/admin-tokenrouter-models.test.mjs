@@ -125,7 +125,6 @@ test("admin proxy wires TokenRouter key, model actions, catalog fetch, and remov
 
 test("chat and code routes include tokenrouter: gateway ids", () => {
   assert.match(chatRoute, /model\.startsWith\("tokenrouter:"\)/)
-  assert.match(chatRoute, /TOKENROUTER_GATEWAY_META/)
   const codeChatRoute = readFileSync(
     new URL("../app/api/orlon/code-chat/[[...path]]/route.ts", import.meta.url),
     "utf8"

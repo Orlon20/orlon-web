@@ -4,15 +4,14 @@
  *
  * The main reply and the older backup both went through quark-proxy, so when
  * that service was slow both stalled together (a live turn took 7s). This
- * path skips it. It runs only as a hedge for a stalled plain chat turn on
- * Auto, after the main request was already sent and accepted for checking.
+ * path skips it. Retained helpers convert a Workers AI stream to the app
+ * data-stream shape for searched turns; the Auto backup call itself is gone.
  *
  * Trade-off, accepted on purpose: quark-proxy does not meter these backup
  * replies. Output is capped to keep that narrow.
  */
 import { formatDataStreamPart } from "ai"
 import { ORLON_ANNOTATION, type OrlonSource } from "./chat-annotations"
-import { firstToWrite } from "./hedge"
 
 /** GLM 4.7 Flash: fast, open to every account, separate from Auto's routes. */
 export const WORKERS_AI_BACKUP_MODEL = "@cf/zai-org/glm-4.7-flash"
@@ -170,69 +169,5 @@ export function workersAiDataStream(
         )
       },
     })
-  )
-}
-
-type AiBinding = { run: (model: string, input: unknown) => Promise<unknown> }
-
-async function aiBinding(): Promise<AiBinding | null> {
-  try {
-    const { getCloudflareContext } = await import("@opennextjs/cloudflare")
-    // The async form also works in development, where the sync one has no env.
-    const env = (await getCloudflareContext({ async: true }))?.env as { AI?: AiBinding } | undefined
-    return env?.AI && typeof env.AI.run === "function" ? env.AI : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * The backup reply, once it has started writing, or null when Workers AI is
- * unavailable here. A second model joins in if the first stays silent.
- */
-export async function workersAiBackup({
-  messages,
-  instructions,
-  sources,
-  signal,
-}: {
-  messages: readonly IncomingMessage[]
-  instructions?: string | null
-  /** For a searched turn: what it had found so far. */
-  sources?: readonly OrlonSource[]
-  signal?: AbortSignal
-}): Promise<Response | null> {
-  const ai = await aiBinding()
-  if (!ai) return null
-  const input = {
-    messages: backupMessages(messages, instructions, sources),
-    max_tokens: MAX_TOKENS,
-    stream: true,
-    // Thinking models deliberate before their first word; a backup exists
-    // to answer at once.
-    chat_template_kwargs: { enable_thinking: false },
-  }
-  const ask = (model: string) => async () => {
-    try {
-      // AI.run takes plain data only, so a cancelled reply stops its stream.
-      const stream = await ai.run(model, input)
-      if (!(stream instanceof ReadableStream)) return null
-      const source = stream as ReadableStream<Uint8Array>
-      return new Response(workersAiDataStream(source, model, sources), {
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8",
-          "X-Vercel-AI-Data-Stream": "v1",
-          "Cache-Control": "no-store",
-        },
-      })
-    } catch (error) {
-      console.error("workers-ai backup:", model, error instanceof Error ? error.message : String(error))
-      return null
-    }
-  }
-  return firstToWrite(
-    [ask(WORKERS_AI_BACKUP_MODEL), ask(SECOND_BACKUP_MODEL)],
-    SECOND_BACKUP_AFTER_MS,
-    signal
   )
 }

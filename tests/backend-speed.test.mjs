@@ -74,27 +74,27 @@ test("an ageing model list is shown at once and refreshed behind it", async () =
   globalThis.fetch = async () => {
     calls++
     if (calls > 1) await new Promise((done) => (release = done))
-    return Response.json({ models: [{ id: "orlon/auto", name: `Auto ${calls}`, automatic: true }] })
+    return Response.json({ models: [{ id: "google/gemini-x", name: `Gemini ${calls}`, tier: "free", guestAllowed: true }] })
   }
-  assert.equal((await getOrlonModels()).models[0].name, "Auto 1")
+  assert.equal((await getOrlonModels()).models[0].name, "Gemini 1")
   const later = realNow() + 6 * 60_000
   Date.now = () => later
-  assert.equal((await getOrlonModels()).models[0].name, "Auto 1", "nobody waits for the refresh")
+  assert.equal((await getOrlonModels()).models[0].name, "Gemini 1", "nobody waits for the refresh")
   await new Promise((done) => setTimeout(done, 20))
   assert.equal(calls, 2)
   release()
   await new Promise((done) => setTimeout(done, 20))
-  assert.equal((await getOrlonModels()).models[0].name, "Auto 2")
+  assert.equal((await getOrlonModels()).models[0].name, "Gemini 2")
 })
 
 test("a list that is too old is never shown without checking", async () => {
   let calls = 0
   globalThis.fetch = async () =>
-    Response.json({ models: [{ id: "orlon/auto", name: `Auto ${++calls}`, automatic: true }] })
+    Response.json({ models: [{ id: "google/gemini-x", name: `Gemini ${++calls}`, tier: "free", guestAllowed: true }] })
   await getOrlonModels()
   const later = realNow() + 2 * 60 * 60_000
   Date.now = () => later
-  assert.equal((await getOrlonModels()).models[0].name, "Auto 2")
+  assert.equal((await getOrlonModels()).models[0].name, "Gemini 2")
 })
 
 test("replies start with the answer, not a name row", () => {

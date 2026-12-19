@@ -20,7 +20,35 @@ const mart = (catalogId: string) => (apiKey?: string) =>
   createMartLLM(apiKey)(catalogId)
 
 export const martllmModels: ModelConfig[] = [
-  // Add MartLLM models manually here, e.g.:
+  {
+    id: "martllm:z-ai/glm-5.3-flash",
+    name: "GLM 5.3 Flash (MartLLM)",
+    provider: "MartLLM",
+    providerId: "martllm",
+    modelFamily: "GLM",
+    baseProviderId: "z-ai",
+    description:
+      "GLM 5.3 Flash via MartLLM — very fast, low cost, 1M context, vision and reasoning.",
+    tags: ["fast", "cheap", "long-context", "reasoning"],
+    contextWindow: 1048576,
+    inputCost: 0.15,
+    outputCost: 0.5,
+    priceUnit: "per 1M tokens",
+    vision: true,
+    tools: true,
+    audio: false,
+    reasoning: true,
+    webSearch: false,
+    openSource: false,
+    speed: "Fast",
+    intelligence: "Medium",
+    website: "https://martllm.com",
+    apiDocs: "https://martllm.com/docs",
+    modelPage: "https://martllm.com/models",
+    icon: "z-ai",
+    apiSdk: mart("z-ai/glm-5.3-flash"),
+  },
+  // Add more MartLLM models manually here, e.g.:
   // {
   //   id: "martllm:anthropic/claude-sonnet-5",
   //   name: "Claude Sonnet 5 (MartLLM)",

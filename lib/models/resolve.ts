@@ -22,8 +22,8 @@ export function resolveModel(
   fallback: string = MODEL_DEFAULT
 ): ResolvedModel {
   const wanted = requested || fallback
-  if (!availableIds.length || wanted === fallback)
-    return { id: wanted, replaced: null }
+  if (!availableIds.length) return { id: wanted, replaced: null }
   if (availableIds.includes(wanted)) return { id: wanted, replaced: null }
-  return { id: fallback, replaced: wanted }
+  if (availableIds.includes(fallback)) return { id: fallback, replaced: wanted }
+  return { id: availableIds[0], replaced: wanted }
 }

@@ -42,7 +42,7 @@ import type { AdminPlan, AdminUser } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
 import { Download, Loader2, Search, ShieldCheck, Users } from "lucide-react"
 import Link from "next/link"
-import { useDeferredValue, useEffect, useState } from "react"
+import { useDeferredValue, useState } from "react"
 
 /** How they sign in, where they are and how much they have used, in one quiet line. */
 function AccountMeta({ user }: { user: AdminUser }) {
@@ -235,11 +235,12 @@ function BulkPlanDialog({
                           checked={checked}
                           onCheckedChange={() => toggleUser(acc.username)}
                           disabled={action.isPending}
+                          aria-label={`Select ${displayName(acc)}`}
                         />
                         <span className="min-w-0 truncate font-medium">
                           {displayName(acc)}
                         </span>
-                        <span className="text-muted-foreground truncate text-xs">
+                        <span className="text-muted-foreground min-w-0 truncate text-xs">
                           @{acc.username}
                         </span>
                       </span>
@@ -338,7 +339,7 @@ function BulkPlanDialog({
             </p>
           )}
           {result && (
-            <p className="text-emerald-500 text-xs">{result}</p>
+            <p className="text-success text-xs">{result}</p>
           )}
           {action.isError && (
             <p className="text-destructive text-xs">
@@ -608,7 +609,7 @@ export default function AccountsPage() {
                           <UserAvatar user={user} />
                           <span className="min-w-0">
                             <span className="flex min-w-0 items-center gap-1.5">
-                              <span className="block truncate text-[12px] font-medium">
+                              <span className="block truncate text-[12px] font-medium" title={displayName(user)}>
                                 {displayName(user)}
                               </span>
                               {isAdmin && (
@@ -650,7 +651,7 @@ export default function AccountsPage() {
                       <td className="px-3.5 py-2">
                         <StatusMark
                           tone={isSuspended(user) ? "down" : "live"}
-                                                    label={isSuspended(user) ? "Suspended" : "Active"}
+                          label={isSuspended(user) ? "Suspended" : "Active"}
                           className={cn(
                             "h-5 rounded-full border px-1.5 text-xs font-medium",
                             isSuspended(user)
@@ -683,7 +684,7 @@ export default function AccountsPage() {
                       <UserAvatar user={user} />
                       <span className="min-w-0">
                         <span className="flex min-w-0 items-center gap-1.5">
-                          <span className="block truncate text-[12px] font-medium">
+                          <span className="block truncate text-[12px] font-medium" title={displayName(user)}>
                             {displayName(user)}
                           </span>
                           {isAdmin && (
@@ -710,7 +711,7 @@ export default function AccountsPage() {
                       </span>
                       <StatusMark
                         tone={isSuspended(user) ? "down" : "live"}
-                                                label={isSuspended(user) ? "Suspended" : "Active"}
+                        label={isSuspended(user) ? "Suspended" : "Active"}
                         className="text-muted-foreground text-xs"
                       />
                     </div>

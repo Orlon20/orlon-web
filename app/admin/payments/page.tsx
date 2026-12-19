@@ -162,8 +162,8 @@ export default function PaymentsPage() {
               <ul className="divide-border/50 divide-y">
                 {kofi.data.waiting.map((w) => (
                   <li key={w.email} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{w.email}</p>
+                    <div className="min-w-0 flex-1 basis-48">
+                      <p className="truncate text-sm font-medium" title={w.email}>{w.email}</p>
                       <p className="text-muted-foreground mt-0.5 text-xs">
                         {w.payments
                           .map((p) => `${PLAN[p.plan as keyof typeof PLAN] ?? p.plan} · ${formatDate(p.at)}`)
@@ -173,7 +173,7 @@ export default function PaymentsPage() {
                     </div>
                     {assign?.email === w.email ? (
                       <form
-                        className="flex items-center gap-2"
+                        className="flex flex-wrap items-center gap-2"
                         onSubmit={(event) => event.preventDefault()}
                       >
                         <Input

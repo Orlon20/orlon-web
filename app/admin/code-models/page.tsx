@@ -445,14 +445,17 @@ export default function CodeModelsPage() {
                   key={model.id}
                   className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors"
                 >
-                  <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex flex-col gap-2.5 xl:flex-row xl:flex-wrap xl:items-center">
+                  <div className="flex min-w-0 flex-1 items-center gap-3 xl:min-w-56 xl:basis-56">
                     <div className="bg-muted/50 border-border/50 grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border">
                       <AdminModelIcon model={model} className="size-4.5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-[13px] font-medium">
+                        <p
+                          className="min-w-0 truncate text-[13px] font-medium"
+                          title={`${model.name} · ${model.id}`}
+                        >
                           {model.name}
                         </p>
                         <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
@@ -484,7 +487,10 @@ export default function CodeModelsPage() {
                           </Chip>
                         )}
                       </div>
-                      <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
+                      <p
+                        className="text-muted-foreground mt-0.5 min-w-0 truncate font-mono text-[11.5px]"
+                        title={model.id}
+                      >
                         {model.id}
                       </p>
                       {!model.eligible && model.reason && (
@@ -494,7 +500,7 @@ export default function CodeModelsPage() {
                       )}
                     </div>
                   </div>
-                  <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
+                  <div className="text-muted-foreground flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs tabular-nums xl:flex-none">
                     <span title="Base input / output per million tokens">
                       {formatMoneyPerMillion(modelPriceIn(model))} /{" "}
                       {formatMoneyPerMillion(modelPriceOut(model))}

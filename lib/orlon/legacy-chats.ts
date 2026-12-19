@@ -231,7 +231,7 @@ export function normalizeLegacyChange(value: unknown): LegacyChat | null {
     title: titleFrom(data, messages),
     createdAt,
     updatedAt,
-    model: text(data.model, 140) || metadataModel || "orlon/auto",
+    model: text(data.model, 140) || metadataModel || "martllm:z-ai/glm-5.3-flash",
     pinned: data.pinned === true,
     project,
     messages,

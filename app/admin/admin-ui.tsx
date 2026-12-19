@@ -293,10 +293,14 @@ export function KeyValue({
   value: React.ReactNode
   hint?: string
 }) {
+  const title = typeof value === "string" || typeof value === "number" ? String(value) : undefined
   return (
     <div className="border-border/40 flex items-baseline justify-between gap-3 border-b py-2 text-xs last:border-0">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="min-w-0 truncate text-right font-medium tabular-nums">
+      <span className="text-muted-foreground min-w-0">{label}</span>
+      <span
+        className="min-w-0 truncate text-right font-medium tabular-nums"
+        title={title ?? hint}
+      >
         {value}
       </span>
       {hint ? <span className="sr-only">{hint}</span> : null}
@@ -387,7 +391,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        "inline-flex h-5.5 items-center gap-1 rounded-full border px-2 text-[11px] font-medium whitespace-nowrap",
+        "inline-flex h-5.5 max-w-full min-w-0 items-center gap-1 truncate rounded-full border px-2 text-[11px] font-medium whitespace-nowrap",
         tone === "danger"
           ? "border-destructive/30 bg-destructive/10 text-destructive"
           : tone === "warning"

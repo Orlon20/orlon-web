@@ -523,13 +523,16 @@ function PendingModels({
                 key={model.id}
                 className="flex flex-col gap-2.5 px-3.5 py-2.5 xl:flex-row xl:items-center"
               >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3 xl:min-w-56 xl:basis-56">
                   <div className="bg-muted/50 border-border/50 mt-0.5 grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border">
                     <AdminModelIcon model={model} className="size-4.5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="truncate text-[13px] font-medium">
+                      <p
+                        className="min-w-0 truncate text-[13px] font-medium"
+                        title={`${model.name} · ${model.id}`}
+                      >
                         {model.name}
                       </p>
                       <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
@@ -548,7 +551,10 @@ function PendingModels({
                       {model.free && <Chip tone="success">Free</Chip>}
                       {needsPrice && <Chip tone="warning">Needs price</Chip>}
                     </div>
-                    <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
+                    <p
+                      className="text-muted-foreground mt-0.5 min-w-0 truncate font-mono text-[11.5px]"
+                      title={model.id}
+                    >
                       {model.id}
                     </p>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums">
@@ -577,7 +583,7 @@ function PendingModels({
                     </div>
                   </div>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 xl:flex-none">
                   {editablePrice && (
                     <div
                       className="border-border/60 bg-background flex h-7 pointer-coarse:min-h-11 items-center gap-1 rounded-full border px-2 text-[11px] tabular-nums"
@@ -1196,14 +1202,17 @@ export default function ModelsPage() {
                   key={model.id}
                   className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors"
                 >
-                  <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex flex-col gap-2.5 xl:flex-row xl:flex-wrap xl:items-center">
+                  <div className="flex min-w-0 flex-1 items-center gap-3 xl:min-w-56 xl:basis-56">
                     <div className="bg-muted/50 border-border/50 grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border">
                       <AdminModelIcon model={model} className="size-4.5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-[13px] font-medium">
+                        <p
+                          className="min-w-0 truncate text-[13px] font-medium"
+                          title={`${model.name} · ${model.id}`}
+                        >
                           {model.name}
                         </p>
                         <span className="border-border/60 bg-muted/40 text-muted-foreground rounded-full border px-1.5 py-0.5 text-[11px]">
@@ -1236,12 +1245,15 @@ export default function ModelsPage() {
                           </Chip>
                         )}
                       </div>
-                      <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
+                      <p
+                        className="text-muted-foreground mt-0.5 min-w-0 truncate font-mono text-[11.5px]"
+                        title={model.id}
+                      >
                         {model.id}
                       </p>
                     </div>
                   </div>
-                  <div className="text-muted-foreground flex shrink-0 flex-wrap items-center gap-2 text-xs tabular-nums">
+                  <div className="text-muted-foreground flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs tabular-nums xl:flex-none">
                     <span title="Base input / output per million tokens">
                       {formatMoneyPerMillion(pin)} / {formatMoneyPerMillion(pout)}
                     </span>

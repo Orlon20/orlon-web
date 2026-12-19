@@ -183,9 +183,8 @@ export async function GET(request: Request) {
           const out: Record<string, unknown> = {
             ...item,
             name,
-            owned_by: id === "orlon/auto" ? "orlon" : companySlug,
-            provider: id === "orlon/auto" ? "Orlon" : company,
-            ...(id === "orlon/auto" ? { tier: "free" } : {}),
+            owned_by: companySlug,
+            provider: company,
             ...(desc ? { description: desc } : {}),
             ...(id && sharedSet.has(id) ? { unlimited: true } : {}),
             usageWeight: weight,
@@ -311,11 +310,7 @@ export async function GET(request: Request) {
     const id = typeof row.id === "string" ? row.id : ""
     const name = typeof row.name === "string" ? row.name : id
     const provider = typeof row.provider === "string" ? row.provider : "Orlon"
-    if (!id) continue
-    if (id === "orlon/auto") {
-      deduped.push(row)
-      continue
-    }
+    if (!id || id === "orlon/auto") continue
     const idKey = canonicalModelKey(id)
     const nameKey = normalizedModelNameKey(name, "")
     const existingIdx = byIdKey.get(idKey) ?? (nameKey ? byNameKey.get(nameKey) : undefined)
@@ -329,33 +324,6 @@ export async function GET(request: Request) {
     if (prefersCandidate(row, deduped[existingIdx])) {
       deduped[existingIdx] = row
     }
-  }
-
-  // Keep Auto available whenever there is a model to choose from, even when
-  // upstream returns a curated list without it (or is empty but approved
-  // gateway models exist). An intentionally empty catalog stays empty.
-  if (deduped.length > 0 && !deduped.some((row) => row.id === "orlon/auto")) {
-    const vision = deduped.some((row) => {
-      const caps = row.capabilities as Record<string, unknown> | undefined
-      return caps?.vision === true || row.vision === true
-    })
-    deduped.unshift({
-      id: "orlon/auto",
-      object: "model",
-      name: "Orlon Auto",
-      owned_by: "orlon",
-      provider: "Orlon",
-      tier: "free",
-      description: "Picks the best approved model for the task",
-      automatic: true,
-      free: true,
-      guestAllowed: true,
-      locked: false,
-      unlimited: false,
-      context_length: 200_000,
-      capabilities: { vision, reasoning: true, tools: true },
-      usageWeight: 1,
-    })
   }
 
   return NextResponse.json(

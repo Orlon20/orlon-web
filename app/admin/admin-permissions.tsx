@@ -4,7 +4,7 @@ import {
   expandPermissions,
   type AdminPermission,
 } from "@/lib/admin/permissions"
-import { createContext, useContext } from "react"
+import { createContext, useContext, useMemo } from "react"
 
 type AdminPermissionsValue = {
   isOwner: boolean
@@ -25,12 +25,14 @@ export function AdminPermissionsProvider({
   permissions: AdminPermission[]
   children: React.ReactNode
 }) {
-  const granted = expandPermissions(permissions)
-  const value: AdminPermissionsValue = {
-    isOwner,
-    permissions,
-    can: (permission) => isOwner || granted.has(permission),
-  }
+  const value = useMemo<AdminPermissionsValue>(() => {
+    const granted = expandPermissions(permissions)
+    return {
+      isOwner,
+      permissions,
+      can: (permission) => isOwner || granted.has(permission),
+    }
+  }, [isOwner, permissions])
   return (
     <AdminPermissionsContext.Provider value={value}>
       {children}

@@ -731,8 +731,8 @@ function AnalyticsContent() {
           hint="Requests, failures, reply time and spend for each model"
           flush
           action={
-            <div className="flex items-center gap-1.5">
-              <label className="relative">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <label className="relative min-w-0 flex-1 sm:flex-none">
                 <span className="sr-only">Search models</span>
                 <Search
                   aria-hidden
@@ -794,10 +794,10 @@ function AnalyticsContent() {
                       className="border-border/40 border-b last:border-0"
                     >
                       <td className="max-w-[18rem] px-3.5 py-1.5">
-                        <p className="truncate font-medium">
+                        <p className="truncate font-medium" title={nameById[model.id] ?? model.id}>
                           {nameById[model.id] ?? model.id}
                         </p>
-                        <p className="text-muted-foreground truncate text-xs">
+                        <p className="text-muted-foreground truncate text-xs" title={`${model.id} · ${model.provider}`}>
                           {model.id} · {model.provider}
                         </p>
                       </td>

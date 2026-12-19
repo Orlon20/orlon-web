@@ -142,7 +142,7 @@ function IssueRow({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
-            <span className="truncate">{issue.error_message || issue.error_type || "Unknown error"}</span>
+            <span className="min-w-0 truncate" title={issue.error_message || issue.error_type || "Unknown error"}>{issue.error_message || issue.error_type || "Unknown error"}</span>
             {issue.possible_regression && <Chip tone="warning">Possible regression</Chip>}
             {issue.manual_count > 0 && <Chip>Reported by someone</Chip>}
           </p>
@@ -151,7 +151,7 @@ function IssueRow({
             {issue.feature ? ` · ${issue.feature}` : ""}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <AdminSelect
             aria-label="Severity"
             value={issue.severity}

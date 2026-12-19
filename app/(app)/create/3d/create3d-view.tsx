@@ -95,7 +95,7 @@ type Turn = {
   error?: NormalizedError
 }
 
-const AUTO = MODEL_DEFAULT
+const AUTO = MODEL_DEFAULT // default 3D model (no Auto routing)
 const PANEL_KEY = "create3d-panel-width"
 const INACTIVITY_SLEEP_MS = 28_000
 

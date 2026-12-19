@@ -201,6 +201,7 @@ export default function WhatsNewPage() {
                       maxLength={LIMITS.heading}
                       onChange={(e) => setItem(i, 0, e.target.value)}
                       placeholder="Heading"
+                      aria-label={`Item ${i + 1} heading`}
                       className="h-8 pointer-coarse:min-h-11 text-sm font-medium"
                     />
                     <Input
@@ -208,6 +209,7 @@ export default function WhatsNewPage() {
                       maxLength={LIMITS.text}
                       onChange={(e) => setItem(i, 1, e.target.value)}
                       placeholder="One sentence on what it means for people"
+                      aria-label={`Item ${i + 1} text`}
                       className="h-8 pointer-coarse:min-h-11 text-sm"
                     />
                   </div>
@@ -215,7 +217,7 @@ export default function WhatsNewPage() {
                     type="button"
                     size="icon"
                     variant="ghost"
-                    aria-label="Remove item"
+                    aria-label={`Remove item ${i + 1}`}
                     className="size-8 pointer-coarse:size-11 shrink-0"
                     disabled={draft.items.length === 1}
                     onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}
@@ -274,8 +276,8 @@ export default function WhatsNewPage() {
           <ul className="divide-border/50 divide-y">
             {entries.map((entry) => (
               <li key={entry.version} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="truncate text-sm font-medium" title={entry.title}>
                     <span className="text-muted-foreground mr-2 font-mono text-xs">{entry.version}</span>
                     {entry.title}
                   </p>

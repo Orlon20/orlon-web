@@ -546,7 +546,7 @@ function PlanAllowancesForm({
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
                   {PLAN_FIELDS.map(({ key, label }) => (
                     <label key={key} className="grid gap-1 text-[11px]">
-                      <span className="text-muted-foreground truncate">{label}</span>
+                      <span className="text-muted-foreground min-w-0 truncate" title={label}>{label}</span>
                       <Input
                         type="number"
                         step={key === "imageDaily" || key === "maxTokens" ? "1" : "any"}

@@ -192,8 +192,8 @@ function viewerPlanFromKey(key: string): OrlonTier {
 }
 
 function sanitizePublicModel(m: ModelConfig, viewer: CatalogViewer): ModelConfig {
-  const companySlug = m.id === "orlon/auto" ? "orlon" : companySlugForId(m.icon, m.id)
-  const providerLabel = m.id === "orlon/auto" ? "Orlon" : companyLabelForId(m.icon ?? null, m.id)
+  const companySlug = companySlugForId(m.icon, m.id)
+  const providerLabel = companyLabelForId(m.icon ?? null, m.id)
   const description = sanitizePublicDescription(m.description)
   const tier: OrlonTier | undefined = m.orlonTier
   const viewerPlan = viewerPlanFromKey(viewer.key)
@@ -267,11 +267,8 @@ function withGpuRouterModels(
   const byName = new Map<string, number>()
 
   for (const model of merged) {
+    if (model.id === "orlon/auto") continue
     if (model.id.startsWith("martllm:") && !withinChatPrice(model.inputCost, model.outputCost)) continue
-    if (model.id === "orlon/auto") {
-      deduped.push(model)
-      continue
-    }
     // A gateway row and the native row for the same model (e.g. Qwen 3.8 27B)
     // are one entry. The name key catches pairs whose ids differ in punctuation
     // (qwen3.8-27b vs qwen-3-8-27b), matching how Orlon Code collapses them.
@@ -288,13 +285,6 @@ function withGpuRouterModels(
     if (prefersChatCandidate(model, deduped[idx])) {
       deduped[idx] = model
     }
-  }
-  // A curated catalog can contain real models without an explicit Auto row
-  // (or be empty upstream while approved gateway models still exist). Auto is
-  // built into Orlon, so add it whenever there is at least one model to pick.
-  if (deduped.length > 0 && !deduped.some((model) => model.id === "orlon/auto")) {
-    const auto = mapOrlonCodeModel({ id: "orlon/auto", name: "Orlon Auto", locked: false, tier: "free" })
-    if (auto) deduped.unshift(sanitizePublicModel(auto, viewer))
   }
   return deduped
 }
@@ -319,7 +309,7 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
   const rawName = cleanText(model.name, 120)
   const name = cleanModelDisplayName(rawName)
 
-  if (!id || !name) return null
+  if (!id || !name || id === "orlon/auto") return null
 
   const logo = cleanLogo(model.logo)
   const override = PRO_LINEUP_OVERRIDES[id]
@@ -333,7 +323,7 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
       : undefined
 
   const description = sanitizePublicDescription(cleanText(model.description, 240))
-  const companySlug = id === "orlon/auto" ? "orlon" : companySlugForId(logo, id)
+  const companySlug = companySlugForId(logo, id)
 
   return {
     id,
@@ -374,10 +364,9 @@ function mapOrlonCodeModel(item: Record<string, unknown>): ModelConfig | null {
   const id = cleanText(item.id, 160)
   const rawName = cleanText(typeof item.name === "string" ? item.name : id, 120)
   const name = cleanModelDisplayName(rawName) || id
-  if (!id || !name) return null
+  if (!id || !name || id === "orlon/auto") return null
 
-  const tier: OrlonTier | undefined =
-    id === "orlon/auto" ? "free" : normalizeTier(item.tier)
+  const tier: OrlonTier | undefined = normalizeTier(item.tier)
   const context =
     typeof item.context_length === "number" &&
     Number.isFinite(item.context_length) &&
@@ -389,12 +378,12 @@ function mapOrlonCodeModel(item: Record<string, unknown>): ModelConfig | null {
       ? (item.capabilities as Record<string, unknown>)
       : {}
   const description = sanitizePublicDescription(cleanText(item.description, 240))
-  const companySlug = id === "orlon/auto" ? "orlon" : companySlugForId(null, id)
+  const companySlug = companySlugForId(null, id)
 
   return {
     id,
     name,
-    provider: id === "orlon/auto" ? "Orlon" : companyLabelForId(null, id),
+    provider: companyLabelForId(null, id),
     providerId: companySlug,
     baseProviderId: companySlug,
     description,
@@ -406,10 +395,10 @@ function mapOrlonCodeModel(item: Record<string, unknown>): ModelConfig | null {
     icon: companySlug,
     iconUrl: companySlug && companySlug !== "orlon" ? `/api/orlon/logo/${companySlug}` : undefined,
     accessible: item.locked !== true,
-    automatic: item.automatic === true || id === "orlon/auto",
+    automatic: item.automatic === true,
     free: tier === "free" || item.free === true,
     unlimited: item.unlimited === true,
-    guestAllowed: id === "orlon/auto" || item.guestAllowed === true,
+    guestAllowed: item.guestAllowed === true,
     requiresAccount: false,
     uncensored: item.uncensored === true,
     orlonTier: tier,
@@ -475,11 +464,11 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
         .filter((model): model is ModelConfig => Boolean(model))
     }
 
-    // Guests may only use Orlon Auto and models the server marks guest-allowed
-    // (the same rule orlon.org applies). The server enforces it again.
+    // Guests may only use models the server marks guest-allowed (the same
+    // rule orlon.org applies). The server enforces it again.
     if (!viewer.token) {
       for (const model of models) {
-        if (!model.automatic && !model.guestAllowed) {
+        if (!model.guestAllowed) {
           model.accessible = false
           model.requiresAccount = true
         }

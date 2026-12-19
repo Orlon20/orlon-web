@@ -91,7 +91,6 @@ loadTs("lib/server/background.ts", "background")
 
 // Fixture mirrors the shape of https://api.orlon.org/v1/models (no network).
 const upstreamModels = [
-  { id: "orlon/auto", name: "Orlon Auto", logo: "orlon", automatic: true, locked: false, tier: "free", guestAllowed: true },
   { id: "google/gemini-free", name: "Gemini Free", logo: "google", locked: false, tier: "free", free: true, guestAllowed: true },
   { id: "openai/gpt-pro", name: "GPT Pro", logo: "openai", locked: true, tier: "pro", guestAllowed: false },
   { id: "qwen/qwen3.8-27b", name: "Qwen 3.8", logo: "qwen", locked: true, tier: "pro", guestAllowed: false },
@@ -162,13 +161,11 @@ test("locked upstream models stay visible but inaccessible", async () => {
   assert.equal(byId["openai/gpt-pro"].accessible, false)
   assert.equal(byId["qwen/qwen3.8-27b"].accessible, false)
   assert.equal(byId["anthropic/claude-plus"].accessible, true)
-  assert.equal(byId["orlon/auto"].accessible, true)
 })
 
-test("guests may use only Orlon Auto and guest-allowed models", async () => {
+test("guests may use only guest-allowed models", async () => {
   const result = await getOrlonModels(true, GUEST_VIEWER)
   const byId = Object.fromEntries(result.models.map((m) => [m.id, m]))
-  assert.equal(byId["orlon/auto"].accessible, true)
   assert.equal(byId["google/gemini-free"].accessible, true)
   assert.equal(byId["anthropic/claude-plus"].accessible, false)
   assert.equal(byId["anthropic/claude-plus"].requiresAccount, true)
@@ -211,7 +208,7 @@ test("favorites never hide non-favorited models", async () => {
   assert.equal(result.length, models.length)
 })
 
-test("favorites sort after automatic model but before the rest", async () => {
+test("favorites sort first in their saved order, before the rest", async () => {
   const { models } = await getOrlonModels(true, GUEST_VIEWER)
   const result = filterAndSortModels(
     models,
@@ -220,9 +217,8 @@ test("favorites sort after automatic model but before the rest", async () => {
     notHidden
   )
   const ids = result.map((m) => m.id)
-  assert.equal(ids[0], "orlon/auto")
-  assert.equal(ids[1], "mistral/small")
-  assert.equal(ids[2], "openai/gpt-pro")
+  assert.equal(ids[0], "mistral/small")
+  assert.equal(ids[1], "openai/gpt-pro")
 })
 
 test("unknown favorite ids are ignored", async () => {
@@ -297,7 +293,9 @@ test("an empty upstream response is reported as an error, not a successful empty
   await getOrlonModels(true, { token: null, key: "empty" })
   try {
     const emptyRes = await emptyCatalog.getOrlonModels(true, { token: null, key: "empty" })
-    assert.equal(emptyRes.models.length, 0)
+    // The static MartLLM catalog (GLM 5.3 Flash) is always merged in, so an
+    // empty upstream is an error with the local models still offered.
+    assert.ok(emptyRes.models.some((m) => m.id === "martllm:z-ai/glm-5.3-flash"))
     assert.equal(emptyRes.stale, false)
     assert.match(emptyRes.error ?? "", /empty model catalog/)
   } finally {

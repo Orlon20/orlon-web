@@ -60,7 +60,7 @@ export function AdminHeader({ home }: { home: string }) {
           <>
             <Link
               href={current?.tab.href ?? "/admin/users"}
-              className="text-muted-foreground hover:text-foreground truncate transition-colors"
+              className="text-muted-foreground hover:text-foreground min-w-0 truncate transition-colors"
             >
               {current?.area.title ?? "Accounts"}
             </Link>
@@ -69,10 +69,10 @@ export function AdminHeader({ home }: { home: string }) {
               className="text-muted-foreground/50 size-3.5 shrink-0"
               strokeWidth={2}
             />
-            <span className="truncate font-medium">@{userDetail}</span>
+            <span className="min-w-0 truncate font-medium" title={`@${userDetail}`}>@{userDetail}</span>
           </>
         ) : (
-          <span className="truncate font-medium">
+          <span className="min-w-0 truncate font-medium">
             {current?.area.title ?? "Overview"}
           </span>
         )}

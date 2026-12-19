@@ -9,6 +9,5 @@ export function modelDisplayName(
   const tail = id.split("/").pop() ?? id
   const words = tail.replace(/[-_:]+/g, " ").trim()
   if (!words) return null
-  if (/^auto$/i.test(words)) return "Orlon"
   return words.replace(/\b([a-z])/g, (c) => c.toUpperCase())
 }

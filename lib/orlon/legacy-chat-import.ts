@@ -72,7 +72,7 @@ function chatOf(value: unknown): LegacyChat | null {
   if (!isObject(value)) return null
   const id = string(value.id)
   const title = string(value.title).trim()
-  const model = string(value.model).trim() || "orlon/auto"
+  const model = string(value.model).trim() || "martllm:z-ai/glm-5.3-flash"
   const createdAt = timeOf(value.createdAt)
   const updatedAt = timeOf(value.updatedAt)
   if (

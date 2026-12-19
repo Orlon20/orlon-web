@@ -566,11 +566,11 @@ export default function AdminOverviewPage() {
                   >
                     <UserAvatar user={user} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{displayName(user)}</span>
-                      <span className="text-muted-foreground block truncate">@{user.username}</span>
+                      <span className="block truncate font-medium" title={displayName(user)}>{displayName(user)}</span>
+                      <span className="text-muted-foreground block truncate" title={`@${user.username}`}>@{user.username}</span>
                     </span>
                     <span className="text-muted-foreground shrink-0">{PLAN_LABEL[planOf(user)]}</span>
-                    <span className="text-muted-foreground w-20 shrink-0 text-right tabular-nums">
+                    <span className="text-muted-foreground shrink-0 text-right tabular-nums">
                       {formatDate(user.created)}
                     </span>
                   </Link>
@@ -661,7 +661,7 @@ export default function AdminOverviewPage() {
                   key={`${entry.t}-${index}`}
                   className="flex items-start justify-between gap-4 px-3.5 py-2"
                 >
-                  <p className="text-xs leading-4">{entry.what}</p>
+                  <p className="min-w-0 flex-1 text-xs leading-4">{entry.what}</p>
                   <span className="text-muted-foreground shrink-0 text-xs">
                     {entry.t ? formatAgo(entry.t) : ""}
                   </span>

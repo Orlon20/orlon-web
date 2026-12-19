@@ -25,16 +25,11 @@ export type HedgeOutcome = "primary" | "backup"
 export const FIRST_WORDS_HEDGE_MS = 2000
 
 /**
- * The model the backup asks. Stalls on Auto are correlated (a second Auto
- * request tends to land on the same slow provider), so Auto's backup is a
- * fast model on separate infrastructure that every account, guests included,
- * may use. A model the person chose explicitly is respected: its backup is a
- * second request to the same model.
+ * The model a hedge backup asks: the same model the person chose, so a
+ * backup never answers as a different model than the one picked.
  */
-export const AUTO_BACKUP_MODEL = "cloudflare/@cf/zai-org/glm-4.7-flash"
-
 export function hedgeBackupModel(model: string) {
-  return model === "orlon/auto" ? AUTO_BACKUP_MODEL : model
+  return model
 }
 
 /** The main route's turn ids from its held annotation lines, for cleanup. */
