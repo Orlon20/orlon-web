@@ -1,4 +1,19 @@
-# Latest deploy — 2026-12-18: lower-tier pricing fix and sidebar Plans tab
+# Latest deploy — 2026-12-18: Membership sidebar tab
+
+`orlon-v3-prod` is now `d80dedf1-d7bb-4900-b587-97a757b8e6e8`, built from `main` @ `35082fc` in a clean worktree
+(`~/.cache/orlon-deploy-membership`). Previous: `4fc9033d-7348-496a-83a0-45b5ac0482d8`.
+
+- The pricing tab in the sidebar, collapsed rail and mobile drawer is now named Membership.
+
+Checks: deploy isolation 3/3, 723/723 tests (3 skipped), tsc, `node scripts/smoke-prod.mjs` passed.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 4fc9033d-7348-496a-83a0-45b5ac0482d8 --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-18: lower-tier pricing fix and sidebar Plans tab
 
 `orlon-v3-prod` is now `4fc9033d-7348-496a-83a0-45b5ac0482d8`, built from `main` @ `5579f09` in a clean worktree
 (`~/.cache/orlon-deploy-plans`). Previous: `456a5ef6-1608-4124-b945-14b57e4cc3a9`.
