@@ -387,7 +387,9 @@ export function Create3DView() {
       await streamBuild(
         {
           prompt: `${built.prompt}${findings}`.slice(0, 990),
-          model: modelId,
+          // The default 3D choice has no row in the legacy 3D catalog, so let
+          // the 3D service pick its default instead of validating it there.
+          ...(modelId === AUTO ? {} : { model: modelId }),
           // Reasoning shares the reply budget: kept low so corrections get written.
           thinking: "low",
           mode: "review",
@@ -556,7 +558,9 @@ export function Create3DView() {
         {
           prompt: text,
           quality: editing ? undefined : quality,
-          model: useModelId,
+          // Explicit choices are forwarded exactly; the default selection
+          // omits `model` so the 3D service uses its own default model.
+          ...(useModelId === AUTO ? {} : { model: useModelId }),
           thinking: buildThinking,
           ...adultFlag(useModelId),
           ...(picture ? { image: picture } : {}),

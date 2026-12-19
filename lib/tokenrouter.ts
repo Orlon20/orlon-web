@@ -236,11 +236,15 @@ export async function fetchTokenRouterCatalog(
     return entries
   })()
   if (!opts?.force) {
-    tokenRouterCatalogInflight = load.finally(() => {
-      if (tokenRouterCatalogInflight === load) {
+    const inflight = load.finally(() => {
+      if (tokenRouterCatalogInflight === inflight) {
         tokenRouterCatalogInflight = null
       }
     })
+    // Callers handle `load`'s rejection; mark the tracking promise handled so
+    // a failed fetch cannot surface as an unhandled rejection.
+    inflight.catch(() => {})
+    tokenRouterCatalogInflight = inflight
   }
   return load
 }

@@ -69,6 +69,170 @@ function sanitizeCodeUpstreamError(raw: string, status: number): string {
   return sanitizePublicDescription(safe) || "That model couldn't finish the request. Try again."
 }
 
+const PROMPT_CACHE_FIELDS = [
+  "prompt_cache_key",
+  "prompt_cache_retention",
+  "prompt_cache_options",
+] as const
+
+/**
+ * OpenAI's `prompt_cache_*` request fields are not accepted by every upstream
+ * behind a gateway. TokenRouter/DeepSeek answers 400 `Unsupported
+ * parameter(s): prompt_cache_key`, so drop the hint instead of failing the
+ * turn; these providers still cache repeated prefixes automatically.
+ */
+function sanitizeGatewayPayload(
+  payload: Record<string, unknown>,
+  prefix: GatewayTarget["prefix"]
+): Record<string, unknown> {
+  if (prefix !== "tokenrouter:") return payload
+  let changed = false
+  const next = { ...payload }
+  for (const field of PROMPT_CACHE_FIELDS) {
+    if (field in next) {
+      delete next[field]
+      changed = true
+    }
+  }
+  return changed ? next : payload
+}
+
+function upstreamErrorDetails(text: string): { message: string; code?: string } {
+  const trimmed = text.trim()
+  if (!trimmed) return { message: "" }
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      error?: unknown
+      message?: unknown
+      code?: unknown
+    }
+    if (parsed && typeof parsed === "object") {
+      const error = parsed.error
+      if (error && typeof error === "object") {
+        const record = error as { message?: unknown; code?: unknown }
+        return {
+          message: typeof record.message === "string" ? record.message : "",
+          ...(typeof record.code === "string" && record.code
+            ? { code: record.code }
+            : {}),
+        }
+      }
+      if (typeof error === "string") {
+        return {
+          message: error,
+          ...(typeof parsed.code === "string" && parsed.code
+            ? { code: parsed.code }
+            : {}),
+        }
+      }
+      return {
+        message: typeof parsed.message === "string" ? parsed.message : "",
+        ...(typeof parsed.code === "string" && parsed.code
+          ? { code: parsed.code }
+          : {}),
+      }
+    }
+  } catch {
+    // Non-JSON body: keep a bounded excerpt for classification only.
+  }
+  return { message: trimmed.slice(0, 500) }
+}
+
+const CONTEXT_LENGTH_RE =
+  /context.{0,24}(?:length|window|limit|too long|exceed)|maximum context|too many tokens|prompt is too long|input (?:is )?too long|reduce the length|token limit/i
+
+type MappedUpstreamError = {
+  status: number
+  code: string
+  message: string
+  retryAfter?: number
+}
+
+/**
+ * Turns an upstream failure into the OpenAI-shaped error Orlon Code reads.
+ * Provider wording is never forwarded; codes follow the desktop's safe list
+ * so a route-only refusal triggers a model fallback instead of a dead end.
+ */
+function mappedUpstreamError(
+  gateway: GatewayTarget,
+  upstreamStatus: number,
+  rawMessage: string,
+  upstreamCode: string | undefined,
+  retryAfter: number | undefined
+): MappedUpstreamError {
+  if (gateway.prefix === "martllm:" && upstreamCode === "max_price_exceeded") {
+    return {
+      status: 503,
+      code: upstreamCode,
+      message:
+        "This model isn’t available within the price limit right now. Pick another model or try again later.",
+    }
+  }
+  if (upstreamStatus === 429) {
+    return {
+      status: 429,
+      code: "upstream_busy",
+      message: safeUpstreamMessage("", { status: 429 }),
+      ...(retryAfter !== undefined ? { retryAfter } : {}),
+    }
+  }
+  if (upstreamStatus === 401 || upstreamStatus === 403) {
+    return {
+      status: 502,
+      code: "upstream_auth",
+      message: safeUpstreamMessage("", { status: 502 }),
+    }
+  }
+  if (upstreamStatus === 402) {
+    return {
+      status: 502,
+      code: "upstream_credits",
+      message: safeUpstreamMessage("", { status: 402 }),
+    }
+  }
+  if (upstreamStatus === 404) {
+    return {
+      status: 404,
+      code: "model_not_allowed",
+      message: safeUpstreamMessage("", { status: 404 }),
+    }
+  }
+  if (upstreamStatus === 413) {
+    return {
+      status: 413,
+      code: "request_too_large",
+      message: safeUpstreamMessage("", { status: 413 }),
+    }
+  }
+  if (upstreamStatus === 400 || upstreamStatus === 422) {
+    if (CONTEXT_LENGTH_RE.test(rawMessage)) {
+      return {
+        status: upstreamStatus,
+        code: "context_length_exceeded",
+        message:
+          "This conversation is too long for the model. Compact the session or start a new one.",
+      }
+    }
+    return {
+      status: upstreamStatus,
+      code: "invalid_request",
+      message: safeUpstreamMessage("", { status: upstreamStatus }),
+    }
+  }
+  if (upstreamStatus >= 500 || upstreamStatus === 408) {
+    return {
+      status: upstreamStatus === 503 ? 503 : 502,
+      code: upstreamStatus === 503 ? "provider_unavailable" : "upstream",
+      message: safeUpstreamMessage("", { status: upstreamStatus }),
+    }
+  }
+  return {
+    status: upstreamStatus > 0 ? upstreamStatus : 502,
+    code: "invalid_request",
+    message: safeUpstreamMessage("", { status: upstreamStatus }),
+  }
+}
+
 function openAIError(message: string, status: number, code = "orlon_error", retryAfter?: number) {
   const headers = new Headers({ "Cache-Control": "no-store" })
   if (retryAfter !== undefined) headers.set("Retry-After", String(retryAfter))
@@ -245,7 +409,11 @@ export async function POST(
   // Preferred: stream through when the client asked for it, otherwise buffer so
   // upstream errors surface as a clean OpenAI-shaped JSON error.
   const wantsStream = payload.stream === true
-  const prepared = injectGatewayCacheControl({ ...payload, model: catalogId }, catalogId)
+  const safePayload = sanitizeGatewayPayload(
+    { ...payload, model: catalogId },
+    gateway.prefix
+  )
+  const prepared = injectGatewayCacheControl(safePayload, catalogId)
   // A named Code selection must not fail over to a different model.
   const body = JSON.stringify(gateway.prefix === "martllm:"
     ? withMartLLMMaxPrice({ ...prepared, models: [catalogId] }, effectiveTier)
@@ -286,34 +454,24 @@ export async function POST(
   if (!upstream.ok) {
     refundPromoMessage()
     const text = await upstream.text().catch(() => "")
-    let rawMessage = ""
-    let code = "upstream_error"
-    try {
-      const parsed = JSON.parse(text) as {
-        error?: { message?: string; code?: string }
-      }
-      if (parsed.error?.message) rawMessage = parsed.error.message
-      if (parsed.error?.code) code = parsed.error.code
-    } catch {
-      if (text.trim()) rawMessage = text.trim().slice(0, 500)
-    }
-    if (gateway.prefix === "martllm:" && code === "max_price_exceeded") {
-      return openAIError("This model isn’t available within the price limit right now. Pick another model or try again later.", 503, code)
-    }
-    if (upstream.status === 429) {
-      const retryAfter = upstream.headers.get("retry-after")
-      return openAIError(sanitizeCodeUpstreamError(rawMessage, 429), 429, "upstream_busy",
-        retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined)
-    }
-    const status =
-      upstream.status === 401 || upstream.status === 403
-        ? 502
-        : upstream.status
-    const normalizedStatus = status === 0 ? 502 : status
+    const details = upstreamErrorDetails(text)
+    const retryAfterHeader = upstream.headers.get("retry-after")
+    const retryAfter =
+      retryAfterHeader && /^\d+$/.test(retryAfterHeader)
+        ? Number(retryAfterHeader)
+        : undefined
+    const mapped = mappedUpstreamError(
+      gateway,
+      upstream.status,
+      details.message,
+      details.code,
+      retryAfter
+    )
     return openAIError(
-      sanitizeCodeUpstreamError(rawMessage, upstream.status),
-      normalizedStatus,
-      code
+      mapped.message,
+      mapped.status,
+      mapped.code,
+      mapped.retryAfter
     )
   }
 

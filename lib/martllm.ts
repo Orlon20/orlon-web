@@ -183,9 +183,13 @@ export async function fetchMartLLMCatalog(
     return entries
   })()
   if (!opts?.force) {
-    catalogInflight = load.finally(() => {
-      if (catalogInflight === load) catalogInflight = null
+    const inflight = load.finally(() => {
+      if (catalogInflight === inflight) catalogInflight = null
     })
+    // Callers handle `load`'s rejection; mark the tracking promise handled so
+    // a failed fetch cannot surface as an unhandled rejection.
+    inflight.catch(() => {})
+    catalogInflight = inflight
   }
   return load
 }
@@ -302,9 +306,13 @@ export async function fetchMartLLMImageCatalog(
     return entries
   })()
   if (!opts?.force) {
-    imageCatalogInflight = load.finally(() => {
-      if (imageCatalogInflight === load) imageCatalogInflight = null
+    const inflight = load.finally(() => {
+      if (imageCatalogInflight === inflight) imageCatalogInflight = null
     })
+    // Callers handle `load`'s rejection; mark the tracking promise handled so
+    // a failed fetch cannot surface as an unhandled rejection.
+    inflight.catch(() => {})
+    imageCatalogInflight = inflight
   }
   return load
 }

@@ -228,6 +228,193 @@ export function normalizeError({
     }
   }
 
+  if (
+    surface === "3d" &&
+    (normalizedCode === "guest_limited" ||
+      normalizedCode === "account_required" ||
+      has(lower, /create a free account/))
+  ) {
+    return {
+      ...base,
+      category: "auth",
+      title: "Sign in to create 3D models",
+      message: serverSentence(raw, "Create a free account to make 3D models."),
+      retry: false,
+      retryAfterMs: 0,
+      action: "signin",
+    }
+  }
+
+  // 3D models are validated against the 3D catalog, which can differ from the
+  // model list shown in the picker. An explicit model that isn't in it (or a
+  // model the plan doesn't include) cannot work by retrying.
+  if (
+    surface === "3d" &&
+    (MODEL.has(normalizedCode) ||
+      normalizedCode === "model_unavailable" ||
+      has(
+        lower,
+        /available for 3d|available on your plan|model.{0,24}(?:turned off|removed|not found|unavailable)/
+      ))
+  ) {
+    return {
+      ...base,
+      category: "model",
+      title: "That model isn't available for 3D",
+      message: serverSentence(
+        raw,
+        "It isn't available for 3D builds on your plan. Choose another model and try again."
+      ),
+      retry: false,
+      retryAfterMs: 0,
+    }
+  }
+
+  if (surface === "3d" && normalizedCode === "moderated") {
+    return {
+      ...base,
+      category: "model",
+      title: "That description can't be built",
+      message: serverSentence(raw, "Try describing something else."),
+      retry: false,
+      retryAfterMs: 0,
+      action: "edit",
+    }
+  }
+
+  if (surface === "3d" && normalizedCode === "not_found") {
+    return {
+      ...base,
+      category: "model",
+      title: "That model is gone",
+      message: serverSentence(raw, "It may have been deleted. Start a new model or try again."),
+      retry: false,
+      retryAfterMs: 0,
+    }
+  }
+
+  if (
+    surface === "3d" &&
+    (normalizedCode === "too_large" ||
+      status === 413 ||
+      has(lower, /under 1,?000|too large|too long|too big/))
+  ) {
+    return {
+      ...base,
+      category: "too_long",
+      title: "That request is too large",
+      message: serverSentence(raw, "Shorten the description or use a smaller picture, then try again."),
+      retry: false,
+      retryAfterMs: 0,
+      action: "edit",
+    }
+  }
+
+  if (
+    surface === "3d" &&
+    (normalizedCode === "bad_request" ||
+      status === 400 ||
+      status === 422 ||
+      has(lower, /describe what to build|that picture|choose an ai model|can read pictures/))
+  ) {
+    if (has(lower, /choose an ai model|read pictures/)) {
+      return {
+        ...base,
+        category: "model",
+        title: "That model can't read pictures",
+        message: serverSentence(raw, "Choose a model that can see pictures, then try again."),
+        retry: false,
+        retryAfterMs: 0,
+      }
+    }
+    if (has(lower, /picture|image|photo/)) {
+      return {
+        ...base,
+        category: "attachment",
+        title: "That picture couldn't be used",
+        message: serverSentence(raw, "That picture couldn't be read. Try another one."),
+        retry: false,
+        retryAfterMs: 0,
+        action: "edit",
+      }
+    }
+    return {
+      ...base,
+      category: "attachment",
+      title: has(lower, /describe/)
+        ? "Describe what to build"
+        : "Check the description and try again",
+      message: serverSentence(raw, "Add a short description of the model, then try again."),
+      retry: false,
+      retryAfterMs: 0,
+      action: "edit",
+    }
+  }
+
+  if (surface === "3d" && normalizedCode === "ip_limit") {
+    return {
+      ...base,
+      category: "rate_limit",
+      title: "Too much use from this network",
+      message: serverSentence(
+        raw,
+        "There has been a lot of use from this network. Try again later."
+      ),
+      retry: false,
+      retryAfterMs: 0,
+    }
+  }
+
+  if (surface === "3d" && normalizedCode === "free_capacity") {
+    return {
+      ...base,
+      category: "rate_limit",
+      title: "Free 3D builds are at capacity",
+      message: serverSentence(
+        raw,
+        "Free access is full right now. Try again after midnight UTC."
+      ),
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    }
+  }
+
+  if (surface === "3d" && normalizedCode === "global_limit") {
+    return {
+      ...base,
+      category: "provider",
+      title: "3D builds are unavailable right now",
+      message: serverSentence(
+        raw,
+        "Orlon reached its build safeguard for now. Try again later."
+      ),
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    }
+  }
+
+  if (surface === "3d" && normalizedCode === "usage_unavailable") {
+    return {
+      ...base,
+      category: "usage",
+      title: "Your build allowance is unavailable",
+      message: serverSentence(raw, "Try again in a moment."),
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    }
+  }
+
+  if (surface === "3d" && normalizedCode === "upstream") {
+    return {
+      ...base,
+      category: "provider",
+      title: "The 3D build couldn't finish",
+      message: serverSentence(raw, "The model didn't complete this build. Try again shortly."),
+      retry,
+      retryAfterMs: retryAfterFrom(raw),
+    }
+  }
+
   // A model that is no longer in the plan is not a passing outage: retrying
   // the same model cannot work, so say what to do instead.
   if (

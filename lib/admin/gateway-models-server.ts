@@ -244,9 +244,13 @@ async function getOpenRouterPriceMaps(force = false) {
     }
     return openRouterPriceCache ?? { at: 0, exact, normalized }
   })()
-  openRouterPriceInflight = load.finally(() => {
-    if (openRouterPriceInflight === load) openRouterPriceInflight = null
+  const inflight = load.finally(() => {
+    if (openRouterPriceInflight === inflight) openRouterPriceInflight = null
   })
+  // Callers handle `load`'s rejection; mark the tracking promise handled so
+  // a failed fetch cannot surface as an unhandled rejection.
+  inflight.catch(() => {})
+  openRouterPriceInflight = inflight
   return load
 }
 

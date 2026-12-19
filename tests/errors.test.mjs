@@ -220,6 +220,99 @@ test("a non-image reference for image generation says which files to remove", ()
   assert.equal(error.retry, false)
 })
 
+test("3D model availability and build validation errors explain what to fix", () => {
+  const unavailable = normalizeError({
+    surface: "3d",
+    requestId: "3d-model-plan",
+    status: 403,
+    raw: "That AI model isn’t available for 3D on your plan.",
+  })
+  assert.equal(unavailable.category, "model")
+  assert.equal(unavailable.title, "That model isn't available for 3D")
+  assert.match(unavailable.message, /available for 3D/i)
+  assert.equal(unavailable.retry, false)
+  assert.notEqual(unavailable.title, "Something went wrong")
+
+  assert.equal(
+    normalizeError({ surface: "3d", requestId: "m", code: "model_unavailable", status: 400 }).category,
+    "model"
+  )
+  assert.equal(
+    normalizeError({ surface: "3d", requestId: "moderated", code: "moderated", status: 400 }).title,
+    "That description can't be built"
+  )
+  assert.equal(
+    normalizeError({ surface: "3d", requestId: "no-prompt", status: 400, raw: "Describe what to build." }).title,
+    "Describe what to build"
+  )
+  const noVision = normalizeError({
+    surface: "3d",
+    requestId: "no-vision",
+    status: 422,
+    raw: "Choose an AI model that can read pictures.",
+  })
+  assert.equal(noVision.category, "model")
+  assert.equal(noVision.title, "That model can't read pictures")
+  const unreadable = normalizeError({
+    surface: "3d",
+    requestId: "bad-picture",
+    status: 422,
+    raw: "That picture couldn't be read. Try another one.",
+  })
+  assert.equal(unreadable.category, "attachment")
+  assert.equal(unreadable.action, "edit")
+  assert.equal(
+    normalizeError({ surface: "3d", requestId: "large", code: "too_large", status: 413 }).category,
+    "too_long"
+  )
+  assert.equal(
+    normalizeError({ surface: "3d", requestId: "gone", code: "not_found", status: 404 }).title,
+    "That model is gone"
+  )
+  assert.equal(
+    normalizeError({ surface: "3d", requestId: "guest", code: "guest_limited", status: 403 }).action,
+    "signin"
+  )
+})
+
+test("3D capacity and service failures are named instead of falling to unknown", () => {
+  const capacity = normalizeError({
+    surface: "3d",
+    requestId: "3d-free",
+    code: "free_capacity",
+    status: 429,
+    raw: "Free build access is at capacity right now. It resets at midnight UTC.",
+  })
+  assert.equal(capacity.category, "rate_limit")
+  assert.equal(capacity.title, "Free 3D builds are at capacity")
+  assert.equal(capacity.retry, true)
+
+  const ip = normalizeError({
+    surface: "3d",
+    requestId: "3d-ip",
+    code: "ip_limit",
+    status: 429,
+    raw: "There has been a lot of use from this network. Drafts still work, or try high quality again later.",
+  })
+  assert.equal(ip.category, "rate_limit")
+  assert.equal(ip.title, "Too much use from this network")
+  assert.equal(ip.retry, false)
+
+  const global = normalizeError({ surface: "3d", requestId: "3d-global", code: "global_limit", status: 503 })
+  assert.equal(global.category, "provider")
+  assert.equal(global.title, "3D builds are unavailable right now")
+  assert.equal(global.retry, true)
+
+  const usage = normalizeError({ surface: "3d", requestId: "3d-usage", code: "usage_unavailable", status: 503 })
+  assert.equal(usage.category, "usage")
+  assert.equal(usage.title, "Your build allowance is unavailable")
+
+  const upstream = normalizeError({ surface: "3d", requestId: "3d-upstream", code: "upstream", status: 502 })
+  assert.equal(upstream.category, "provider")
+  assert.equal(upstream.title, "The 3D build couldn't finish")
+  assert.equal(upstream.retry, true)
+})
+
 test("an empty image prompt is an editable image error, not unknown", () => {
   const byCode = normalizeError({
     surface: "image",

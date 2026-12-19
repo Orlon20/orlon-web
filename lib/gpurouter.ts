@@ -206,9 +206,13 @@ export async function fetchGpuRouterCatalog(
     return entries
   })()
   if (!opts?.force) {
-    gpuCatalogInflight = load.finally(() => {
-      if (gpuCatalogInflight === load) gpuCatalogInflight = null
+    const inflight = load.finally(() => {
+      if (gpuCatalogInflight === inflight) gpuCatalogInflight = null
     })
+    // Callers handle `load`'s rejection; mark the tracking promise handled so
+    // a failed fetch cannot surface as an unhandled rejection.
+    inflight.catch(() => {})
+    gpuCatalogInflight = inflight
   }
   return load
 }

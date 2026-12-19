@@ -5,6 +5,7 @@ import { readTokenRouterModelState } from "@/lib/admin/tokenrouter-model-store"
 import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
 import { fetchMartLLMCatalog } from "@/lib/martllm"
 import { fetchTokenRouterCatalog } from "@/lib/tokenrouter"
+import { resolveTokenRouterApiKey } from "@/lib/tokenrouter-server"
 import { apiFetch } from "@/lib/orlon/api-client"
 import { withinChatPrice } from "@/lib/orlon/chat-price"
 import { enabledPromo, promoLimitFor, readPromoModels } from "@/lib/orlon/promo"
@@ -122,7 +123,9 @@ export async function GET(request: Request) {
       ).catch(() => [])
     : Promise.resolve([])
   const tokenPromise = needsTokenCatalog
-    ? fetchTokenRouterCatalog(undefined, { force: refresh }).catch(() => [])
+    ? resolveTokenRouterApiKey()
+        .then((key) => fetchTokenRouterCatalog(key, { force: refresh }))
+        .catch(() => [])
     : Promise.resolve([])
 
   const [martCatalog, gpuCatalog, tokenCatalog, viewerPlan, promoModels] =

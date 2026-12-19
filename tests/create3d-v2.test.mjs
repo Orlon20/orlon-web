@@ -46,6 +46,16 @@ test("3D builds forward the exact Chat model selection, including DeepSeek 1214"
   ])
 })
 
+test("3D Creator omits the default model so the service picks its working default", () => {
+  const view = readFileSync(new URL("../app/(app)/create/3d/create3d-view.tsx", import.meta.url), "utf8")
+  // The default picker row is not in the legacy 3D catalog, so only an
+  // explicit non-default choice is sent as `model`.
+  assert.match(view, /\.\.\.\(modelId === AUTO \? \{\} : \{ model: modelId \}\)/)
+  assert.match(view, /\.\.\.\(useModelId === AUTO \? \{\} : \{ model: useModelId \}\)/)
+  assert.doesNotMatch(view, /^\s*model: useModelId,\s*$/m)
+  assert.doesNotMatch(view, /^\s*model: modelId,\s*$/m)
+})
+
 const makePart = (overrides = {}) => ({
   type: "box",
   name: "Block",
