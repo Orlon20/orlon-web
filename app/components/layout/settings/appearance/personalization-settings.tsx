@@ -10,7 +10,7 @@ import {
 } from "@/lib/user-preference-store/device-values"
 import { cn } from "@/lib/utils"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
-import { Group } from "../account/shared"
+import { Group, SETTINGS_PAGE } from "../account/shared"
 import { AdaptiveProfileSettings } from "../account/adaptive-profile-settings"
 import { useAccountMemory } from "../account/memory-settings"
 import { ToggleRow } from "./interaction-preferences"
@@ -29,7 +29,7 @@ export function PersonalizationSettings() {
   const on = enabled !== "off"
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
+    <div className={SETTINGS_PAGE}>
       <Group
         label="Custom instructions"
         footer="Saved on this device and sent with each message. Orlon follows them unless a message asks for something different."
@@ -92,6 +92,7 @@ function Field({
   multiline?: boolean
 }) {
   const id = useId()
+  const countId = `${id}-count`
   const [saved] = useDeviceValue(name)
   const [draft, setDraft] = useState<string | null>(null)
   const pending = useRef<string | null>(null)
@@ -124,7 +125,7 @@ function Field({
           {label}
         </label>
         {near && (
-          <span className="text-muted-foreground text-xs tabular-nums">
+          <span id={countId} className="text-muted-foreground text-xs tabular-nums">
             {value.length}/{limit}
           </span>
         )}
@@ -136,6 +137,7 @@ function Field({
           disabled={disabled}
           maxLength={limit}
           placeholder={placeholder}
+          aria-describedby={near ? countId : undefined}
           onChange={(event) => edit(event.target.value)}
           onBlur={commit}
           className="bg-background min-h-24 resize-y text-base leading-6 md:text-sm"
@@ -147,6 +149,7 @@ function Field({
           disabled={disabled}
           maxLength={limit}
           placeholder={placeholder}
+          aria-describedby={near ? countId : undefined}
           onChange={(event) => edit(event.target.value)}
           onBlur={commit}
           onKeyDown={(event) => {

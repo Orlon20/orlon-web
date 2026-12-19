@@ -113,7 +113,7 @@ export function AboutYouSettings({
       </p>
       {sections.map(({ key, lines }) => (
         <div key={key} className="px-4 py-3">
-          <h4 className="text-muted-foreground mb-1 text-xs font-medium">
+          <h4 className="text-muted-foreground mb-1.5 text-xs font-medium">
             {titles[key]}
           </h4>
           <ul>
@@ -148,7 +148,7 @@ export function AboutYouSettings({
           }}
         >
           <Input
-            className="bg-background min-w-0"
+            className="bg-background h-10 min-w-0 text-sm"
             aria-label="Detail to add to your profile"
             placeholder="Something to remember"
             value={draft}
@@ -175,6 +175,7 @@ export function AboutYouSettings({
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="text-muted-foreground hover:text-destructive"
                 disabled={change.isPending}
               >
                 Clear profile

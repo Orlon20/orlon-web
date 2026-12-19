@@ -15,47 +15,42 @@ import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { useRef, useState } from "react"
-import { Group, SETTINGS_ACTION, SETTINGS_CARD, SettingsSkeleton, SettingsUnavailable } from "./shared"
+import {
+  leftPercent,
+  resetText,
+  usageCountText,
+  UsageMeterBar,
+} from "../../account/usage-meter"
+import {
+  Group,
+  SETTINGS_ACTION,
+  SETTINGS_CARD,
+  SETTINGS_PAGE,
+  SettingsSkeleton,
+  SettingsUnavailable,
+} from "./shared"
 
 const shown = (period: UsagePeriod | undefined) => Boolean(period?.known)
-
-function resetText(resetsAt: number | null) {
-  if (!resetsAt) return null
-  const ms = resetsAt * (resetsAt < 1e12 ? 1000 : 1) - Date.now()
-  if (ms <= 0) return "Resets soon"
-  const totalMinutes = Math.ceil(ms / 60_000)
-  const days = Math.floor(totalMinutes / 1440)
-  const hours = Math.floor((totalMinutes % 1440) / 60)
-  if (days > 0) return `Resets in ${days}d${hours ? ` ${hours}h` : ""}`
-  if (hours > 0) return `Resets in ${hours}h`
-  return `Resets in ${Math.max(1, Math.min(59, totalMinutes))} min`
-}
-
-/** Remaining share of a period, matching the percentage the app shows ("0% left"). */
-function leftPercent(period: UsagePeriod) {
-  if (!period.known || period.percent === null) return null
-  const used = Math.min(100, Math.max(0, Math.round(period.percent)))
-  return 100 - used
-}
 
 function Meter({
   label,
   name = label,
   period,
-  count = false,
+  count,
   trailing,
 }: {
   label: string
   name?: string
   period: UsagePeriod
-  count?: boolean
+  /** True for a plain "x of y used", or a unit to label the count. */
+  count?: boolean | string
   trailing?: React.ReactNode
 }) {
   const left = leftPercent(period)
   const reset = left !== null ? resetText(period.resetsAt) : null
   const countText =
-    count && period.spent !== null && period.limit !== null && period.limit > 0
-      ? `${period.spent.toLocaleString()} of ${period.limit.toLocaleString()} used`
+    left !== null && count
+      ? usageCountText(period, typeof count === "string" ? count : undefined)
       : null
 
   return (
@@ -76,25 +71,7 @@ function Meter({
           )}
         </p>
       </div>
-      {left !== null && (
-        <div
-          className="bg-muted h-1.5 overflow-hidden rounded-full"
-          role="progressbar"
-          aria-label={`${name} left`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={left}
-          aria-valuetext={`${left}% left`}
-        >
-          <div
-            className={cn(
-              "ease-standard h-full rounded-full transition-transform duration-300 motion-reduce:transition-none",
-              left <= 10 ? "bg-destructive" : left <= 30 ? "bg-warning" : "bg-accent-brand/75"
-            )}
-            style={{ transform: `scaleX(${left / 100})`, transformOrigin: "left" }}
-          />
-        </div>
-      )}
+      {left !== null && <UsageMeterBar name={name} percent={left} />}
       {(reset || countText) && (
         <p className="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
           {reset && <span>{reset}</span>}
@@ -109,7 +86,7 @@ type DailyLine = {
   key: string
   label: string
   period: UsagePeriod
-  count?: boolean
+  count?: boolean | string
   trailing?: React.ReactNode
 }
 
@@ -140,7 +117,7 @@ function DailyUsageCard({
     <div className={cn(SETTINGS_CARD, "grid min-w-0 content-start gap-2 p-3 sm:p-4")}>
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm">
-          <span className="min-w-0 truncate">Daily usage</span>
+          <span className="min-w-0 truncate">Daily summary</span>
         </p>
         <p className="text-foreground flex min-w-0 items-baseline gap-1.5 text-lg leading-6 font-medium tabular-nums">
           {combined !== null ? (
@@ -154,34 +131,14 @@ function DailyUsageCard({
         </p>
       </div>
       {combined !== null && (
-        <div
-          className="bg-muted h-1.5 overflow-hidden rounded-full"
-          role="progressbar"
-          aria-label="Daily usage left"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={combined}
-          aria-valuetext={`${combined}% left`}
-        >
-          <div
-            className={cn(
-              "ease-standard h-full rounded-full transition-transform duration-300 motion-reduce:transition-none",
-              combined <= 10 ? "bg-destructive" : combined <= 30 ? "bg-warning" : "bg-accent-brand/75"
-            )}
-            style={{ transform: `scaleX(${combined / 100})`, transformOrigin: "left" }}
-          />
-        </div>
+        <UsageMeterBar name="Daily usage" percent={combined} />
       )}
       {known.length > 0 && (
         <div className="divide-(--edge) mt-1 flex flex-col divide-y">
           {known.map((line) => {
-            const countText =
-              line.count &&
-              line.period.spent !== null &&
-              line.period.limit !== null &&
-              line.period.limit > 0
-                ? `${line.period.spent.toLocaleString()} of ${line.period.limit.toLocaleString()}`
-                : null
+            const countText = line.count
+              ? usageCountText(line.period, typeof line.count === "string" ? line.count : undefined)
+              : null
             return (
               <div
                 key={line.key}
@@ -278,9 +235,9 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
   const promos = (data.promoModels ?? []).filter((promo) => shown(promo))
 
   return (
-    <div className="@container/usage flex flex-col gap-6 pb-8">
+    <div className={cn(SETTINGS_PAGE, "@container/usage")}>
       {promos.length > 0 && (
-        <Group label="Promotional models" className="overflow-visible border-0 bg-transparent">
+        <Group label="Promotional models" framed={false}>
           <div className="grid gap-2 @min-[32rem]/usage:grid-cols-2">
             {promos.map((promo) => {
               const model = findUsageModel(data.availableModels, promo)
@@ -290,6 +247,7 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
                   label={promo.name}
                   name={`${promo.name} promotional allowance`}
                   period={promo}
+                  count="requests"
                   trailing={
                     model && (
                       <UsageMakerIcon maker={model.maker} name={model.makerName} />
@@ -305,7 +263,7 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
       <Group
         label={signedIn ? "Daily usage" : "Guest daily usage"}
         index={promos.length > 0 ? 1 : 0}
-        className="overflow-visible border-0 bg-transparent"
+        framed={false}
       >
         <DailyUsageCard
           lines={[

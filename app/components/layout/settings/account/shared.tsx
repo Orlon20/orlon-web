@@ -4,10 +4,11 @@ import { Button } from "@/components/ui/button"
 import { EASE_STANDARD } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 import { motion, useReducedMotion } from "motion/react"
+import { useId } from "react"
 
 export const SETTINGS_CARD = "border-(--edge) bg-foreground/[0.03] rounded-xl border"
 export const SETTINGS_ACTION = "min-h-9 rounded-lg px-3.5 shadow-none pointer-coarse:min-h-11"
-export const SETTINGS_PLAIN_ROWS = "divide-border border-x-0 border-t-0 rounded-none bg-transparent"
+export const SETTINGS_PAGE = "flex flex-col gap-6 pb-8"
 
 export function Section({
   title,
@@ -77,6 +78,35 @@ export function SettingsSkeleton({ rows = 2 }: { rows?: number }) {
   )
 }
 
+/** A quiet inline empty state shared by the lists in Personalization and Memory. */
+export function SettingsEmpty({
+  icon,
+  title,
+  children,
+}: {
+  icon?: React.ReactNode
+  title: string
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="flex items-start gap-3 px-4 py-4">
+      {icon && (
+        <span className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg">
+          {icon}
+        </span>
+      )}
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{title}</p>
+        {children && (
+          <p className="text-muted-foreground mt-1 text-sm leading-5">
+            {children}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function SettingsStatus({
   title,
   children,
@@ -126,18 +156,23 @@ export function Group({
   label,
   footer,
   index = 0,
+  framed = true,
   children,
   className,
 }: {
   label?: string
   footer?: React.ReactNode
   index?: number
+  /** Set false for groups whose children are their own cards. */
+  framed?: boolean
   children: React.ReactNode
   className?: string
 }) {
   const reduceMotion = useReducedMotion()
+  const labelId = useId()
   return (
     <motion.section
+      aria-labelledby={label ? labelId : undefined}
       initial={reduceMotion ? false : { opacity: 0, y: 3 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
@@ -148,16 +183,23 @@ export function Group({
       className="flex flex-col gap-2"
     >
       {label && (
-        <h3 className="text-muted-foreground px-1 text-[13px] font-medium">
+        <h3
+          id={labelId}
+          className="text-muted-foreground px-1 text-[13px] font-medium"
+        >
           {label}
         </h3>
       )}
       <div
-        className={cn(
-          SETTINGS_CARD,
-          "divide-(--edge) flex min-w-0 flex-col divide-y overflow-hidden",
-          className
-        )}
+        className={
+          framed
+            ? cn(
+                SETTINGS_CARD,
+                "divide-(--edge) flex min-w-0 flex-col divide-y overflow-hidden",
+                className
+              )
+            : cn("flex min-w-0 flex-col", className)
+        }
       >
         {children}
       </div>

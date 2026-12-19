@@ -14,38 +14,27 @@ import {
   type UsagePeriod,
 } from "@/lib/orlon/account-provider"
 import { findUsageModel, UsageMakerIcon, UsageMakerIcons } from "@/components/common/usage-maker-icons"
-import { cn } from "@/lib/utils"
-
-function resetText(resetsAt: number | null) {
-  if (!resetsAt) return null
-  const ms = resetsAt * (resetsAt < 1e12 ? 1000 : 1) - Date.now()
-  if (ms <= 0) return "Resets soon"
-  const totalMinutes = Math.ceil(ms / 60_000)
-  const days = Math.floor(totalMinutes / 1440)
-  const hours = Math.floor((totalMinutes % 1440) / 60)
-  if (days > 0) return `Resets in ${days}d${hours ? ` ${hours}h` : ""}`
-  if (hours > 0) return `Resets in ${hours}h`
-  return `Resets in ${Math.max(1, Math.min(59, totalMinutes))} min`
-}
-
-/** Remaining share of a period, matching the percentage the app shows ("0% left"). */
-function leftPercent(period: UsagePeriod) {
-  if (!period.known || period.percent === null) return null
-  const used = Math.min(100, Math.max(0, Math.round(period.percent)))
-  return 100 - used
-}
+import {
+  leftPercent,
+  resetText,
+  usageCountText,
+  UsageMeterBar,
+} from "./usage-meter"
 
 export function UsageRow({
   label,
   period,
   trailing,
+  countUnit,
 }: {
   label: string
   period: UsagePeriod
   trailing?: React.ReactNode
+  countUnit?: string
 }) {
   const left = leftPercent(period)
   const reset = left !== null ? resetText(period.resetsAt) : null
+  const count = left !== null ? usageCountText(period, countUnit) : null
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -58,33 +47,13 @@ export function UsageRow({
         </span>
       </div>
       {left !== null && (
-        <div
-          className="bg-muted h-1 overflow-hidden rounded-full"
-          role="progressbar"
-          aria-label={`${label} left`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={left}
-          aria-valuetext={`${left}% left`}
-        >
-          <div
-            className={cn(
-              "ease-standard h-full rounded-full transition-transform duration-300 motion-reduce:transition-none",
-              left <= 10
-                ? "bg-destructive"
-                : left <= 30
-                  ? "bg-warning"
-                  : "bg-accent-brand/75"
-            )}
-            style={{
-              transform: `scaleX(${left / 100})`,
-              transformOrigin: "left",
-            }}
-          />
-        </div>
+        <UsageMeterBar name={label} percent={left} className="h-1" />
       )}
-      {left !== null && reset && (
-        <span className="text-muted-foreground text-xs">{reset}</span>
+      {(reset || count) && (
+        <span className="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
+          {reset && <span>{reset}</span>}
+          {count && <span>{count}</span>}
+        </span>
       )}
     </div>
   )
@@ -141,6 +110,7 @@ export function UsageDialog({
                       key={promo.id}
                       label={promo.name}
                       period={promo}
+                      countUnit="requests"
                       trailing={
                         model && (
                           <UsageMakerIcon maker={model.maker} name={model.makerName} />

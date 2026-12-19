@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Pencil, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { ToggleRow } from "../appearance/interaction-preferences"
-import { Group, SETTINGS_ACTION, SETTINGS_PLAIN_ROWS, SettingsStatus } from "./shared"
+import { Group, SETTINGS_ACTION, SettingsEmpty, SettingsStatus } from "./shared"
 
 const ENDPOINT = "/api/orlon/profile"
 const MAX_LINE = 160
@@ -115,7 +115,6 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
       <Group
         label="Adaptive replies"
         index={1}
-        className={SETTINGS_PLAIN_ROWS}
         footer="Orlon learns reply preferences that show up across several chats. Your rules take priority. You can edit what Orlon remembers about you in Memory."
       >
         <ToggleRow
@@ -129,7 +128,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
 
       <Group label="Your rules" index={2}>
         {yours.length > 0 && (
-          <ul className="divide-border/60 divide-y">
+          <ul className="divide-(--edge) divide-y">
             {yours.map((line) => (
               <EditableLine
                 key={line.id}
@@ -155,7 +154,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
             placeholder="Add a rule, e.g. “Use British spelling”"
             aria-label="Add a rule for how Orlon answers you"
             onChange={(event) => setDraft(event.target.value)}
-            className="bg-background h-10 text-sm"
+            className="bg-background h-10 min-w-0 text-sm"
           />
           <Button type="submit" variant="secondary" size="sm" className={SETTINGS_ACTION} disabled={busy || draft.trim().length < 3}>
             Add
@@ -165,13 +164,13 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
 
       <Group label="Learned reply preferences" index={3}>
         {learned.length === 0 ? (
-          <p className="text-muted-foreground px-4 py-4 text-sm">
+          <SettingsEmpty title="Nothing learned yet">
             {active
-              ? "Nothing yet. As you chat, Orlon will pick up how you like answers."
+              ? "As you chat, Orlon will pick up how you like answers."
               : "Turn on “Adapt to me” to let Orlon learn how you like answers."}
-          </p>
+          </SettingsEmpty>
         ) : (
-          <ul className="divide-border/60 divide-y">
+          <ul className="divide-(--edge) divide-y">
             {learned.map((line) => (
               <EditableLine
                 key={line.id}
@@ -185,7 +184,7 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
           </ul>
         )}
         {learning.length > 0 && (
-          <p className="text-muted-foreground border-border/60 border-t px-4 py-3 text-xs leading-5">
+          <p className="text-muted-foreground border-(--edge) border-t px-4 py-3 text-xs leading-5">
             Still unsure about: {learning.map((line) => line.text.replace(/[.:].*$/, "").toLowerCase()).join("; ")}.
           </p>
         )}
@@ -193,7 +192,13 @@ export function AdaptiveProfileSettings({ accountKey, memoryEnabled }: { account
           <div className="flex justify-end px-3 py-2">
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button type="button" variant="ghost" size="sm" disabled={busy}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground hover:text-destructive"
+                  disabled={busy}
+                >
                   Reset what Orlon learned
                 </Button>
               </AlertDialogTrigger>

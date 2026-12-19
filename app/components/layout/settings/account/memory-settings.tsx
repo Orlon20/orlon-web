@@ -24,6 +24,7 @@ import {
   writeClientMemoryPreferences,
 } from "@/lib/orlon/client-memory"
 import type { AccountMemory, MemoryPreferences, SavedMemory } from "@/lib/orlon/memory"
+import { cn } from "@/lib/utils"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bookmark, Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
@@ -31,7 +32,9 @@ import { ToggleRow } from "../appearance/interaction-preferences"
 import { AboutYouSettings } from "./about-you-settings"
 import {
   Group,
-  SETTINGS_PLAIN_ROWS,
+  SETTINGS_ACTION,
+  SETTINGS_PAGE,
+  SettingsEmpty,
   SettingsSkeleton,
   SettingsUnavailable,
 } from "./shared"
@@ -162,10 +165,10 @@ export function MemorySettings() {
   if (isInitializing || (signedIn && memory.isPending)) return <SettingsSkeleton />
   if (!signedIn) {
     return (
-      <Group label="Personalization">
-        <p className="text-muted-foreground px-4 py-4 text-sm">
-          Sign in to save useful details and preferences across chats.
-        </p>
+      <Group label="Memory">
+        <SettingsEmpty title="Sign in to use memory">
+          Save useful details and preferences across chats.
+        </SettingsEmpty>
       </Group>
     )
   }
@@ -182,8 +185,8 @@ export function MemorySettings() {
 
   const { enabled, history_enabled: history, items } = memory.data
   return (
-    <div className="flex flex-col gap-7 pb-4">
-      <Group label="Memory controls" className={SETTINGS_PLAIN_ROWS}>
+    <div className={SETTINGS_PAGE}>
+      <Group label="Memory controls">
         <ToggleRow
           title="Saved memory"
           description="Save useful details and preferences for future chats."
@@ -204,7 +207,7 @@ export function MemorySettings() {
 
       {username && <AboutYouSettings key={username} accountKey={username} enabled={enabled} />}
 
-      <Group label="Saved memories" index={1}>
+      <Group label="Saved memories" index={2}>
         {enabled && (
           <form
             onSubmit={(e) => {
@@ -213,14 +216,14 @@ export function MemorySettings() {
               if (value.length < 3 || change.isPending) return
               change.mutate({ addText: value })
             }}
-            className="border-border/60 flex items-center gap-2 border-b px-4 py-3"
+            className="flex items-center gap-2 px-4 py-3"
           >
             <Input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Add something to remember (e.g. Call me Alex, prefer TypeScript)..."
               maxLength={180}
-              className="h-9 flex-1 text-sm"
+              className="bg-background h-10 min-w-0 flex-1 text-sm"
               aria-label="Add memory"
             />
             <Button
@@ -228,27 +231,22 @@ export function MemorySettings() {
               size="sm"
               variant="secondary"
               disabled={draft.trim().length < 3 || change.isPending}
-              className="h-9 shrink-0 rounded-full px-3.5"
+              className={cn(SETTINGS_ACTION, "shrink-0")}
             >
-              <Plus className="size-3.5" />
+              <Plus className="size-3.5" aria-hidden="true" />
               Add
             </Button>
           </form>
         )}
         {items.length === 0 ? (
-          <div className="flex items-start gap-3 px-4 py-4">
-            <span className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg">
-              <Bookmark aria-hidden="true" className="size-4" strokeWidth={1.8} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-medium">No saved memories yet</p>
-              <p className="text-muted-foreground mt-1 text-sm leading-5">
-                {enabled
-                  ? "As you chat, Orlon saves preferences and details here automatically."
-                  : "Turn on saved memory to start saving details."}
-              </p>
-            </div>
-          </div>
+          <SettingsEmpty
+            icon={<Bookmark aria-hidden="true" className="size-4" strokeWidth={1.8} />}
+            title="No saved memories yet"
+          >
+            {enabled
+              ? "As you chat, Orlon saves preferences and details here automatically."
+              : "Turn on saved memory to start saving details."}
+          </SettingsEmpty>
         ) : (
           <>
             {!enabled && (
@@ -256,7 +254,7 @@ export function MemorySettings() {
                 Memory is paused. You can still review or delete saved details.
               </p>
             )}
-            <ul className="divide-border/60 divide-y">
+            <ul className="divide-(--edge) divide-y">
               {items.map((item) => (
                 <li key={item.id} className="flex items-center gap-2 py-2 ps-4 pe-2.5">
                   <div className="min-w-0 flex-1 py-1.5">
@@ -282,7 +280,13 @@ export function MemorySettings() {
             <div className="flex justify-end px-3 py-2">
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button type="button" variant="ghost" size="sm" disabled={change.isPending}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-destructive"
+                    disabled={change.isPending}
+                  >
                     Delete all memories
                   </Button>
                 </AlertDialogTrigger>
