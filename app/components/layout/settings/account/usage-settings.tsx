@@ -105,6 +105,108 @@ function Meter({
   )
 }
 
+type DailyLine = {
+  key: string
+  label: string
+  period: UsagePeriod
+  count?: boolean
+  trailing?: React.ReactNode
+}
+
+/**
+ * One daily summary bar: the shared allowance, images and 3D builds all reset
+ * together, so they share a single meter (whichever has the least left) with a
+ * compact breakdown of each allowance under it.
+ */
+function DailyUsageCard({
+  lines,
+}: {
+  lines: DailyLine[]
+}) {
+  const known = lines
+    .map((line) => ({ ...line, left: leftPercent(line.period) }))
+    .filter((line): line is DailyLine & { left: number } => line.left !== null)
+  const combined = known.length
+    ? Math.min(...known.map((line) => line.left))
+    : null
+  const reset = resetText(
+    known
+      .map((line) => line.period.resetsAt)
+      .filter((value): value is number => value !== null)
+      .sort((a, b) => a - b)[0] ?? null
+  )
+
+  return (
+    <div className={cn(SETTINGS_CARD, "grid min-w-0 content-start gap-2 p-3 sm:p-4")}>
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm">
+          <span className="min-w-0 truncate">Daily usage</span>
+        </p>
+        <p className="text-foreground flex min-w-0 items-baseline gap-1.5 text-lg leading-6 font-medium tabular-nums">
+          {combined !== null ? (
+            <>
+              {combined}%
+              <span className="text-muted-foreground text-xs font-normal">left</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground text-sm">Unavailable</span>
+          )}
+        </p>
+      </div>
+      {combined !== null && (
+        <div
+          className="bg-muted h-1.5 overflow-hidden rounded-full"
+          role="progressbar"
+          aria-label="Daily usage left"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={combined}
+          aria-valuetext={`${combined}% left`}
+        >
+          <div
+            className={cn(
+              "ease-standard h-full rounded-full transition-transform duration-300 motion-reduce:transition-none",
+              combined <= 10 ? "bg-destructive" : combined <= 30 ? "bg-warning" : "bg-accent-brand/75"
+            )}
+            style={{ transform: `scaleX(${combined / 100})`, transformOrigin: "left" }}
+          />
+        </div>
+      )}
+      {known.length > 0 && (
+        <div className="divide-(--edge) mt-1 flex flex-col divide-y">
+          {known.map((line) => {
+            const countText =
+              line.count &&
+              line.period.spent !== null &&
+              line.period.limit !== null &&
+              line.period.limit > 0
+                ? `${line.period.spent.toLocaleString()} of ${line.period.limit.toLocaleString()}`
+                : null
+            return (
+              <div
+                key={line.key}
+                className="flex min-w-0 items-baseline justify-between gap-x-3 py-1.5 text-xs"
+              >
+                <span className="text-muted-foreground flex min-w-0 items-center gap-1.5">
+                  <span className="min-w-0 truncate">{line.label}</span>
+                  {line.trailing}
+                </span>
+                <span className="text-foreground shrink-0 tabular-nums">
+                  {line.left}% left
+                  {countText && (
+                    <span className="text-muted-foreground"> · {countText}</span>
+                  )}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {reset && <p className="text-muted-foreground text-xs">{reset}</p>}
+    </div>
+  )
+}
+
 /** Live allowances from Orlon; rows the server doesn't report are omitted. */
 export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
   const { account } = useOrlonAccount()
@@ -205,38 +307,46 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
         index={promos.length > 0 ? 1 : 0}
         className="overflow-visible border-0 bg-transparent"
       >
-        <div className="grid gap-2 @min-[32rem]/usage:grid-cols-2">
-          <Meter
-            label="Shared daily allowance"
-            name="Shared daily allowance"
-            period={data.day}
-            trailing={<UsageMakerIcons models={data.availableModels} />}
-          />
-          {shown(pictures) && (
-            <Meter
-              label={`Images ${picturesLabel.toLowerCase()}`}
-              name={`Images ${picturesLabel.toLowerCase()}`}
-              period={pictures}
-              count
-            />
-          )}
-          {shown(data.models3d?.high) && (
-            <Meter
-              label="High quality 3D today"
-              name="High quality 3D models today"
-              period={data.models3d!.high}
-              count
-            />
-          )}
-          {shown(data.models3d?.drafts) && (
-            <Meter
-              label="3D drafts today"
-              name="3D drafts today"
-              period={data.models3d!.drafts}
-              count
-            />
-          )}
-        </div>
+        <DailyUsageCard
+          lines={[
+            {
+              key: "shared",
+              label: "Shared allowance",
+              period: data.day,
+              trailing: <UsageMakerIcons models={data.availableModels} />,
+            },
+            ...(shown(pictures)
+              ? [
+                  {
+                    key: "images",
+                    label: `Images ${picturesLabel.toLowerCase()}`,
+                    period: pictures,
+                    count: true,
+                  },
+                ]
+              : []),
+            ...(shown(data.models3d?.high)
+              ? [
+                  {
+                    key: "3d-high",
+                    label: "High quality 3D today",
+                    period: data.models3d!.high,
+                    count: true,
+                  },
+                ]
+              : []),
+            ...(shown(data.models3d?.drafts)
+              ? [
+                  {
+                    key: "3d-drafts",
+                    label: "3D drafts today",
+                    period: data.models3d!.drafts,
+                    count: true,
+                  },
+                ]
+              : []),
+          ]}
+        />
       </Group>
 
       {signedIn && data.streak && (
