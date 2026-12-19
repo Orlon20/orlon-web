@@ -1,4 +1,20 @@
-# Latest deploy — 2026-12-18: Daily usage section
+# Latest deploy — 2026-12-18: one combined Daily usage bar
+
+`orlon-v3-prod` is now `456a5ef6-1608-4124-b945-14b57e4cc3a9`, built from `main` @ `81c0fd3` in a clean worktree
+(`~/.cache/orlon-deploy-usage2`). Previous: `259807ce-7107-400a-8699-1727d3d27695`.
+
+- Daily usage is one card with a single combined progress bar (limited by the allowance with the least left) and a
+  breakdown of shared allowance, images and 3D builds underneath.
+
+Checks: deploy isolation 3/3, 723/723 tests (3 skipped), tsc, `node scripts/smoke-prod.mjs` passed.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 259807ce-7107-400a-8699-1727d3d27695 --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-18: Daily usage section
 
 `orlon-v3-prod` is now `259807ce-7107-400a-8699-1727d3d27695`, built from `main` @ `78e9ea6` in a clean worktree
 (`~/.cache/orlon-deploy-usage`). Previous: `86e959e3-2fb4-433d-9bca-f37dff417cbb`.
