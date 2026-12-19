@@ -1,3 +1,20 @@
+# Deploy — 2026-12-19: 3D Creator default model fix, TokenRouter Code gateway fixes
+
+| Worker | Active version | Source | Previous version |
+|---|---|---|---|
+| `orlon-v3-prod` | `80709354-08d3-4ccb-a7c3-5bc4a63af2dd` | clean worktree `~/.cache/orlon-deploy-polish` @ `5d9dc62` | `5d859d60-2767-4cee-9178-23a854947596` |
+
+- 3D Creator omits the default picker model (not present in the legacy 3D catalog) and normalizes 3D availability, validation, capacity, and provider errors.
+- Orlon Code gateway resolves the dashboard TokenRouter key for catalog fetches, strips unsupported `prompt_cache_*` request fields for TokenRouter, and maps upstream failures to desktop-safe codes without provider text.
+- Fixed unhandled rejected promises in gateway catalog and metadata fetchers.
+- Checks: web `npm test` 760 pass / 3 skipped / 0 fail; `npx tsc --noEmit` clean; ESLint clean for changed code; production build + deploy; `scripts/smoke-prod.mjs` passed.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 5d859d60-2767-4cee-9178-23a854947596 --name orlon-v3-prod
+```
+
+---
+
 # Latest deploy — 2026-12-19: memory and preference state hardening
 
 `orlon-v3-prod` is now `d479c8fd-a7ac-4cb5-bc68-1974fea658b3`, built from `main` @ `039dc45` in a clean worktree
