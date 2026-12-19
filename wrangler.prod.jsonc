@@ -28,12 +28,6 @@
       "binding": "API",
       "service": "quark-proxy",
     },
-    {
-      // Private metered MartLLM entrypoint used by the proxy's service binding.
-      "binding": "METERED_DEEPSEEK_CHAT",
-      "service": "orlon-v3-prod",
-      "entrypoint": "MeteredDeepSeekChat",
-    },
   ],
   "ratelimits": [
     {
