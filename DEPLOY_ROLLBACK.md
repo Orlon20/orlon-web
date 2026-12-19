@@ -1,4 +1,30 @@
-# Latest deploy — 2026-12-19: suggestion pill hover tint is instant
+# Latest deploy — 2026-12-19: memory and preference state hardening
+
+`orlon-v3-prod` is now `d479c8fd-a7ac-4cb5-bc68-1974fea658b3`, built from `main` @ `039dc45` in a clean worktree
+(`~/.cache/orlon-deploy-polish`). Previous: `bd877186-4868-49a7-b7fb-7a56c2250b5e`.
+
+- Chat and Settings now share one account memory scope (`user-<username>` / `guest`); name/fact extraction and
+  forget parsing no longer capture ordinary facts or oversized filler, and delete/clear/forget only remove the
+  intended notes.
+- Memory PATCH/DELETE return 503 when the cloud store is unreachable (GET can still fall back to on-device),
+  Settings mirrors local changes only after the server succeeds, and browser local notes are ignored when the
+  server explicitly reports memory off.
+- Preferences fall back to an account-scoped, validated local key; authenticated writes are serialized per
+  account with per-key version guards, and guest layout/cookie mirrors never leak into account-scoped copies.
+- About-you handles non-JSON 422 responses; MartLLM catalog tests fail if the static catalog is empty and check
+  namespaced id collisions directly.
+
+Checks: clean-worktree tests 764 pass (3 skipped), tsc, deploy isolation 3/3, production build + deploy,
+`node scripts/smoke-prod.mjs` passed. The working tree's in-progress usage-reservation/API-spend changes were
+kept out of this commit; only the audit fixes were staged. Visual check not run (Chrome DevTools unavailable).
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback bd877186-4868-49a7-b7fb-7a56c2250b5e --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-19: suggestion pill hover tint is instant
 
 `orlon-v3-prod` is now `bd877186-4868-49a7-b7fb-7a56c2250b5e`, built from `main` @ `8d7f84c` in a clean worktree
 (`~/.cache/orlon-deploy-polish`). Previous: `b2019748-da3d-4fea-94d1-67e15b328b26`.
