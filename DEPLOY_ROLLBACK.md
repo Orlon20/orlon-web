@@ -1,6 +1,28 @@
-# Latest deploy — 2026-12-19: model selector loading placeholder shaped like the label
+# Latest deploy — 2026-12-19: settings, usage and selector UI polish
 
-`orlon-v3-prod` is now `201c720e-2c0d-4fd0-82eb-b5e13e618a3c`, built from `main` @ `f2ccdaf` in a clean worktree
+`orlon-v3-prod` is now `b2019748-da3d-4fea-94d1-67e15b328b26`, built from `main` @ `21640cc` in a clean worktree
+(`~/.cache/orlon-deploy-polish`). Previous: `201c720e-2c0d-4fd0-82eb-b5e13e618a3c`.
+
+- Usage settings: every allowance shares one card shell with a larger remaining-share figure, a calmer promo grid,
+  icon tiles for streak and banked resets, a tidier reset confirmation and a clearer Compare plans link.
+- Settings panels: shared add form and error banner across Memory, About you and Adaptive replies; hoverable list
+  rows, consistent danger-action styling, icons for empty states.
+- Selector: model-row-shaped loading skeleton in the menu; usage dialog gets a plan pill, 1.5px meters and calmer
+  skeleton rows.
+
+Checks: clean-worktree tests 758 pass (3 skipped), tsc, production build + deploy, `node scripts/smoke-prod.mjs`
+passed. Visual check not run (Chrome DevTools still unavailable). The working tree's in-progress API spend view
+changes were kept out of this commit; the usage/selector polish was committed against `main` without them.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 201c720e-2c0d-4fd0-82eb-b5e13e618a3c --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-19: model selector loading placeholder shaped like the label
+
+`orlon-v3-prod` is `201c720e-2c0d-4fd0-82eb-b5e13e618a3c`, built from `main` @ `f2ccdaf` in a clean worktree
 (`~/.cache/orlon-deploy-polish`). Previous: `5d016f01-1c57-43d9-ae23-61c787d7639d`.
 
 - Selector loading placeholder now mirrors the real label footprint (small rounded icon block + text bar) instead
