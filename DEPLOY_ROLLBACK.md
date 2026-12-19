@@ -1,4 +1,27 @@
-# Latest deploy — 2026-12-19: retired Auto label, maker logos, metered backups, settings polish
+# Latest deploy — 2026-12-19: model selector no longer flashes the default model on chat reload
+
+`orlon-v3-prod` is now `5d016f01-1c57-43d9-ae23-61c787d7639d`, built from `main` @ `8434f09` in a clean worktree
+(`~/.cache/orlon-deploy-polish`). Previous: `c914f9fc-3e94-4b0f-84fe-6a54a4810977`.
+
+- While a saved chat is loading, `selectedModel` is only the default fallback (GLM 5.3 Flash). The picker now
+  stays in a neutral loading skeleton until the chat's real model arrives, instead of briefly painting the live
+  default entry (label + Z.ai logo).
+- The picker remembers its label per chat (`orlon:model-label:<chatId>`) as well as globally, so reloads show that
+  chat's last label from the first frame.
+
+Checks: clean-worktree tests 758 pass (3 skipped), tsc, production build + deploy, `node scripts/smoke-prod.mjs`
+passed. Live `/api/models` unchanged: 10 rows, no `orlon/auto`, GLM 5.3 Flash present, every row has `iconUrl`.
+Visual check of the reload transition was not run (no Chrome DevTools connection this session).
+Note: D1 `martllm_models` still has `martllm:deepseek/deepseek-v4.1-flash-1214` and
+`martllm:z-ai/glm-5.3-flash` at tier `off`; re-enable in Admin → Models to serve them.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback c914f9fc-3e94-4b0f-84fe-6a54a4810977 --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-19: retired Auto label, maker logos, metered backups, settings polish
 
 `orlon-v3-prod` is now `c914f9fc-3e94-4b0f-84fe-6a54a4810977`, built from `main` @ `e3932c2` in a clean worktree
 (`~/.cache/orlon-deploy-polish`). Previous: `b661e285-fe37-43ef-b9ed-da8ac4927ec6`.
