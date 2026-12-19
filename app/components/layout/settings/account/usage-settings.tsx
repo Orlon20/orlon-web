@@ -201,17 +201,41 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
       )}
 
       <Group
-        label={signedIn ? "Shared allowance" : "Guest allowance"}
+        label={signedIn ? "Daily usage" : "Guest daily usage"}
         index={promos.length > 0 ? 1 : 0}
         className="overflow-visible border-0 bg-transparent"
       >
-        <div className="grid gap-2">
+        <div className="grid gap-2 @min-[32rem]/usage:grid-cols-2">
           <Meter
             label="Shared daily allowance"
             name="Shared daily allowance"
             period={data.day}
             trailing={<UsageMakerIcons models={data.availableModels} />}
           />
+          {shown(pictures) && (
+            <Meter
+              label={`Images ${picturesLabel.toLowerCase()}`}
+              name={`Images ${picturesLabel.toLowerCase()}`}
+              period={pictures}
+              count
+            />
+          )}
+          {shown(data.models3d?.high) && (
+            <Meter
+              label="High quality 3D today"
+              name="High quality 3D models today"
+              period={data.models3d!.high}
+              count
+            />
+          )}
+          {shown(data.models3d?.drafts) && (
+            <Meter
+              label="3D drafts today"
+              name="3D drafts today"
+              period={data.models3d!.drafts}
+              count
+            />
+          )}
         </div>
       </Group>
 
@@ -229,25 +253,6 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
             <p className="text-muted-foreground basis-full text-xs">
               Get a reply in Orlon Chat or Code to count today.
             </p>
-          </div>
-        </Group>
-      )}
-
-      {shown(pictures) && (
-        <Group label="Images" index={1} className="overflow-visible border-0 bg-transparent">
-          <Meter label={picturesLabel} name={`Images ${picturesLabel.toLowerCase()}`} period={pictures} count />
-        </Group>
-      )}
-
-      {(shown(data.models3d?.high) || shown(data.models3d?.drafts)) && (
-        <Group label="3D models" index={2} className="overflow-visible border-0 bg-transparent">
-          <div className="grid gap-2 @min-[32rem]/usage:grid-cols-2">
-            {shown(data.models3d?.high) && (
-              <Meter label="High quality today" name="High quality 3D models today" period={data.models3d!.high} count />
-            )}
-            {shown(data.models3d?.drafts) && (
-              <Meter label="Drafts today" name="3D drafts today" period={data.models3d!.drafts} count />
-            )}
           </div>
         </Group>
       )}
