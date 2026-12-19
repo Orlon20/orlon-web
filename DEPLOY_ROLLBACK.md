@@ -1,4 +1,22 @@
-# Latest deploy — 2026-12-18: contextless edit fix and Auto routing
+# Latest deploy — 2026-12-18: pricing polish, promo requests, shared curation
+
+`orlon-v3-prod` is now `86e959e3-2fb4-433d-9bca-f37dff417cbb`, built from `main` @ `3a78f03` in a clean worktree
+(`~/.cache/orlon-deploy-20261218b`) with reflinked `node_modules`. Previous: `6804674c-1ff6-4c0f-bccc-bfb60dee08c8`.
+
+- Pricing: Free is always shown as Included (never "Manage on Ko-fi"); 3-column plan grid; accurate Ko-fi email
+  verification copy for active members.
+- Promotional model allowances are labelled and counted in requests across admin, usage meters, Code errors and proxy.
+- Also includes shared Chat/Code model curation and Auto fallback.
+
+Checks: deploy isolation 3/3, 723/723 tests (3 skipped), tsc, `node scripts/smoke-prod.mjs` passed.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 6804674c-1ff6-4c0f-bccc-bfb60dee08c8 --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-18: contextless edit fix and Auto routing
 
 `orlon-v3-prod` is now `abe0b206-22d1-4369-9ea3-622ffbbbbdf8`, built from `main` @ `5bc9a5e` in a clean worktree
 (`~/.cache/orlon-deploy-20261218`) with reflinked `node_modules`. The working folder's uncommitted changes (promo
