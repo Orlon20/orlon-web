@@ -55,6 +55,13 @@ export async function getEffectiveApiKey(
           .catch(() => null)
       : null
 
+  const tokenrouterKey =
+    provider === "tokenrouter"
+      ? await import("./admin/tokenrouter-key-store.ts")
+          .then((m) => m.dashboardTokenRouterKey())
+          .catch(() => null)
+      : null
+
   const envKeyMap: Record<ProviderWithoutOllama, string | undefined> = {
     openai: env.OPENAI_API_KEY,
     mistral: env.MISTRAL_API_KEY,
@@ -64,6 +71,7 @@ export async function getEffectiveApiKey(
     xai: env.XAI_API_KEY,
     "gpu-router": gpuRouterKey || env.GPU_ROUTER_API_KEY || undefined,
     martllm: martllmKey || env.MARTLLM_API_KEY || undefined,
+    tokenrouter: tokenrouterKey || env.TOKENROUTER_API_KEY || undefined,
   }
 
   return envKeyMap[provider] || null

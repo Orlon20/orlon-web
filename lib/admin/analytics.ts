@@ -421,6 +421,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   upstage: "Upstage",
   "gpu-router": "GPU Router",
   martllm: "MartLLM",
+  tokenrouter: "TokenRouter",
   cloudflare: "Cloudflare",
   orlon: "Orlon",
   perception: "Perception",
@@ -432,6 +433,7 @@ export function providerName(id: string, explicit?: string) {
   if (explicit) return explicit
   if (id.startsWith("gpurouter:")) return "GPU Router"
   if (id.startsWith("martllm:")) return "MartLLM"
+  if (id.startsWith("tokenrouter:")) return "TokenRouter"
   const prefix = id.split("/")[0]?.toLowerCase() || "other"
   return PROVIDER_NAMES[prefix] || prefix
 }

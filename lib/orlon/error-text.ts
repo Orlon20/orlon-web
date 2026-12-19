@@ -60,7 +60,7 @@ function isProductMessage(text: string): boolean {
   if (!text || text.length > 180) return false
   if (/[{}[\]<>]/.test(text)) return false
   if (
-    /\b(?:https?:\/\/|traceback|stack|error code|request[_ ]id|chatcmpl-|cmpl-|req_|model:|provider|anthropic|openai|deepseek|openrouter|tokenharbor|martllm|gpurouter|refuseless|fireworks|together|groq|replicate|bedrock|vertex|cloudflare|wallet balance|credit balance|insufficient balance|insufficient[_ ]quota|billing|hold a pass|top up|api[_ -]?key|api-keys|no active plan|official price|no provider is selling|organization|upstream|gateway|econnrefused|etimedout|socket hang up)\b/i.test(
+    /\b(?:https?:\/\/|traceback|stack|error code|request[_ ]id|chatcmpl-|cmpl-|req_|model:|provider|anthropic|openai|deepseek|openrouter|tokenharbor|martllm|gpurouter|tokenrouter|refuseless|fireworks|together|groq|replicate|bedrock|vertex|cloudflare|wallet balance|credit balance|insufficient balance|insufficient[_ ]quota|billing|hold a pass|top up|api[_ -]?key|api-keys|no active plan|official price|no provider is selling|organization|upstream|gateway|econnrefused|etimedout|socket hang up)\b/i.test(
       text
     )
   )

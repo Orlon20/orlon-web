@@ -30,6 +30,13 @@ import {
   readMartLLMKeyRecord,
   saveMartLLMKey,
 } from "@/lib/admin/martllm-key-store"
+import {
+  deleteTokenRouterKey,
+  TOKENROUTER_PLATFORM_KEY_NAME,
+  tokenrouterKeyView,
+  readTokenRouterKeyRecord,
+  saveTokenRouterKey,
+} from "@/lib/admin/tokenrouter-key-store"
 import { pingGpuRouter } from "@/lib/gpurouter"
 import { resolveGpuRouterApiKey } from "@/lib/gpurouter-server"
 import {
@@ -48,10 +55,20 @@ import {
   removeMartLLMModel,
   setMartLLMRemovedList,
 } from "@/lib/admin/martllm-model-store"
+import {
+  approveTokenRouterModel,
+  dismissTokenRouterModel,
+  editTokenRouterModel,
+  readTokenRouterModelState,
+  removeTokenRouterModel,
+  setTokenRouterRemovedList,
+} from "@/lib/admin/tokenrouter-model-store"
 import type { GatewayApprovedModel, GatewayModelState } from "@/lib/admin/gateway-model-store"
 import { fetchEnrichedGpuRouterCatalog } from "@/lib/admin/gateway-models-server"
 import { fetchMartLLMCatalog, pingMartLLM } from "@/lib/martllm"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
+import { fetchTokenRouterCatalog, pingTokenRouter } from "@/lib/tokenrouter"
+import { resolveTokenRouterApiKey } from "@/lib/tokenrouter-server"
 import { invalidateOrlonCatalog } from "@/lib/orlon/catalog"
 import { invalidatePromoCache } from "@/lib/orlon/promo"
 import { NextRequest, NextResponse } from "next/server"
@@ -62,6 +79,7 @@ const MAX_BODY = 1_000_000
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"])
 const GPU_ROUTER_CHECK_MODEL = "openai/gpt-4.1-mini"
 const MARTLLM_CHECK_MODEL = "google/gemini-3.1-flash-lite"
+const TOKENROUTER_CHECK_MODEL = "openai/gpt-4.1-mini"
 
 type PlatformKeyView = {
   name: string
@@ -288,6 +306,105 @@ async function handleMartLLMPlatformKey(
   return null
 }
 
+/**
+ * TokenRouter is not known to the upstream console either, so its platform
+ * key gets the same local handling as GPU Router and MartLLM (see above).
+ */
+async function handleTokenRouterPlatformKey(
+  request: NextRequest,
+  method: string,
+  path: string,
+  body: string | undefined
+): Promise<NextResponse | null> {
+  const isList = path === "/platform-keys"
+  const isCheck = path === "/platform-keys/check"
+  if (!isList && !isCheck) return null
+  if (method === "GET") return null
+
+  if (method === "POST" && isList) {
+    const payload = parseBodyJson(body)
+    if (payload.name !== TOKENROUTER_PLATFORM_KEY_NAME) return null
+    const value = typeof payload.value === "string" ? payload.value : ""
+    if (!value.trim()) {
+      return authJson({ error: "Paste the TokenRouter key first." }, 400)
+    }
+    try {
+      const record = await saveTokenRouterKey(value)
+      return authJson(
+        {
+          ok: true,
+          name: TOKENROUTER_PLATFORM_KEY_NAME,
+          source: "dashboard",
+          lastFour: record.lastFour,
+          changedAt: record.changedAt,
+        },
+        200
+      )
+    } catch (error) {
+      return authJson(
+        {
+          error:
+            error instanceof Error
+              ? error.message
+              : "Couldn’t save that key. Try again.",
+        },
+        400
+      )
+    }
+  }
+
+  if (method === "DELETE" && isList) {
+    const name = request.nextUrl.searchParams.get("name")
+    if (name !== TOKENROUTER_PLATFORM_KEY_NAME) return null
+    const existed = await deleteTokenRouterKey().catch(() => false)
+    return authJson(
+      { ok: true, name: TOKENROUTER_PLATFORM_KEY_NAME, removed: existed },
+      200
+    )
+  }
+
+  if (method === "POST" && isCheck) {
+    const payload = parseBodyJson(body)
+    if (payload.name !== TOKENROUTER_PLATFORM_KEY_NAME) return null
+    const candidate = typeof payload.value === "string" ? payload.value.trim() : ""
+    const key = candidate || (await resolveTokenRouterApiKey())
+    if (!key) {
+      return authJson(
+        {
+          ok: false,
+          detail:
+            "No TokenRouter key is set. Add one here, or set TOKENROUTER_API_KEY on the server.",
+        },
+        200
+      )
+    }
+    try {
+      const { text, model } = await pingTokenRouter(TOKENROUTER_CHECK_MODEL, key)
+      void text
+      return authJson(
+        {
+          ok: true,
+          detail: `This key works — TokenRouter answered with ${model}.`,
+        },
+        200
+      )
+    } catch (error) {
+      return authJson(
+        {
+          ok: false,
+          detail:
+            error instanceof Error
+              ? error.message
+              : "TokenRouter didn’t answer. Check the key and try again.",
+        },
+        200
+      )
+    }
+  }
+
+  return null
+}
+
 const GATEWAY_TIERS = new Set(["free", "plus", "pro", "off"])
 
 type GatewayCatalogItem = {
@@ -303,9 +420,9 @@ type GatewayCatalogItem = {
 }
 
 type GatewayDefinition = {
-  prefix: "martllm:" | "gpurouter:"
-  providerName: "MartLLM" | "GPU Router"
-  sourceApi: "via MartLLM" | "via GPU Router"
+  prefix: "martllm:" | "gpurouter:" | "tokenrouter:"
+  providerName: "MartLLM" | "GPU Router" | "TokenRouter"
+  sourceApi: "via MartLLM" | "via GPU Router" | "via TokenRouter"
   readState: () => Promise<GatewayModelState>
   approveModel: (model: GatewayApprovedModel) => Promise<GatewayModelState>
   dismissModel: (id: string) => Promise<GatewayModelState>
@@ -348,6 +465,22 @@ const GATEWAY_DEFS: GatewayDefinition[] = [
         { force: opts?.force, martCatalog: opts?.martCatalog }
       ),
   },
+  {
+    prefix: "tokenrouter:",
+    providerName: "TokenRouter",
+    sourceApi: "via TokenRouter",
+    readState: readTokenRouterModelState,
+    approveModel: approveTokenRouterModel,
+    dismissModel: dismissTokenRouterModel,
+    editModel: editTokenRouterModel,
+    removeModel: removeTokenRouterModel,
+    setRemovedList: setTokenRouterRemovedList,
+    fetchCatalog: async (opts) =>
+      fetchTokenRouterCatalog(
+        await resolveTokenRouterApiKey().catch(() => undefined),
+        { force: opts?.force }
+      ),
+  },
 ]
 
 function gatewayForId(id: string): GatewayDefinition | null {
@@ -355,9 +488,10 @@ function gatewayForId(id: string): GatewayDefinition | null {
 }
 
 /**
- * MartLLM and GPU Router models are curated manually in Admin → Models.
- * The upstream console does not know `martllm:` or `gpurouter:` ids, so
- * approve/dismiss/edit/tier/remove for those ids are handled locally.
+ * MartLLM, GPU Router and TokenRouter models are curated manually in Admin →
+ * Models. The upstream console does not know `martllm:`, `gpurouter:` or
+ * `tokenrouter:` ids, so approve/dismiss/edit/tier/remove for those ids are
+ * handled locally.
  */
 async function handleGatewayModelAction(
   method: string,
@@ -586,9 +720,9 @@ async function handleGatewayModelAction(
 }
 
 /**
- * Merges live MartLLM and GPU Router catalog entries (minus approved/dismissed
- * ids) into the upstream pending list so the owner can inspect prices and
- * approve from any provider in Admin → Models.
+ * Merges live MartLLM, GPU Router and TokenRouter catalog entries (minus
+ * approved/dismissed ids) into the upstream pending list so the owner can
+ * inspect prices and approve from any provider in Admin → Models.
  */
 async function mergeGatewayPendingIntoNewModels(
   text: string,
@@ -622,9 +756,10 @@ async function mergeGatewayPendingIntoNewModels(
       removed: [],
     })
     const gatewayErrors: string[] = []
-    const [martState, gpuState, martEntries] = await Promise.all([
+    const [martState, gpuState, tokenState, martEntries] = await Promise.all([
       GATEWAY_DEFS[0].readState().catch(emptyState),
       GATEWAY_DEFS[1].readState().catch(emptyState),
+      GATEWAY_DEFS[2].readState().catch(emptyState),
       GATEWAY_DEFS[0]
         .fetchCatalog({ force: refresh })
         .catch((err) => {
@@ -642,9 +777,17 @@ async function mergeGatewayPendingIntoNewModels(
         )
         return [] as GatewayCatalogItem[]
       })
+    const tokenEntries = await GATEWAY_DEFS[2]
+      .fetchCatalog({ force: refresh })
+      .catch((err) => {
+        gatewayErrors.push(
+          `TokenRouter: ${err instanceof Error ? err.message : "catalog unavailable"}`
+        )
+        return [] as GatewayCatalogItem[]
+      })
 
-    const states = [martState, gpuState]
-    const catalogs = [martEntries, gpuEntries]
+    const states = [martState, gpuState, tokenState]
+    const catalogs = [martEntries, gpuEntries, tokenEntries]
     const pending: Array<Record<string, unknown>> = []
 
     GATEWAY_DEFS.forEach((gateway, idx) => {
@@ -710,6 +853,7 @@ const DIRECT_PROVIDER_LABELS: Record<string, string> = {
 function sourceApiOfAdmin(id: string, provider?: string): string {
   if (id.startsWith("martllm:")) return "via MartLLM"
   if (id.startsWith("gpurouter:")) return "via GPU Router"
+  if (id.startsWith("tokenrouter:")) return "via TokenRouter"
   const norm = provider?.trim().toLowerCase()
   if (norm && DIRECT_PROVIDER_LABELS[norm]) return DIRECT_PROVIDER_LABELS[norm]
   const idVendor = id.includes("/") ? id.split("/")[0].toLowerCase() : ""
@@ -784,6 +928,28 @@ async function appendMartLLMKeyToList(
     }
     const record = await readMartLLMKeyRecord({ fresh: true }).catch(() => null)
     const view = await martllmKeyView(record)
+    parsed.keys = [...keys, view]
+    return { text: JSON.stringify(parsed), appended: true }
+  } catch {
+    return { text, appended: false }
+  }
+}
+
+async function appendTokenRouterKeyToList(
+  text: string
+): Promise<{ text: string; appended: boolean }> {
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>
+    const keys = Array.isArray(parsed.keys)
+      ? (parsed.keys as PlatformKeyView[])
+      : []
+    if (keys.some((k) => k?.name === TOKENROUTER_PLATFORM_KEY_NAME)) {
+      return { text, appended: false }
+    }
+    const record = await readTokenRouterKeyRecord({ fresh: true }).catch(
+      () => null
+    )
+    const view = await tokenrouterKeyView(record)
     parsed.keys = [...keys, view]
     return { text: JSON.stringify(parsed), appended: true }
   } catch {
@@ -874,12 +1040,13 @@ async function forward(
     }
   }
 
-  // GPU Router and MartLLM platform keys are stored locally (the upstream
-  // console does not know these providers). Their check/save/delete never
-  // leave this server; the audit trail below still records the write.
+  // GPU Router, MartLLM and TokenRouter platform keys are stored locally (the
+  // upstream console does not know these providers). Their check/save/delete
+  // never leave this server; the audit trail below still records the write.
   const localHandlers = [
     { run: handleGpuRouterPlatformKey, label: "gpu-router-platform-key" },
     { run: handleMartLLMPlatformKey, label: "martllm-platform-key" },
+    { run: handleTokenRouterPlatformKey, label: "tokenrouter-platform-key" },
     {
       run: (_req: NextRequest, m: string, p: string, b: string | undefined) =>
         handleGatewayModelAction(m, p, b),
@@ -966,16 +1133,22 @@ async function forward(
       }).catch(() => undefined)
     }
     if (method === "GET" && path === "/platform-keys") {
-      const [gpuRecord, martRecord] = await Promise.all([
+      const [gpuRecord, martRecord, tokenRecord] = await Promise.all([
         readGpuRouterKeyRecord({ fresh: true }).catch(() => null),
         readMartLLMKeyRecord({ fresh: true }).catch(() => null),
+        readTokenRouterKeyRecord({ fresh: true }).catch(() => null),
       ])
-      const [gpuView, martView] = await Promise.all([
+      const [gpuView, martView, tokenView] = await Promise.all([
         gpuRouterKeyView(gpuRecord),
         martllmKeyView(martRecord),
+        tokenrouterKeyView(tokenRecord),
       ])
       return authJson(
-        { keys: [gpuView, martView], refreshSeconds: 30, degraded: true },
+        {
+          keys: [gpuView, martView, tokenView],
+          refreshSeconds: 30,
+          degraded: true,
+        },
         200
       )
     }
@@ -990,6 +1163,7 @@ async function forward(
   if (upstream.ok && method === "GET" && path === "/platform-keys") {
     text = (await appendGpuRouterKeyToList(text)).text
     text = (await appendMartLLMKeyToList(text)).text
+    text = (await appendTokenRouterKeyToList(text)).text
   }
 
   if (upstream.ok && method === "GET" && path === "/models/new") {
@@ -1004,7 +1178,7 @@ async function forward(
         const rawModels = Array.isArray(parsed.models)
           ? (parsed.models as Array<Record<string, unknown>>)
           : []
-        const [store, martState, gpuState] = await Promise.all([
+        const [store, martState, gpuState, tokenState] = await Promise.all([
           readUnlimitedModels().catch(() => ({
             chat: [] as string[],
             weights: {} as Record<string, number>,
@@ -1019,8 +1193,13 @@ async function forward(
             dismissed: [] as string[],
             removed: [] as string[],
           })),
+          GATEWAY_DEFS[2].readState().catch(() => ({
+            approved: [] as GatewayApprovedModel[],
+            dismissed: [] as string[],
+            removed: [] as string[],
+          })),
         ])
-        const states = [martState, gpuState]
+        const states = [martState, gpuState, tokenState]
         const needsCatalog = GATEWAY_DEFS.map(
           (g, idx) =>
             states[idx].approved.length > 0 ||
@@ -1040,11 +1219,20 @@ async function forward(
               : GATEWAY_DEFS[1].fetchCatalog({ force: refresh })
             ).catch(() => [])
           : Promise.resolve([])
-        const [martLive, gpuLive] = await Promise.all([martPromise, gpuPromise])
+        const tokenPromise = needsCatalog[2]
+          ? GATEWAY_DEFS[2].fetchCatalog({ force: refresh }).catch(() => [])
+          : Promise.resolve([])
+        const [martLive, gpuLive, tokenLive] = await Promise.all([
+          martPromise,
+          gpuPromise,
+          tokenPromise,
+        ])
 
         const liveById = new Map<string, GatewayCatalogItem>()
         for (const e of martLive) liveById.set(`martllm:${e.catalogId}`, e)
         for (const e of gpuLive) liveById.set(`gpurouter:${e.catalogId}`, e)
+        for (const e of tokenLive)
+          liveById.set(`tokenrouter:${e.catalogId}`, e)
 
         const overlayRow = (
           m: Record<string, unknown>,
@@ -1067,7 +1255,9 @@ async function forward(
                     ? "MartLLM"
                     : id.startsWith("gpurouter:")
                       ? "GPU Router"
-                      : id.split("/")[0] || undefined,
+                      : id.startsWith("tokenrouter:")
+                        ? "TokenRouter"
+                        : id.split("/")[0] || undefined,
                 }),
           }
           const live = liveById.get(id)
@@ -1088,7 +1278,9 @@ async function forward(
         }
 
         const isGatewayId = (id: string) =>
-          id.startsWith("martllm:") || id.startsWith("gpurouter:")
+          id.startsWith("martllm:") ||
+          id.startsWith("gpurouter:") ||
+          id.startsWith("tokenrouter:")
         const localUnlimited = store.chat.filter((id) => !isGatewayId(id))
         const storeWeights = store.weights ?? {}
         const promoModels =
@@ -1122,6 +1314,7 @@ async function forward(
                 ...removedExisting,
                 ...martState.removed,
                 ...gpuState.removed,
+                ...tokenState.removed,
               ]),
             ],
           }
@@ -1181,6 +1374,7 @@ async function forward(
           const removedSet = new Set([
             ...martState.removed,
             ...gpuState.removed,
+            ...tokenState.removed,
           ])
           const extra = GATEWAY_DEFS.flatMap((g, idx) =>
             states[idx].approved
@@ -1242,7 +1436,9 @@ async function forward(
           )
           const localList = unlimitedList.filter(
             (id) =>
-              !id.startsWith("martllm:") && !id.startsWith("gpurouter:")
+              !id.startsWith("martllm:") &&
+              !id.startsWith("gpurouter:") &&
+              !id.startsWith("tokenrouter:")
           )
           await setChatUnlimitedList(localList)
           const unlimitedSet = new Set(unlimitedList)
@@ -1267,6 +1463,7 @@ async function forward(
           await Promise.all([
             setMartLLMRemovedList(removedList),
             setGpuRouterRemovedList(removedList),
+            setTokenRouterRemovedList(removedList),
           ])
         }
         if (

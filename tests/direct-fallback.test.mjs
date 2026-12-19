@@ -58,11 +58,18 @@ test("pickAutoFallbackModel selects the cheapest compatible free MartLLM model",
     { id: "martllm:z-ai/glm-5.3-flash", free: true, vision: false, inputCost: 0.05, outputCost: 0.2 },
     { id: "martllm:openai/gpt-6.2-sol", free: false, vision: true, inputCost: 0.01, outputCost: 0.01 },
     { id: "gpurouter:cheap-free", free: true, vision: true, inputCost: 0, outputCost: 0 },
+    { id: "tokenrouter:openai/gpt-6-luna", free: true, vision: true, inputCost: 0.5, outputCost: 2 },
   ]
   assert.equal(pickAutoFallbackModel(catalog)?.id, "martllm:z-ai/glm-5.3-flash")
   assert.equal(
     pickAutoFallbackModel(catalog, { hasImageAttachment: true })?.id,
     "martllm:openai/gpt-6-luna"
+  )
+  assert.equal(
+    pickAutoFallbackModel([
+      { id: "tokenrouter:openai/gpt-6.2-sol", free: true, vision: true, inputCost: 1, outputCost: 4 },
+    ])?.id,
+    "tokenrouter:openai/gpt-6.2-sol"
   )
   assert.equal(
     pickAutoFallbackModel([{ id: "martllm:paid", free: false, vision: true }]),

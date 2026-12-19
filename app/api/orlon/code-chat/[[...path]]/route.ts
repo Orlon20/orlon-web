@@ -1,15 +1,18 @@
 import { readGpuRouterModelState } from "@/lib/admin/gpurouter-model-store"
 import { readMartLLMModelState } from "@/lib/admin/martllm-model-store"
+import { readTokenRouterModelState } from "@/lib/admin/tokenrouter-model-store"
 import { GPU_ROUTER_BASE_URL } from "@/lib/gpurouter"
 import { resolveGpuRouterApiKey } from "@/lib/gpurouter-server"
 import { MARTLLM_BASE_URL } from "@/lib/martllm"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
+import { TOKENROUTER_BASE_URL } from "@/lib/tokenrouter"
+import { resolveTokenRouterApiKey } from "@/lib/tokenrouter-server"
 import { safeUpstreamMessage } from "@/lib/orlon/error-text"
 import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
 import { sanitizePublicDescription } from "@/lib/orlon/provider-label"
 import { injectGatewayCacheControl } from "@/lib/orlon/prompt-cache"
 import { withMartLLMMaxPrice } from "@/lib/orlon/chat-price"
-import { enabledPromo, readPromoModels, refundPromo, reservePromo, settlePromo } from "@/lib/orlon/promo"
+import { enabledPromo, promoLimitFor, readPromoModels, refundPromo, reservePromo, settlePromo } from "@/lib/orlon/promo"
 import { getSession, isValidToken, SESSION_COOKIE } from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
@@ -22,7 +25,7 @@ const MAX_BODY = 8 * 1024 * 1024
 const PLAN_RANK: Record<string, number> = { free: 0, plus: 1, pro: 2 }
 
 type GatewayTarget = {
-  prefix: "martllm:" | "gpurouter:"
+  prefix: "martllm:" | "gpurouter:" | "tokenrouter:"
   name: string
   baseUrl: string
   errorCode: string
@@ -46,6 +49,14 @@ const GATEWAYS: GatewayTarget[] = [
     errorCode: "martllm_unavailable",
     resolveKey: () => resolveMartLLMApiKey(),
     readState: () => readMartLLMModelState(),
+  },
+  {
+    prefix: "tokenrouter:",
+    name: "TokenRouter",
+    baseUrl: TOKENROUTER_BASE_URL,
+    errorCode: "tokenrouter_unavailable",
+    resolveKey: () => resolveTokenRouterApiKey(),
+    readState: () => readTokenRouterModelState(),
   },
 ]
 
@@ -86,7 +97,7 @@ function deviceFor(request: Request) {
 }
 
 /**
- * Proxy for gateway Code completions (`martllm:` / `gpurouter:`). Orlon Code
+ * Proxy for gateway Code completions (`martllm:` / `gpurouter:` / `tokenrouter:`). Orlon Code
  * models with a gateway id get this as their per-model baseURL (see
  * packages/core deriveModel), so only signed-in desktop requests reach the
  * gateway with platform keys kept server-side.
@@ -193,11 +204,18 @@ export async function POST(
   // A promotional model counts requests against its own window rather than the shared daily allowance.
   const promos = await readPromoModels().catch(() => ({}))
   const promo = enabledPromo(promos, model)
+  const promoLimit = promoLimitFor(promo, session.user.plan)
   const promoId = promo ? `promo:${randomBytes(16).toString("hex")}` : null
   if (promo && promoId) {
     let reserved
     try {
-      reserved = await reservePromo({ user: session.user.username, id: promoId, model, promo })
+      reserved = await reservePromo({
+        user: session.user.username,
+        id: promoId,
+        model,
+        promo,
+        plan: session.user.plan,
+      })
     } catch {
       return openAIError(
         "Orlon could not check your promotional allowance right now. Try again in a moment.",
@@ -210,7 +228,7 @@ export async function POST(
         ? Math.max(1, Math.ceil((reserved.resetsAt - Date.now()) / 1000))
         : undefined
       return openAIError(
-        `You've used your ${promo.limit} requests on ${approved.name}. Pick another model or wait for it to reset.`,
+        `You've used your ${promoLimit} requests on ${approved.name}. Pick another model or wait for it to reset.`,
         429,
         "promo_limit",
         retryAfter
@@ -299,7 +317,6 @@ export async function POST(
     )
   }
 
-  settlePromoMessage()
   const headers = new Headers({
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -307,8 +324,10 @@ export async function POST(
   const contentType = upstream.headers.get("content-type")
   if (wantsStream && (!upstream.body || !contentType?.toLowerCase().includes("text/event-stream"))) {
     await upstream.body?.cancel().catch(() => {})
+    refundPromoMessage()
     return openAIError("The model did not return a response stream. Try again.", 502, "invalid_upstream_stream")
   }
+  settlePromoMessage()
   if (contentType) headers.set("Content-Type", contentType)
   const retryAfter = upstream.headers.get("retry-after")
   if (retryAfter) headers.set("Retry-After", retryAfter)

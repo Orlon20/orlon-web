@@ -197,7 +197,10 @@ function sanitizePublicModel(m: ModelConfig, viewer: CatalogViewer): ModelConfig
   const description = sanitizePublicDescription(m.description)
   const tier: OrlonTier | undefined = m.orlonTier
   const viewerPlan = viewerPlanFromKey(viewer.key)
-  const isGateway = m.id.startsWith("martllm:") || m.id.startsWith("gpurouter:")
+  const isGateway =
+    m.id.startsWith("martllm:") ||
+    m.id.startsWith("gpurouter:") ||
+    m.id.startsWith("tokenrouter:")
   const accessible = isGateway
     ? Boolean(viewer.token) && PLAN_RANK[viewerPlan] >= PLAN_RANK[tier ?? "free"]
     : m.accessible
@@ -233,7 +236,12 @@ function modelPreferenceScore(m: ModelConfig) {
       : typeof m.inputCost === "number" && typeof m.outputCost === "number"
         ? (m.inputCost + 4 * m.outputCost) * (m.pricingMultiplier ?? 1)
         : Number.POSITIVE_INFINITY
-  const isGateway = m.id.startsWith("martllm:") || m.id.startsWith("gpurouter:") ? 0 : 1
+  const isGateway =
+    m.id.startsWith("martllm:") ||
+    m.id.startsWith("gpurouter:") ||
+    m.id.startsWith("tokenrouter:")
+      ? 0
+      : 1
   return [locked, unlimited, tier, cost, isGateway] as const
 }
 
@@ -485,7 +493,7 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
     const merged = withGpuRouterModels(
       models,
       viewer,
-      await getApprovedGatewayModels()
+      await getApprovedGatewayModels(viewerPlanFromKey(viewer.key))
     )
     const fetchedAt = Date.now()
     if (caches.size > 200) caches.clear()
@@ -507,7 +515,7 @@ async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
 
     // The upstream list is down: still offer approved gateway models, so
     // the selector keeps real models instead of an error.
-    const approved = await getApprovedGatewayModels()
+    const approved = await getApprovedGatewayModels(viewerPlanFromKey(viewer.key))
     return {
       models: withGpuRouterModels([], viewer, approved),
       fetchedAt: null,

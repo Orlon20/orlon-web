@@ -216,6 +216,7 @@ export type AdminControls = {
     chatPaused?: boolean
     webPaused?: boolean
     pauseMessage?: string
+    minVersion?: string
   }
   announcement: { text?: string; level?: string } | null
 }
@@ -225,7 +226,7 @@ export type AdminModel = {
   name: string
   usualName?: string
   provider?: string
-  /** Which API serves the model ("via MartLLM" / "via GPU Router" / provider name). */
+  /** Which API serves the model ("via MartLLM" / "via GPU Router" / "via TokenRouter" / provider name). */
   sourceApi?: string
   /** USD per 1M tokens (live MartLLM price when known). */
   inputUsd?: number
@@ -261,7 +262,7 @@ export type AdminCodeModel = {
   name: string
   usualName?: string
   provider?: string
-  /** Which API serves the model ("via MartLLM" / "via GPU Router" / provider name). */
+  /** Which API serves the model ("via MartLLM" / "via GPU Router" / "via TokenRouter" / provider name). */
   sourceApi?: string
   /** USD per 1M tokens (live MartLLM price when known). */
   inputUsd?: number

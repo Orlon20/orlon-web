@@ -37,6 +37,8 @@ const ROUTER_PROVIDERS = new Set([
   "gpu router",
   "gpurouter",
   "martllm",
+  "tokenrouter",
+  "token router",
   "openrouter",
   "refuseless",
   "cloudflare",
@@ -45,12 +47,12 @@ const ROUTER_PROVIDERS = new Set([
 export function stripGatewayPrefix(id: string): string {
   // Only an explicit `provider:` prefix names a gateway. A bare model family such as
   // `mistral-small-4` or `gemini-4-neon` is the model's own name, not a prefix to strip.
-  return id.replace(/^(?:gpurouter|martllm|groq|cerebras|gemini|mistral|sambanova|nim|huggingface|github|refuseless|cloudflare):/i, "")
+  return id.replace(/^(?:gpurouter|martllm|tokenrouter|groq|cerebras|gemini|mistral|sambanova|nim|huggingface|github|refuseless|cloudflare):/i, "")
 }
 
 export function cleanModelDisplayName(name: string): string {
   return name
-    .replace(/\s*\((?:GPU Router|MartLLM|OpenRouter|Refuseless|Groq)\)\s*/gi, " ")
+    .replace(/\s*\((?:GPU Router|MartLLM|TokenRouter|OpenRouter|Refuseless|Groq)\)\s*/gi, " ")
     .replace(/\s{2,}/g, " ")
     .trim()
 }
@@ -59,9 +61,9 @@ export function sanitizePublicDescription(description: string | undefined | null
   if (typeof description !== "string") return undefined
   const cleaned = description
     .replace(/,?\s*served\s+by\s+[A-Za-z0-9 .-]+/gi, "")
-    .replace(/\s*\((?:GPU Router|MartLLM|OpenRouter|Refuseless|Groq)\)\s*/gi, " ")
-    .replace(/\s*\bvia\s+(?:GPU Router|MartLLM|OpenRouter|Refuseless)\b[^.,;—-]*/gi, " ")
-    .replace(/\b(?:OpenRouter|Refuseless|GPU Router|MartLLM)\b/gi, "Orlon")
+    .replace(/\s*\((?:GPU Router|MartLLM|TokenRouter|OpenRouter|Refuseless|Groq)\)\s*/gi, " ")
+    .replace(/\s*\bvia\s+(?:GPU Router|MartLLM|TokenRouter|OpenRouter|Refuseless)\b[^.,;—-]*/gi, " ")
+    .replace(/\b(?:OpenRouter|Refuseless|GPU Router|MartLLM|TokenRouter)\b/gi, "Orlon")
     .replace(/\s+([.,;—])/g, " $1")
     .replace(/\s{2,}/g, " ")
     .replace(/\s*—\s*$/g, "")
@@ -95,7 +97,7 @@ export function companySlugForId(logo: string | null | undefined, id: string): s
 /** Canonical model identity so proxy + gateway routes collapse duplicates (e.g. openai/gpt-6.2-sol vs martllm:openai/gpt-6.2-sol). */
 export function canonicalModelKey(id: string): string {
   return id
-    .replace(/^(?:gpurouter|martllm|refuseless|cloudflare):?/i, "")
+    .replace(/^(?:gpurouter|martllm|tokenrouter|refuseless|cloudflare):?/i, "")
     .replace(/^@cf\//i, "")
     .replace(/:free$/i, "")
     .toLowerCase()

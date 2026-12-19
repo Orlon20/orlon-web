@@ -159,6 +159,10 @@ export function getProviderForModel(model: SupportedModel): Provider {
     return "martllm"
   }
 
+  if (model.startsWith("tokenrouter:")) {
+    return "tokenrouter"
+  }
+
   // First check the static mapping
   const provider = MODEL_PROVIDER_MAP[model]
   if (provider) return provider

@@ -43,7 +43,7 @@ export function pickAutoFallbackModel<T extends AutoFallbackCandidate>(
   const compatible = candidates.filter(
     (m) =>
       m.free === true &&
-      m.id.startsWith("martllm:") &&
+      (m.id.startsWith("martllm:") || m.id.startsWith("tokenrouter:")) &&
       (!options.hasImageAttachment || m.vision === true)
   )
   if (!compatible.length) return null

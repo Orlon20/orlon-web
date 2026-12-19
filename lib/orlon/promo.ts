@@ -49,6 +49,19 @@ export function enabledPromo(
     : null
 }
 
+/** Same paid-plan boost the proxy applies: Free keeps the configured base. */
+export function promoLimitFor(
+  promo: Pick<PromoModelConfig, "limit"> | null | undefined,
+  plan?: string | null
+) {
+  const base = Math.floor(Number(promo?.limit) || 0)
+  if (base <= 0) return 0
+  const name = String(plan || "free").trim().toLowerCase()
+  const normalized = name === "go" ? "plus" : name
+  const boost = normalized === "pro" ? 1.5 : normalized === "plus" ? 1.25 : 1
+  return Math.ceil(base * boost)
+}
+
 /**
  * Promotional model config lives in the proxy's registry config so /v1/usage,
  * /v1/code/models and this web gateway agree. One cached read serves requests
@@ -89,7 +102,9 @@ export async function reservePromo(input: {
   id: string
   model: string
   promo: PromoModelConfig
+  plan?: string | null
 }): Promise<PromoReserveResult> {
+  const limit = promoLimitFor(input.promo, input.plan)
   const data = await adminApi<{
     ok?: boolean
     code?: string
@@ -102,7 +117,7 @@ export async function reservePromo(input: {
       user: input.user,
       id: input.id,
       model: input.model,
-      limit: input.promo.limit,
+      limit,
       windowHours: input.promo.windowHours,
     },
   })
@@ -116,7 +131,7 @@ export async function reservePromo(input: {
   return {
     ok: true,
     spent: Number(data?.spent) || 0,
-    limit: Number(data?.limit) || input.promo.limit,
+    limit: Number(data?.limit) || limit,
     resetsAt: toMs(data?.resetsAt),
   }
 }

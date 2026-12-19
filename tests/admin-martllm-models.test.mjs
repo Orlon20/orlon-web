@@ -200,7 +200,9 @@ test("code-chat gateway requires verified bearer session, explicit prefix, and a
 
 test("chat catalog and gate serve approved gateway models", () => {
   assert.match(catalog, /getApprovedGatewayModels/)
-  assert.match(chatRoute, /model\.startsWith\("martllm:"\) \|\| model\.startsWith\("gpurouter:"\)/)
+  assert.match(chatRoute, /model\.startsWith\("martllm:"\)/)
+  assert.match(chatRoute, /model\.startsWith\("gpurouter:"\)/)
+  assert.match(chatRoute, /model\.startsWith\("tokenrouter:"\)/)
   assert.match(chatRoute, /getApprovedGatewayModels/)
 })
 
@@ -215,7 +217,7 @@ test("admin UI exposes provider filters, in/out price badges, and chat multiplie
 
 test("chat selector groups by company and hides router source badges from users", () => {
   assert.doesNotMatch(selector, /SourceApiBadge/)
-  assert.match(selector, /companyLabelForModel/)
+  assert.match(selector, /groupModelsByProvider/)
   assert.match(selector, /cleanModelDisplayName/)
 })
 

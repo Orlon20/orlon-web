@@ -44,6 +44,8 @@ export async function POST(request: NextRequest) {
       "gpu-router":
         process.env.GPU_ROUTER_API_KEY || process.env.GPUROUTER_API_KEY,
       martllm: process.env.MARTLLM_API_KEY,
+      tokenrouter:
+        process.env.TOKENROUTER_API_KEY || process.env.TOKEN_ROUTER_API_KEY,
     }
 
     return NextResponse.json({

@@ -4,22 +4,26 @@ import {
 } from "@/lib/gpurouter"
 import { createGpuRouter } from "@/lib/gpurouter"
 import { createMartLLM, fetchMartLLMCatalog } from "@/lib/martllm"
+import { createTokenRouter, fetchTokenRouterCatalog } from "@/lib/tokenrouter"
 import { gpurouterModels } from "@/lib/models/data/gpurouter"
 import type { ModelConfig } from "@/lib/models/types"
 import { cleanModelDisplayName, companyLabelForId } from "@/lib/orlon/provider-label"
-import { enabledPromo, readPromoModels } from "@/lib/orlon/promo"
+import { enabledPromo, promoLimitFor, readPromoModels } from "@/lib/orlon/promo"
 import {
   readGpuRouterModelState,
 } from "./gpurouter-model-store.ts"
 import {
   readMartLLMModelState,
 } from "./martllm-model-store.ts"
+import {
+  readTokenRouterModelState,
+} from "./tokenrouter-model-store.ts"
 import type { GatewayApprovedModel, GatewayModelState } from "./gateway-model-store.ts"
 
 export type GatewayMeta = {
-  idPrefix: "martllm:" | "gpurouter:"
-  providerId: "martllm" | "gpu-router"
-  sourceApi: "via MartLLM" | "via GPU Router"
+  idPrefix: "martllm:" | "gpurouter:" | "tokenrouter:"
+  providerId: "martllm" | "gpu-router" | "tokenrouter"
+  sourceApi: "via MartLLM" | "via GPU Router" | "via TokenRouter"
   website: string
   apiDocs: string
   modelPage: string
@@ -47,6 +51,18 @@ export const GPUROUTER_GATEWAY_META: GatewayMeta = {
   modelPage: "https://gpurouter.io/models",
   readState: readGpuRouterModelState,
   sdkFor: (catalogId) => (apiKey?: string) => createGpuRouter(apiKey)(catalogId),
+}
+
+export const TOKENROUTER_GATEWAY_META: GatewayMeta = {
+  idPrefix: "tokenrouter:",
+  providerId: "tokenrouter",
+  sourceApi: "via TokenRouter",
+  website: "https://www.tokenrouter.com",
+  apiDocs: "https://www.tokenrouter.com/docs/tokenrouter-feature-guide/",
+  modelPage: "https://www.tokenrouter.com/",
+  readState: readTokenRouterModelState,
+  sdkFor: (catalogId) => (apiKey?: string) =>
+    createTokenRouter(apiKey)(catalogId),
 }
 
 /** Converts an approved gateway model into a direct ModelConfig for chat routing & pickers. */
@@ -104,20 +120,23 @@ export async function getApprovedForGateway(
   }
 }
 
-export async function getApprovedGatewayModels(): Promise<ModelConfig[]> {
-  const [mart, gpu, promoModels] = await Promise.all([
+export async function getApprovedGatewayModels(
+  plan?: string | null
+): Promise<ModelConfig[]> {
+  const [mart, gpu, token, promoModels] = await Promise.all([
     getApprovedForGateway(MARTLLM_GATEWAY_META),
     getApprovedForGateway(GPUROUTER_GATEWAY_META),
+    getApprovedForGateway(TOKENROUTER_GATEWAY_META),
     readPromoModels().catch(() => ({})),
   ])
-  return [...mart, ...gpu].map((model) => {
+  return [...mart, ...gpu, ...token].map((model) => {
     const promo = enabledPromo(promoModels, model.id)
     if (!promo) return model
     return {
       ...model,
       promo: {
         name: promo.name ?? model.name,
-        limit: promo.limit,
+        limit: promoLimitFor(promo, plan),
         windowHours: promo.windowHours,
       },
     }

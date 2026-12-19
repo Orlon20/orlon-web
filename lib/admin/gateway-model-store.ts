@@ -5,7 +5,7 @@ import path from "node:path"
 import { normalizeUsageWeight } from "./unlimited-store.ts"
 
 /**
- * Shared curation state for dynamic gateway providers (`martllm:`, `gpurouter:`).
+ * Shared curation state for dynamic gateway providers (`martllm:`, `gpurouter:`, `tokenrouter:`).
  *
  * The upstream proxy console (/v1/console) does not know local gateway ids,
  * so approval, edits, removal, multipliers, and dismissals are persisted here
@@ -54,7 +54,7 @@ function cleanNumber(value: unknown): number | undefined {
 }
 
 export type GatewayModelStoreConfig = {
-  /** Namespace prefix including trailing colon, e.g. `"martllm:"` or `"gpurouter:"`. */
+  /** Namespace prefix including trailing colon, e.g. `"martllm:"`, `"gpurouter:"` or `"tokenrouter:"`. */
   prefix: string
   /** D1 `app_state` key name. */
   storageKey: string

@@ -87,7 +87,11 @@ function isUnlimited(model: AdminModel, config: AdminConfig["config"]) {
 }
 
 function isGatewayPending(model: AdminNewModel) {
-  return model.id.startsWith("martllm:") || model.id.startsWith("gpurouter:")
+  return (
+    model.id.startsWith("martllm:") ||
+    model.id.startsWith("gpurouter:") ||
+    model.id.startsWith("tokenrouter:")
+  )
 }
 
 function ModelEditDialog({
@@ -106,7 +110,9 @@ function ModelEditDialog({
   const [reasoning, setReasoning] = useState(Boolean(model.reasoning))
 
   const isGateway =
-    model.id.startsWith("martllm:") || model.id.startsWith("gpurouter:")
+    model.id.startsWith("martllm:") ||
+    model.id.startsWith("gpurouter:") ||
+    model.id.startsWith("tokenrouter:")
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -331,7 +337,7 @@ function PendingModels({
   return (
     <Panel
       title="New models"
-      hint="Model adder — live OpenRouter, GPU Router, MartLLM, and configured provider models available to review and price"
+      hint="Model adder — live OpenRouter, GPU Router, MartLLM, TokenRouter, and configured provider models available to review and price"
       action={
         <div className="flex items-center gap-1.5">
           {data?.autoSynced && <Chip tone="success">Auto-sync on</Chip>}
@@ -475,7 +481,7 @@ function PendingModels({
         <p className="text-muted-foreground px-3.5 py-5 text-center text-xs">
           {totalWaiting
             ? "No discovered model matches this filter."
-            : "No new models from OpenRouter, GPU Router, MartLLM, or configured providers."}
+            : "No new models from OpenRouter, GPU Router, MartLLM, TokenRouter, or configured providers."}
         </p>
       ) : (
         <div className="divide-border/40 divide-y">

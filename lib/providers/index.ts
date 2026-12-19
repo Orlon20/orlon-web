@@ -4,6 +4,7 @@ import DeepSeek from "@/components/icons/deepseek"
 import Gemini from "@/components/icons/gemini"
 import GpuRouter from "@/components/icons/gpurouter"
 import MartLLM from "@/components/icons/martllm"
+import TokenRouter from "@/components/icons/tokenrouter"
 import Google from "@/components/icons/google"
 import Grok from "@/components/icons/grok"
 import Meta from "@/components/icons/meta"
@@ -30,6 +31,11 @@ export const PROVIDERS: Provider[] = [
     id: "martllm",
     name: "MartLLM",
     icon: MartLLM,
+  },
+  {
+    id: "tokenrouter",
+    name: "TokenRouter",
+    icon: TokenRouter,
   },
   {
     id: "openai",

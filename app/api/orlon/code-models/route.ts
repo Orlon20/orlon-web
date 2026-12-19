@@ -1,11 +1,13 @@
 import { fetchEnrichedGpuRouterCatalog } from "@/lib/admin/gateway-models-server"
 import { readGpuRouterModelState } from "@/lib/admin/gpurouter-model-store"
 import { readMartLLMModelState } from "@/lib/admin/martllm-model-store"
+import { readTokenRouterModelState } from "@/lib/admin/tokenrouter-model-store"
 import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
 import { fetchMartLLMCatalog } from "@/lib/martllm"
+import { fetchTokenRouterCatalog } from "@/lib/tokenrouter"
 import { apiFetch } from "@/lib/orlon/api-client"
 import { withinChatPrice } from "@/lib/orlon/chat-price"
-import { enabledPromo, readPromoModels } from "@/lib/orlon/promo"
+import { enabledPromo, promoLimitFor, readPromoModels } from "@/lib/orlon/promo"
 import {
   canonicalModelKey,
   cleanModelDisplayName,
@@ -77,13 +79,14 @@ export async function GET(request: Request) {
     dismissed: [] as string[],
     removed: [] as string[],
   })
-  const [unlimited, martState, gpuState] = await Promise.all([
+  const [unlimited, martState, gpuState, tokenState] = await Promise.all([
     readUnlimitedModels().catch(() => ({
       chat: [] as string[],
       weights: {} as Record<string, number>,
     })),
     readMartLLMModelState().catch(emptyGatewayState),
     readGpuRouterModelState().catch(emptyGatewayState),
+    readTokenRouterModelState().catch(emptyGatewayState),
   ])
 
   const rawData = Array.isArray((body as { data?: unknown })?.data)
@@ -99,8 +102,12 @@ export async function GET(request: Request) {
     )
   const needsMartCatalog = martState.approved.length > 0 || hasPrefix("martllm:")
   const needsGpuCatalog = gpuState.approved.length > 0 || hasPrefix("gpurouter:")
+  const needsTokenCatalog =
+    tokenState.approved.length > 0 || hasPrefix("tokenrouter:")
   const hasApprovedGateway =
-    martState.approved.length > 0 || gpuState.approved.length > 0
+    martState.approved.length > 0 ||
+    gpuState.approved.length > 0 ||
+    tokenState.approved.length > 0
 
   const refresh = new URL(request.url).searchParams.get("refresh") === "1"
   const martPromise = needsMartCatalog
@@ -114,10 +121,15 @@ export async function GET(request: Request) {
         : fetchEnrichedGpuRouterCatalog(undefined, { force: refresh })
       ).catch(() => [])
     : Promise.resolve([])
+  const tokenPromise = needsTokenCatalog
+    ? fetchTokenRouterCatalog(undefined, { force: refresh }).catch(() => [])
+    : Promise.resolve([])
 
-  const [martCatalog, gpuCatalog, viewerPlan, promoModels] = await Promise.all([
+  const [martCatalog, gpuCatalog, tokenCatalog, viewerPlan, promoModels] =
+    await Promise.all([
     martPromise,
     gpuPromise,
+    tokenPromise,
     hasApprovedGateway && headers.has("authorization")
       ? apiFetch("/v1/auth/me", {
           method: "GET",
@@ -145,8 +157,13 @@ export async function GET(request: Request) {
   >()
   for (const e of martCatalog) liveGatewayMap.set(`martllm:${e.catalogId}`, e)
   for (const e of gpuCatalog) liveGatewayMap.set(`gpurouter:${e.catalogId}`, e)
+  for (const e of tokenCatalog) liveGatewayMap.set(`tokenrouter:${e.catalogId}`, e)
 
-  const removed = new Set([...martState.removed, ...gpuState.removed])
+  const removed = new Set([
+    ...martState.removed,
+    ...gpuState.removed,
+    ...tokenState.removed,
+  ])
 
   const mapped = rawData.length
     ? rawData
@@ -177,7 +194,7 @@ export async function GET(request: Request) {
           if (promo) {
             out.promo = {
               name: promo.name ?? name,
-              limit: promo.limit,
+              limit: promoLimitFor(promo, viewerPlan),
               windowHours: promo.windowHours,
             }
           } else {
@@ -198,11 +215,15 @@ export async function GET(request: Request) {
         .filter((x): x is Record<string, unknown> => x !== null)
     : []
 
-  // Approved gateway models (MartLLM / GPU Router) are served by the web proxy,
+  // Approved gateway models (MartLLM / GPU Router / TokenRouter) are served by the web proxy,
   // so they ride along on this catalog. Canonical duplicates collapse so users
   // never see two rows (e.g. Pro locked + Free) for the same model.
   const viewerRank = PLAN_RANK[viewerPlan.toLowerCase()] ?? 0
-  const extra = [...martState.approved, ...gpuState.approved]
+  const extra = [
+    ...martState.approved,
+    ...gpuState.approved,
+    ...tokenState.approved,
+  ]
     .filter((m) => {
       const tier = m.tier
       if (removed.has(m.id) || tier === "off") return false
@@ -244,7 +265,13 @@ export async function GET(request: Request) {
         ...(cacheReadUsd !== undefined ? { cacheReadUsd } : {}),
         usageWeight: sharedWeights[m.id] ?? m.usageWeight ?? 1,
         ...(promo
-          ? { promo: { name: promo.name ?? m.name, limit: promo.limit, windowHours: promo.windowHours } }
+          ? {
+              promo: {
+                name: promo.name ?? m.name,
+                limit: promoLimitFor(promo, viewerPlan),
+                windowHours: promo.windowHours,
+              },
+            }
           : {}),
       }
     })
@@ -259,7 +286,13 @@ export async function GET(request: Request) {
     const outUsd = typeof row.outputUsd === "number" ? row.outputUsd : Number.POSITIVE_INFINITY
     const weight = typeof row.usageWeight === "number" ? row.usageWeight : 1
     const cost = Number.isFinite(inUsd) && Number.isFinite(outUsd) ? (inUsd + 4 * outUsd) * weight : Number.POSITIVE_INFINITY
-    const isGateway = typeof row.id === "string" && (row.id.startsWith("martllm:") || row.id.startsWith("gpurouter:")) ? 0 : 1
+    const isGateway =
+      typeof row.id === "string" &&
+      (row.id.startsWith("martllm:") ||
+        row.id.startsWith("gpurouter:") ||
+        row.id.startsWith("tokenrouter:"))
+        ? 0
+        : 1
     return [unlocked, unlimited, tier, cost, isGateway] as const
   }
   const prefersCandidate = (candidate: Record<string, unknown>, existing: Record<string, unknown>) => {

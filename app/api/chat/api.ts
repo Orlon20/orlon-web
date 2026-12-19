@@ -51,7 +51,8 @@ export async function validateAndTrackUsage({
     if (
       provider !== "ollama" &&
       provider !== "gpu-router" &&
-      provider !== "martllm"
+      provider !== "martllm" &&
+      provider !== "tokenrouter"
     ) {
       const userApiKey = await getUserKey(
         userId,

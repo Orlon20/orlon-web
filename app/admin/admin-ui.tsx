@@ -470,7 +470,7 @@ function adminLogoSlug(model: {
   const id = model.id
     .trim()
     .toLowerCase()
-    .replace(/^(?:gpurouter|martllm):/, "")
+    .replace(/^(?:gpurouter|martllm|tokenrouter):/, "")
   if (id.startsWith("cloudflare/@cf/")) {
     const cfOrg = id.slice("cloudflare/@cf/".length).split("/")[0]
     if (cfOrg && /^[a-z0-9][a-z0-9-]{1,39}$/.test(cfOrg)) return cfOrg
@@ -479,7 +479,13 @@ function adminLogoSlug(model: {
   if (prefix && /^[a-z0-9][a-z0-9-]{1,39}$/.test(prefix)) return prefix
   if (/^mistral|^ministral|^codestral|^devstral|^pixtral/.test(id)) return "mistralai"
   const prov = model.provider?.trim().toLowerCase()
-  if (prov && prov !== "gpu-router" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(prov)) {
+  if (
+    prov &&
+    prov !== "gpu-router" &&
+    prov !== "martllm" &&
+    prov !== "tokenrouter" &&
+    /^[a-z0-9][a-z0-9-]{1,39}$/.test(prov)
+  ) {
     return prov
   }
   return direct || "orlon"

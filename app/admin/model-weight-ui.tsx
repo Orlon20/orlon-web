@@ -104,6 +104,7 @@ export function sourceApiOf(model: {
   if (model.sourceApi) return model.sourceApi
   if (model.id.startsWith("martllm:")) return "via MartLLM"
   if (model.id.startsWith("gpurouter:")) return "via GPU Router"
+  if (model.id.startsWith("tokenrouter:")) return "via TokenRouter"
   const norm = model.provider?.trim().toLowerCase()
   if (norm && DIRECT_SOURCE_API[norm]) return DIRECT_SOURCE_API[norm]
   const idVendor = model.id.includes("/") ? model.id.split("/")[0].toLowerCase() : ""

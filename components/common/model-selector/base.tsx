@@ -30,9 +30,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useModel } from "@/lib/model-store/provider"
-import { filterAndSortModels } from "@/lib/model-store/utils"
+import { filterAndSortModels, groupModelsByProvider } from "@/lib/model-store/utils"
 import type { ModelConfig } from "@/lib/models/types"
-import { cleanModelDisplayName, companyLabelForModel } from "@/lib/orlon/provider-label"
+import { cleanModelDisplayName } from "@/lib/orlon/provider-label"
 import { shortcutLabel } from "@/lib/shortcuts"
 import { useUserPreferences } from "@/lib/user-preference-store/provider"
 import { cn } from "@/lib/utils"
@@ -66,11 +66,6 @@ type ModelSelectorProps = {
   menuAlign?: "start" | "end"
   /** Optional extra control section shown right alongside Thinking effort. */
   extraControl?: React.ReactNode
-}
-
-type ProviderGroup = {
-  provider: string
-  models: ModelConfig[]
 }
 
 function ModelCapabilityCues({ model }: { model: ModelConfig }) {
@@ -136,31 +131,6 @@ function ModelRowContent({
       </div>
     </>
   )
-}
-
-function groupModelsByProvider(models: ModelConfig[]): ProviderGroup[] {
-  const providerModels = new Map<string, ModelConfig[]>()
-
-  for (const model of models) {
-    const provider = companyLabelForModel(model)
-    const existing = providerModels.get(provider)
-    if (existing) {
-      existing.push(model)
-    } else {
-      providerModels.set(provider, [model])
-    }
-  }
-
-  return Array.from(providerModels.entries())
-    .sort(([a], [b]) => {
-      if (a.toLowerCase() === "orlon") return -1
-      if (b.toLowerCase() === "orlon") return 1
-      return a.localeCompare(b, undefined, { sensitivity: "base" })
-    })
-    .map(([provider, groupModels]) => ({
-      provider,
-      models: groupModels,
-    }))
 }
 
 const noopSubscribe = () => () => {}

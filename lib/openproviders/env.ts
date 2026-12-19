@@ -8,6 +8,8 @@ export const env = {
   GPU_ROUTER_API_KEY:
     process.env.GPU_ROUTER_API_KEY || process.env.GPUROUTER_API_KEY || "",
   MARTLLM_API_KEY: process.env.MARTLLM_API_KEY || "",
+  TOKENROUTER_API_KEY:
+    process.env.TOKENROUTER_API_KEY || process.env.TOKEN_ROUTER_API_KEY || "",
 }
 
 export function createEnvWithUserKeys(
@@ -23,5 +25,6 @@ export function createEnvWithUserKeys(
     XAI_API_KEY: userKeys.xai || env.XAI_API_KEY,
     GPU_ROUTER_API_KEY: userKeys["gpu-router"] || env.GPU_ROUTER_API_KEY,
     MARTLLM_API_KEY: userKeys.martllm || env.MARTLLM_API_KEY,
+    TOKENROUTER_API_KEY: userKeys.tokenrouter || env.TOKENROUTER_API_KEY,
   }
 }

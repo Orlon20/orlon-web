@@ -1,6 +1,7 @@
 import { anthropic, createAnthropic } from "@ai-sdk/anthropic"
 import { createGpuRouter } from "@/lib/gpurouter"
 import { createMartLLM } from "@/lib/martllm"
+import { createTokenRouter } from "@/lib/tokenrouter"
 import { createGoogleGenerativeAI, google } from "@ai-sdk/google"
 import { createMistral, mistral } from "@ai-sdk/mistral"
 import { createOpenAI, openai } from "@ai-sdk/openai"
@@ -13,6 +14,7 @@ import type {
   GeminiModel,
   GpuRouterModel,
   MartLLMModel,
+  TokenRouterModel,
   MistralModel,
   OllamaModel,
   OpenAIModel,
@@ -34,6 +36,9 @@ type GpuRouterProviderSettings = Parameters<
 type MartLLMProviderSettings = Parameters<
   ReturnType<typeof createMartLLM>
 >[1]
+type TokenRouterProviderSettings = Parameters<
+  ReturnType<typeof createTokenRouter>
+>[1]
 
 type ModelSettings<T extends SupportedModel> = T extends OpenAIModel
   ? OpenAIChatSettings
@@ -53,7 +58,9 @@ type ModelSettings<T extends SupportedModel> = T extends OpenAIModel
                 ? GpuRouterProviderSettings
                 : T extends MartLLMModel
                   ? MartLLMProviderSettings
-                  : never
+                  : T extends TokenRouterModel
+                    ? TokenRouterProviderSettings
+                    : never
 
 export type OpenProvidersOptions<T extends SupportedModel> = ModelSettings<T>
 
@@ -185,6 +192,15 @@ export function openproviders<T extends SupportedModel>(
     return martllmProvider(
       catalogId,
       settings as MartLLMProviderSettings
+    )
+  }
+
+  if (provider === "tokenrouter") {
+    const catalogId = (modelId as string).replace(/^tokenrouter:/, "")
+    const tokenrouterProvider = createTokenRouter(apiKey)
+    return tokenrouterProvider(
+      catalogId,
+      settings as TokenRouterProviderSettings
     )
   }
 

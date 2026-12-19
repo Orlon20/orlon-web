@@ -132,6 +132,8 @@ export type MartLLMModel =
   | "martllm:deepseek/deepseek-v4-flash"
   | "martllm:x-ai/grok-4.3"
 
+export type TokenRouterModel = `tokenrouter:${string}`
+
 // Static Ollama models for type safety
 export type StaticOllamaModel = "llama3.2:latest" | "qwen2.5-coder:latest"
 
@@ -148,6 +150,7 @@ export type Provider =
   | "ollama"
   | "gpu-router"
   | "martllm"
+  | "tokenrouter"
 
 export type SupportedModel =
   | OpenAIModel
@@ -159,3 +162,4 @@ export type SupportedModel =
   | OllamaModel
   | GpuRouterModel
   | MartLLMModel
+  | TokenRouterModel

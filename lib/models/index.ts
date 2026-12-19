@@ -4,6 +4,7 @@ import { deepseekModels } from "./data/deepseek"
 import { geminiModels } from "./data/gemini"
 import { gpurouterModels } from "./data/gpurouter"
 import { martllmModels } from "./data/martllm"
+import { tokenrouterModels } from "./data/tokenrouter"
 import { grokModels } from "./data/grok"
 import { mistralModels } from "./data/mistral"
 import { getOllamaModels, ollamaModels } from "./data/ollama"
@@ -23,6 +24,7 @@ const STATIC_MODELS: ModelConfig[] = [
   ...ollamaModels, // Static fallback Ollama models
   ...gpurouterModels,
   ...martllmModels,
+  ...tokenrouterModels,
 ]
 
 // Dynamic models cache

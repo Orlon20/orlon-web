@@ -74,6 +74,9 @@ function ControlsPanel({
   const [pauseMessage, setPauseMessage] = useState(
     data.controls.pauseMessage ?? ""
   )
+  const [minVersion, setMinVersion] = useState(
+    data.controls.minVersion ?? ""
+  )
   const [announcement, setAnnouncement] = useState(
     data.announcement?.text ?? ""
   )
@@ -106,6 +109,23 @@ function ControlsPanel({
         body: { controls: { pauseMessage } },
       })
       setSaved("Pause message saved.")
+    } catch {
+      // The action error is rendered below.
+    }
+  }
+
+  const saveMinVersion = async () => {
+    setSaved(null)
+    try {
+      await action.mutateAsync({
+        path: "/controls",
+        body: { controls: { minVersion: minVersion.trim() } },
+      })
+      setSaved(
+        minVersion.trim()
+          ? `Required app version set to ${minVersion.trim()}.`
+          : "Required app version cleared."
+      )
     } catch {
       // The action error is rendered below.
     }
@@ -189,6 +209,33 @@ function ControlsPanel({
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <Panel
+          title="Required app version"
+          hint="Older desktop apps must update before they can use models."
+        >
+          <Input
+            value={minVersion}
+            onChange={(event) => setMinVersion(event.target.value)}
+            maxLength={20}
+            placeholder="e.g. 2.6.24"
+            aria-label="Minimum app version"
+            className="h-9 text-[12.5px]"
+            disabled={readOnly}
+          />
+          {!readOnly && (
+            <SpecularButton
+              className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring ease-standard mt-3 inline-flex h-8 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors duration-(--duration-hover) outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50"
+              onClick={saveMinVersion}
+              disabled={action.isPending}
+            >
+              {action.isPending && (
+                <Loader2 className="size-3.5 animate-spin" />
+              )}
+              Save version
+            </SpecularButton>
+          )}
+        </Panel>
+
         <Panel
           title="Pause message"
           hint="Shown when chat or the website is paused."
