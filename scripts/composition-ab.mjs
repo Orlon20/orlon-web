@@ -60,7 +60,7 @@ async function ask(g, system, prompt) {
       "x-orlon-client": "web",
     },
     body: JSON.stringify({
-      model: "orlon/auto",
+      model: "deepseek/deepseek-v4.1-flash",
       messages: [
         { role: "system", content: system },
         { role: "user", content: prompt },
@@ -68,7 +68,7 @@ async function ask(g, system, prompt) {
       max_tokens: 900,
     }),
   })
-  const route = r.headers.get("x-quark-auto-model") || ""
+  const route = "deepseek/deepseek-v4.1-flash"
   if (!r.ok) return { text: "", route, error: `HTTP ${r.status}` }
   let text = ""
   let ttft = null

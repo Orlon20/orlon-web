@@ -694,7 +694,7 @@ export async function orlonPipelineStream(
 
       // A turn can come back with nothing at all: some routes spend the whole
       // output budget on hidden reasoning and report `finish: length` with no
-      // content. Measured live against orlon/auto.
+      // content. Measured live against the default model.
       //
       // The retry is deliberately bounded. It helps a transient empty reply,
       // but it cannot rescue a route that is deterministically out of room: a

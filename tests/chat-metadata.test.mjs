@@ -18,7 +18,7 @@ test("local pin and model updates persist without overwriting each other", async
   const { deleteFromIndexedDB, readFromIndexedDB, writeToIndexedDBStrict } =
     await import("../lib/chat-store/persist.ts")
 
-  const chat = { id: "one", title: "One", model: "orlon/auto", pinned: false, project_id: "project" }
+  const chat = { id: "one", title: "One", model: "martllm:z-ai/glm-5.3-flash", pinned: false, project_id: "project" }
   const other = { id: "two", title: "Two", pinned: false }
   await writeToIndexedDBStrict("chats", [chat, other])
   await Promise.all([updateChatModel(chat.id, "orlon/other"), toggleChatPin(chat.id, true)])

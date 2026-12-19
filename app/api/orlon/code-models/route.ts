@@ -310,7 +310,7 @@ export async function GET(request: Request) {
     const id = typeof row.id === "string" ? row.id : ""
     const name = typeof row.name === "string" ? row.name : id
     const provider = typeof row.provider === "string" ? row.provider : "Orlon"
-    if (!id || id === "orlon/auto") continue
+    if (!id) continue
     const idKey = canonicalModelKey(id)
     const nameKey = normalizedModelNameKey(name, "")
     const existingIdx = byIdKey.get(idKey) ?? (nameKey ? byNameKey.get(nameKey) : undefined)

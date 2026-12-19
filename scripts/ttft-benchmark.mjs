@@ -27,7 +27,7 @@ async function once(text) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       messages: [{ role: "user", content: text }],
-      model: "orlon/auto",
+      model: "martllm:z-ai/glm-5.3-flash",
       chatId,
       userId: "local",
       isAuthenticated: false,

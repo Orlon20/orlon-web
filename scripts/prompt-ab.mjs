@@ -7,7 +7,7 @@
  * instructions are assembled) and from live-eval (which proves answers are
  * good), because it compares two instruction sets on the same messages.
  *
- * Both variants send identical user messages, so Orlon Auto picks the same
+ * Both variants send identical user messages on the same model, so
  * route for each pair; the only variable is the system prompt. Routes are
  * reported per pair and a mismatch is called out, because a difference in the
  * route would make the comparison meaningless.
@@ -155,12 +155,12 @@ async function ask(guest, system, messages) {
       "x-orlon-client": "web",
     },
     body: JSON.stringify({
-      model: "orlon/auto",
+      model: "deepseek/deepseek-v4.1-flash",
       messages: [{ role: "system", content: system }, ...messages],
       max_tokens: 2048,
     }),
   })
-  const route = response.headers.get("x-quark-auto-model") || ""
+  const route = "deepseek/deepseek-v4.1-flash"
   if (!response.ok) return { text: "", route, error: `HTTP ${response.status}` }
 
   let text = ""

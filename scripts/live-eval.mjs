@@ -2,7 +2,7 @@
  * Live intelligence evaluation against the real Orlon backend.
  *
  * This is the part the deterministic suite cannot do: it asks actual models,
- * through Orlon Auto's real routing, and scores what came back. Every number
+ * through the proxy's task assessment, and scores what came back. Every number
  * printed here was measured in this run; nothing is estimated or replayed.
  *
  * Access uses the public guest tier of the existing Orlon API, so no extra
@@ -364,17 +364,17 @@ async function ask(guest, system, messages, maxTokens = 2048) {
       "x-orlon-client": "web",
     },
     body: JSON.stringify({
-      model: "orlon/auto",
+      model: "deepseek/deepseek-v4.1-flash",
       messages: [{ role: "system", content: system }, ...messages],
       max_tokens: maxTokens,
     }),
   })
   const meta = {
     status: response.status,
-    model: response.headers.get("x-quark-auto-model") || "",
-    task: response.headers.get("x-quark-auto-task") || "",
-    depth: response.headers.get("x-quark-auto-depth") || "",
-    effort: response.headers.get("x-quark-auto-effort") || "",
+    model: "deepseek/deepseek-v4.1-flash",
+    task: response.headers.get("x-quark-task") || "",
+    depth: response.headers.get("x-quark-depth") || "",
+    effort: "",
     guestLeft: response.headers.get("x-quark-guest-left"),
   }
   if (!response.ok) {
@@ -446,7 +446,7 @@ async function main() {
   const selected = ONLY?.length ? CASES.filter((c) => ONLY.includes(c.tag) || ONLY.includes(c.id)) : CASES
   const cases = selected.slice(0, BUDGET)
   console.log(
-    `\nLive evaluation — ${cases.length} case(s) against ${BASE}, model orlon/auto\n`
+    `\nLive evaluation — ${cases.length} case(s) against ${BASE}, model deepseek/deepseek-v4.1-flash\n`
   )
 
   let guest = null

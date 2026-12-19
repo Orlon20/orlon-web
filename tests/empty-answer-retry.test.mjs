@@ -26,7 +26,7 @@ const textOf = (body) =>
     .join("")
 
 const options = {
-  model: "orlon/auto",
+  model: "martllm:z-ai/glm-5.3-flash",
   web: true,
   messages: [{ role: "user", content: "Write a Python function that reverses a list." }],
 }

@@ -266,7 +266,6 @@ function withGpuRouterModels(
   const byName = new Map<string, number>()
 
   for (const model of merged) {
-    if (model.id === "orlon/auto") continue
     if (model.id.startsWith("martllm:") && !withinChatPrice(model.inputCost, model.outputCost)) continue
     // A gateway row and the native row for the same model (e.g. Qwen 3.8 27B)
     // are one entry. The name key catches pairs whose ids differ in punctuation
@@ -308,7 +307,7 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
   const rawName = cleanText(model.name, 120)
   const name = cleanModelDisplayName(rawName)
 
-  if (!id || !name || id === "orlon/auto") return null
+  if (!id || !name) return null
 
   const logo = cleanLogo(model.logo)
   const override = PRO_LINEUP_OVERRIDES[id]
@@ -362,7 +361,7 @@ function mapOrlonCodeModel(item: Record<string, unknown>): ModelConfig | null {
   const id = cleanText(item.id, 160)
   const rawName = cleanText(typeof item.name === "string" ? item.name : id, 120)
   const name = cleanModelDisplayName(rawName) || id
-  if (!id || !name || id === "orlon/auto") return null
+  if (!id || !name) return null
 
   const tier: OrlonTier | undefined = normalizeTier(item.tier)
   const context =

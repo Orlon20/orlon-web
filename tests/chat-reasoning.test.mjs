@@ -88,7 +88,7 @@ function withUpstream(handler, run) {
 }
 
 const base = {
-  model: "orlon/auto",
+  model: "martllm:z-ai/glm-5.3-flash",
   messages: [{ role: "user", content: "hello there" }],
 }
 
@@ -184,7 +184,7 @@ test("pipeline reasoning frames never reach the answer", async (t) => {
     frame("done", { content: "Public answer." })
   t.mock.method(globalThis, "fetch", async () => new Response(fixture))
   const result = await orlonPipelineStream({
-    model: "orlon/auto",
+    model: "martllm:z-ai/glm-5.3-flash",
     messages: [{ role: "user", content: "Say something" }],
     request: request(),
   })

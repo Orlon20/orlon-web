@@ -1,3 +1,29 @@
+# Latest deploy — 2026-12-19: quark-proxy multi-model metered MartLLM + promo windows, no Auto listing
+
+`quark-proxy` is now `f7fe0686-3764-4f59-a62d-86a5b465be5f`, built from the `proxy-do-hotfix` baseline
+(`e8b631d`) plus a selective metered/promo port (commit `2403594`) in
+`/tmp/opencode/proxy-deploy`. Previous: `2f380087-08f0-4756-b8c2-d37b552b3b7c`.
+
+- Multi-model metered web chat: any `martllm:` id resolves via the V3 catalog `?selected=` lookup
+  (previously only the exact DeepSeek 1214 id worked, so other MartLLM models failed with
+  "That model isn't available"). 3D builds accept the same selected metered models.
+- Promotional models get their own per-account request window (reserve/settle/refund) in chat and
+  Code, with plan boosts (Free base, Plus/Go x1.25, Pro x1.5); `/v1/models`, `/v1/code/models`,
+  `/v1/usage` and the admin promo endpoints expose them.
+- Orlon Auto (`orlon/auto`) is no longer listed by `/v1/models` or the Code catalog, so it cannot
+  flash in the selector. (Explicit `orlon/auto` chat requests still route internally for old clients.)
+- Hotfix behavior preserved: CODE_WEB, updates, staging/Turnstile, rate limits, workersAiOnly,
+  chatWeights/unlimited, five-hour window, free-today/global pools, reservations/idempotency.
+
+Checks: `node --check` on all touched files, proxy tests 427/427 pass. Live `api.orlon.org/v1/models`
+verified: no `orlon/auto`, no `automatic` flag. Web smoke passed.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 2f380087-08f0-4756-b8c2-d37b552b3b7c --name quark-proxy
+```
+
+---
+
 # Latest deploy — 2026-12-19: Orlon Auto removed, GLM 5.3 Flash back, admin polish
 
 `orlon-v3-prod` is now `b661e285-fe37-43ef-b9ed-da8ac4927ec6`, built from `main` @ `4caddb2` in a clean worktree

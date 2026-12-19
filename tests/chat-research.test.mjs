@@ -70,7 +70,7 @@ for (const [mode, options, expected] of [
     })
     const result = await orlonPipelineStream({
       request: new Request("http://localhost:3100/api/chat"),
-      model: "orlon/auto",
+      model: "martllm:z-ai/glm-5.3-flash",
       messages: [{ role: "user", content: "What is the latest total?" }],
       ...options,
     })

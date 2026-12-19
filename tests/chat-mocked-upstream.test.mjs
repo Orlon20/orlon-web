@@ -85,7 +85,7 @@ function withUpstream(handler, run) {
 }
 
 const base = {
-  model: "orlon/auto",
+  model: "martllm:z-ai/glm-5.3-flash",
   messages: [{ role: "user", content: "hello there" }],
   request: request(),
 }

@@ -8,7 +8,7 @@ const frame = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n
 const annotations = (body) => body.split("\n").filter(line => line.startsWith("8:")).flatMap(line => JSON.parse(line.slice(2)))
 const request = (signal) => new Request("http://localhost:3100/api/chat", { signal })
 const options = {
-  model: "orlon/auto", deep: true, depth: "deep",
+  model: "martllm:z-ai/glm-5.3-flash", deep: true, depth: "deep",
   messages: [{ role: "user", content: "Compare AI model pricing" }],
 }
 

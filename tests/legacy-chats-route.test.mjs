@@ -55,7 +55,7 @@ test("legacy chat import pulls the account sync and never trusts bad turns", asy
                 {
                   role: "assistant",
                   content: "Hi",
-                  metadata: { model: "orlon/auto" },
+                  metadata: { model: "martllm:z-ai/glm-5.3-flash" },
                 },
                 { role: "system", content: "drop me" },
               ],

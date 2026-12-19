@@ -72,7 +72,7 @@ async function ask(messages, { search = false } = {}) {
     headers: { "Content-Type": "application/json", Cookie: newDevice() },
     body: JSON.stringify({
       messages,
-      model: "orlon/auto",
+      model: "martllm:z-ai/glm-5.3-flash",
       chatId,
       userId: "local",
       isAuthenticated: false,

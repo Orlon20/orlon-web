@@ -92,7 +92,7 @@ const now = new Date().toISOString()
 const script = `(async () => {
   const db = await new Promise((res, rej) => { const r = indexedDB.open("zola-db"); r.onsuccess = () => res(r.result); r.onerror = rej });
   const put = (store, value) => new Promise((res, rej) => { const tx = db.transaction(store, "readwrite"); tx.objectStore(store).put(value, value.id); tx.oncomplete = res; tx.onerror = rej });
-  await put("chats", ${JSON.stringify({ id: chatId, title: "Smart UI review", created_at: now, updated_at: now, model: "orlon/auto", user_id: "guest", public: true, project_id: null, pinned: false, pinned_at: null })});
+  await put("chats", ${JSON.stringify({ id: chatId, title: "Smart UI review", created_at: now, updated_at: now, model: "martllm:z-ai/glm-5.3-flash", user_id: "guest", public: true, project_id: null, pinned: false, pinned_at: null })});
   await put("messages", { id: ${JSON.stringify(chatId)}, messages: [
     { id: "fx-user", role: "user", content: "Show me every Smart UI piece", createdAt: new Date(Date.now() - 1000) },
     { id: "fx-assistant", role: "assistant", content: ${JSON.stringify(content)}, createdAt: new Date() },
