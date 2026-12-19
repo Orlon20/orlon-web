@@ -3,14 +3,14 @@ import type { KoFiBilling } from "./billing"
 
 export const PLAN_RANK: Record<string, number> = {
   free: 0,
-  go: 1,
-  plus: 2,
-  pro: 3,
+  plus: 1,
+  pro: 2,
 }
 
 export type PlanActionKind =
   | "loading"
   | "current"
+  | "included"
   | "signup"
   | "signin"
   | "checkout"
@@ -95,8 +95,9 @@ export function choosePrimaryPlanId(
 
 /**
  * What a plan card's button should say and do. A current plan is never a
- * purchase, a lower tier is managed where the membership lives, and only an
- * upgrade with a real Ko-fi link is a checkout.
+ * purchase, Free is always included and has nothing to manage, a lower paid
+ * tier is managed where the membership lives, and only an upgrade with a real
+ * Ko-fi link is a checkout.
  */
 export function planAction(plan: OrlonPlanInfo, state: PlanState): PlanAction {
   const primary = state.primaryPlanId === plan.id
@@ -126,7 +127,12 @@ export function planAction(plan: OrlonPlanInfo, state: PlanState): PlanAction {
     return { kind: "current", label: "Current plan", primary: false }
   }
 
-  if (plan.id === "free" || !planIsUpgrade(plan.id, current)) {
+  // Free is included with every account: it is never sold or managed on Ko-fi.
+  if (plan.id === "free") {
+    return { kind: "included", label: "Included", primary: false }
+  }
+
+  if (!planIsUpgrade(plan.id, current)) {
     // Ko-fi can only manage a membership that lives there: a Ko-fi plan or a
     // billing record. Owner grants are managed by Orlon itself.
     const koFiManaged =

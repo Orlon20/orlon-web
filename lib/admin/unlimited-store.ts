@@ -3,15 +3,18 @@ import { randomBytes } from "node:crypto"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 
+/**
+ * Shared model curation overrides for Chat and Orlon Code: unlimited models
+ * and usage multipliers. One entry applies everywhere.
+ */
 export type UnlimitedState = {
   chat: string[]
-  code: string[]
-  codeWeights?: Record<string, number>
+  weights: Record<string, number>
 }
 
 const KEY = "unlimited_models"
 function emptyState(): UnlimitedState {
-  return { chat: [], code: [], codeWeights: {} }
+  return { chat: [], weights: {} }
 }
 
 let tail: Promise<unknown> = Promise.resolve()
@@ -59,11 +62,19 @@ function normalizeIds(raw: unknown): string[] {
 
 function normalizeState(raw: unknown): UnlimitedState {
   if (!raw || typeof raw !== "object") return emptyState()
-  const obj = raw as { chat?: unknown; code?: unknown; codeWeights?: unknown }
+  const obj = raw as {
+    chat?: unknown
+    code?: unknown
+    weights?: unknown
+    codeWeights?: unknown
+  }
+  // Fold legacy Code-only lists into the shared list so Chat and Code stay mirrored.
   return {
-    chat: normalizeIds(obj.chat),
-    code: normalizeIds(obj.code),
-    codeWeights: normalizeWeights(obj.codeWeights),
+    chat: normalizeIds([...normalizeIds(obj.chat), ...normalizeIds(obj.code)]),
+    weights: {
+      ...normalizeWeights(obj.codeWeights),
+      ...normalizeWeights(obj.weights),
+    },
   }
 }
 
@@ -120,25 +131,16 @@ export async function setChatUnlimitedModel(id: string, unlimited: boolean) {
   })
 }
 
-export async function setCodeUnlimitedModel(id: string, unlimited: boolean) {
-  return mutateUnlimitedModels((curr) => {
-    const set = new Set(curr.code)
-    if (unlimited) set.add(id)
-    else set.delete(id)
-    return { ...curr, code: [...set] }
-  })
-}
-
-export async function setCodeModelWeight(id: string, weight: number) {
+export async function setModelWeight(id: string, weight: number) {
   const cleanId = id.trim().slice(0, 160)
   const w = normalizeUsageWeight(weight)
   if (!cleanId || w === null) {
     throw new Error(`usageWeight must be between ${MIN_USAGE_WEIGHT} and ${MAX_USAGE_WEIGHT}`)
   }
   return mutateUnlimitedModels((curr) => {
-    const nextWeights = { ...(curr.codeWeights ?? {}) }
+    const nextWeights = { ...curr.weights }
     if (w === 1) delete nextWeights[cleanId]
     else nextWeights[cleanId] = w
-    return { ...curr, codeWeights: nextWeights }
+    return { ...curr, weights: nextWeights }
   })
 }

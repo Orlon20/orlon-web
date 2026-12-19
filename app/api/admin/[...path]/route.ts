@@ -3,7 +3,7 @@ import { authJson, gateFailure } from "@/lib/admin/auth-response"
 import { getAdminGate } from "@/lib/admin/identity"
 import { adminPath } from "@/lib/admin/paths"
 import { sameOrigin } from "@/lib/admin/request"
-import { ADMIN_API_ORIGIN, ownerApiKey } from "@/lib/admin/server"
+import { ADMIN_API_ORIGIN, adminApi, ownerApiKey } from "@/lib/admin/server"
 import { apiFetch } from "@/lib/orlon/api-client"
 import { isRecentAdminAuth } from "@/lib/admin/session-store"
 import { appendAudit } from "@/lib/admin/store"
@@ -14,8 +14,7 @@ import {
   readUnlimitedModels,
   setChatUnlimitedList,
   setChatUnlimitedModel,
-  setCodeModelWeight,
-  setCodeUnlimitedModel,
+  setModelWeight,
 } from "@/lib/admin/unlimited-store"
 import {
   deleteGpuRouterKey,
@@ -54,6 +53,7 @@ import { fetchEnrichedGpuRouterCatalog } from "@/lib/admin/gateway-models-server
 import { fetchMartLLMCatalog, pingMartLLM } from "@/lib/martllm"
 import { resolveMartLLMApiKey } from "@/lib/martllm-server"
 import { invalidateOrlonCatalog } from "@/lib/orlon/catalog"
+import { invalidatePromoCache } from "@/lib/orlon/promo"
 import { NextRequest, NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -288,7 +288,7 @@ async function handleMartLLMPlatformKey(
   return null
 }
 
-const GATEWAY_TIERS = new Set(["free", "go", "plus", "pro", "off"])
+const GATEWAY_TIERS = new Set(["free", "plus", "pro", "off"])
 
 type GatewayCatalogItem = {
   catalogId: string
@@ -387,50 +387,9 @@ async function handleGatewayModelAction(
       return authJson({ ok: true, id }, 200)
     }
 
-    if (path === "/code/models") {
-      const state = await gateway.readState()
-      const existing = state.approved.find((m) => m.id === id)
-      const tier =
-        payload.tier === undefined
-          ? existing?.codeTier ?? existing?.tier ?? "free"
-          : typeof payload.tier === "string" && GATEWAY_TIERS.has(payload.tier)
-            ? payload.tier
-            : null
-      if (!tier) {
-        return authJson({ error: "Pick Free, Go, Plus, Pro or Off." }, 400)
-      }
-      const patch: Partial<GatewayApprovedModel> = { codeTier: tier }
-      if (typeof payload.unlimited === "boolean") {
-        patch.codeUnlimited = payload.unlimited
-      }
-      if (payload.usageWeight !== undefined) {
-        const w = normalizeUsageWeight(payload.usageWeight)
-        if (w === null) {
-          return authJson(
-            {
-              error: `Usage weight must be between ${MIN_USAGE_WEIGHT}x and ${MAX_USAGE_WEIGHT}x.`,
-            },
-            400
-          )
-        }
-        patch.codeUsageWeight = w
-      }
-      const updated = await gateway.editModel(id, patch)
-      const savedModel = updated.approved.find((m) => m.id === id)
-      invalidateOrlonCatalog()
-      return authJson(
-        {
-          ok: true,
-          id,
-          tier,
-          unlimited: savedModel?.codeUnlimited ?? savedModel?.unlimited ?? false,
-          usageWeight: savedModel?.codeUsageWeight ?? savedModel?.usageWeight ?? 1,
-        },
-        200
-      )
-    }
-
-    if (path === "/models/tier") {
+    // `/code/models` and `/models/tier` are the same shared curation: Chat and
+    // Orlon Code always mirror tier, unlimited, multiplier and promo.
+    if (path === "/code/models" || path === "/models/tier") {
       const state = await gateway.readState()
       const existing = state.approved.find((m) => m.id === id)
       const tier =
@@ -440,9 +399,12 @@ async function handleGatewayModelAction(
             ? payload.tier
             : null
       if (!tier) {
-        return authJson({ error: "Pick Free, Go, Plus, Pro or Off." }, 400)
+        return authJson({ error: "Pick Free, Plus, Pro or Off." }, 400)
       }
       const patch: Partial<GatewayApprovedModel> = { tier }
+      if (typeof payload.unlimited === "boolean") {
+        patch.unlimited = payload.unlimited
+      }
       if (payload.usageWeight !== undefined) {
         const w = normalizeUsageWeight(payload.usageWeight)
         if (w === null) {
@@ -457,13 +419,40 @@ async function handleGatewayModelAction(
       }
       const updated = await gateway.editModel(id, patch)
       const savedModel = updated.approved.find((m) => m.id === id)
+      // Promotional usage lives in the proxy's registry config keyed by model
+      // id. Gateway models share that config even though their tiers live in
+      // this app's own gateway state.
+      let promo: unknown
+      if (payload.promo !== undefined) {
+        try {
+          const saved = await adminApi<{ promo?: unknown }>(
+            ownerApiKey(),
+            "/promo/models",
+            { method: "POST", body: { id, promo: payload.promo } }
+          )
+          promo = saved?.promo ?? null
+          invalidatePromoCache()
+        } catch (error) {
+          return authJson(
+            {
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "Could not save promotional usage.",
+            },
+            400
+          )
+        }
+      }
       invalidateOrlonCatalog()
       return authJson(
         {
           ok: true,
           id,
           tier,
+          unlimited: savedModel?.unlimited ?? false,
           usageWeight: savedModel?.usageWeight ?? 1,
+          ...(payload.promo !== undefined ? { promo } : {}),
         },
         200
       )
@@ -520,7 +509,7 @@ async function handleGatewayModelAction(
       return authJson({ ok: true, id }, 200)
     }
 
-    // /models/approve — { id, tier, unlimited, usageWeight?, in?, out?, target? }
+    // /models/approve — { id, tier, unlimited, usageWeight?, in?, out? }
     const catalogId = id.slice(gateway.prefix.length)
     const [existingState, entries] = await Promise.all([
       gateway.readState(),
@@ -532,8 +521,7 @@ async function handleGatewayModelAction(
       typeof payload.tier === "string" && GATEWAY_TIERS.has(payload.tier)
         ? payload.tier
         : "free"
-    const forCode = payload.target === "code"
-    const tier = forCode ? (existing?.tier ?? "off") : requestedTier
+    const tier = requestedTier
     const weight =
       payload.usageWeight !== undefined
         ? normalizeUsageWeight(payload.usageWeight)
@@ -571,29 +559,8 @@ async function handleGatewayModelAction(
       catalogId,
       name: existing?.name ?? found?.name ?? catalogId.split("/").pop() ?? catalogId,
       tier,
-      ...(forCode
-        ? { codeTier: requestedTier }
-        : existing?.codeTier
-          ? { codeTier: existing.codeTier }
-          : {}),
-      unlimited: forCode
-        ? (existing?.unlimited ?? false)
-        : payload.unlimited === true,
-      ...(forCode
-        ? { codeUnlimited: payload.unlimited === true }
-        : typeof existing?.codeUnlimited === "boolean"
-          ? { codeUnlimited: existing.codeUnlimited }
-          : {}),
-      ...(!forCode && weight !== null && weight !== 1
-        ? { usageWeight: weight }
-        : forCode && existing?.usageWeight !== undefined
-          ? { usageWeight: existing.usageWeight }
-          : {}),
-      ...(forCode && weight !== null
-        ? { codeUsageWeight: weight }
-        : !forCode && existing?.codeUsageWeight !== undefined
-          ? { codeUsageWeight: existing.codeUsageWeight }
-          : {}),
+      unlimited: payload.unlimited === true,
+      ...(weight !== null && weight !== 1 ? { usageWeight: weight } : {}),
       vision: existing?.vision ?? found?.vision ?? false,
       reasoning: existing?.reasoning ?? found?.reasoning ?? false,
       tools: existing?.tools ?? found?.tools ?? true,
@@ -603,11 +570,6 @@ async function handleGatewayModelAction(
       ...(priceChanged ? { priceOverride: true } : {}),
       ...(existing?.description ? { description: existing.description } : {}),
     })
-    if (forCode) {
-      await setCodeUnlimitedModel(id, payload.unlimited === true).catch(() => undefined)
-    } else {
-      await setChatUnlimitedModel(id, payload.unlimited === true).catch(() => undefined)
-    }
     invalidateOrlonCatalog()
     return authJson({ ok: true, id, tier: requestedTier }, 200)
   } catch (error) {
@@ -1045,8 +1007,7 @@ async function forward(
         const [store, martState, gpuState] = await Promise.all([
           readUnlimitedModels().catch(() => ({
             chat: [] as string[],
-            code: [] as string[],
-            codeWeights: {} as Record<string, number>,
+            weights: {} as Record<string, number>,
           })),
           GATEWAY_DEFS[0].readState().catch(() => ({
             approved: [] as GatewayApprovedModel[],
@@ -1126,33 +1087,36 @@ async function forward(
           return out
         }
 
+        const isGatewayId = (id: string) =>
+          id.startsWith("martllm:") || id.startsWith("gpurouter:")
+        const localUnlimited = store.chat.filter((id) => !isGatewayId(id))
+        const storeWeights = store.weights ?? {}
+        const promoModels =
+          parsed.promoModels &&
+          typeof parsed.promoModels === "object" &&
+          !Array.isArray(parsed.promoModels)
+            ? (parsed.promoModels as Record<string, unknown>)
+            : {}
+
         if (path === "/config") {
           const cfg =
             parsed.config && typeof parsed.config === "object"
               ? (parsed.config as Record<string, unknown>)
               : {}
-          const existingUnlimited = Array.isArray(cfg.unlimited)
-            ? (cfg.unlimited as unknown[]).filter(
-                (x): x is string => typeof x === "string"
-              )
-            : []
           const removedExisting = Array.isArray(cfg.removed)
             ? (cfg.removed as unknown[]).filter(
                 (x): x is string => typeof x === "string"
               )
             : []
-          const gatewayUnlimited = GATEWAY_DEFS.flatMap((_, idx) =>
-            states[idx].approved.filter((m) => m.unlimited).map((m) => m.id)
-          )
+          const cfgPromo =
+            cfg.promoModels &&
+            typeof cfg.promoModels === "object" &&
+            !Array.isArray(cfg.promoModels)
+              ? (cfg.promoModels as Record<string, unknown>)
+              : promoModels
           parsed.config = {
             ...cfg,
-            unlimited: [
-              ...new Set([
-                ...existingUnlimited,
-                ...store.chat,
-                ...gatewayUnlimited,
-              ]),
-            ],
+            unlimited: localUnlimited,
             removed: [
               ...new Set([
                 ...removedExisting,
@@ -1161,11 +1125,17 @@ async function forward(
               ]),
             ],
           }
-          const stampedModels = rawModels.map((m) =>
-            overlayRow(m, {
-              usageWeight: normalizeUsageWeight(m.usageWeight) ?? 1,
+          parsed.chatWeights = storeWeights
+          const stampedModels = rawModels.map((m) => {
+            const id = typeof m?.id === "string" ? m.id : ""
+            return overlayRow(m, {
+              usageWeight:
+                (id ? storeWeights[id] : undefined) ??
+                normalizeUsageWeight(m.usageWeight) ??
+                1,
+              promo: (id ? cfgPromo[id] : undefined) ?? null,
             })
-          )
+          })
           const knownIds = new Set(
             stampedModels
               .map((m) => (typeof m.id === "string" ? m.id : ""))
@@ -1174,16 +1144,17 @@ async function forward(
           const extra = GATEWAY_DEFS.flatMap((g, idx) =>
             states[idx].approved
               .filter((m) => !knownIds.has(m.id))
-              .map((m) =>
-                approvedGatewayAdminModel(m, g, liveById.get(m.id))
-              )
+              .map((m) => ({
+                ...approvedGatewayAdminModel(m, g, liveById.get(m.id)),
+                promo: promoModels[m.id] ?? cfgPromo[m.id] ?? null,
+              }))
           )
           parsed.models =
             extra.length > 0 ? [...stampedModels, ...extra] : stampedModels
+          parsed.promoModels = { ...cfgPromo, ...promoModels }
           text = JSON.stringify(parsed)
         } else {
-          const codeSet = new Set(store.code)
-          const storeWeights = store.codeWeights ?? {}
+          const sharedSet = new Set(localUnlimited)
           const mergedWeights: Record<string, number> = {
             ...(parsed.codeWeights && typeof parsed.codeWeights === "object"
               ? (parsed.codeWeights as Record<string, number>)
@@ -1198,7 +1169,7 @@ async function forward(
               normalizeUsageWeight(m.usageWeight) ??
               1
             return overlayRow(m, {
-              unlimited: m.unlimited === true || codeSet.has(id),
+              unlimited: m.unlimited === true || sharedSet.has(id),
               usageWeight: w,
             })
           })
@@ -1216,11 +1187,11 @@ async function forward(
               .filter((m) => !knownIds.has(m.id) && !removedSet.has(m.id))
               .map((m) => {
                 const base = approvedGatewayAdminModel(m, g, liveById.get(m.id))
-                const effectiveTier = m.codeTier ?? m.tier
+                const effectiveTier = m.tier
                 const effectiveUnlimited =
-                  (m.codeUnlimited ?? m.unlimited) || codeSet.has(m.id)
+                  m.unlimited || sharedSet.has(m.id)
                 const effectiveWeight =
-                  storeWeights[m.id] ?? m.codeUsageWeight ?? m.usageWeight ?? 1
+                  storeWeights[m.id] ?? m.usageWeight ?? 1
                 return {
                   ...base,
                   tier: effectiveTier,
@@ -1228,6 +1199,7 @@ async function forward(
                   enabled: effectiveTier !== "off",
                   usageWeight: effectiveWeight,
                   unlimited: effectiveUnlimited,
+                  promo: promoModels[m.id] ?? null,
                 }
               })
           )
@@ -1268,7 +1240,11 @@ async function forward(
           const unlimitedList = payload.unlimited.filter(
             (x): x is string => typeof x === "string"
           )
-          await setChatUnlimitedList(unlimitedList)
+          const localList = unlimitedList.filter(
+            (id) =>
+              !id.startsWith("martllm:") && !id.startsWith("gpurouter:")
+          )
+          await setChatUnlimitedList(localList)
           const unlimitedSet = new Set(unlimitedList)
           let syncedGateway = false
           for (const g of GATEWAY_DEFS) {
@@ -1294,22 +1270,15 @@ async function forward(
           ])
         }
         if (
-          path === "/models/approve" &&
-          typeof payload.id === "string" &&
-          typeof payload.unlimited === "boolean"
+          (path === "/code/models" || path === "/models/tier") &&
+          typeof payload.id === "string"
         ) {
-          if (payload.target === "code") {
-            await setCodeUnlimitedModel(payload.id, payload.unlimited)
-          } else {
-            await setChatUnlimitedModel(payload.id, payload.unlimited)
-          }
-        } else if (path === "/code/models" && typeof payload.id === "string") {
           if (typeof payload.unlimited === "boolean") {
-            await setCodeUnlimitedModel(payload.id, payload.unlimited)
+            await setChatUnlimitedModel(payload.id, payload.unlimited)
           }
           if (payload.usageWeight !== undefined) {
             const w = normalizeUsageWeight(payload.usageWeight)
-            if (w !== null) await setCodeModelWeight(payload.id, w)
+            if (w !== null) await setModelWeight(payload.id, w)
           }
         }
       } catch {
@@ -1345,6 +1314,15 @@ async function forward(
         path === "/code/models")
     ) {
       invalidateOrlonCatalog()
+    }
+    if (
+      upstream.ok &&
+      (path === "/promo/models" ||
+        path === "/code/models" ||
+        path === "/models/tier" ||
+        path === "/config")
+    ) {
+      invalidatePromoCache()
     }
     await appendAudit({
       actorId: String(gate.user.created),

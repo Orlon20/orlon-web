@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { shouldUseDirectChat } from "../app/api/chat/direct-fallback.ts"
+import { pickAutoFallbackModel, shouldUseDirectChat } from "../app/api/chat/direct-fallback.ts"
 
 test("a missing or unreachable private pipeline uses the public chat API", () => {
   assert.equal(shouldUseDirectChat({ type: "error", status: 404 }), true)
@@ -49,4 +49,23 @@ test("plan, limit and provider failures never bypass the private pipeline", () =
   assert.equal(shouldUseDirectChat({ type: "error", status: 403 }), false)
   assert.equal(shouldUseDirectChat({ type: "error", status: 500 }), false)
   assert.equal(shouldUseDirectChat({ type: "response" }), false)
+})
+
+test("pickAutoFallbackModel selects the cheapest compatible free MartLLM model", () => {
+  const catalog = [
+    { id: "martllm:openai/gpt-6-luna", free: true, vision: true, inputCost: 0.4, outputCost: 1.2 },
+    { id: "martllm:deepseek/deepseek-v4.1-flash-1017", free: true, vision: false, inputCost: 0.1, outputCost: 0.3 },
+    { id: "martllm:z-ai/glm-5.3-flash", free: true, vision: false, inputCost: 0.05, outputCost: 0.2 },
+    { id: "martllm:openai/gpt-6.2-sol", free: false, vision: true, inputCost: 0.01, outputCost: 0.01 },
+    { id: "gpurouter:cheap-free", free: true, vision: true, inputCost: 0, outputCost: 0 },
+  ]
+  assert.equal(pickAutoFallbackModel(catalog)?.id, "martllm:z-ai/glm-5.3-flash")
+  assert.equal(
+    pickAutoFallbackModel(catalog, { hasImageAttachment: true })?.id,
+    "martllm:openai/gpt-6-luna"
+  )
+  assert.equal(
+    pickAutoFallbackModel([{ id: "martllm:paid", free: false, vision: true }]),
+    null
+  )
 })

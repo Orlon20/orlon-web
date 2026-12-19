@@ -3,7 +3,7 @@ import { KOFI_ACCOUNT_URL } from "./billing"
 import { orlonFetch } from "./route-utils"
 import type { OrlonPlan } from "./session"
 
-const IDS: OrlonPlan[] = ["free", "go", "plus", "pro"]
+const IDS: OrlonPlan[] = ["free", "plus", "pro"]
 const KOFI = /^https:\/\/ko-fi\.com\/[A-Za-z0-9/_?=&.-]*$/
 const CACHE_DURATION_MS = 5 * 60 * 1000
 

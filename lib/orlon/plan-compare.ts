@@ -58,8 +58,7 @@ export function buildComparison(plans: OrlonPlanInfo[]): CompareGroup[] {
 
   const models = row("Available models", (perks) => {
     if (first(perks, /every model/i)) return "Every model"
-    if (first(perks, /plus models/i)) return "Free, Go & Plus models"
-    if (first(perks, /go models/i)) return "Free & Go models"
+    if (first(perks, /plus models/i)) return "Free & Plus models"
     if (first(perks, /free models/i)) return "Free models"
     return null
   })

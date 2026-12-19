@@ -5,6 +5,7 @@ import { readUnlimitedModels } from "@/lib/admin/unlimited-store"
 import { fetchMartLLMCatalog } from "@/lib/martllm"
 import { apiFetch } from "@/lib/orlon/api-client"
 import { withinChatPrice } from "@/lib/orlon/chat-price"
+import { enabledPromo, readPromoModels } from "@/lib/orlon/promo"
 import {
   canonicalModelKey,
   cleanModelDisplayName,
@@ -16,7 +17,7 @@ import {
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
 
-const PLAN_RANK: Record<string, number> = { free: 0, go: 1, plus: 2, pro: 3 }
+const PLAN_RANK: Record<string, number> = { free: 0, plus: 1, pro: 2 }
 
 export const dynamic = "force-dynamic"
 
@@ -79,8 +80,7 @@ export async function GET(request: Request) {
   const [unlimited, martState, gpuState] = await Promise.all([
     readUnlimitedModels().catch(() => ({
       chat: [] as string[],
-      code: [] as string[],
-      codeWeights: {} as Record<string, number>,
+      weights: {} as Record<string, number>,
     })),
     readMartLLMModelState().catch(emptyGatewayState),
     readGpuRouterModelState().catch(emptyGatewayState),
@@ -115,7 +115,7 @@ export async function GET(request: Request) {
       ).catch(() => [])
     : Promise.resolve([])
 
-  const [martCatalog, gpuCatalog, viewerPlan] = await Promise.all([
+  const [martCatalog, gpuCatalog, viewerPlan, promoModels] = await Promise.all([
     martPromise,
     gpuPromise,
     hasApprovedGateway && headers.has("authorization")
@@ -134,10 +134,11 @@ export async function GET(request: Request) {
           })
           .catch(() => "free")
       : Promise.resolve("free"),
+    readPromoModels().catch(() => ({})),
   ])
 
-  const codeSet = new Set(unlimited.code)
-  const codeWeights = unlimited.codeWeights ?? {}
+  const sharedSet = new Set(unlimited.chat)
+  const sharedWeights = unlimited.weights ?? {}
   const liveGatewayMap = new Map<
     string,
     { inputUsd?: number; outputUsd?: number; cacheReadUsd?: number; context?: number }
@@ -155,7 +156,7 @@ export async function GET(request: Request) {
           const rawName = typeof item.name === "string" ? item.name : id
           const name = cleanModelDisplayName(rawName) || id
           const weight =
-            (id ? codeWeights[id] : undefined) ??
+            (id ? sharedWeights[id] : undefined) ??
             (typeof item.usageWeight === "number" ? item.usageWeight : 1)
           const company = companyLabelForId(null, id)
           const companySlug = companySlugForId(null, id)
@@ -169,8 +170,18 @@ export async function GET(request: Request) {
             provider: id === "orlon/auto" ? "Orlon" : company,
             ...(id === "orlon/auto" ? { tier: "free" } : {}),
             ...(desc ? { description: desc } : {}),
-            ...(id && codeSet.has(id) ? { unlimited: true } : {}),
+            ...(id && sharedSet.has(id) ? { unlimited: true } : {}),
             usageWeight: weight,
+          }
+          const promo = enabledPromo(promoModels, id)
+          if (promo) {
+            out.promo = {
+              name: promo.name ?? name,
+              limit: promo.limit,
+              windowHours: promo.windowHours,
+            }
+          } else {
+            delete out.promo
           }
           delete out.sourceApi
           if (!desc) delete out.description
@@ -193,8 +204,8 @@ export async function GET(request: Request) {
   const viewerRank = PLAN_RANK[viewerPlan.toLowerCase()] ?? 0
   const extra = [...martState.approved, ...gpuState.approved]
     .filter((m) => {
-      const codeTier = m.codeTier ?? m.tier
-      if (removed.has(m.id) || codeTier === "off") return false
+      const tier = m.tier
+      if (removed.has(m.id) || tier === "off") return false
       // Orlon Code mirrors Chat: a gateway model Chat hides for price is hidden here too.
       if (m.id.startsWith("martllm:") && !withinChatPrice(m.inputUsd, m.outputUsd)) return false
       return true
@@ -207,10 +218,11 @@ export async function GET(request: Request) {
       const outputUsd = m.outputUsd ?? live?.outputUsd
       // A cached price only follows the live catalog; an admin price override leaves cached tokens at the input price.
       const cacheReadUsd = m.priceOverride ? undefined : live?.cacheReadUsd
-      const effectiveTier = m.codeTier ?? m.tier
+      const effectiveTier = m.tier
       const tierRank = PLAN_RANK[effectiveTier] ?? 0
       const company = companyLabelForId(null, m.catalogId)
       const desc = sanitizePublicDescription(m.description)
+      const promo = enabledPromo(promoModels, m.id)
       return {
         id: m.id,
         object: "model",
@@ -218,7 +230,7 @@ export async function GET(request: Request) {
         owned_by: companySlugForId(null, m.catalogId),
         provider: company,
         tier: effectiveTier,
-        unlimited: (m.codeUnlimited ?? m.unlimited) || codeSet.has(m.id),
+        unlimited: m.unlimited || sharedSet.has(m.id),
         locked: viewerRank < tierRank,
         context_length: live?.context ?? m.context ?? 200_000,
         capabilities: {
@@ -230,7 +242,10 @@ export async function GET(request: Request) {
         ...(inputUsd !== undefined ? { inputUsd } : {}),
         ...(outputUsd !== undefined ? { outputUsd } : {}),
         ...(cacheReadUsd !== undefined ? { cacheReadUsd } : {}),
-        usageWeight: codeWeights[m.id] ?? m.codeUsageWeight ?? m.usageWeight ?? 1,
+        usageWeight: sharedWeights[m.id] ?? m.usageWeight ?? 1,
+        ...(promo
+          ? { promo: { name: promo.name ?? m.name, limit: promo.limit, windowHours: promo.windowHours } }
+          : {}),
       }
     })
 
@@ -281,6 +296,33 @@ export async function GET(request: Request) {
     if (prefersCandidate(row, deduped[existingIdx])) {
       deduped[existingIdx] = row
     }
+  }
+
+  // Keep Auto available whenever there is a model to choose from, even when
+  // upstream returns a curated list without it (or is empty but approved
+  // gateway models exist). An intentionally empty catalog stays empty.
+  if (deduped.length > 0 && !deduped.some((row) => row.id === "orlon/auto")) {
+    const vision = deduped.some((row) => {
+      const caps = row.capabilities as Record<string, unknown> | undefined
+      return caps?.vision === true || row.vision === true
+    })
+    deduped.unshift({
+      id: "orlon/auto",
+      object: "model",
+      name: "Orlon Auto",
+      owned_by: "orlon",
+      provider: "Orlon",
+      tier: "free",
+      description: "Picks the best approved model for the task",
+      automatic: true,
+      free: true,
+      guestAllowed: true,
+      locked: false,
+      unlimited: false,
+      context_length: 200_000,
+      capabilities: { vision, reasoning: true, tools: true },
+      usageWeight: 1,
+    })
   }
 
   return NextResponse.json(

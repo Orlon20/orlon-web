@@ -49,7 +49,7 @@ import {
   storeAssistantMessage,
   validateAndTrackUsage,
 } from "./api"
-import { shouldUseDirectChat } from "./direct-fallback"
+import { pickAutoFallbackModel, shouldUseDirectChat } from "./direct-fallback"
 import { chatImage } from "./image"
 import {
   buildComposioAiSdkTools,
@@ -741,10 +741,10 @@ export async function POST(req: Request) {
             signal: AbortSignal.any([req.signal, pipelineAbort.signal]),
           })
         : req
-      const result = await orlonPipelineStream({
+      const pipelineOptions = {
         request: pipelineRequest,
         model,
-        allowModelFallback: meteredMartLLM ? false : undefined,
+        allowModelFallback: meteredMartLLM ? (false as const) : undefined,
         messages,
         customInstructions: Boolean(instructions || project?.instructions),
         instructions: pureOpeningGreeting
@@ -780,7 +780,8 @@ export async function POST(req: Request) {
         extraSources: monidTurn?.sources,
         skipResearch: Boolean(monidTurn),
         edited: Boolean(editCutoffTimestamp),
-      })
+      }
+      const result = await orlonPipelineStream(pipelineOptions)
       finishPipeline()
 
       if (result.type === "error") {
@@ -881,12 +882,61 @@ export async function POST(req: Request) {
             withTiming(shown, timer)
             return shown
           }
+          if (model === "orlon/auto" && direct.code === "model_not_allowed" && !hasImageAttachment) {
+            const fast = await workersAiBackup({
+              messages,
+              instructions,
+              signal: req.signal,
+            })
+            if (fast) {
+              withTiming(fast, timer)
+              return fast
+            }
+          }
           logChatFailure("orlon-direct", direct.code, direct.status)
           return createErrorResponse({
             message: direct.message,
             statusCode: direct.status,
             code: direct.code,
           })
+        }
+        // When Auto has no eligible proxy model for the caller's plan (e.g.
+        // free/guest accounts when all free models are routed via MartLLM),
+        // retry on the cheapest compatible free approved MartLLM model, then
+        // fall back to Workers AI for plain text turns.
+        if (model === "orlon/auto" && result.code === "model_not_allowed") {
+          const { getApprovedForGateway, MARTLLM_GATEWAY_META } = await import(
+            "@/lib/admin/gateway-models-server"
+          )
+          const fallbackModel = pickAutoFallbackModel(
+            await getApprovedForGateway(MARTLLM_GATEWAY_META),
+            { hasImageAttachment }
+          )
+          if (fallbackModel) {
+            logChatFailure("orlon-auto-martllm-fallback", result.code, result.status)
+            const retry = await orlonPipelineStream({
+              ...pipelineOptions,
+              request: req,
+              model: fallbackModel.id,
+              allowModelFallback: false,
+            })
+            if (retry.type === "response") {
+              withTiming(retry.response, timer)
+              return retry.response
+            }
+          }
+          if (!hasImageAttachment) {
+            const fast = await workersAiBackup({
+              messages,
+              instructions,
+              signal: req.signal,
+            })
+            if (fast) {
+              logChatFailure("orlon-auto-workers-ai-fallback", result.code, result.status)
+              withTiming(fast, timer)
+              return fast
+            }
+          }
         }
         logChatFailure("orlon-pipeline", result.code, result.status)
         return createErrorResponse({

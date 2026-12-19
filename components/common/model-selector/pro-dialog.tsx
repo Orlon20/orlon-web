@@ -25,7 +25,7 @@ import { ArrowRight, LockKeyhole } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 
-const PLAN_RANK = { free: 0, go: 1, plus: 2, pro: 3 }
+const PLAN_RANK = { free: 0, plus: 1, pro: 2 } as const
 
 export function ProModelDialog({
   isOpen,

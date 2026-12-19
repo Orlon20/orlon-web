@@ -13,51 +13,78 @@ import {
   useOrlonUsage,
   type UsagePeriod,
 } from "@/lib/orlon/account-provider"
+import { findUsageModel, UsageMakerIcon, UsageMakerIcons } from "@/components/common/usage-maker-icons"
+import { cn } from "@/lib/utils"
 
 function resetText(resetsAt: number | null) {
   if (!resetsAt) return null
   const ms = resetsAt * (resetsAt < 1e12 ? 1000 : 1) - Date.now()
   if (ms <= 0) return "Resets soon"
-  const hours = Math.round(ms / 3_600_000)
-  if (hours < 1) return `Resets in ${Math.max(1, Math.round(ms / 60_000))} min`
-  if (hours < 48) return `Resets in ${hours} h`
-  return `Resets in ${Math.round(hours / 24)} days`
+  const totalMinutes = Math.ceil(ms / 60_000)
+  const days = Math.floor(totalMinutes / 1440)
+  const hours = Math.floor((totalMinutes % 1440) / 60)
+  if (days > 0) return `Resets in ${days}d${hours ? ` ${hours}h` : ""}`
+  if (hours > 0) return `Resets in ${hours}h`
+  return `Resets in ${Math.max(1, Math.min(59, totalMinutes))} min`
+}
+
+/** Remaining share of a period, matching the percentage the app shows ("0% left"). */
+function leftPercent(period: UsagePeriod) {
+  if (!period.known || period.percent === null) return null
+  const used = Math.min(100, Math.max(0, Math.round(period.percent)))
+  return 100 - used
 }
 
 export function UsageRow({
   label,
   period,
+  trailing,
 }: {
   label: string
   period: UsagePeriod
+  trailing?: React.ReactNode
 }) {
-  const percent =
-    period.known && period.percent !== null ? Math.round(period.percent) : null
+  const left = leftPercent(period)
+  const reset = left !== null ? resetText(period.resetsAt) : null
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between text-sm">
-        <span>{label}</span>
-        <span className="text-muted-foreground tabular-nums">
-          {percent === null ? "Unavailable" : `${percent}% used`}
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate">{label}</span>
+          {trailing}
+        </span>
+        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+          {left === null ? "Unavailable" : `${left}% left`}
         </span>
       </div>
-      <div
-        className="bg-muted h-1.5 overflow-hidden rounded-full"
-        role="progressbar"
-        aria-label={`${label} usage`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent ?? undefined}
-      >
+      {left !== null && (
         <div
-          className="bg-foreground/70 ease-standard h-full rounded-full transition-[width] duration-(--duration-dropdown)"
-          style={{ width: `${percent ?? 0}%` }}
-        />
-      </div>
-      {percent !== null && resetText(period.resetsAt) && (
-        <span className="text-muted-foreground text-xs">
-          {resetText(period.resetsAt)}
-        </span>
+          className="bg-muted h-1 overflow-hidden rounded-full"
+          role="progressbar"
+          aria-label={`${label} left`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={left}
+          aria-valuetext={`${left}% left`}
+        >
+          <div
+            className={cn(
+              "ease-standard h-full rounded-full transition-transform duration-300 motion-reduce:transition-none",
+              left <= 10
+                ? "bg-destructive"
+                : left <= 30
+                  ? "bg-warning"
+                  : "bg-accent-brand/75"
+            )}
+            style={{
+              transform: `scaleX(${left / 100})`,
+              transformOrigin: "left",
+            }}
+          />
+        </div>
+      )}
+      {left !== null && reset && (
+        <span className="text-muted-foreground text-xs">{reset}</span>
       )}
     </div>
   )
@@ -76,6 +103,7 @@ export function UsageDialog({
     account.state === "signedIn" && account.user.plan
       ? PLAN_LABELS[account.user.plan]
       : null
+  const promos = (data?.promoModels ?? []).filter((promo) => promo.known)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -94,7 +122,7 @@ export function UsageDialog({
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex flex-col gap-2">
                 <div className="bg-muted h-4 w-1/3 rounded" />
-                <div className="bg-muted h-1.5 rounded-full" />
+                <div className="bg-muted h-1 rounded-full" />
               </div>
             ))}
           </div>
@@ -104,9 +132,31 @@ export function UsageDialog({
           </p>
         ) : (
           <div className="flex flex-col gap-5">
-            <UsageRow label="Today" period={data.day} />
-            <UsageRow label="This week" period={data.week} />
-            <UsageRow label="This month" period={data.month} />
+            {promos.length > 0 && (
+              <div className="flex flex-col gap-4">
+                {promos.map((promo) => {
+                  const model = findUsageModel(data.availableModels, promo)
+                  return (
+                    <UsageRow
+                      key={promo.id}
+                      label={promo.name}
+                      period={promo}
+                      trailing={
+                        model && (
+                          <UsageMakerIcon maker={model.maker} name={model.makerName} />
+                        )
+                      }
+                    />
+                  )
+                })}
+              </div>
+            )}
+            {promos.length > 0 && <div className="bg-border/70 h-px" />}
+            <UsageRow
+              label="Shared daily allowance"
+              period={data.day}
+              trailing={<UsageMakerIcons models={data.availableModels} />}
+            />
             {account.state === "signedIn" && data.signedIn && (
               <div className="border-border flex items-baseline justify-between gap-3 border-t pt-4 text-sm">
                 <span>Banked resets</span>

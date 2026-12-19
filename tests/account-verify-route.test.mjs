@@ -27,7 +27,7 @@ const BASE_USER = {
 
 const UPDATED_USER = {
   ...BASE_USER,
-  plan: "go",
+  plan: "plus",
   planStatus: "active",
   planUntil: Date.now() + 30 * 86400000,
   planSource: "kofi",
@@ -77,7 +77,7 @@ test("verifying an already signed-in account accepts the Worker's fresh session 
   const body = await response.json()
   assert.equal(body.state, "signedIn")
   assert.equal(body.user.username, "jamesonmakos1")
-  assert.equal(body.user.plan, "go")
+  assert.equal(body.user.plan, "plus")
   assert.equal(body.user.verified, true)
   assert.equal(body.user.membershipEmailVerified, true)
   assert.deepEqual(calls, [
@@ -118,7 +118,7 @@ test("verifying a signed-in account works when the Worker returns only ok/verifi
   assert.equal(response.status, 200)
   const body = await response.json()
   assert.equal(body.state, "signedIn")
-  assert.equal(body.user.plan, "go")
+  assert.equal(body.user.plan, "plus")
   assert.equal(body.user.membershipEmailVerified, true)
   assert.deepEqual(calls, [
     { path: "/v1/auth/verify/check", auth: `Bearer ${token}` },

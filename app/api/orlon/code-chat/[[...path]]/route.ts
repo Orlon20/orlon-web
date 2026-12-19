@@ -9,6 +9,7 @@ import { normalizeGatewayStream } from "@/lib/orlon/gateway-stream"
 import { sanitizePublicDescription } from "@/lib/orlon/provider-label"
 import { injectGatewayCacheControl } from "@/lib/orlon/prompt-cache"
 import { withMartLLMMaxPrice } from "@/lib/orlon/chat-price"
+import { enabledPromo, readPromoModels, refundPromo, reservePromo, settlePromo } from "@/lib/orlon/promo"
 import { getSession, isValidToken, SESSION_COOKIE } from "@/lib/orlon/session"
 import { checkRateLimit, clientNetworkKey } from "@/lib/server/rate-limit"
 import { NextResponse } from "next/server"
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic"
 
 const DEVICE_RE = /^[a-f0-9]{32}$/
 const MAX_BODY = 8 * 1024 * 1024
-const PLAN_RANK: Record<string, number> = { free: 0, go: 1, plus: 2, pro: 3 }
+const PLAN_RANK: Record<string, number> = { free: 0, plus: 1, pro: 2 }
 
 type GatewayTarget = {
   prefix: "martllm:" | "gpurouter:"
@@ -166,7 +167,7 @@ export async function POST(
     return openAIError("Orlon could not verify model access right now. Try again.", 503, "catalog_unavailable")
   }
   const approved = state.approved.find((m) => m.id === model)
-  const effectiveTier = approved ? (approved.codeTier ?? approved.tier) : "off"
+  const effectiveTier = approved ? approved.tier : "off"
   if (!approved || state.removed.includes(model) || effectiveTier === "off") {
     return openAIError("That model is not available in Orlon Code.", 403, "model_not_allowed")
   }
@@ -187,6 +188,40 @@ export async function POST(
       503,
       "provider_unavailable"
     )
+  }
+
+  // A promotional model counts requests against its own window rather than the shared daily allowance.
+  const promos = await readPromoModels().catch(() => ({}))
+  const promo = enabledPromo(promos, model)
+  const promoId = promo ? `promo:${randomBytes(16).toString("hex")}` : null
+  if (promo && promoId) {
+    let reserved
+    try {
+      reserved = await reservePromo({ user: session.user.username, id: promoId, model, promo })
+    } catch {
+      return openAIError(
+        "Orlon could not check your promotional allowance right now. Try again in a moment.",
+        503,
+        "usage_unavailable"
+      )
+    }
+    if (!reserved.ok) {
+      const retryAfter = reserved.resetsAt
+        ? Math.max(1, Math.ceil((reserved.resetsAt - Date.now()) / 1000))
+        : undefined
+      return openAIError(
+        `You've used your ${promo.limit} requests on ${approved.name}. Pick another model or wait for it to reset.`,
+        429,
+        "promo_limit",
+        retryAfter
+      )
+    }
+  }
+  const settlePromoMessage = () => {
+    if (promo && promoId) void settlePromo(session.user.username, promoId)
+  }
+  const refundPromoMessage = () => {
+    if (promo && promoId) void refundPromo(session.user.username, promoId)
   }
 
   // Preferred: stream through when the client asked for it, otherwise buffer so
@@ -219,6 +254,7 @@ export async function POST(
       cache: "no-store",
     })
   } catch (err) {
+    refundPromoMessage()
     if (request.signal.aborted) {
       return openAIError("Request cancelled.", 499, "cancelled")
     }
@@ -230,6 +266,7 @@ export async function POST(
   }
 
   if (!upstream.ok) {
+    refundPromoMessage()
     const text = await upstream.text().catch(() => "")
     let rawMessage = ""
     let code = "upstream_error"
@@ -262,6 +299,7 @@ export async function POST(
     )
   }
 
+  settlePromoMessage()
   const headers = new Headers({
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",

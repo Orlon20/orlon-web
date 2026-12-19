@@ -8,7 +8,7 @@ import { useTermsAcceptance } from "@/lib/orlon/terms-provider"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, useCallback, useContext, useMemo } from "react"
 
-export type OrlonPlan = "free" | "go" | "plus" | "pro"
+export type OrlonPlan = "free" | "plus" | "pro"
 
 export type OrlonAccountUser = {
   username: string
@@ -72,7 +72,6 @@ const AccountContext = createContext<AccountContextValue | null>(null)
 
 export const PLAN_LABELS: Record<OrlonPlan, string> = {
   free: "Free",
-  go: "Go",
   plus: "Plus",
   pro: "Pro",
 }
@@ -351,11 +350,26 @@ export type UsagePeriod = {
   limit: number | null
 }
 
+export type PromoUsage = UsagePeriod & {
+  id: string
+  name: string
+  windowHours: number
+}
+
+export type AvailableModelUsage = {
+  id: string
+  name: string
+  maker: string
+  makerName: string
+}
+
 export type OrlonUsage = {
   signedIn: boolean
   day: UsagePeriod
   week: UsagePeriod
   month: UsagePeriod
+  promoModels?: PromoUsage[]
+  availableModels?: AvailableModelUsage[]
   images: { day: UsagePeriod; week: UsagePeriod }
   /** 3D Creator's daily builds (signed-in only). */
   models3d?: { high: UsagePeriod; drafts: UsagePeriod } | null

@@ -66,7 +66,7 @@ const CACHE_DURATION_MS = 5 * 60 * 1000
 const SERVE_STALE_MS = 60 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 8000
 
-type OrlonTier = "free" | "go" | "plus" | "pro"
+type OrlonTier = "free" | "plus" | "pro"
 
 type OrlonModel = {
   id?: unknown
@@ -86,6 +86,23 @@ type OrlonModel = {
   context?: unknown
   relativeCost?: unknown
   logo?: unknown
+  promo?: unknown
+}
+
+function mapPromo(raw: unknown): ModelConfig["promo"] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined
+  const value = raw as Record<string, unknown>
+  const limit =
+    typeof value.limit === "number" && Number.isFinite(value.limit) && value.limit > 0
+      ? Math.round(value.limit)
+      : undefined
+  const windowHours =
+    typeof value.windowHours === "number" && Number.isFinite(value.windowHours) && value.windowHours > 0
+      ? value.windowHours
+      : undefined
+  if (!limit || !windowHours) return undefined
+  const name = typeof value.name === "string" && value.name.trim() ? value.name.trim() : undefined
+  return { ...(name ? { name } : {}), limit, windowHours }
 }
 
 type CatalogCache = {
@@ -113,7 +130,13 @@ export function invalidateOrlonCatalog() {
   caches.clear()
 }
 
-const KNOWN_TIERS = new Set<OrlonTier>(["free", "go", "plus", "pro"])
+const KNOWN_TIERS = new Set<OrlonTier>(["free", "plus", "pro"])
+
+/** Legacy `go` records keep Plus access. */
+function normalizeTier(raw: unknown): OrlonTier | undefined {
+  const value = raw === "go" ? "plus" : raw
+  return KNOWN_TIERS.has(value as OrlonTier) ? (value as OrlonTier) : undefined
+}
 
 /**
  * GPU Router models ride along on the upstream catalog, appended after it.
@@ -161,11 +184,11 @@ const PRO_LINEUP_OVERRIDES: Record<
   { name?: string; tier?: OrlonTier; relativeCost?: number; remove?: boolean }
 > = {}
 
-const PLAN_RANK: Record<OrlonTier, number> = { free: 0, go: 1, plus: 2, pro: 3 }
+const PLAN_RANK: Record<OrlonTier, number> = { free: 0, plus: 1, pro: 2 }
 
 function viewerPlanFromKey(key: string): OrlonTier {
   const raw = key.split(":").pop()?.toLowerCase()
-  return raw === "go" || raw === "plus" || raw === "pro" ? raw : "free"
+  return raw === "go" ? "plus" : raw === "plus" || raw === "pro" ? raw : "free"
 }
 
 function sanitizePublicModel(m: ModelConfig, viewer: CatalogViewer): ModelConfig {
@@ -258,6 +281,13 @@ function withGpuRouterModels(
       deduped[idx] = model
     }
   }
+  // A curated catalog can contain real models without an explicit Auto row
+  // (or be empty upstream while approved gateway models still exist). Auto is
+  // built into Orlon, so add it whenever there is at least one model to pick.
+  if (deduped.length > 0 && !deduped.some((model) => model.id === "orlon/auto")) {
+    const auto = mapOrlonCodeModel({ id: "orlon/auto", name: "Orlon Auto", locked: false, tier: "free" })
+    if (auto) deduped.unshift(sanitizePublicModel(auto, viewer))
+  }
   return deduped
 }
 
@@ -286,10 +316,7 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
   const logo = cleanLogo(model.logo)
   const override = PRO_LINEUP_OVERRIDES[id]
   if (override?.remove) return null
-  const tier = override?.tier ??
-    (KNOWN_TIERS.has(model.tier as OrlonTier)
-      ? (model.tier as OrlonTier)
-      : undefined)
+  const tier = override?.tier ?? normalizeTier(model.tier)
   const context =
     typeof model.context === "number" &&
     Number.isFinite(model.context) &&
@@ -325,12 +352,63 @@ function mapOrlonModel(model: OrlonModel): ModelConfig | null {
     requiresAccount: model.requiresAccount === true,
     uncensored: model.uncensored === true,
     orlonTier: tier,
+    ...(mapPromo(model.promo) ? { promo: mapPromo(model.promo) } : {}),
     relativeCost:
       override?.relativeCost ??
       (typeof model.relativeCost === "number" &&
       Number.isFinite(model.relativeCost)
         ? model.relativeCost
         : undefined),
+  }
+}
+
+function mapOrlonCodeModel(item: Record<string, unknown>): ModelConfig | null {
+  const id = cleanText(item.id, 160)
+  const rawName = cleanText(typeof item.name === "string" ? item.name : id, 120)
+  const name = cleanModelDisplayName(rawName) || id
+  if (!id || !name) return null
+
+  const tier: OrlonTier | undefined =
+    id === "orlon/auto" ? "free" : normalizeTier(item.tier)
+  const context =
+    typeof item.context_length === "number" &&
+    Number.isFinite(item.context_length) &&
+    item.context_length > 0
+      ? Math.floor(item.context_length)
+      : undefined
+  const caps =
+    item.capabilities && typeof item.capabilities === "object"
+      ? (item.capabilities as Record<string, unknown>)
+      : {}
+  const description = sanitizePublicDescription(cleanText(item.description, 240))
+  const companySlug = id === "orlon/auto" ? "orlon" : companySlugForId(null, id)
+
+  return {
+    id,
+    name,
+    provider: id === "orlon/auto" ? "Orlon" : companyLabelForId(null, id),
+    providerId: companySlug,
+    baseProviderId: companySlug,
+    description,
+    contextWindow: context,
+    vision: caps.vision === true || item.vision === true,
+    tools: caps.tools === true || item.nativeTools === true,
+    reasoning: caps.reasoning === true || item.reasoning === true,
+    webSearch: false,
+    icon: companySlug,
+    iconUrl: companySlug && companySlug !== "orlon" ? `/api/orlon/logo/${companySlug}` : undefined,
+    accessible: item.locked !== true,
+    automatic: item.automatic === true || id === "orlon/auto",
+    free: tier === "free" || item.free === true,
+    unlimited: item.unlimited === true,
+    guestAllowed: id === "orlon/auto" || item.guestAllowed === true,
+    requiresAccount: false,
+    uncensored: item.uncensored === true,
+    orlonTier: tier,
+    ...(mapPromo(item.promo) ? { promo: mapPromo(item.promo) } : {}),
+    ...(typeof item.usageWeight === "number" && Number.isFinite(item.usageWeight)
+      ? { pricingMultiplier: item.usageWeight }
+      : {}),
   }
 }
 
@@ -341,28 +419,53 @@ function isFresh(entry: CatalogCache) {
 async function fetchCatalog(viewer: CatalogViewer): Promise<CatalogResult> {
   const cache = caches.get(viewer.key) ?? null
   try {
-    const response = await catalogFetch("/v1/models", {
-      headers: {
-        Accept: "application/json",
-        "X-Orlon-Client": "web",
-        ...(viewer.token ? { Authorization: `Bearer ${viewer.token}` } : {}),
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    })
-
-    if (!response.ok) {
-      throw new Error(`Orlon models request failed (${response.status})`)
+    const reqHeaders = {
+      Accept: "application/json",
+      "X-Orlon-Client": "web",
+      ...(viewer.token ? { Authorization: `Bearer ${viewer.token}` } : {}),
     }
 
-    const data = await response.json()
-    const rawModels: OrlonModel[] = Array.isArray(data?.models)
-      ? (data.models as OrlonModel[])
-      : []
-    const models = rawModels
-      .slice(0, 200)
-      .map(mapOrlonModel)
-      .filter((model): model is ModelConfig => Boolean(model))
+    // Match Orlon Code's catalog for signed-in users (/v1/code/models).
+    // Guests (and fallback when /v1/code/models is unavailable) use /v1/models.
+    let models: ModelConfig[] = []
+    if (viewer.token) {
+      const codeResponse = await catalogFetch("/v1/code/models", {
+        headers: reqHeaders,
+        cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      }).catch(() => null)
+      if (codeResponse?.ok) {
+        const codeData = await codeResponse.json().catch(() => null)
+        const rawCode = Array.isArray((codeData as { data?: unknown })?.data)
+          ? ((codeData as { data: Record<string, unknown>[] }).data ?? [])
+          : []
+        models = rawCode
+          .slice(0, 200)
+          .map(mapOrlonCodeModel)
+          .filter((model): model is ModelConfig => Boolean(model))
+      }
+    }
+
+    if (models.length === 0) {
+      const response = await catalogFetch("/v1/models", {
+        headers: reqHeaders,
+        cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      })
+
+      if (!response.ok) {
+        throw new Error(`Orlon models request failed (${response.status})`)
+      }
+
+      const data = await response.json()
+      const rawModels: OrlonModel[] = Array.isArray(data?.models)
+        ? (data.models as OrlonModel[])
+        : []
+      models = rawModels
+        .slice(0, 200)
+        .map(mapOrlonModel)
+        .filter((model): model is ModelConfig => Boolean(model))
+    }
 
     // Guests may only use Orlon Auto and models the server marks guest-allowed
     // (the same rule orlon.org applies). The server enforces it again.

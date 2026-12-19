@@ -71,9 +71,7 @@ function storedCheckout(owner: string): PendingCheckout | null {
     const now = Date.now()
     if (
       attempt?.owner !== owner ||
-      (attempt.plan !== "go" &&
-        attempt.plan !== "plus" &&
-        attempt.plan !== "pro") ||
+      (attempt.plan !== "plus" && attempt.plan !== "pro") ||
       !Number.isFinite(attempt.since) ||
       attempt.since > now ||
       now - attempt.since >= CHECKOUT_MAX_AGE
@@ -141,7 +139,7 @@ function CellValue({
 
 const BUTTON_BASE = cn(SETTINGS_ACTION, "w-full whitespace-normal")
 const PLAN_GRID =
-  "mt-6 grid gap-3 @min-[28rem]/upgrade:grid-cols-2 @min-[55rem]/upgrade:grid-cols-4"
+  "mt-6 grid gap-3 @min-[28rem]/upgrade:grid-cols-2 @min-[55rem]/upgrade:grid-cols-3"
 
 function planPrice(plan: OrlonPlanInfo) {
   return plan.price ? `$${plan.price}` : plan.id === "free" ? "$0" : null
@@ -178,6 +176,15 @@ function PlanActionButton({
     )
   }
 
+  if (action.kind === "included") {
+    return (
+      <Button variant="outline" className={BUTTON_BASE} disabled>
+        <Check className="size-3.5" strokeWidth={1.8} aria-hidden />
+        {action.label}
+      </Button>
+    )
+  }
+
   if (action.kind === "unavailable") {
     return (
       <Button variant="outline" className={BUTTON_BASE} disabled>
@@ -200,7 +207,7 @@ function PlanActionButton({
           href={action.href}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Manage membership on Ko-fi, opens in a new tab"
+          aria-label={`${action.label}, opens in a new tab`}
         >
           {action.label}
         </a>
@@ -669,7 +676,7 @@ export function UpgradeView({
         {isLoading ? (
           // Card-shaped placeholders: a slow catalog never reads as a gap.
           <div className={PLAN_GRID} role="status" aria-label="Loading plans">
-            {[0, 1, 2, 3].map((i) => (
+            {[0, 1, 2].map((i) => (
               <div
                 key={i}
                 className={cn(SETTINGS_CARD, "skeleton-in p-4 xl:p-5")}
@@ -829,7 +836,34 @@ export function UpgradeView({
           <div className={cn(SETTINGS_CARD, "mt-5 grid gap-2.5 p-4 text-sm")}>
             {user?.email ? (
               <p className="text-muted-foreground">
-                {!user.membershipEmailVerified ? (
+                {paidMembership ? (
+                  user.membershipEmailVerified ? (
+                    <>
+                      Your Ko-fi membership uses{" "}
+                      <span className="text-foreground break-words">
+                        {user.email}
+                      </span>
+                      . Payments and renewals reach this account automatically.
+                    </>
+                  ) : user.membershipEmailVerificationAvailable ? (
+                    <>
+                      Your plan is active. Verify{" "}
+                      <span className="text-foreground break-words">
+                        {user.email}
+                      </span>{" "}
+                      so renewals and future payments reach this account
+                      automatically.
+                    </>
+                  ) : (
+                    <>
+                      Your plan is active. Contact support to verify{" "}
+                      <span className="text-foreground break-words">
+                        {user.email}
+                      </span>{" "}
+                      so renewals reach this account automatically.
+                    </>
+                  )
+                ) : !user.membershipEmailVerified ? (
                   user.membershipEmailVerificationAvailable ? (
                     <>
                       Ko-fi payments to{" "}
@@ -849,14 +883,6 @@ export function UpgradeView({
                       support to verify it.
                     </>
                   )
-                ) : paidMembership ? (
-                  <>
-                    Your Ko-fi membership uses{" "}
-                    <span className="text-foreground break-words">
-                      {user.email}
-                    </span>
-                    . Payments and renewals reach this account automatically.
-                  </>
                 ) : expiredMembership ? (
                   <>
                     Renew on Ko-fi with{" "}

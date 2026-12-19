@@ -86,7 +86,6 @@ function ModelCapabilityCues({ model }: { model: ModelConfig }) {
 
 function restrictedLabel(model: ModelConfig) {
   if (
-    model.orlonTier === "go" ||
     model.orlonTier === "plus" ||
     model.orlonTier === "pro"
   ) {
@@ -112,6 +111,11 @@ function ModelRowContent({
         <ModelIcon model={model} />
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm">{cleanModelDisplayName(model.name)}</span>
+          {model.promo && (
+            <span className="bg-warning/12 text-warning border-warning/25 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
+              Promotion
+            </span>
+          )}
           {model.unlimited && (
             <span className="bg-success/12 text-success border-success/25 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium whitespace-nowrap">
               {model.free || model.orlonTier === "free" ? "Free" : "Unlimited"}

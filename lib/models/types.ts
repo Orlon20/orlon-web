@@ -36,12 +36,14 @@ type ModelConfig = {
 
   // Orlon catalog metadata. Zola's selector reads `accessible`; the rest is
   // kept for future plan and capability UI without guessing values.
-  orlonTier?: "free" | "go" | "plus" | "pro"
+  orlonTier?: "free" | "plus" | "pro"
   automatic?: boolean
   free?: boolean
   unlimited?: boolean
   guestAllowed?: boolean
   requiresAccount?: boolean
+  /** A promotional model: counts against its own request window instead of the shared allowance. */
+  promo?: { name?: string; limit?: number; windowHours?: number }
   /** An adult-only model: the server needs an 18+ confirmation with each turn. */
   uncensored?: boolean
   relativeCost?: number

@@ -35,6 +35,7 @@ function loadCatalog(name) {
     .replaceAll("@/lib/orlon/provider-label", "./provider-label.mjs")
     .replaceAll("@/lib/models/types", "./model-types.mjs")
     .replaceAll("@/lib/server/background", "./background.mjs")
+    .replaceAll("@/lib/admin/gateway-models-server", "./gateway-server.mjs")
     .replaceAll("@/lib/admin/martllm-models-server", "./martllm-server.mjs")
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -45,7 +46,19 @@ function loadCatalog(name) {
 }
 
 const utilsFile = loadTs("lib/model-store/utils.ts", "utils")
-const martllmLibFile = loadTs("lib/martllm.ts", "martllm-lib")
+writeFileSync(
+  join(workDir, "prompt-cache.mjs"),
+  `export function gatewayCachedFetch(input, init) { return fetch(input, init); }\n`
+)
+{
+  const source = readFileSync(join(root, "lib/martllm.ts"), "utf8")
+    .replaceAll("@/lib/orlon/prompt-cache", "./prompt-cache.mjs")
+    .replaceAll("@/lib/orlon/chat-price", "./chat-price.mjs")
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  })
+  writeFileSync(join(workDir, "martllm-lib.mjs"), outputText)
+}
 loadTs("lib/orlon/provider-label.ts", "provider-label")
 loadTs("lib/orlon/chat-price.ts", "chat-price")
 
@@ -61,6 +74,10 @@ writeFileSync(
   join(workDir, "martllm-server.mjs"),
   `export async function getApprovedMartLLMModels() { return []; }\n`
 )
+writeFileSync(
+  join(workDir, "gateway-server.mjs"),
+  `export async function getApprovedGatewayModels() { return []; }\n`
+)
 loadTs("lib/models/types.ts", "model-types")
 loadTs("lib/server/background.ts", "background")
 
@@ -69,7 +86,7 @@ const upstreamModels = [
   { id: "orlon/auto", name: "Orlon Auto", logo: "orlon", automatic: true, locked: false, tier: "free", guestAllowed: true },
   { id: "google/gemini-free", name: "Gemini Free", logo: "google", locked: false, tier: "free", free: true, guestAllowed: true },
   { id: "openai/gpt-pro", name: "GPT Pro", logo: "openai", locked: true, tier: "pro", guestAllowed: false },
-  { id: "qwen/qwen3.8-27b", name: "Qwen 3.8", logo: "qwen", locked: true, tier: "go", guestAllowed: false },
+  { id: "qwen/qwen3.8-27b", name: "Qwen 3.8", logo: "qwen", locked: true, tier: "pro", guestAllowed: false },
   { id: "anthropic/claude-plus", name: "Claude Plus", logo: "anthropic", locked: false, tier: "plus", guestAllowed: false },
   { id: "mistral/small", name: "Mistral Small", logo: "mistral", locked: false, tier: "free", guestAllowed: true },
 ]

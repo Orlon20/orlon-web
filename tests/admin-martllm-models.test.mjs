@@ -127,7 +127,7 @@ test("gpurouter manual store persists price overrides and usageWeight and merges
     id: "gpurouter:qwen/qwen3-32b",
     catalogId: "qwen/qwen3-32b",
     name: "Qwen 3 32B",
-    tier: "go",
+    tier: "plus",
     unlimited: false,
     usageWeight: 2.25,
     vision: false,
@@ -140,7 +140,7 @@ test("gpurouter manual store persists price overrides and usageWeight and merges
   const [gpuModel] = await gpuServer.getApprovedGpuRouterModels()
   assert.equal(gpuModel.id, "gpurouter:qwen/qwen3-32b")
   assert.equal(gpuModel.providerId, "gpu-router")
-  assert.equal(gpuModel.orlonTier, "go")
+  assert.equal(gpuModel.orlonTier, "plus")
   assert.equal(gpuModel.inputCost, 0.25)
   assert.equal(gpuModel.outputCost, 0.75)
 
@@ -151,7 +151,8 @@ test("gpurouter manual store persists price overrides and usageWeight and merges
   await gpuStore.editGpuRouterModel("gpurouter:qwen/qwen3-32b", {
     tier: "off",
     codeTier: "plus",
-    codeUsageWeight: 1.5,
+    usageWeight: 1.5,
+    codeUsageWeight: 2,
     priceOverride: true,
   })
   assert.equal((await gpuServer.getApprovedGpuRouterModels()).length, 0)
@@ -160,9 +161,11 @@ test("gpurouter manual store persists price overrides and usageWeight and merges
     (m) => m.id === "gpurouter:qwen/qwen3-32b"
   )
   assert.equal(savedRow?.tier, "off")
-  assert.equal(savedRow?.codeTier, "plus")
-  assert.equal(savedRow?.codeUsageWeight, 1.5)
+  assert.equal(savedRow?.usageWeight, 1.5)
   assert.equal(savedRow?.priceOverride, true)
+  // Legacy Code-only fields are no longer written or returned.
+  assert.equal("codeTier" in (savedRow ?? {}), false)
+  assert.equal("codeUsageWeight" in (savedRow ?? {}), false)
 
   await gpuStore.removeGpuRouterModel("gpurouter:qwen/qwen3-32b")
   assert.equal((await gpuServer.getApprovedGpuRouterModels()).length, 0)
@@ -175,7 +178,7 @@ test("admin proxy handles gateway approve/dismiss/edit/tier/remove and preserves
   assert.match(route, /path === "\/models\/tier"/)
   assert.match(route, /path === "\/models\/remove"/)
   assert.match(route, /path === "\/code\/models"/)
-  assert.match(route, /GATEWAY_TIERS = new Set\(\["free", "go", "plus", "pro", "off"\]\)/)
+  assert.match(route, /GATEWAY_TIERS = new Set\(\["free", "plus", "pro", "off"\]\)/)
   assert.match(route, /stampedModels/)
   assert.match(route, /invalidateOrlonCatalog/)
   assert.match(route, /fetchMartLLMCatalog/)

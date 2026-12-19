@@ -209,7 +209,7 @@ const TYPICAL_CODE_MESSAGE = { inputTokens: 40_000, earlierTokens: 32_000, outpu
 const CACHE_HIT_ESTIMATE = 0.8
 // Admin rows carry no cached price; Claude, DeepSeek and OpenAI all bill cached input at about a tenth of input.
 const CACHED_PRICE_SHARE = 0.1
-const PLAN_ORDER = ["free", "go", "plus", "pro"] as const
+const PLAN_ORDER = ["free", "plus", "pro"] as const
 
 type PlanAllowance = { name: string; now: { daily: number; requestMax: number } }
 

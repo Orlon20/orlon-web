@@ -1,5 +1,6 @@
 "use client"
 
+import { AdminConfirm } from "@/app/admin/admin-confirm"
 import { useAdminPermissions } from "@/app/admin/admin-permissions"
 import {
   AdminEmpty,
@@ -25,19 +26,19 @@ import {
   UsageWeightControl,
 } from "@/app/admin/model-weight-ui"
 import { useAdminAction, useAdminCodeModels, useAdminConfig } from "@/app/admin/use-admin"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import type { AdminCodeModel, AdminCodeModels } from "@/lib/admin/types"
+import type { AdminCodeModel, AdminCodeModels, AdminPromoModel } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { Cpu, Search, X } from "lucide-react"
 import { useMemo, useState } from "react"
 
-type Tier = "free" | "go" | "plus" | "pro" | "off"
-const TIERS: Tier[] = ["free", "go", "plus", "pro", "off"]
+type Tier = "free" | "plus" | "pro" | "off"
+const TIERS: Tier[] = ["free", "plus", "pro", "off"]
 const TIER_LABEL: Record<Tier, string> = {
   off: "Off",
   free: "Free",
-  go: "Go",
   plus: "Plus",
   pro: "Pro",
 }
@@ -58,6 +59,11 @@ export default function CodeModelsPage() {
   const [apiFilter, setApiFilter] = useState<string>("all")
   const [message, setMessage] = useState<string | null>(null)
   const [draftWeights, setDraftWeights] = useState<Record<string, string>>({})
+  const [promoEditing, setPromoEditing] = useState<string | null>(null)
+  const [promoError, setPromoError] = useState<string | null>(null)
+  const [promoDrafts, setPromoDrafts] = useState<
+    Record<string, { name: string; limit: string; windowHours: string }>
+  >({})
 
   const apiOptions = useMemo(() => {
     const counts = new Map<string, number>()
@@ -79,7 +85,9 @@ export default function CodeModelsPage() {
     const needle = search.trim().toLowerCase()
     return value.models
       .filter((model) => {
+        // Routes Orlon Code cannot run are hidden unless the Unavailable filter is chosen.
         if (filter === "unavailable" && model.eligible) return false
+        if (filter !== "unavailable" && !model.eligible) return false
         if (filter !== "all" && filter !== "unavailable" && model.tier !== filter) {
           return false
         }
@@ -108,6 +116,20 @@ export default function CodeModelsPage() {
     return { live, off, unavailable }
   }, [query.data])
 
+  const remove = async (model: AdminCodeModel) => {
+    try {
+      await action.mutateAsync({
+        path: "/models/remove",
+        body: { id: model.id },
+      })
+      setMessage(
+        `${model.name} removed from Chat and Orlon Code. Restore it from the Models page's Removed filter.`
+      )
+    } catch {
+      // The action error is rendered below.
+    }
+  }
+
   const setTier = async (model: AdminCodeModel, tier: Tier) => {
     try {
       await action.mutateAsync({
@@ -119,7 +141,7 @@ export default function CodeModelsPage() {
           usageWeight: clampWeight(model.usageWeight ?? 1),
         },
       })
-      setMessage(`${model.name} is ${TIER_LABEL[tier]} in Orlon Code.`)
+      setMessage(`${model.name} is now ${TIER_LABEL[tier]} in Chat and Orlon Code.`)
     } catch {
       // The action error is rendered below.
     }
@@ -167,13 +189,94 @@ export default function CodeModelsPage() {
         },
       })
       setMessage(
-        `${model.name} usage weight set to ${formatWeight(clamped)} in Orlon Code.`
+        `${model.name} usage weight set to ${formatWeight(clamped)} for Chat and Orlon Code.`
       )
     } catch {
       if (previous) {
         queryClient.setQueryData(["admin", "code-models"], previous)
       }
     }
+  }
+
+  const promoWindowLabel = (hours: number) => {
+    if (hours >= 24 && hours % 24 === 0) return `${hours / 24}d`
+    return `${hours}h`
+  }
+
+  const openPromo = (model: AdminCodeModel) => {
+    setPromoError(null)
+    if (promoEditing === model.id) {
+      setPromoEditing(null)
+      return
+    }
+    setPromoEditing(model.id)
+    setPromoDrafts((prev) => ({
+      ...prev,
+      [model.id]: {
+        name: model.promo?.name ?? "",
+        limit: String(model.promo?.limit ?? 50),
+        windowHours: String(model.promo?.windowHours ?? 24),
+      },
+    }))
+  }
+
+  const closePromo = () => {
+    setPromoEditing(null)
+    setPromoError(null)
+  }
+
+  const savePromo = async (
+    model: AdminCodeModel,
+    tier: Tier,
+    promo: AdminPromoModel | null
+  ) => {
+    setPromoError(null)
+    try {
+      await action.mutateAsync({
+        path: "/code/models",
+        body: {
+          id: model.id,
+          tier,
+          unlimited: Boolean(model.unlimited),
+          usageWeight: clampWeight(model.usageWeight ?? 1),
+          promo,
+        },
+      })
+      setPromoEditing(null)
+      setMessage(
+        promo
+          ? `${model.name} now has a promotional allowance of ${promo.limit} requests every ${promoWindowLabel(promo.windowHours)}.`
+          : `${model.name} now uses the shared allowance.`
+      )
+    } catch (error) {
+      setPromoError(
+        error instanceof Error
+          ? error.message
+          : "Could not save promotional usage right now."
+      )
+    }
+  }
+
+  const submitPromo = (model: AdminCodeModel, tier: Tier) => {
+    const draft = promoDrafts[model.id]
+    if (!draft) return
+    const limit = Number(draft.limit)
+    const windowHours = Number(draft.windowHours)
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1_000_000) {
+      setPromoError("Request limit must be a whole number of 1 or more.")
+      return
+    }
+    if (!Number.isFinite(windowHours) || windowHours < 1 || windowHours > 2160) {
+      setPromoError("Window must be between 1 and 2160 hours (90 days).")
+      return
+    }
+    const name = draft.name.trim()
+    void savePromo(model, tier, {
+      ...(name ? { name: name.slice(0, 80) } : {}),
+      limit,
+      windowHours,
+      enabled: true,
+    })
   }
 
   const toggleUnlimited = async (model: AdminCodeModel, tier: Tier) => {
@@ -206,8 +309,8 @@ export default function CodeModelsPage() {
       })
       setMessage(
         nextUnlimited
-          ? `${model.name} marked Unlimited in Orlon Code.`
-          : `${model.name} now counts toward usage in Orlon Code.`
+          ? `${model.name} marked Unlimited in Chat and Orlon Code.`
+          : `${model.name} now counts toward usage in Chat and Orlon Code.`
       )
     } catch {
       if (previous) {
@@ -229,7 +332,7 @@ export default function CodeModelsPage() {
     <div className="space-y-4">
       <PageHead
         title="Code models"
-        description="What Orlon Code can use, which plan it belongs to, what each model costs, and its usage multiplier."
+        description="Which Orlon Code can use, the shared plan tier, price, usage multiplier and promotional allowance. Changes mirror Chat."
       >
         <div className="flex items-center gap-1.5 text-xs">
           <Chip>{counts.live} live</Chip>
@@ -261,7 +364,6 @@ export default function CodeModelsPage() {
           options={[
             { value: "all", label: "All plans" },
             { value: "free", label: "Free" },
-            { value: "go", label: "Go" },
             { value: "plus", label: "Plus" },
             { value: "pro", label: "Pro" },
             { value: "off", label: "Turned off" },
@@ -341,8 +443,9 @@ export default function CodeModelsPage() {
               return (
                 <div
                   key={model.id}
-                  className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors xl:flex-row xl:items-center"
+                  className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors"
                 >
+                  <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div className="bg-muted/50 border-border/50 grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border">
                       <AdminModelIcon model={model} className="size-4.5" />
@@ -374,6 +477,11 @@ export default function CodeModelsPage() {
                         )}
                         {model.eligible && tier === "off" && (
                           <Chip tone="warning">Off</Chip>
+                        )}
+                        {model.promo && (
+                          <Chip tone="success">
+                            Promo · {model.promo.limit} requests / {promoWindowLabel(model.promo.windowHours)}
+                          </Chip>
                         )}
                       </div>
                       <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
@@ -437,7 +545,7 @@ export default function CodeModelsPage() {
                           aria-pressed={Boolean(model.unlimited)}
                           disabled={action.isPending}
                           onClick={() => void toggleUnlimited(model, tier)}
-                          title="Exclude this model from usage limits in Orlon Code"
+                          title="Exclude this model from usage limits in Chat and Orlon Code"
                           className={cn(
                             "focus-visible:ring-ring inline-flex h-7 pointer-coarse:min-h-11 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
                             model.unlimited
@@ -447,6 +555,21 @@ export default function CodeModelsPage() {
                         >
                           {model.unlimited ? "Unlimited" : "Standard"}
                         </button>
+                        <button
+                          type="button"
+                          aria-pressed={promoEditing === model.id}
+                          disabled={action.isPending}
+                          onClick={() => openPromo(model)}
+                          title="Give this model its own promotional request window"
+                          className={cn(
+                            "focus-visible:ring-ring inline-flex h-7 pointer-coarse:min-h-11 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                            model.promo
+                              ? "border-success/35 bg-success/12 text-success"
+                              : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {model.promo ? "Promo" : "Add promo"}
+                        </button>
                         <AdminSelect
                           value={tier}
                           onValueChange={(v) => void setTier(model, v as Tier)}
@@ -455,12 +578,117 @@ export default function CodeModelsPage() {
                             label: TIER_LABEL[option],
                           }))}
                           disabled={action.isPending}
-                          aria-label={`Access for ${model.name} in Orlon Code`}
+                          aria-label={`Access for ${model.name}`}
                           className="h-7 pointer-coarse:min-h-11 w-auto rounded-full px-2.5 text-xs pointer-coarse:text-base"
                         />
+                        <AdminConfirm
+                          title="Remove this model?"
+                          description={
+                            <p>
+                              <strong>{model.name}</strong> will disappear from
+                              the model selector in Chat and Orlon Code. You can
+                              restore it from the Models page&apos;s Removed
+                              filter.
+                            </p>
+                          }
+                          confirmLabel="Remove"
+                          destructive
+                          onConfirm={() => remove(model)}
+                        >
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-muted-foreground hover:text-destructive h-7 pointer-coarse:min-h-11 rounded-full px-2 text-xs"
+                            disabled={action.isPending}
+                          >
+                            Remove
+                          </Button>
+                        </AdminConfirm>
                       </div>
                     )}
                   </div>
+                  </div>
+                  {canManage && model.eligible && promoEditing === model.id && (
+                    <div className="border-border/50 bg-muted/20 flex flex-wrap items-end gap-3 rounded-lg border p-3">
+                      <div className="min-w-0 flex-1 basis-48">
+                        <p className="text-[12px] font-medium">Promotional allowance</p>
+                        <p className="text-muted-foreground mt-0.5 text-[11px] leading-4">
+                          This model gets its own request meter and reset window instead of using the shared daily
+                          allowance. Other models stay on the shared allowance.
+                        </p>
+                      </div>
+                      <label className="text-muted-foreground flex flex-col gap-1 text-[11px]">
+                        Display name (optional)
+                        <Input
+                          value={promoDrafts[model.id]?.name ?? ""}
+                          onChange={(event) =>
+                            setPromoDrafts((prev) => ({
+                              ...prev,
+                              [model.id]: { ...prev[model.id], name: event.target.value },
+                            }))
+                          }
+                          placeholder={model.name}
+                          className="h-7 w-40 text-xs"
+                        />
+                      </label>
+                      <label className="text-muted-foreground flex flex-col gap-1 text-[11px]">
+                        Requests
+                        <Input
+                          type="number"
+                          min={1}
+                          value={promoDrafts[model.id]?.limit ?? ""}
+                          onChange={(event) =>
+                            setPromoDrafts((prev) => ({
+                              ...prev,
+                              [model.id]: { ...prev[model.id], limit: event.target.value },
+                            }))
+                          }
+                          className="h-7 w-20 text-xs tabular-nums"
+                        />
+                      </label>
+                      <label className="text-muted-foreground flex flex-col gap-1 text-[11px]">
+                        Window (hours)
+                        <Input
+                          type="number"
+                          min={1}
+                          max={2160}
+                          value={promoDrafts[model.id]?.windowHours ?? ""}
+                          onChange={(event) =>
+                            setPromoDrafts((prev) => ({
+                              ...prev,
+                              [model.id]: { ...prev[model.id], windowHours: event.target.value },
+                            }))
+                          }
+                          className="h-7 w-24 text-xs tabular-nums"
+                        />
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          disabled={action.isPending}
+                          onClick={() => submitPromo(model, tier)}
+                        >
+                          Save promo
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={action.isPending || !model.promo}
+                          onClick={() => void savePromo(model, tier, null)}
+                        >
+                          Use shared
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={closePromo}>
+                          Cancel
+                        </Button>
+                      </div>
+                      {promoError && (
+                        <p role="alert" className="text-destructive basis-full text-xs">
+                          {promoError}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -469,11 +697,10 @@ export default function CodeModelsPage() {
       )}
 
       <p className="text-muted-foreground text-xs leading-4">
-        This list is separate from chat. A model can be Free here and Pro in
-        Models, or off in one and available in the other. Cloudflare routes,
-        uncensored models and removed models cannot run in Orlon Code.
-        {!query.data?.configured &&
-          " Until you change a tier here, Code follows the Models tiers."}
+        Chat and Orlon Code share one model list: tier, removal, multiplier and
+        promotional allowance changes mirror both places. Orlon Code only
+        filters out technical routes it cannot run, such as Cloudflare routes,
+        uncensored models and removed models.
         {!canManage &&
           " Your access is view-only; ask the owner to add model management."}
       </p>

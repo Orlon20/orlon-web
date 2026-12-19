@@ -18,7 +18,7 @@ const DEVICE = /^[a-f0-9]{32}$/
 const MONTH = 30 * 86400
 const PENDING_AGE = 30 * 60
 const VERIFY_MS = 60_000
-const PLANS = ["free", "go", "plus", "pro"] as const
+const PLANS = ["free", "plus", "pro"] as const
 
 export type OrlonPlan = (typeof PLANS)[number]
 
@@ -54,8 +54,9 @@ export type OrlonSession =
 type RawUser = Record<string, unknown>
 
 export function publicUser(user: RawUser): OrlonUser {
-  const plan = PLANS.includes(user.plan as OrlonPlan)
-    ? (user.plan as OrlonPlan)
+  const rawPlan = user.plan === "go" ? "plus" : user.plan
+  const plan = PLANS.includes(rawPlan as OrlonPlan)
+    ? (rawPlan as OrlonPlan)
     : null
   const known = user.planKnown !== false && plan !== null
   const status = user.planStatus
@@ -92,11 +93,10 @@ export function publicUser(user: RawUser): OrlonUser {
         ? user.planSource
         : null,
     planLapsed:
-      known &&
-      (user.planLapsed === "go" ||
-        user.planLapsed === "plus" ||
-        user.planLapsed === "pro")
-        ? user.planLapsed
+      known && (user.planLapsed === "go" || user.planLapsed === "plus" || user.planLapsed === "pro")
+        ? user.planLapsed === "go"
+          ? "plus"
+          : user.planLapsed
         : null,
     verified: user.verified === true,
     membershipEmailVerificationAvailable:

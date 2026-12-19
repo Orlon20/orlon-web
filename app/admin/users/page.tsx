@@ -287,7 +287,6 @@ function BulkPlanDialog({
                 aria-label="Plan"
                 options={[
                   { value: "free", label: "No manual grant" },
-                  { value: "go", label: "Go" },
                   { value: "plus", label: "Plus" },
                   { value: "pro", label: "Pro" },
                 ]}
@@ -440,7 +439,6 @@ export default function AccountsPage() {
           options={[
             { value: "all", label: "All plans" },
             { value: "free", label: "Free" },
-            { value: "go", label: "Go" },
             { value: "plus", label: "Plus" },
             { value: "pro", label: "Pro" },
           ]}

@@ -92,12 +92,12 @@ export function requestsIn(day: AdminDay | undefined) {
 }
 
 export function planOf(user: AdminUser): AdminPlan {
-  const active =
-    user.plan === "go" || user.plan === "plus" || user.plan === "pro"
-  if (!active) return "free"
+  const raw: string | null | undefined = user.plan
+  const active = raw === "go" ? "plus" : raw
+  if (active !== "plus" && active !== "pro") return "free"
   const until = toMs(user.planUntil)
   if (until && until <= Date.now()) return "free"
-  return user.plan as AdminPlan
+  return active
 }
 
 export function isSuspended(user: AdminUser) {
@@ -163,7 +163,6 @@ export function providerList(value: AdminUser["providers"]) {
 
 export const PLAN_LABEL: Record<AdminPlan, string> = {
   free: "Free",
-  go: "Go",
   plus: "Plus",
   pro: "Pro",
 }

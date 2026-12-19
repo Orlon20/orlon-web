@@ -349,7 +349,7 @@ function MaintenancePanel() {
   )
 }
 
-const PLAN_ORDER: AdminPlan[] = ["free", "go", "plus", "pro"]
+const PLAN_ORDER: AdminPlan[] = ["free", "plus", "pro"]
 const PLAN_FIELDS = [
   { key: "daily", label: "Daily ($)", step: "0.005" },
   { key: "window", label: "5h window ($)", step: "0.005" },

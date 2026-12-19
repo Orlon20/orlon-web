@@ -9,6 +9,7 @@ import {
   useOrlonUsage,
   type UsagePeriod,
 } from "@/lib/orlon/account-provider"
+import { findUsageModel, UsageMakerIcon, UsageMakerIcons } from "@/components/common/usage-maker-icons"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, Loader2 } from "lucide-react"
@@ -22,10 +23,19 @@ function resetText(resetsAt: number | null) {
   if (!resetsAt) return null
   const ms = resetsAt * (resetsAt < 1e12 ? 1000 : 1) - Date.now()
   if (ms <= 0) return "Resets soon"
-  const hours = Math.round(ms / 3_600_000)
-  if (hours < 1) return `Resets in ${Math.max(1, Math.round(ms / 60_000))} min`
-  if (hours < 48) return `Resets in ${hours} h`
-  return `Resets in ${Math.round(hours / 24)} days`
+  const totalMinutes = Math.ceil(ms / 60_000)
+  const days = Math.floor(totalMinutes / 1440)
+  const hours = Math.floor((totalMinutes % 1440) / 60)
+  if (days > 0) return `Resets in ${days}d${hours ? ` ${hours}h` : ""}`
+  if (hours > 0) return `Resets in ${hours}h`
+  return `Resets in ${Math.max(1, Math.min(59, totalMinutes))} min`
+}
+
+/** Remaining share of a period, matching the percentage the app shows ("0% left"). */
+function leftPercent(period: UsagePeriod) {
+  if (!period.known || period.percent === null) return null
+  const used = Math.min(100, Math.max(0, Math.round(period.percent)))
+  return 100 - used
 }
 
 function Meter({
@@ -33,50 +43,64 @@ function Meter({
   name = label,
   period,
   count = false,
+  trailing,
 }: {
   label: string
   name?: string
   period: UsagePeriod
   count?: boolean
+  trailing?: React.ReactNode
 }) {
-  const percent = period.known && period.percent !== null
-    ? Math.min(100, Math.max(0, Math.round(period.percent)))
-    : null
-  const total = percent === null ? null
-    : count && period.spent !== null && period.limit !== null && period.limit > 0
-      ? `${period.spent.toLocaleString()} of ${period.limit.toLocaleString()}`
-      : `${percent}%`
-  const reset = percent !== null ? resetText(period.resetsAt) : null
+  const left = leftPercent(period)
+  const reset = left !== null ? resetText(period.resetsAt) : null
+  const countText =
+    count && period.spent !== null && period.limit !== null && period.limit > 0
+      ? `${period.spent.toLocaleString()} of ${period.limit.toLocaleString()} used`
+      : null
 
   return (
     <div className={cn(SETTINGS_CARD, "grid min-w-0 content-start gap-2 p-3 sm:p-4")}>
       <div className={cn("flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1", !count && "@min-[32rem]/usage:block")}>
-        <p className="text-muted-foreground text-sm">{label}</p>
+        <p className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm">
+          <span className="min-w-0 truncate">{label}</span>
+          {trailing}
+        </p>
         <p className={cn("text-foreground flex min-w-0 items-baseline gap-1.5 text-lg leading-6 font-medium tabular-nums", !count && "@min-[32rem]/usage:mt-1")}>
-          {total ?? <span className="text-muted-foreground text-sm">Unavailable</span>}
-          {total && <span className="text-muted-foreground text-xs font-normal">used</span>}
+          {left !== null ? (
+            <>
+              {left}%
+              <span className="text-muted-foreground text-xs font-normal">left</span>
+            </>
+          ) : (
+            <span className="text-muted-foreground text-sm">Unavailable</span>
+          )}
         </p>
       </div>
-      {percent !== null && (
+      {left !== null && (
         <div
           className="bg-muted h-1.5 overflow-hidden rounded-full"
           role="progressbar"
-          aria-label={`${name} usage`}
+          aria-label={`${name} left`}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={percent}
-          aria-valuetext={`${total} used`}
+          aria-valuenow={left}
+          aria-valuetext={`${left}% left`}
         >
           <div
             className={cn(
               "ease-standard h-full rounded-full transition-transform duration-300 motion-reduce:transition-none",
-              percent >= 90 ? "bg-destructive" : percent >= 70 ? "bg-warning" : "bg-accent-brand/75"
+              left <= 10 ? "bg-destructive" : left <= 30 ? "bg-warning" : "bg-accent-brand/75"
             )}
-            style={{ transform: `scaleX(${percent / 100})`, transformOrigin: "left" }}
+            style={{ transform: `scaleX(${left / 100})`, transformOrigin: "left" }}
           />
         </div>
       )}
-      {reset && <p className="text-muted-foreground text-xs">{reset}</p>}
+      {(reset || countText) && (
+        <p className="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
+          {reset && <span>{reset}</span>}
+          {countText && <span>{countText}</span>}
+        </p>
+      )}
     </div>
   )
 }
@@ -134,7 +158,7 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
       await queryClient.invalidateQueries({ queryKey: ["orlon-usage"] })
       setConfirming(false)
       toast({
-        title: "Your daily and weekly allowances were restored.",
+        title: "Your shared daily allowance was restored.",
         status: "success",
       })
     } catch (error) {
@@ -149,19 +173,50 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
 
   const pictures = shown(data.images.day) ? data.images.day : data.images.week
   const picturesLabel = shown(data.images.day) ? "Today" : "This week"
+  const promos = (data.promoModels ?? []).filter((promo) => shown(promo))
 
   return (
     <div className="@container/usage flex flex-col gap-6 pb-8">
-      <Group label={signedIn ? "Chat" : "Guest allowance"} className="overflow-visible border-0 bg-transparent">
-        <div className="grid gap-2 @min-[32rem]/usage:grid-cols-3">
-          <Meter label="Today" period={data.day} />
-          <Meter label="This week" period={data.week} />
-          <Meter label="This month" period={data.month} />
+      {promos.length > 0 && (
+        <Group label="Promotional models" className="overflow-visible border-0 bg-transparent">
+          <div className="grid gap-2 @min-[32rem]/usage:grid-cols-2">
+            {promos.map((promo) => {
+              const model = findUsageModel(data.availableModels, promo)
+              return (
+                <Meter
+                  key={promo.id}
+                  label={promo.name}
+                  name={`${promo.name} promotional allowance`}
+                  period={promo}
+                  trailing={
+                    model && (
+                      <UsageMakerIcon maker={model.maker} name={model.makerName} />
+                    )
+                  }
+                />
+              )
+            })}
+          </div>
+        </Group>
+      )}
+
+      <Group
+        label={signedIn ? "Shared allowance" : "Guest allowance"}
+        index={promos.length > 0 ? 1 : 0}
+        className="overflow-visible border-0 bg-transparent"
+      >
+        <div className="grid gap-2">
+          <Meter
+            label="Shared daily allowance"
+            name="Shared daily allowance"
+            period={data.day}
+            trailing={<UsageMakerIcons models={data.availableModels} />}
+          />
         </div>
       </Group>
 
       {signedIn && data.streak && (
-        <Group label="Daily streak" index={1}>
+        <Group label="Daily streak" index={2}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
             <p className="text-sm font-medium tabular-nums">
               {data.streak.current} {data.streak.current === 1 ? "day" : "days"}
@@ -205,7 +260,7 @@ export function UsageSettings({ onNavigate }: { onNavigate: () => void }) {
                 {data.bankedResets.toLocaleString()} available
               </p>
               <p className="text-muted-foreground mt-1 text-xs leading-5">
-                Each reset restores your daily and weekly allowances.
+                Each reset restores your shared daily allowance.
               </p>
             </div>
             {canRedeem && !confirming && (

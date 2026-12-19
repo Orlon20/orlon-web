@@ -1,6 +1,6 @@
 /** Shapes returned by Orlon's existing owner console API (/v1/console). */
 
-export type AdminPlan = "free" | "go" | "plus" | "pro"
+export type AdminPlan = "free" | "plus" | "pro"
 
 export type AdminAlert = {
   level: "info" | "warn" | "bad" | string
@@ -243,7 +243,17 @@ export type AdminModel = {
   in?: number
   out?: number
   usageWeight?: number
+  promo?: AdminPromoModel | null
   protected?: boolean
+}
+
+export type AdminPromoModel = {
+  name?: string
+  /** Requests per window for this model. */
+  limit: number
+  /** How long the request window lasts, in hours. */
+  windowHours: number
+  enabled?: boolean
 }
 
 export type AdminCodeModel = {
@@ -263,6 +273,8 @@ export type AdminCodeModel = {
   free?: boolean
   unlimited?: boolean
   usageWeight?: number
+  /** When set, the model gets its own message window instead of the shared allowance. */
+  promo?: AdminPromoModel | null
   vision?: boolean
   reasoning?: boolean
   uncensored?: boolean
@@ -271,7 +283,7 @@ export type AdminCodeModel = {
   out?: number
   eligible: boolean
   enabled: boolean
-  plans?: { free: boolean; go: boolean; plus: boolean; pro: boolean }
+  plans?: { free: boolean; plus: boolean; pro: boolean }
   reason?: string
 }
 
@@ -279,6 +291,7 @@ export type AdminCodeModels = {
   models: AdminCodeModel[]
   codeTiers: Record<string, string>
   codeWeights?: Record<string, number>
+  promoModels?: Record<string, AdminPromoModel>
   /** False until the first Code save pins the list. */
   configured: boolean
   enabled: number
@@ -342,6 +355,7 @@ export type AdminConfig = {
     chatWeights?: Record<string, number>
     codeTiers?: Record<string, string>
     codeWeights?: Record<string, number>
+    promoModels?: Record<string, AdminPromoModel>
     plans?: Partial<Record<AdminPlan, Partial<AdminPlanSpec>>>
   }
   models: AdminModel[]
@@ -391,7 +405,7 @@ export type AdminKofiEntry = {
   from?: string
   email?: string
   user?: string
-  plan?: "go" | "plus" | "pro"
+  plan?: "plus" | "pro"
   result?: string
   until?: number
   claimed?: boolean

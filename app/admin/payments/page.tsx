@@ -24,7 +24,7 @@ import { Clock, CreditCard, Inbox, Loader2, Receipt } from "lucide-react"
 import Link from "next/link"
 import { useMemo, useState } from "react"
 
-const PLAN = { go: "Go", plus: "Plus", pro: "Pro" } as const
+const PLAN = { plus: "Plus", pro: "Pro" } as const
 
 /** What happened to a payment, in plain words. */
 function outcome(entry: AdminKofiEntry): {
@@ -305,7 +305,6 @@ export default function PaymentsPage() {
                 onValueChange={(plan) => setTest((t) => ({ ...t, plan }))}
                 className="w-auto rounded-full px-3 text-xs"
                 options={[
-                  { value: "go", label: "Go" },
                   { value: "plus", label: "Plus" },
                   { value: "pro", label: "Pro" },
                 ]}

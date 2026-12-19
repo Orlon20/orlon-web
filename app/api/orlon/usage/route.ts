@@ -80,6 +80,46 @@ export async function GET(request: Request) {
     data.images && typeof data.images === "object"
       ? (data.images as Record<string, unknown>)
       : {}
+  const promoModels = Array.isArray(data.promoModels)
+    ? data.promoModels.flatMap((entry) => {
+        if (!entry || typeof entry !== "object") return []
+        const value = entry as Record<string, unknown>
+        const id = typeof value.id === "string" ? value.id : ""
+        if (!id) return []
+        const name = typeof value.name === "string" && value.name ? value.name : id
+        const base = period({
+          limit: value.limit,
+          spent: value.spent,
+          resetsAt: value.resetsAt,
+        })
+        return [
+          {
+            ...base,
+            id,
+            name,
+            windowHours:
+              typeof value.windowHours === "number" && value.windowHours > 0
+                ? value.windowHours
+                : 24,
+          },
+        ]
+      })
+    : []
+  const availableModels = Array.isArray(data.availableModels)
+    ? data.availableModels.flatMap((entry) => {
+        if (!entry || typeof entry !== "object") return []
+        const value = entry as Record<string, unknown>
+        const id = typeof value.id === "string" ? value.id.trim() : ""
+        const maker = typeof value.maker === "string" ? value.maker.trim().toLowerCase() : ""
+        if (!id || !maker) return []
+        const name = typeof value.name === "string" && value.name.trim() ? value.name.trim() : id
+        const makerName =
+          typeof value.makerName === "string" && value.makerName.trim()
+            ? value.makerName.trim()
+            : maker
+        return [{ id, name, maker, makerName }]
+      })
+    : []
   const banked = data.banked_resets_count
   const activity = data.streak as { current?: unknown; best?: unknown } | null | undefined
   const current = activity?.current
@@ -96,6 +136,8 @@ export async function GET(request: Request) {
       week: period(data.week),
       month: period(data.month),
       images: { day: period(images.day), week: period(images.week) },
+      promoModels,
+      availableModels,
       models3d: builds?.reply?.ok ? models3d(builds.data) : null,
       streak,
       bankedResets:

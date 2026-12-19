@@ -252,7 +252,7 @@ export function normalizeError({
           ? "You've used this model's messages for now. Pick another model, or wait for its limit to reset."
           : normalizedCode === "model_not_allowed"
             ? "None of the models Auto can use here handle this request, such as reading pictures. Choose a model from the menu, or sign in for more."
-            : "It isn't included in your plan right now. Choose another model and try again.",
+            : "It isn't available right now. Choose another model and try again.",
       retry: false,
       retryAfterMs: 0,
     }

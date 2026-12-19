@@ -41,6 +41,14 @@ test("publicUser: unknown plan value is unconfirmed, not free", () => {
   assert.equal(publicUser({ ...base, plan: "enterprise" }).plan, null)
 })
 
+test("publicUser: legacy Go plans map to Plus", () => {
+  assert.equal(publicUser({ ...base, plan: "go", planStatus: "active" }).plan, "plus")
+  assert.equal(
+    publicUser({ ...base, plan: "free", planStatus: "expired", planLapsed: "go" }).planLapsed,
+    "plus"
+  )
+})
+
 // --- Bug 2 (client): plan actions must not treat unknown as free ---
 
 const PLANS = [

@@ -16,14 +16,11 @@ export type GatewayApprovedModel = {
   id: string
   catalogId: string
   name: string
+  /** Plan tier shared by Chat and Orlon Code (`free` | `plus` | `pro` | `off`). */
   tier: string
-  /** Optional independent Orlon Code tier (`free` | `go` | `plus` | `pro` | `off`). */
-  codeTier?: string
   unlimited: boolean
-  codeUnlimited?: boolean
   /** Multiplier on token usage metering (0.1x to 500x). Defaults to 1. */
   usageWeight?: number
-  codeUsageWeight?: number
   vision: boolean
   reasoning: boolean
   tools: boolean
@@ -44,7 +41,7 @@ export type GatewayModelState = {
 }
 
 const EMPTY: GatewayModelState = { approved: [], dismissed: [], removed: [] }
-const TIERS = new Set(["free", "go", "plus", "pro", "off"])
+const TIERS = new Set(["free", "plus", "pro", "off"])
 
 function cleanString(value: unknown, max = 160): string {
   return typeof value === "string" ? value.trim().slice(0, max) : ""
@@ -86,27 +83,19 @@ export function createGatewayModelStore(config: GatewayModelStoreConfig) {
     const name = cleanString(o.name, 120)
     if (!id.startsWith(prefix) || !catalogId || !name) return null
     const tier = cleanString(o.tier, 16)
-    const codeTier = cleanString(o.codeTier, 16)
+    // Legacy Code-only overrides are folded into the shared fields so Chat and
+    // Code mirror each other going forward.
+    const legacyWeight =
+      o.usageWeight === undefined ? o.codeUsageWeight : o.usageWeight
     const weight =
-      o.usageWeight !== undefined ? normalizeUsageWeight(o.usageWeight) : null
-    const codeWeight =
-      o.codeUsageWeight !== undefined
-        ? normalizeUsageWeight(o.codeUsageWeight)
-        : null
+      legacyWeight !== undefined ? normalizeUsageWeight(legacyWeight) : null
     return {
       id,
       catalogId,
       name,
       tier: TIERS.has(tier) ? tier : "free",
-      ...(TIERS.has(codeTier) ? { codeTier } : {}),
-      unlimited: o.unlimited === true,
-      ...(typeof o.codeUnlimited === "boolean"
-        ? { codeUnlimited: o.codeUnlimited }
-        : {}),
+      unlimited: o.unlimited === true || o.codeUnlimited === true,
       ...(weight !== null && weight !== 1 ? { usageWeight: weight } : {}),
-      ...(codeWeight !== null && (codeWeight !== 1 || (weight !== null && weight !== 1))
-        ? { codeUsageWeight: codeWeight }
-        : {}),
       vision: o.vision === true,
       reasoning: o.reasoning === true,
       tools: o.tools === true,
@@ -208,16 +197,7 @@ export function createGatewayModelStore(config: GatewayModelStoreConfig) {
     return mutateState((curr) => {
       const existing = curr.approved.find((m) => m.id === clean.id)
       const merged = existing
-        ? normalizeApproved({
-            ...existing,
-            ...clean,
-            codeTier: clean.codeTier ?? existing.codeTier,
-            codeUnlimited:
-              typeof clean.codeUnlimited === "boolean"
-                ? clean.codeUnlimited
-                : existing.codeUnlimited,
-            codeUsageWeight: clean.codeUsageWeight ?? existing.codeUsageWeight,
-          }) ?? clean
+        ? normalizeApproved({ ...existing, ...clean }) ?? clean
         : clean
       return {
         approved: [...curr.approved.filter((m) => m.id !== clean.id), merged],

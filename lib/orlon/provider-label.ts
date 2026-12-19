@@ -43,7 +43,9 @@ const ROUTER_PROVIDERS = new Set([
 ])
 
 export function stripGatewayPrefix(id: string): string {
-  return id.replace(/^(?:gpurouter|martllm|groq|cerebras|gemini|mistral|sambanova|nim|huggingface|github|refuseless|cloudflare):?/i, "")
+  // Only an explicit `provider:` prefix names a gateway. A bare model family such as
+  // `mistral-small-4` or `gemini-4-neon` is the model's own name, not a prefix to strip.
+  return id.replace(/^(?:gpurouter|martllm|groq|cerebras|gemini|mistral|sambanova|nim|huggingface|github|refuseless|cloudflare):/i, "")
 }
 
 export function cleanModelDisplayName(name: string): string {

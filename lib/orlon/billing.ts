@@ -1,7 +1,7 @@
 export const KOFI_ACCOUNT_URL = "https://ko-fi.com/account/"
 
 export type KoFiBilling = {
-  plan: "go" | "plus" | "pro"
+  plan: "plus" | "pro"
   status: "active" | "expired"
   until: number | null
 }
@@ -9,12 +9,13 @@ export type KoFiBilling = {
 export function parseKoFiBilling(value: unknown): KoFiBilling | null {
   if (!value || typeof value !== "object") return null
   const { plan, status, until } = value as Record<string, unknown>
+  const normalized = plan === "go" ? "plus" : plan
   if (
-    (plan !== "go" && plan !== "plus" && plan !== "pro") ||
+    (normalized !== "plus" && normalized !== "pro") ||
     (status !== "active" && status !== "expired") ||
     (until !== null && (typeof until !== "number" || !Number.isFinite(until)))
   ) return null
-  return { plan, status, until }
+  return { plan: normalized, status, until }
 }
 
 type PlanFields = {

@@ -19,11 +19,11 @@ async function viewerFor(request: Request): Promise<CatalogViewer> {
 export async function GET(request: Request) {
   const [catalog, unlimited] = await Promise.all([
     viewerFor(request).then((viewer) => getOrlonModels(false, viewer)),
-    readUnlimitedModels().catch(() => ({ chat: [], code: [] })),
+    readUnlimitedModels().catch(() => ({ chat: [], weights: {} })),
   ])
-  const chatSet = new Set(unlimited.chat)
+  const sharedSet = new Set(unlimited.chat)
   const models = catalog.models.map((m) =>
-    chatSet.has(m.id) ? { ...m, unlimited: true } : m
+    sharedSet.has(m.id) ? { ...m, unlimited: true } : m
   )
 
   return NextResponse.json(
@@ -58,11 +58,11 @@ export async function POST(request: Request) {
   }
   const [catalog, unlimited] = await Promise.all([
     viewerFor(request).then((viewer) => getOrlonModels(true, viewer)),
-    readUnlimitedModels().catch(() => ({ chat: [], code: [] })),
+    readUnlimitedModels().catch(() => ({ chat: [], weights: {} })),
   ])
-  const chatSet = new Set(unlimited.chat)
+  const sharedSet = new Set(unlimited.chat)
   const models = catalog.models.map((m) =>
-    chatSet.has(m.id) ? { ...m, unlimited: true } : m
+    sharedSet.has(m.id) ? { ...m, unlimited: true } : m
   )
 
   return NextResponse.json(

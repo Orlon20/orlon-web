@@ -125,12 +125,12 @@ export default function AdminOverviewPage() {
     const previousFailureRate = before.requests
       ? before.errors / before.requests
       : 0
-    const totalPlan = (["free", "go", "plus", "pro"] as AdminPlan[]).reduce(
+    const totalPlan = (["free", "plus", "pro"] as AdminPlan[]).reduce(
       (sum, plan) => sum + (data.plans?.[plan] ?? 0),
       0
     )
     const paid =
-      (data.plans?.go ?? 0) + (data.plans?.plus ?? 0) + (data.plans?.pro ?? 0)
+      (data.plans?.plus ?? 0) + (data.plans?.pro ?? 0)
 
     const previousOffset = current.length - previous.length
     const previousAt = (index: number) =>
@@ -263,7 +263,7 @@ export default function AdminOverviewPage() {
     activity,
   } = view
   const budget = Number(data.alertBudget) || null
-  const plans: AdminPlan[] = ["free", "go", "plus", "pro"]
+  const plans: AdminPlan[] = ["free", "plus", "pro"]
   const goAnalytics = (focus: string) =>
     `/admin/analytics?range=${range}&focus=${focus}`
 

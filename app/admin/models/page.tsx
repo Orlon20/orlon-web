@@ -50,6 +50,7 @@ import type {
   AdminModel,
   AdminNewModel,
   AdminNewModels,
+  AdminPromoModel,
 } from "@/lib/admin/types"
 import { cn } from "@/lib/utils"
 import { useQueryClient } from "@tanstack/react-query"
@@ -64,12 +65,11 @@ import {
 } from "lucide-react"
 import { useMemo, useState } from "react"
 
-type Tier = "free" | "go" | "plus" | "pro" | "off"
-const TIERS: Tier[] = ["free", "go", "plus", "pro", "off"]
+type Tier = "free" | "plus" | "pro" | "off"
+const TIERS: Tier[] = ["free", "plus", "pro", "off"]
 const TIER_LABEL: Record<Tier, string> = {
   off: "Off",
   free: "Free",
-  go: "Go",
   plus: "Plus",
   pro: "Pro",
 }
@@ -737,6 +737,11 @@ export default function ModelsPage() {
   const [checkError, setCheckError] = useState<Error | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [draftWeights, setDraftWeights] = useState<Record<string, string>>({})
+  const [promoEditing, setPromoEditing] = useState<string | null>(null)
+  const [promoError, setPromoError] = useState<string | null>(null)
+  const [promoDrafts, setPromoDrafts] = useState<
+    Record<string, { name: string; limit: string; windowHours: string }>
+  >({})
 
   const apiOptions = useMemo(() => {
     const counts = new Map<string, number>()
@@ -954,6 +959,76 @@ export default function ModelsPage() {
     }
   }
 
+  const promoWindowLabel = (hours: number) => {
+    if (hours >= 24 && hours % 24 === 0) return `${hours / 24}d`
+    return `${hours}h`
+  }
+
+  const openPromo = (model: AdminModel) => {
+    setPromoError(null)
+    if (promoEditing === model.id) {
+      setPromoEditing(null)
+      return
+    }
+    setPromoEditing(model.id)
+    setPromoDrafts((prev) => ({
+      ...prev,
+      [model.id]: {
+        name: model.promo?.name ?? "",
+        limit: String(model.promo?.limit ?? 50),
+        windowHours: String(model.promo?.windowHours ?? 24),
+      },
+    }))
+  }
+
+  const savePromo = async (
+    model: AdminModel,
+    tier: Tier,
+    promo: AdminPromoModel | null
+  ) => {
+    setPromoError(null)
+    try {
+      await action.mutateAsync({
+        path: "/models/tier",
+        body: { id: model.id, tier, promo },
+      })
+      setPromoEditing(null)
+      setMessage(
+        promo
+          ? `${model.name} now has a promotional allowance of ${promo.limit} requests every ${promoWindowLabel(promo.windowHours)} for Chat and Orlon Code.`
+          : `${model.name} now uses the shared daily allowance.`
+      )
+    } catch (error) {
+      setPromoError(
+        error instanceof Error
+          ? error.message
+          : "Could not save promotional usage right now."
+      )
+    }
+  }
+
+  const submitPromo = (model: AdminModel, tier: Tier) => {
+    const draft = promoDrafts[model.id]
+    if (!draft) return
+    const limit = Number(draft.limit)
+    const windowHours = Number(draft.windowHours)
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1_000_000) {
+      setPromoError("Request limit must be a whole number of 1 or more.")
+      return
+    }
+    if (!Number.isFinite(windowHours) || windowHours < 1 || windowHours > 2160) {
+      setPromoError("Window must be between 1 and 2160 hours (90 days).")
+      return
+    }
+    const name = draft.name.trim()
+    void savePromo(model, tier, {
+      ...(name ? { name: name.slice(0, 80) } : {}),
+      limit,
+      windowHours,
+      enabled: true,
+    })
+  }
+
   const dismiss = async (model: AdminNewModel) => {
     try {
       await action.mutateAsync({
@@ -1013,7 +1088,6 @@ export default function ModelsPage() {
           options={[
             { value: "all", label: "All plans" },
             { value: "free", label: "Free" },
-            { value: "go", label: "Go" },
             { value: "plus", label: "Plus" },
             { value: "pro", label: "Pro" },
             { value: "off", label: "Turned off" },
@@ -1114,8 +1188,9 @@ export default function ModelsPage() {
               return (
                 <div
                   key={model.id}
-                  className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors xl:flex-row xl:items-center"
+                  className="hover:bg-accent/35 flex flex-col gap-2.5 px-4 py-3 transition-colors"
                 >
+                  <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div className="bg-muted/50 border-border/50 grid size-8 pointer-coarse:size-11 shrink-0 place-items-center rounded-lg border">
                       <AdminModelIcon model={model} className="size-4.5" />
@@ -1147,6 +1222,12 @@ export default function ModelsPage() {
                         )}
                         {tier === "off" && !removed && (
                           <Chip tone="warning">Off</Chip>
+                        )}
+                        {model.promo && !removed && (
+                          <Chip tone="success">
+                            Promo · {model.promo.limit} requests /{" "}
+                            {promoWindowLabel(model.promo.windowHours)}
+                          </Chip>
                         )}
                       </div>
                       <p className="text-muted-foreground mt-0.5 truncate font-mono text-[11.5px]">
@@ -1222,6 +1303,21 @@ export default function ModelsPage() {
                         >
                           {unlimited ? "Unlimited" : "Standard"}
                         </button>
+                        <button
+                          type="button"
+                          aria-pressed={promoEditing === model.id}
+                          disabled={action.isPending}
+                          onClick={() => openPromo(model)}
+                          title="Give this model its own promotional request window"
+                          className={cn(
+                            "focus-visible:ring-ring inline-flex h-7 pointer-coarse:min-h-11 items-center rounded-full border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
+                            model.promo
+                              ? "border-success/35 bg-success/12 text-success"
+                              : "border-border/60 bg-background text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {model.promo ? "Promo" : "Add promo"}
+                        </button>
                         <AdminSelect
                           value={tier}
                           onValueChange={(v) => void setTier(model, v as Tier)}
@@ -1267,6 +1363,90 @@ export default function ModelsPage() {
                       </div>
                     )}
                   </div>
+                  </div>
+                  {canManage && !removed && promoEditing === model.id && (
+                    <div className="border-border/50 bg-muted/20 flex flex-wrap items-end gap-3 rounded-lg border p-3">
+                      <div className="min-w-0 flex-1 basis-48">
+                        <p className="text-[12px] font-medium">Promotional allowance</p>
+                        <p className="text-muted-foreground mt-0.5 text-[11px] leading-4">
+                          This model gets its own request meter and reset window
+                          instead of using the shared daily allowance. Other
+                          models stay on the shared allowance. Applies to both
+                          Chat and Orlon Code.
+                        </p>
+                      </div>
+                      <label className="text-muted-foreground flex flex-col gap-1 text-[11px]">
+                        Display name (optional)
+                        <Input
+                          value={promoDrafts[model.id]?.name ?? ""}
+                          onChange={(event) =>
+                            setPromoDrafts((prev) => ({
+                              ...prev,
+                              [model.id]: { ...prev[model.id], name: event.target.value },
+                            }))
+                          }
+                          placeholder={model.name}
+                          className="h-7 w-40 text-xs"
+                        />
+                      </label>
+                      <label className="text-muted-foreground flex flex-col gap-1 text-[11px]">
+                        Requests
+                        <Input
+                          type="number"
+                          min={1}
+                          value={promoDrafts[model.id]?.limit ?? ""}
+                          onChange={(event) =>
+                            setPromoDrafts((prev) => ({
+                              ...prev,
+                              [model.id]: { ...prev[model.id], limit: event.target.value },
+                            }))
+                          }
+                          className="h-7 w-20 text-xs tabular-nums"
+                        />
+                      </label>
+                      <label className="text-muted-foreground flex flex-col gap-1 text-[11px]">
+                        Window (hours)
+                        <Input
+                          type="number"
+                          min={1}
+                          max={2160}
+                          value={promoDrafts[model.id]?.windowHours ?? ""}
+                          onChange={(event) =>
+                            setPromoDrafts((prev) => ({
+                              ...prev,
+                              [model.id]: { ...prev[model.id], windowHours: event.target.value },
+                            }))
+                          }
+                          className="h-7 w-24 text-xs tabular-nums"
+                        />
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          disabled={action.isPending}
+                          onClick={() => submitPromo(model, tier)}
+                        >
+                          Save promo
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={action.isPending || !model.promo}
+                          onClick={() => void savePromo(model, tier, null)}
+                        >
+                          Use shared
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setPromoEditing(null)}>
+                          Cancel
+                        </Button>
+                      </div>
+                      {promoError && (
+                        <p role="alert" className="text-destructive basis-full text-xs">
+                          {promoError}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -1275,9 +1455,9 @@ export default function ModelsPage() {
       )}
 
       <p className="text-muted-foreground text-xs leading-4">
-        New models come from OpenRouter, GPU Router, MartLLM, and configured direct
-        providers; each row shows the API that serves it and lets you set its plan,
-        multiplier, and price.
+        Chat and Orlon Code share one model list: plan tier, removal, multiplier,
+        price and promotional allowance mirror both places. Orlon Code only adds
+        technical eligibility filtering for routes it cannot run.
         {!canManage &&
           " Your access is view-only; ask the owner to add model management."}
       </p>

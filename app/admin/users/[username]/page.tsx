@@ -121,7 +121,6 @@ function PlanForm({ user }: { user: AdminUser }) {
             aria-label="Plan"
             options={[
               { value: "free", label: "No manual grant" },
-              { value: "go", label: "Go" },
               { value: "plus", label: "Plus" },
               { value: "pro", label: "Pro" },
             ]}

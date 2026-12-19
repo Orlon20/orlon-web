@@ -7,6 +7,7 @@ import { createMartLLM, fetchMartLLMCatalog } from "@/lib/martllm"
 import { gpurouterModels } from "@/lib/models/data/gpurouter"
 import type { ModelConfig } from "@/lib/models/types"
 import { cleanModelDisplayName, companyLabelForId } from "@/lib/orlon/provider-label"
+import { enabledPromo, readPromoModels } from "@/lib/orlon/promo"
 import {
   readGpuRouterModelState,
 } from "./gpurouter-model-store.ts"
@@ -79,7 +80,7 @@ export function gatewayApprovedToModelConfig(
     modelPage: meta.modelPage,
     icon: family.toLowerCase(),
     orlonTier:
-      m.tier === "free" || m.tier === "go" || m.tier === "plus" || m.tier === "pro"
+      m.tier === "free" || m.tier === "plus" || m.tier === "pro"
         ? m.tier
         : undefined,
     unlimited: m.unlimited,
@@ -104,11 +105,23 @@ export async function getApprovedForGateway(
 }
 
 export async function getApprovedGatewayModels(): Promise<ModelConfig[]> {
-  const [mart, gpu] = await Promise.all([
+  const [mart, gpu, promoModels] = await Promise.all([
     getApprovedForGateway(MARTLLM_GATEWAY_META),
     getApprovedForGateway(GPUROUTER_GATEWAY_META),
+    readPromoModels().catch(() => ({})),
   ])
-  return [...mart, ...gpu]
+  return [...mart, ...gpu].map((model) => {
+    const promo = enabledPromo(promoModels, model.id)
+    if (!promo) return model
+    return {
+      ...model,
+      promo: {
+        name: promo.name ?? model.name,
+        limit: promo.limit,
+        windowHours: promo.windowHours,
+      },
+    }
+  })
 }
 
 type PriceHint = {
