@@ -1,6 +1,22 @@
-# Latest deploy — 2026-12-19: settings, usage and selector UI polish
+# Latest deploy — 2026-12-19: suggestion pill hover tint is instant
 
-`orlon-v3-prod` is now `b2019748-da3d-4fea-94d1-67e15b328b26`, built from `main` @ `21640cc` in a clean worktree
+`orlon-v3-prod` is now `bd877186-4868-49a7-b7fb-7a56c2250b5e`, built from `main` @ `8d7f84c` in a clean worktree
+(`~/.cache/orlon-deploy-polish`). Previous: `b2019748-da3d-4fea-94d1-67e15b328b26`.
+
+- Suggestion pill glyphs (3D Studio cube and the other category icons) now switch to their hover tint instantly
+  instead of easing in over 120ms. The pill background still transitions smoothly.
+
+Checks: tests 758 pass (3 skipped), tsc, production build + deploy, `node scripts/smoke-prod.mjs` passed.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback b2019748-da3d-4fea-94d1-67e15b328b26 --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-19: settings, usage and selector UI polish
+
+`orlon-v3-prod` is `b2019748-da3d-4fea-94d1-67e15b328b26`, built from `main` @ `21640cc` in a clean worktree
 (`~/.cache/orlon-deploy-polish`). Previous: `201c720e-2c0d-4fd0-82eb-b5e13e618a3c`.
 
 - Usage settings: every allowance shares one card shell with a larger remaining-share figure, a calmer promo grid,
