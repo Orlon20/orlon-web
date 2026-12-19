@@ -1,4 +1,21 @@
-# Latest deploy — 2026-12-18: one combined Daily usage bar
+# Latest deploy — 2026-12-18: lower-tier pricing fix and sidebar Plans tab
+
+`orlon-v3-prod` is now `4fc9033d-7348-496a-83a0-45b5ac0482d8`, built from `main` @ `5579f09` in a clean worktree
+(`~/.cache/orlon-deploy-plans`). Previous: `456a5ef6-1608-4124-b945-14b57e4cc3a9`.
+
+- Pricing: lower tiers are shown as "Included in your plan" (disabled), so a Pro member no longer sees
+  "Manage on Ko-fi" on the Plus card; the Ko-fi link remains on the current plan / membership panel.
+- Sidebar: Plans is a nav tab (expanded sidebar, collapsed rail and mobile drawer) linking to `/upgrade`.
+
+Checks: deploy isolation 3/3, 723/723 tests (3 skipped), tsc, `node scripts/smoke-prod.mjs` passed.
+
+```bash
+cd /home/john/orlon-new && npx wrangler rollback 456a5ef6-1608-4124-b945-14b57e4cc3a9 --name orlon-v3-prod
+```
+
+---
+
+# Prev deploy — 2026-12-18: one combined Daily usage bar
 
 `orlon-v3-prod` is now `456a5ef6-1608-4124-b945-14b57e4cc3a9`, built from `main` @ `81c0fd3` in a clean worktree
 (`~/.cache/orlon-deploy-usage2`). Previous: `259807ce-7107-400a-8699-1727d3d27695`.
