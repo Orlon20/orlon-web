@@ -95,9 +95,8 @@ export function choosePrimaryPlanId(
 
 /**
  * What a plan card's button should say and do. A current plan is never a
- * purchase, Free is always included and has nothing to manage, a lower paid
- * tier is managed where the membership lives, and only an upgrade with a real
- * Ko-fi link is a checkout.
+ * purchase, Free and lower tiers are included in the active plan and have
+ * nothing to manage, and only an upgrade with a real Ko-fi link is a checkout.
  */
 export function planAction(plan: OrlonPlanInfo, state: PlanState): PlanAction {
   const primary = state.primaryPlanId === plan.id
@@ -133,27 +132,12 @@ export function planAction(plan: OrlonPlanInfo, state: PlanState): PlanAction {
   }
 
   if (!planIsUpgrade(plan.id, current)) {
-    // Ko-fi can only manage a membership that lives there: a Ko-fi plan or a
-    // billing record. Owner grants are managed by Orlon itself.
-    const koFiManaged =
-      state.planSource === "kofi" ||
-      Boolean(state.billing) ||
-      // Callers that predate planSource/billing keep the old Ko-fi action.
-      (state.planSource === undefined && state.billing === undefined)
-    if (!koFiManaged) {
-      return {
-        kind: "manage",
-        label: state.planSource === "owner" ? "Managed by Orlon" : "Manage plan",
-        primary: false,
-        disabled: true,
-      }
-    }
+    // Lower tiers are already covered by the active plan. Their Ko-fi link
+    // belongs to the membership panel, never to another plan card.
     return {
-      kind: "manage",
-      label: "Manage on Ko-fi",
+      kind: "included",
+      label: "Included in your plan",
       primary: false,
-      href: state.manageUrl ?? undefined,
-      disabled: !state.manageUrl,
     }
   }
 

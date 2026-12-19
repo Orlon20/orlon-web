@@ -89,14 +89,22 @@ test("a free member gets one primary upgrade and the rest are secondary", () => 
   assert.equal(planAction(PLANS[2], state()).primary, false)
 })
 
-test("lower paid tiers are managed on Ko-fi, never checked out again", () => {
+test("lower paid tiers are included in the active plan, never managed on Ko-fi", () => {
   const plus = state({ currentPlan: "plus", primaryPlanId: "pro" })
   assert.equal(planAction(PLANS[1], plus).kind, "current")
   assert.equal(planAction(PLANS[2], plus).label, "Upgrade to Pro")
 
-  const pro = state({ currentPlan: "pro", primaryPlanId: null })
-  assert.equal(planAction(PLANS[1], pro).kind, "manage")
-  assert.equal(planAction(PLANS[1], pro).href, "https://ko-fi.com/account/")
+  const pro = state({
+    currentPlan: "pro",
+    primaryPlanId: null,
+    planSource: "kofi",
+    billing: null,
+  })
+  const lower = planAction(PLANS[1], pro)
+  assert.equal(lower.kind, "included")
+  assert.equal(lower.label, "Included in your plan")
+  assert.equal(lower.href, undefined)
+  assert.equal(lower.primary, false)
   assert.equal(planAction(PLANS[2], pro).kind, "current")
 })
 
@@ -145,7 +153,7 @@ test("a lapsed membership is renewed first, not cross-sold over it", () => {
   assert.equal(planAction(PLANS[2], pro).primary, true)
 })
 
-test("unavailable checkout links and missing manage links disable honestly", () => {
+test("unavailable checkout links disable honestly and lower tiers never manage on Ko-fi", () => {
   const noPlusCheckout = PLANS.map((plan) =>
     plan.id === "plus" ? { ...plan, checkout: null } : plan
   )
@@ -161,9 +169,9 @@ test("unavailable checkout links and missing manage links disable honestly", () 
     primaryPlanId: null,
     manageUrl: null,
   })
-  const manage = planAction(PLANS[1], noManage)
-  assert.equal(manage.kind, "manage")
-  assert.equal(manage.disabled, true)
+  const lower = planAction(PLANS[1], noManage)
+  assert.equal(lower.kind, "included")
+  assert.equal(lower.href, undefined)
 })
 
 test("pending checkout is marked on the button without changing the action", () => {
